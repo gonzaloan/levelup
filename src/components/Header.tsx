@@ -15,7 +15,7 @@ export function Header({ locale }: { locale: Locale }) {
   const p = (x: string) => `/${locale}/${x}/`;
   const items: NavItem[] = [
     { href: home, icon: "home", label: L("navToday") },
-    { href: p("path"), icon: "compass", label: L("navPath"), match: [p("path"), `/${locale}/c/`, `/${locale}/d/`] },
+    { href: p("path"), icon: "compass", label: L("navPath"), match: [p("path"), `/${locale}/c/`, `/${locale}/d/`, p("projects")] },
     { href: p("practice"), icon: "cards", label: L("navPractice"), match: [p("practice"), p("gym"), p("interview")] },
     { href: p("me"), icon: "user", label: L("navMe"), match: ["me", "library", "plan", "map", "cheatsheet", "questions", "labs", "graph", "numbers", "pro"].map(p) },
   ];

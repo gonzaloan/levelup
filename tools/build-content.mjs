@@ -4,7 +4,7 @@
 // Usage: node tools/build-content.mjs [--allow-missing]   (runs automatically before dev/build)
 import fs from "node:fs";
 import path from "node:path";
-import { loadDomains, listConceptFiles, validateConcept, conceptPath, diagramHash, readDiagramHash, narrowCode, DIAGRAMS, ROOT, listExerciseFiles, validateExercises, listProblemFiles, validateProblem } from "./content-lib.mjs";
+import { loadDomains, listConceptFiles, validateConcept, conceptPath, diagramHash, readDiagramHash, narrowCode, DIAGRAMS, ROOT, listExerciseFiles, validateExercises, listProblemFiles, validateProblem, listProjectFiles, validateProject } from "./content-lib.mjs";
 
 const allowMissing = process.argv.includes("--allow-missing");
 const domains = loadDomains();
@@ -84,6 +84,22 @@ if (fs.existsSync(labsFile)) {
     let p;
     try { p = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { errors.push(`${path.relative(ROOT, f)}: invalid JSON (${e.message})`); continue; }
     validateProblem(p, ids).forEach((e) => errors.push(`problem ${p.id}: ${e}`));
+  }
+}
+
+// Projects: one per path phase at most, each milestone tied to real concepts.
+{
+  const ids = new Set(domains.flatMap((d) => d.concepts));
+  const phases = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, "content", "path.json"), "utf8")).phases.map((p) => p.id));
+  const fe = JSON.parse(fs.readFileSync(path.join(ROOT, "node_modules", "@iconify-json", "fluent-emoji-flat", "icons.json"), "utf8"));
+  const perPhase = new Map();
+  for (const f of listProjectFiles()) {
+    let p;
+    try { p = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { errors.push(`${path.relative(ROOT, f)}: invalid JSON (${e.message})`); continue; }
+    validateProject(p, ids, phases, f).forEach((e) => errors.push(`project ${p.id}: ${e}`));
+    if (p.art && !(fe.icons[p.art] || fe.aliases?.[p.art])) errors.push(`project ${p.id}: art "${p.art}" is not a Fluent Emoji Flat icon`);
+    if (perPhase.has(p.phase)) errors.push(`project ${p.id}: phase "${p.phase}" already has ${perPhase.get(p.phase)}`);
+    perPhase.set(p.phase, p.id);
   }
 }
 

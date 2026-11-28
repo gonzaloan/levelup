@@ -130,10 +130,15 @@ export const LEARN_XP = 20;
 export function learn(s: StudyState, id: string, now: Date): boolean {
   if (s.read[id]) return false;
   s.read[id] = now.getTime();
+  addXp(s, now, LEARN_XP);
+  return true;
+}
+
+/** XP that isn't a review (learning, a project milestone): counts for the day and the streak. */
+export function addXp(s: StudyState, now: Date, xp: number) {
   const k = dayKey(now);
   const d = s.days[k] ?? { xp: 0, n: 0, ok: 0 };
-  s.days[k] = { ...d, xp: d.xp + LEARN_XP };
-  return true;
+  s.days[k] = { ...d, xp: d.xp + xp };
 }
 
 export const totalXp = (s: StudyState) => Object.values(s.days).reduce((n, d) => n + d.xp, 0);

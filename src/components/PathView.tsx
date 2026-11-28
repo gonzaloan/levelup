@@ -7,10 +7,11 @@ import { useStudyState } from "./practice/usePractice";
 import { statusOf } from "./Mastered";
 import { Icon } from "./Icon";
 import { Ill } from "./Ill";
+import { ProjectProgress } from "./Project";
 
 export interface PathConcept { id: string; t: string; h: number }
 export interface PathModuleView { id: string; t: string; concepts: PathConcept[] }
-export interface PathPhaseView { id: string; t: string; goal: string; modules: PathModuleView[] }
+export interface PathPhaseView { id: string; t: string; goal: string; modules: PathModuleView[]; project?: { id: string; t: string; n: number; art: React.ReactNode } }
 
 /** "Fase 1 · Fundamentos" → "Fundamentos": the number is already drawn next to it. */
 const shortName = (title: string) => title.split(" · ").pop() ?? title;
@@ -89,6 +90,18 @@ export function PathView({ phases, locale }: { phases: PathPhaseView[]; locale: 
               </details>
             );
           })}
+          {/* The phase ends by building something real with what it taught. */}
+          {p.project && (
+            <Link className="path-project" href={`/${locale}/projects/${p.project.id}/`}>
+              <span className="pp-art">{p.project.art}</span>
+              <span className="pp-text">
+                <small>{es ? "Proyecto de la fase" : "Phase project"}</small>
+                <strong>{p.project.t}</strong>
+                <ProjectProgress id={p.project.id} total={p.project.n} locale={locale} />
+              </span>
+              <Icon name="right" size={18} />
+            </Link>
+          )}
         </section>
       ))}
     </>

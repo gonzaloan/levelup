@@ -56,10 +56,17 @@ detail one tap away. The study path answers one question first: "what do I do ne
   callback. `src/app/sitemap.ts` + `robots.ts` are generated statically. Every page builds its
   metadata with `pageMeta` (`src/lib/meta.ts`: canonical, language alternates, Open Graph, Twitter).
   A page file may only export what Next expects: shared constants live in `src/lib/`.
-- `src/components/Nav.tsx` — one list of destinations, two shapes: header links (desktop) and a
-  bottom tab bar with a "More" sheet (≤ 900 px). Add a destination in `Header.tsx`.
+- `src/components/Nav.tsx` — four places (Hoy, Ruta, Práctica, Tú; `docs/specs/simplify.md`), two
+  shapes: header links (desktop) and a bottom tab bar (≤ 900 px). Everything else is reached from
+  those four, search or the Library in Tú: don't add a fifth destination.
 - `src/lib/practice/` — the practice engine, pure and unit-tested: graders, seeded shuffles, FSRS
   state (ts-fsrs), sessions, XP/levels/streak, union `merge` for sync.
+- `content/projects/<id>.json` — one real build per path phase (at most one each; validated by
+  `validateProject` in `tools/content-lib.mjs`): pitch, why, 3–8 milestones each with a measurable
+  "done when" and the concepts it uses, deliverables, stretch, how to tell it in an interview. No new
+  facts: they live in the concepts. Shown as the last card of its phase in Ruta and at
+  `/projects/<id>`; milestone checks are local (`fg.projects.v1`, `src/lib/projects.ts`) and pay
+  XP once into the study state (which syncs).
 - `content/labs.json` + `src/components/labs/<id>.tsx` — interactive labs (`/labs`): controls left,
   live result right, built on `src/components/labs/ui.tsx` (gold: `capacity.tsx`). Facts come from
   the concepts each lab names; toy values are labelled. The gate checks ids, concepts, files and

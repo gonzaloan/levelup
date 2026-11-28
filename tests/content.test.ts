@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 // @ts-expect-error — plain ESM tooling module without types
-import { loadDomains, listConceptFiles, validateConcept } from "../tools/content-lib.mjs";
+import { loadDomains, listConceptFiles, validateConcept, listProjectFiles, validateProject } from "../tools/content-lib.mjs";
 
 const domains = loadDomains();
 const gold = JSON.parse(fs.readFileSync("content/concepts/rag/reranking.json", "utf8"));
@@ -36,6 +36,28 @@ describe("concept validator", () => {
     const c = structuredClone(gold);
     c.exmaple = c.example;
     expect(errs(c).join()).toMatch(/unknown field/);
+  });
+});
+
+describe("project validator", () => {
+  const ids = new Set<string>(domains.flatMap((d: { concepts: string[] }) => d.concepts));
+  const phases = new Set(["foundations", "build", "staff"]);
+  const pfile = "content/projects/rag-with-evals.json";
+  const good = JSON.parse(fs.readFileSync(pfile, "utf8"));
+  const perrs = (p: unknown) => validateProject(p, ids, phases, pfile) as string[];
+  it("accepts every shipped project", () => {
+    for (const f of listProjectFiles() as string[]) expect(validateProject(JSON.parse(fs.readFileSync(f, "utf8")), ids, phases, f)).toEqual([]);
+  });
+  it("rejects a milestone that names an unknown concept", () => {
+    const bad = structuredClone(good);
+    bad.milestones[0].concepts.push("not-a-concept");
+    expect(perrs(bad).join()).toMatch(/unknown concept/);
+  });
+  it("rejects a missing translation and an unknown phase", () => {
+    const bad = { ...structuredClone(good), phase: "nope" };
+    bad.milestones[1].done.es = "";
+    expect(perrs(bad).join()).toMatch(/unknown phase/);
+    expect(perrs(bad).join()).toMatch(/milestone 2 "done when" needs en and es/);
   });
 });
 

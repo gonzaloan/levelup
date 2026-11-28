@@ -387,8 +387,33 @@ test("four places: Today, Path, Practice, You — tabs on phones, links on deskt
   await expect(nav.filter({ hasText: "You" })).toHaveAttribute("aria-current", "page");
 });
 
+const PROJECTS: { id: string; phase: string; milestones: unknown[] }[] = fs.readdirSync("content/projects").map((f) => JSON.parse(fs.readFileSync(`content/projects/${f}`, "utf8")));
+
+test("each phase with a project ends with it; a milestone pays its XP once", async ({ page }) => {
+  await page.goto("/en/path/");
+  await expect(page.locator(".path-project")).toHaveCount(PROJECTS.length);
+  const pj = PROJECTS[0];
+  await page.locator(`.path-project[href="/en/projects/${pj.id}/"]`).click();
+  await expect(page).toHaveURL(new RegExp(`/en/projects/${pj.id}/$`));
+  await expect(page.locator(".pj-m")).toHaveCount(pj.milestones.length);
+  await expect(page.locator(".pj-m.next")).toHaveCount(1);
+  const first = page.locator(".pj-check").first();
+  await first.click();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".pj-milestones .ce-done").first()).toContainText("+50 XP");
+  // Unchecking and checking again doesn't pay twice.
+  await first.click();
+  await first.click();
+  const xp = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("fg.study.v1") ?? "{}").days ?? {}).reduce((n: number, d) => n + (d as { xp: number }).xp, 0));
+  expect(xp).toBe(50);
+  await page.reload();
+  await expect(page.locator(".pj-check").first()).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/en/path/");
+  await expect(page.locator(`.path-project[href="/en/projects/${pj.id}/"] .pj-progress`)).toHaveText(`1/${pj.milestones.length} milestones`);
+});
+
 test("no screen scrolls sideways (phones first)", async ({ page }) => {
-  for (const url of ["/es/", "/es/path/", "/es/practice/", "/es/me/", "/es/interview/", "/es/library/", `/es/c/${PATH[0]}/`]) {
+  for (const url of ["/es/", "/es/path/", "/es/practice/", "/es/me/", "/es/interview/", "/es/library/", `/es/c/${PATH[0]}/`, "/es/projects/rag-with-evals/"]) {
     await page.goto(url, { waitUntil: "networkidle" });
     // A phone widens its layout viewport to fit wide content, so measure against the screen too.
     const over = await page.evaluate(() => document.documentElement.scrollWidth - Math.min(window.innerWidth, screen.width));
