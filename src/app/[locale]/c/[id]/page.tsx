@@ -17,7 +17,7 @@ import { Toc } from "@/components/Toc";
 import { KeyNav } from "@/components/KeyNav";
 import { QuickCheck } from "@/components/practice/QuickCheck";
 import { SolvedMark } from "@/components/practice/SolvedMark";
-import { Emoji, Illustration, StackRow } from "@/components/Visual";
+import { Illustration, StackRow } from "@/components/Visual";
 
 type P = { params: Promise<{ locale: Locale; id: string }> };
 export const dynamicParams = false;
@@ -134,12 +134,12 @@ export default async function ConceptPage({ params }: P) {
           <div className="fold-group">
           {labs.map((l) => (
             <Link key={l.id} href={`/${locale}/labs/${l.id}/`} className="fold fold-link">
-              <Emoji name={l.art} size={22} /><span>{t(l.title, locale)} <small>{L("tryLab")}</small></span><Icon name="right" size={18} />
+              <span className="fl-icon" aria-hidden="true"><Icon name="sliders" size={18} /></span><span>{t(l.title, locale)} <small>{L("tryLab")}</small></span><Icon name="right" size={18} />
             </Link>
           ))}
           {(isCase || id === "behavioral-star") && (
             <Link href={isCase ? `/${locale}/practice/design/${id}/` : `/${locale}/interview/stories/`} className="fold fold-link">
-              <Emoji name={isCase ? "stopwatch" : "open-book"} size={22} />
+              <span className="fl-icon" aria-hidden="true"><Icon name={isCase ? "server" : "mic"} size={18} /></span>
               <span>{isCase ? (locale === "es" ? "Haz esta ronda en 45 minutos" : "Do this round in 45 minutes") : (locale === "es" ? "Escribe y practica tus historias" : "Write and practice your stories")} <small>{isCase ? L("pDesign") : L("pStories")}</small></span>
               <Icon name="right" size={18} />
             </Link>

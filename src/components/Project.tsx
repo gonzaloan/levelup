@@ -57,7 +57,7 @@ export function ProjectChecklist({ id, locale, milestones }: { id: string; local
                 <strong>{m.title}</strong>
                 <p><span className="pj-when">{es ? "Listo cuando:" : "Done when:"}</span> {m.done}</p>
                 <div className="pj-concepts">
-                  {m.concepts.map((c) => <Link key={c.id} href={`/${locale}/c/${c.id}/`} className="related-chip">{c.t}</Link>)}
+                  {m.concepts.map((c) => <Link key={c.id} href={`/${locale}/c/${c.id}/`}>{c.t}</Link>)}
                 </div>
               </div>
             </li>

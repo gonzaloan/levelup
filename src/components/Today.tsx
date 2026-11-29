@@ -32,6 +32,17 @@ const T = {
 };
 const ICON: Record<TaskId, string> = { learn: "book", review: "cycle", gym: "zap" };
 
+/** The horizon under the hero: two slow waves across the whole card, as on CloudForge's map. */
+function Waves() {
+  return (
+    <svg className="ht-waves" viewBox="0 0 1000 80" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 34 C 120 14, 240 52, 380 34 S 640 14, 780 34 S 930 50, 1000 36 V80 H0 Z" />
+      <path d="M0 54 C 140 40, 280 70, 440 54 S 720 38, 860 54 S 960 64, 1000 58 V80 H0 Z" />
+    </svg>
+  );
+}
+
+
 export function Today({ order, phases, locale, pitch }: { order: PathStop[]; phases: string[]; locale: Locale; pitch: ReactNode }) {
   const t = T[locale];
   const [s] = useStudyState();
@@ -73,6 +84,7 @@ export function Today({ order, phases, locale, pitch }: { order: PathStop[]; pha
       <section className="hero-trail" aria-busy="true">
         <div className="ht-copy"><span className="ht-eyebrow">{t.eyebrow}</span>{pitch}<span className="today-go-skel" /></div>
         <Trail phases={phases.map((label) => ({ label, done: 0, total: 0 }))} current={0} title={t.eyebrow} />
+        <Waves />
       </section>
       <div className="today-card skeleton" aria-busy="true" />
     </>
@@ -115,6 +127,7 @@ export function Today({ order, phases, locale, pitch }: { order: PathStop[]; pha
             : <Link className="btn today-go today-more" href={`/${locale}/practice/`}>{t.more} <Icon name="right" size={18} /></Link>}
         </div>
         <Trail phases={view.trail} current={phaseNow} title={t.trail(phases[phaseNow] ?? "", view.studied, order.length)} />
+        <Waves />
       </section>
 
       <section className="today-card" aria-labelledby="mission">

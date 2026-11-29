@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Locale } from "@/lib/types";
 import type { WalkStep } from "@/lib/diagram-walk";
+import { Icon } from "./Icon";
 
 const STEP_MS = 1500;
 
@@ -151,7 +152,7 @@ export function DiagramWalk({ steps, kind, locale }: { steps: WalkStep[]; kind: 
           </div>
           <p className="wk-cap" aria-live="polite" key={i}>
             <span className="wk-sr">{i + 1}/{steps.length}: </span>
-            {s.edge && <span className="wk-edge">{s.edge} →</span>}
+            {s.edge && <span className="wk-edge">{s.edge} <Icon name="right" size={13} /></span>}
             <strong>{s.label}</strong>
           </p>
           <button type="button" className="wk-btn wk-close" onClick={stop} aria-label={t.close} title={t.close}><Glyph d="M6 6l12 12M18 6 6 18" /></button>

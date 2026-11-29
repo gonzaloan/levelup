@@ -8,7 +8,6 @@ import { getConcept, getProblem, getProblems, labsFor } from "@/lib/content";
 import { Icon } from "@/components/Icon";
 import { Markdown } from "@/components/Markdown";
 import { CodeBlock } from "@/components/CodeBlock";
-import { Illustration } from "@/components/Visual";
 import { CodeRunner } from "@/components/practice/CodeRunner";
 
 type P = { params: Promise<{ locale: Locale; id: string }> };
@@ -38,7 +37,7 @@ export default async function ProblemPage({ params }: P) {
         <article className="problem-text">
           <header>
             <div className="crumbs">
-              <Link className="chip" href={`/${locale}/c/${c.id}/`}><Illustration id={c.id} size={16} /> {t(c.title, locale)}</Link>
+              <Link className="chip" href={`/${locale}/c/${c.id}/`}>{t(c.title, locale)}</Link>
               <span className={`diff diff-${p.difficulty}`}>{DIFF[p.difficulty][locale]}</span>
             </div>
             <h1>{t(p.title, locale)}</h1>
@@ -51,6 +50,12 @@ export default async function ProblemPage({ params }: P) {
           <ul className="examples">
             {examples.map((x, i) => <li key={i}><code>{p.fn}({x.args.map((a) => JSON.stringify(a)).join(", ")})</code> → <code>{JSON.stringify(x.expected)}</code></li>)}
           </ul>
+        </article>
+        <section className="problem-code" aria-label={es ? "Tu solución" : "Your solution"}>
+          <CodeRunner id={p.id} fn={p.fn} starter={p.starter} tests={p.tests} compare={p.compare ?? "exact"} concept={p.concept} nextId={next?.id} locale={locale}
+            perf={p.perf && { gen: p.perf.gen, sha: p.perf.sha, limitMs: p.perf.limitMs, size: t(p.perf.size, locale) }} />
+        </section>
+        <div className="problem-extra">
           <div className="problem-folds">
             {p.hints.map((h, i) => (
               <details key={i} className="fold-mini"><summary>{es ? "Pista" : "Hint"} {i + 1}</summary><Markdown src={t(h, locale)} locale={locale} /></details>
@@ -61,12 +66,8 @@ export default async function ProblemPage({ params }: P) {
               <Markdown src={t(p.explain, locale)} locale={locale} />
             </details>
           </div>
-          {lab && <p className="problem-lab"><Link href={`/${locale}/labs/${lab.id}/`}>{es ? "Lab relacionado" : "Related lab"}: {t(lab.title, locale)} →</Link></p>}
-        </article>
-        <section className="problem-code" aria-label={es ? "Tu solución" : "Your solution"}>
-          <CodeRunner id={p.id} fn={p.fn} starter={p.starter} tests={p.tests} compare={p.compare ?? "exact"} concept={p.concept} nextId={next?.id} locale={locale}
-            perf={p.perf && { gen: p.perf.gen, sha: p.perf.sha, limitMs: p.perf.limitMs, size: t(p.perf.size, locale) }} />
-        </section>
+          {lab && <p className="problem-lab"><Link href={`/${locale}/labs/${lab.id}/`}>{es ? "Lab relacionado" : "Related lab"}: {t(lab.title, locale)} <Icon name="right" size={14} /></Link></p>}
+        </div>
       </div>
     </main>
   );

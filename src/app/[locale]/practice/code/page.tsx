@@ -4,7 +4,6 @@ import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { DIFF, t } from "@/lib/i18n";
 import { getConcept, getProblems } from "@/lib/content";
-import { Emoji, Illustration } from "@/components/Visual";
 import { Icon } from "@/components/Icon";
 import { SolvedMark } from "@/components/practice/SolvedMark";
 import { ResolveDue } from "@/components/practice/ResolveDue";
@@ -33,7 +32,7 @@ export default async function CodeIndex({ params }: P) {
       </header>
       <ResolveDue locale={locale} />
       <Link href={`/${locale}/practice/code/mock/`} className="lab-promo-card code-mock-promo">
-        <Emoji name="stopwatch" size={34} />
+        <span className="promo-icon" aria-hidden="true"><Icon name="calendar" size={22} /></span>
         <span>
           <small>{es ? "Simulacro" : "Mock interview"}</small>
           <strong>{es ? "Dos problemas en 45 minutos, sin pistas" : "Two problems in 45 minutes, no hints"}</strong>
@@ -45,7 +44,7 @@ export default async function CodeIndex({ params }: P) {
         const c = getConcept(cid);
         return (
           <section key={cid} className="code-group">
-            <h2><Illustration id={cid} size={26} /> <Link href={`/${locale}/c/${cid}/`}>{t(c?.title, locale)}</Link></h2>
+            <h2><Link href={`/${locale}/c/${cid}/`}>{t(c?.title, locale)}</Link></h2>
             <ul className="code-list">
               {list.map((p) => (
                 <li key={p.id}>

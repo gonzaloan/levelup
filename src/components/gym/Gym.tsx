@@ -163,7 +163,7 @@ export function Gym({ locale }: { locale: Locale }) {
               <button type="button" className="btn" onClick={() => {
                 const start = String(Date.now());
                 setMode({ kind: "drill", skill: sk, reps: Array.from({ length: sk === "blank" ? 1 : 10 }, (_, n) => drillRep(sk, start, n, pools)) });
-              }}>{sk === "blank" ? t.one : t.drill} →</button>
+              }}>{sk === "blank" ? t.one : t.drill} <Icon name="right" size={16} /></button>
             </article>
           );
         })}
