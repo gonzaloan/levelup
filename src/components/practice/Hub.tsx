@@ -10,6 +10,7 @@ import { loadGym, today as gymToday } from "@/lib/gym/store";
 import { usePracticeData, useStudyState } from "./usePractice";
 import { useResolveDue } from "./ResolveDue";
 import { Icon } from "../Icon";
+import { GoLink } from "../Go";
 
 const T = {
   en: { review: "Review", reviewSub: "Spaced repetition: each card comes back just before you'd forget it.", due: (d: number, n: number) => (d || n ? `${d} due · ${n} new` : "All caught up"),
@@ -40,8 +41,8 @@ export function Hub({ locale }: { locale: Locale }) {
     <div className="hub">
       <section className="pc pc-main">
         <span className="pc-icon"><Icon name="cycle" size={22} /></span>
-        <div className="pc-text"><h2>{t.review}</h2><p>{t.reviewSub}</p><strong className="pc-status">{counts ? t.due(counts.due, counts.fresh) : t.loading}</strong></div>
-        <a className="btn btn-primary pc-go" href={`/${locale}/practice/play/?mode=daily`}>{t.start} <Icon name="right" size={18} /></a>
+        <div className="pc-text"><h2>{t.review}</h2><p>{t.reviewSub}</p></div>
+        <GoLink className="pc-go" reload href={`/${locale}/practice/play/?mode=daily`} title={t.start} sub={counts ? t.due(counts.due, counts.fresh) : t.loading} />
       </section>
       <Link className="pc" href={`/${locale}/practice/code/${resolveDue ? "review/" : ""}`}>
         <span className="pc-icon"><Icon name="code" size={22} /></span>

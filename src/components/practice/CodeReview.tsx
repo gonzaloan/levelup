@@ -11,6 +11,7 @@ import { loadCode, saveCode } from "@/lib/practice/code-store";
 import { afterReview, dueProblems, nextDue, recOf } from "@/lib/practice/resolve";
 import type { MockProblem as Prob } from "@/lib/practice/mock";
 import { CodeRunner } from "./CodeRunner";
+import { Icon } from "../Icon";
 
 const LOADERS = { en: () => import("@/generated/problems-en.json"), es: () => import("@/generated/problems-es.json") };
 const DAY = 86_400_000;
@@ -52,7 +53,7 @@ export function CodeReview({ locale }: { locale: Locale }) {
   if (i >= queue.length) return (
     <div className="dr">
       <p className="dr-intro">{queue.length ? t.done : !hasSolved ? t.noSolved : t.none}{next && next > Date.now() ? ` ${t.nextOn(fmt(next))}` : ""}</p>
-      <Link className="btn" href={`/${locale}/practice/code/`}>{t.browse} →</Link>
+      <Link className="btn" href={`/${locale}/practice/code/`}>{t.browse} <Icon name="right" size={16} /></Link>
     </div>
   );
 
@@ -82,8 +83,8 @@ export function CodeReview({ locale }: { locale: Locale }) {
           <div className={`cr-review ${verdict.ok ? "ok" : "bad"}`}>
             <strong>{verdict.ok ? t.okBack(verdict.days) : t.forgotBack}</strong>
             <div className="dr-actions">
-              {!verdict.ok && <Link className="btn" href={`/${locale}/practice/code/${p.id}/`}>{t.solution} →</Link>}
-              <button type="button" className="btn btn-primary" onClick={() => { setVerdict(null); setI(i + 1); }}>{t.next} →</button>
+              {!verdict.ok && <Link className="btn" href={`/${locale}/practice/code/${p.id}/`}>{t.solution} <Icon name="right" size={16} /></Link>}
+              <button type="button" className="btn btn-primary" onClick={() => { setVerdict(null); setI(i + 1); }}>{t.next} <Icon name="right" size={16} /></button>
             </div>
           </div>
         ) : (

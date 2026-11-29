@@ -11,6 +11,7 @@ import { addActivity, loadState, saveState } from "@/lib/practice/store";
 import { loadCode, saveCode } from "@/lib/practice/code-store";
 import { afterSolve } from "@/lib/practice/resolve";
 import { tokenize } from "@/lib/practice/pyhl";
+import { Icon } from "../Icon";
 
 type Test = { args: unknown[]; expected: unknown; visible?: boolean };
 type Result = { ok: boolean; got: unknown; error: string | null; ms: number };
@@ -186,7 +187,7 @@ export function CodeRunner({ id, fn, starter, tests, compare, concept, nextId, l
           {status === "loading" ? t.loading : status === "running" ? t.running : status === "perf" ? t.perfRunning : t.run}
         </button>
         <button type="button" className="btn" onClick={() => { edit(starter); setOut(null); }}>{t.reset}</button>
-        <span className="cr-tip">{t.tip}</span>
+        <span className="cr-tip kbd-hint">{t.tip}</span>
         {solvedAt && <span className="cr-solved">✓ {t.solvedBefore}</span>}
       </div>
       <div aria-live="polite">
@@ -221,13 +222,13 @@ export function CodeRunner({ id, fn, starter, tests, compare, concept, nextId, l
       {perf && perfOut && (
         <div className={`cr-perf ${perfOut.ok ? "ok" : "bad"}`}>
           <span className="cr-mark">{perfOut.ok ? "✓" : "✗"}</span>
-          <span><strong>⚡ {t.perf}</strong> · {perf.size}{!perfOut.ok && <small>{perfOut.error ?? (!perfOut.right ? t.wrong : t.slow)}</small>}</span>
+          <span><strong className="perf-title"><Icon name="zap" size={15} /> {t.perf}</strong> · {perf.size}{!perfOut.ok && <small>{perfOut.error ?? (!perfOut.right ? t.wrong : t.slow)}</small>}</span>
           <span className="cr-ms">{perfOut.ms !== null ? `${perfOut.ms.toFixed(1)} ms · ` : ""}{t.limit(Math.round(perfOut.limit ?? perf.limitMs))}</span>
         </div>
       )}
       {out?.stdout && <details className="cr-stdout"><summary>{t.stdout}</summary><pre>{out.stdout}</pre></details>}
       {passed === results.length && results.length > 0 && (!perf || perfOut?.ok) && nextId && (
-        <Link className="btn" href={`/${locale}/practice/code/${nextId}/`}>{t.next} →</Link>
+        <Link className="btn" href={`/${locale}/practice/code/${nextId}/`}>{t.next} <Icon name="right" size={16} /></Link>
       )}
     </div>
   );

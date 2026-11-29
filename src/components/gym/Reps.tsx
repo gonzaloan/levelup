@@ -9,6 +9,7 @@ import type { MockProblem } from "@/lib/practice/mock";
 import { inlineMd } from "@/lib/practice/md";
 import { CodeRunner } from "../practice/CodeRunner";
 import s from "./gym.module.css";
+import { Icon } from "../Icon";
 
 export type Done = (score: number) => void;
 type Lang = { locale: Locale };
@@ -70,7 +71,7 @@ function Result({ ok, title, children }: { ok: "good" | "mid" | "bad"; title: st
 function NextBtn({ onClick, locale }: { onClick: () => void; locale: Locale }) {
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => { ref.current?.focus(); }, []);
-  return <button ref={ref} type="button" className={`btn btn-primary ${s.go}`} onClick={onClick}>{T[locale].next} →</button>;
+  return <button ref={ref} type="button" className={`btn btn-primary ${s.go}`} onClick={onClick}>{T[locale].next} <Icon name="right" size={16} /></button>;
 }
 
 /* ------------------------------------------------------------------ estimate */
@@ -250,7 +251,7 @@ function Checklist({ points, label, onDone, locale }: { points: string[]; label:
           <li key={i}><label><input type="checkbox" checked={ticked[i]} onChange={() => setTicked((x) => x.map((y, k) => (k === i ? !y : y)))} /><span dangerouslySetInnerHTML={{ __html: inlineMd(p) }} /></label></li>
         ))}
       </ul>
-      <button type="button" className={`btn btn-primary ${s.go}`} onClick={() => onDone(points.length ? ticked.filter(Boolean).length / points.length : 0)}>{t.done} →</button>
+      <button type="button" className={`btn btn-primary ${s.go}`} onClick={() => onDone(points.length ? ticked.filter(Boolean).length / points.length : 0)}>{t.done} <Icon name="right" size={16} /></button>
     </>
   );
 }
@@ -343,7 +344,7 @@ export function BlankCard({ prob, seed, onDone, locale }: { prob: MockProblem; s
       <CodeRunner id={prob.id} draftId={`gym:${seed}`} fn={prob.fn} starter={prob.starter} tests={prob.tests} compare={prob.compare} concept={prob.c} locale={locale} perf={prob.perf} noPaste
         onResult={(p, n) => { if (!best.current || p >= best.current.p) best.current = { p, n }; }} />
       <div className={s.row}>
-        <button type="button" className="btn btn-primary" onClick={() => onDone(best.current ? best.current.p / best.current.n : 0)}>{t.finish} →</button>
+        <button type="button" className="btn btn-primary" onClick={() => onDone(best.current ? best.current.p / best.current.n : 0)}>{t.finish} <Icon name="right" size={16} /></button>
         <button type="button" className="link-btn" onClick={() => onDone(0)}>{t.giveUp}</button>
       </div>
     </div>

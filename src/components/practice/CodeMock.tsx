@@ -10,6 +10,7 @@ import { inlineMd } from "@/lib/practice/md";
 import { loadCode, saveCode } from "@/lib/practice/code-store";
 import { CodeRunner } from "./CodeRunner";
 import { pickTwo, type MockProblem as Prob } from "@/lib/practice/mock";
+import { Icon } from "../Icon";
 
 interface Attempt { at: number; minutes: number; results: { id: string; t: string; passed: number; total: number }[] }
 
@@ -153,7 +154,7 @@ export function CodeMock({ locale }: { locale: Locale }) {
       <MockHistory history={history} t={t} locale={locale} />
       <div className="sb-bar">
         <button type="button" className="btn btn-primary" onClick={() => void begin()}>{t.again}</button>
-        <Link className="btn" href={`/${locale}/practice/code/`}>{t.all} →</Link>
+        <Link className="btn" href={`/${locale}/practice/code/`}>{t.all} <Icon name="right" size={16} /></Link>
       </div>
     </div>
   );

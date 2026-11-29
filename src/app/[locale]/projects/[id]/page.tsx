@@ -51,6 +51,7 @@ export default async function ProjectPage({ params }: P) {
       <ProjectChecklist id={p.id} locale={locale} milestones={milestones} />
 
       <section className="deeper" aria-label={es ? "Más" : "More"}>
+        <div className="fold-group">
         <details className="fold">
           <summary>{es ? "Qué entregas" : "What you hand in"} <small>{p.deliverables.length}</small></summary>
           <ul className="pitfalls">{p.deliverables.map((x, i) => <li key={i}>{t(x, locale)}</li>)}</ul>
@@ -63,6 +64,7 @@ export default async function ProjectPage({ params }: P) {
           <summary>{es ? "Si quieres ir más allá" : "If you want to go further"} <small>{p.stretch.length}</small></summary>
           <ul className="pitfalls">{p.stretch.map((x, i) => <li key={i}>{t(x, locale)}</li>)}</ul>
         </details>
+        </div>
       </section>
     </main>
   );

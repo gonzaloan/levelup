@@ -9,7 +9,10 @@ import { listConceptFiles, launchBrowser, diagramHash, readDiagramHash, narrowCo
 const force = process.argv.includes("--force");
 // --only a,b re-renders just those concepts (for previewing a style change).
 const only = (() => { const i = process.argv.indexOf("--only"); return i > 0 ? new Set(process.argv[i + 1].split(",")) : null; })();
-const FONT = "Arial, Helvetica, 'Liberation Sans', sans-serif";
+// Inter, the site's reading face (docs/specs/look.md), loaded into the renderer so Mermaid measures
+// labels with the same glyphs the page draws them in.
+const FONT = "'Inter Variable', Inter, Arial, sans-serif";
+const INTER = fs.readFileSync(path.join(ROOT, "node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")).toString("base64");
 const THEMES = {
   dark: {
     background: "transparent", fontFamily: FONT, fontSize: "14px",
@@ -102,7 +105,8 @@ if (!jobs.length && !graphJobs.length) { console.log("diagrams: all up to date")
 
 const browser = await launchBrowser();
 const page = await browser.newPage();
-await page.setContent(`<html><body style="font-family:${FONT}"></body></html>`);
+await page.setContent(`<html><head><style>@font-face{font-family:"Inter Variable";font-weight:100 900;src:url(data:font/woff2;base64,${INTER}) format("woff2");}</style></head><body style="font-family:${FONT}"><span style="font-family:'Inter Variable'">.</span></body></html>`);
+await page.evaluate(() => document.fonts.ready);
 await page.addScriptTag({ path: path.join(ROOT, "node_modules/mermaid/dist/mermaid.min.js") });
 let failed = 0;
 for (const j of jobs) {

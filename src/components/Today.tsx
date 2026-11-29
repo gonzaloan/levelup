@@ -11,6 +11,7 @@ import { loadGym, today as gymToday } from "@/lib/gym/store";
 import { isToday, missionOf, type TaskId } from "@/lib/today";
 import { Icon } from "./Icon";
 import { Trail } from "./Trail";
+import { GoLink } from "./Go";
 
 /** One concept on the path: id, title, module title, phase index. */
 export interface PathStop { id: string; t: string; m: string; p: number }
@@ -108,10 +109,8 @@ export function Today({ order, phases, locale, pitch }: { order: PathStop[]; pha
           )}
           {mission.next
             ? (
-              <Link className="btn btn-primary today-go" href={href[mission.next]}>
-                <span className="tg-play" aria-hidden="true"><Icon name="play" size={16} /></span>
-                <span className="tg-text"><strong>{t.go[mission.next]}</strong><small>{mission.next === "learn" ? next?.m ?? "" : sub(mission.next, false).split(" · ")[0]}</small></span>
-              </Link>
+              <GoLink className="today-go" href={href[mission.next]} title={t.go[mission.next]}
+                sub={mission.next === "learn" ? next?.m : sub(mission.next, false).split(" · ")[0]} />
             )
             : <Link className="btn today-go today-more" href={`/${locale}/practice/`}>{t.more} <Icon name="right" size={18} /></Link>}
         </div>

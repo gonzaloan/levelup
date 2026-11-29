@@ -130,8 +130,8 @@ export default async function ConceptPage({ params }: P) {
 
         <section id="deeper" className="deeper" aria-label={L("goDeeper")}>
           <h2>{L("goDeeper")}</h2>
-          <p className="hint">{L("goDeeperHint")}</p>
 
+          <div className="fold-group">
           {labs.map((l) => (
             <Link key={l.id} href={`/${locale}/labs/${l.id}/`} className="fold fold-link">
               <Emoji name={l.art} size={22} /><span>{t(l.title, locale)} <small>{L("tryLab")}</small></span><Icon name="right" size={18} />
@@ -236,6 +236,7 @@ export default async function ConceptPage({ params }: P) {
               </div>
             </details>
           )}
+          </div>
         </section>
 
         <section id="related">

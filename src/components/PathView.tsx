@@ -6,7 +6,7 @@ import type { Locale } from "@/lib/types";
 import { useStudyState } from "./practice/usePractice";
 import { statusOf } from "./Mastered";
 import { Icon } from "./Icon";
-import { Ill } from "./Ill";
+import { GoLink } from "./Go";
 import { ProjectProgress } from "./Project";
 
 export interface PathConcept { id: string; t: string; h: number }
@@ -35,17 +35,17 @@ export function PathView({ phases, locale }: { phases: PathPhaseView[]; locale: 
         {next ? (
           <>
             <span className="hub-label">{started ? (es ? `Tu siguiente paso · ${done}/${all.length} estudiados` : `Your next step · ${done}/${all.length} studied`) : (es ? "Empieza aquí" : "Start here")}</span>
-            <strong className="ns-title"><Ill id={next.id} size={44} className="ns-ill" />{next.t}</strong>
+            <strong className="ns-title">{next.t}</strong>
             <span className="hub-sub">{next.phase.t} · {next.module.t}</span>
             <div className="ns-actions">
-              <Link className="btn btn-primary" href={`/${locale}/c/${next.id}/`}><Icon name="book" size={16} /> {started ? (es ? "Continuar" : "Continue") : (es ? "Empezar" : "Start")}</Link>
+              <GoLink href={`/${locale}/c/${next.id}/`} title={started ? (es ? "Continuar" : "Continue") : (es ? "Empezar" : "Start")} sub={es ? "Léelo y responde «Pruébate»" : "Read it and answer “Check yourself”"} />
             </div>
           </>
         ) : (
           <>
             <span className="hub-label">{all.length}/{all.length}</span>
             <strong className="ns-title">{es ? "¡Ruta completa! Ahora, a mantenerla." : "Path complete! Now keep it fresh."}</strong>
-            <div className="ns-actions"><Link className="btn btn-primary" href={`/${locale}/practice/play/?mode=daily`}><Icon name="cycle" size={16} /> {es ? "Repaso de hoy" : "Today's review"}</Link></div>
+            <div className="ns-actions"><GoLink href={`/${locale}/practice/play/?mode=daily`} title={es ? "Repaso de hoy" : "Today's review"} /></div>
           </>
         )}
         <p className="ns-how">{es ? "Un concepto a la vez: léelo, pruébate y repásalo el mismo día." : "One concept at a time: read it, check yourself, review it the same day."}</p>
@@ -57,6 +57,7 @@ export function PathView({ phases, locale }: { phases: PathPhaseView[]; locale: 
             <h2><span className="ps-n">{i + 1}</span>{shortName(p.t)}</h2>
             <p>{p.goal}</p>
           </div>
+          <div className="module-group">
           {p.modules.map((mod) => {
             const k = mod.concepts.filter((c) => studied(c.id)).length;
             const complete = k === mod.concepts.length;
@@ -78,7 +79,6 @@ export function PathView({ phases, locale }: { phases: PathPhaseView[]; locale: 
                       <li key={c.id} style={{ ["--h" as string]: c.h }} className={c.id === next?.id ? "is-next" : st !== "none" ? "done" : undefined}>
                         <Link href={`/${locale}/c/${c.id}/`}>
                           <span className={`ml-n${st !== "none" ? " ok" : ""}`}>{st !== "none" ? "✓" : n}</span>
-                          <Ill id={c.id} size={20} />
                           <span className="ml-t">{c.t}</span>
                           {c.id === next?.id && <span className="ml-next">{es ? "siguiente" : "next"}</span>}
                         </Link>
@@ -90,6 +90,7 @@ export function PathView({ phases, locale }: { phases: PathPhaseView[]; locale: 
               </details>
             );
           })}
+          </div>
           {/* The phase ends by building something real with what it taught. */}
           {p.project && (
             <Link className="path-project" href={`/${locale}/projects/${p.project.id}/`}>

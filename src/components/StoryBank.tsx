@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Locale } from "@/lib/types";
 import { COMPETENCIES, type Competency } from "@/lib/stories";
+import { Icon } from "./Icon";
 
 interface Story { id: string; title: string; s: string; t: string; a: string; r: string; l: string; tags: string[]; updatedAt: number }
 const KEY = "fg.stories.v1";
@@ -158,7 +159,7 @@ function Drill({ stories, t, locale, name }: { stories: Story[]; t: (typeof T)["
       <div className="sb-bar">
         <button type="button" className="btn btn-primary" onClick={() => setLeft(120)}>{left === null ? t.start : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`}</button>
         {story && <button type="button" className="btn" onClick={() => setShown(!shown)}>{t.show}</button>}
-        <button type="button" className="btn" onClick={next}>{t.ask} →</button>
+        <button type="button" className="btn" onClick={next}>{t.ask} <Icon name="right" size={16} /></button>
       </div>
       {shown && story && (
         <dl className="sb-star">{(["s", "t", "a", "r", "l"] as const).map((k) => story[k] && <div key={k}><dt>{t[k]}</dt><dd>{story[k]}</dd></div>)}</dl>

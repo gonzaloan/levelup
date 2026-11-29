@@ -6,6 +6,7 @@ import { useStudyState } from "./practice/usePractice";
 import { learn, LEARN_XP, type StudyState } from "@/lib/practice/store";
 import { isToday } from "@/lib/today";
 import { Icon } from "./Icon";
+import { GoButton, GoLink } from "./Go";
 
 type Status = "none" | "read" | "practiced" | "solid";
 export function statusOf(s: StudyState | null, id: string): Status {
@@ -49,13 +50,12 @@ export function ConceptEnd({ id, locale, next }: { id: string; locale: Locale; n
   return (
     <nav className="concept-end" aria-label={es ? "Siguiente paso" : "Next step"}>
       {!read && (
-        <button type="button" className="btn btn-primary ce-go ce-mark" onClick={() => update((st) => { learn(st, id, new Date()); })}>
-          <span>{es ? "Listo, lo leí" : "Done reading"}</span><Icon name="check" size={18} />
-        </button>
+        <GoButton className="ce-go ce-mark" icon="check" onClick={() => update((st) => { learn(st, id, new Date()); })}
+          title={es ? "Listo, lo leí" : "Done reading"} sub={es ? `+${LEARN_XP} XP · entra a tu repaso` : `+${LEARN_XP} XP · joins your review`} />
       )}
       {today && <p className="ce-done" role="status"><Icon name="check" size={16} /> {es ? `Lo aprendiste hoy (+${LEARN_XP} XP). Ya está en tu repaso.` : `Learned today (+${LEARN_XP} XP). It's in your review now.`}</p>}
-      {today && <a className="btn btn-primary ce-go" href={`/${locale}/`}><span>{es ? "Seguir con tu día" : "Continue your day"}</span><Icon name="right" size={18} /></a>}
-      {read && !today && next && <Link className="btn btn-primary ce-go" href={`/${locale}/c/${next.id}/`}><span><small>{es ? "Siguiente en tu ruta" : "Next on your path"}</small>{next.title}</span><Icon name="right" size={18} /></Link>}
+      {today && <GoLink className="ce-go" reload href={`/${locale}/`} icon="right" title={es ? "Seguir con tu día" : "Continue your day"} sub={es ? "Tu misión de hoy" : "Today's mission"} />}
+      {read && !today && next && <GoLink className="ce-go" href={`/${locale}/c/${next.id}/`} icon="right" title={es ? "Siguiente en tu ruta" : "Next on your path"} sub={next.title} />}
       {(today || !read) && next && <Link className="link-btn ce-next" href={`/${locale}/c/${next.id}/`}>{es ? "Siguiente concepto" : "Next concept"}: {next.title} <Icon name="right" size={14} /></Link>}
     </nav>
   );

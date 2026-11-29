@@ -44,7 +44,7 @@ export default async function ProblemPage({ params }: P) {
             <h1>{t(p.title, locale)}</h1>
           </header>
           <Markdown src={t(p.prompt, locale)} locale={locale} />
-          {p.perf && <p className="problem-perf">⚡ {es
+          {p.perf && <p className="problem-perf"><Icon name="zap" size={15} /> {es
             ? <>Además de los tests, una entrada grande ({t(p.perf.size, locale)}) con límite de ~{p.perf.limitMs} ms (se ajusta a la velocidad de tu equipo): la fuerza bruta no pasa.</>
             : <>Besides the tests, one large input ({t(p.perf.size, locale)}) with a ~{p.perf.limitMs} ms limit (scaled to your device&apos;s speed): brute force won&apos;t pass.</>}</p>}
           <h2 className="section-label">{es ? "Ejemplos" : "Examples"}</h2>

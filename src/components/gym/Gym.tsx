@@ -18,6 +18,7 @@ import type { MockProblem } from "@/lib/practice/mock";
 import { useStudyState } from "../practice/usePractice";
 import { statusOf } from "../Mastered";
 import { Icon } from "../Icon";
+import { GoButton } from "../Go";
 import { BigOCard, BlankCard, DebugCard, EstimateCard, ExplainCard, TraceCard } from "./Reps";
 import s from "./gym.module.css";
 
@@ -31,7 +32,7 @@ const T = {
     skills: { estimate: "Estimate by hand", trace: "Trace code", debug: "Spot the bug", bigo: "Big-O by eye", explain: "Explain it cold", blank: "From a blank page" } as Record<Skill, string>,
     blurbs: { estimate: "QPS, storage, servers: no calculator.", trace: "Predict the output without running it.", debug: "Find the broken line by reading.", bigo: "Name the complexity at a glance.", explain: "A concept in your own words.", blank: "Re-solve a problem with no hints." } as Record<Skill, string>,
     today: "Today's workout", reps: "8 reps · ~12 min", start: "Start", resume: (n: number) => `Resume (${n}/8)`, doneToday: (p: number) => `Done today · ${p}%`, again: "Do it again",
-    bonus: "Bonus: from a blank page", drill: "10 reps", fitness: "fitness", noData: "not trained yet", streak: (n: number) => `${n}-day gym streak`, noStreak: "No gym streak yet",
+    bonus: "Bonus: from a blank page", weekLabel: "Last 14 days", drill: "10 reps", fitness: "fitness", noData: "not trained yet", streak: (n: number) => `${n}-day gym streak`, noStreak: "No gym streak yet",
     rules: ["No AI", "No calculator", "Don't run the code"], close: "Leave", time: "time", score: "Score", summary: "Workout done", drillDone: "Drill done", back: "Back to the gym",
     xp: (n: number) => `+${n} XP`, loading: "Loading…", one: "1 problem", focus: (k: string) => `Extra rep today: ${k}`,
     share: "Share", copied: "Copied: paste it in a chat", image: "Image",
@@ -43,7 +44,7 @@ const T = {
     skills: { estimate: "Estimar a mano", trace: "Leer código", debug: "Encontrar el bug", bigo: "Big-O a ojo", explain: "Explicar sin mirar", blank: "Código desde cero" } as Record<Skill, string>,
     blurbs: { estimate: "QPS, almacenamiento, servidores: sin calculadora.", trace: "Predice la salida sin correrlo.", debug: "Encuentra la línea rota leyendo.", bigo: "Nombra la complejidad de un vistazo.", explain: "Un concepto con tus palabras.", blank: "Resuelve de nuevo un problema sin pistas." } as Record<Skill, string>,
     today: "Entrenamiento de hoy", reps: "8 ejercicios · ~12 min", start: "Empezar", resume: (n: number) => `Seguir (${n}/8)`, doneToday: (p: number) => `Hecho hoy · ${p}%`, again: "Hacerlo otra vez",
-    bonus: "Bonus: código desde cero", drill: "10 seguidos", fitness: "estado", noData: "sin entrenar todavía", streak: (n: number) => `Racha de ${n} día${n === 1 ? "" : "s"} en el gimnasio`, noStreak: "Aún sin racha en el gimnasio",
+    bonus: "Bonus: código desde cero", weekLabel: "Últimos 14 días", drill: "10 seguidos", fitness: "estado", noData: "sin entrenar todavía", streak: (n: number) => `Racha de ${n} día${n === 1 ? "" : "s"} en el gimnasio`, noStreak: "Aún sin racha en el gimnasio",
     rules: ["Sin IA", "Sin calculadora", "Sin correr el código"], close: "Salir", time: "tiempo", score: "Puntaje", summary: "Entrenamiento terminado", drillDone: "Serie terminada", back: "Volver al gimnasio",
     xp: (n: number) => `+${n} XP`, loading: "Cargando…", one: "1 problema", focus: (k: string) => `Ejercicio extra hoy: ${k}`,
     share: "Compartir", copied: "Copiado: pégalo en un chat", image: "Imagen",
@@ -133,19 +134,19 @@ export function Gym({ locale }: { locale: Locale }) {
         <div>
           <span className={s.eyebrow}>{t.today}</span>
           <strong className={s.todayTitle}>{day?.done ? t.doneToday(Math.round(day.score * 100)) : t.reps}</strong>
-          {focus && <span className={s.focus}>🎯 {t.focus(t.skills[focus])}</span>}
-          {vs && !day?.done && <span className={s.vs}>🥊 {vs.date === date ? t.vsToday(vs.pct, clock(vs.secs)) : t.vsOld(gymNumber(vs.date), vs.pct, clock(vs.secs))}</span>}
+          {focus && <span className={s.focus}><Icon name="star" size={14} /> {t.focus(t.skills[focus])}</span>}
+          {vs && !day?.done && <span className={s.vs}>{vs.date === date ? t.vsToday(vs.pct, clock(vs.secs)) : t.vsOld(gymNumber(vs.date), vs.pct, clock(vs.secs))}</span>}
           {vs && day?.done && <Versus me={{ date, pct: Math.round(day.score * 100), secs: Math.round(day.ms / 1000) }} them={vs} locale={locale} />}
         </div>
         <div className={s.todayActions}>
-          {!day?.done && <button type="button" className={`btn btn-primary ${s.big}`} onClick={startDay}>{run?.results.length ? t.resume(run.results.length) : t.start} →</button>}
-          {day?.done && <button type="button" className={`btn btn-primary ${s.big}`} onClick={() => setMode({ kind: "bonus", reps: [dailyBonus(date, pools)] })}>{t.bonus} →</button>}
+          {!day?.done && <GoButton onClick={startDay} title={run?.results.length ? t.resume(run.results.length) : t.start} />}
+          {day?.done && <button type="button" className={`btn ${s.big}`} onClick={() => setMode({ kind: "bonus", reps: [dailyBonus(date, pools)] })}>{t.bonus} <Icon name="right" size={16} /></button>}
           {day?.done && day.r && (() => {
             const c = { date, pct: Math.round(day.score * 100), secs: Math.round(day.ms / 1000) }, text = shareText(c, day.r, streak, link, locale);
             return <><ShareButton text={text} locale={locale} /><ShareImage c={c} scores={day.r} streak={streak} text={text} locale={locale} /></>;
           })()}
         </div>
-        <Week g={g} date={date} />
+        <div className={s.weekWrap}><span className={s.weekLabel}>{t.weekLabel}</span><Week g={g} date={date} label={t.weekLabel} /></div>
       </section>
       <section className={s.skills}>
         {SKILLS.map((sk) => {
@@ -220,7 +221,7 @@ function Versus({ me, them, locale }: { me: Challenge; them: Challenge; locale: 
 }
 
 /** The last 14 days: a dot per day, filled when the workout was done. */
-function Week({ g, date }: { g: GymState; date: string }) {
+function Week({ g, date, label }: { g: GymState; date: string; label: string }) {
   const days = Array.from({ length: 14 }, (_, k) => {
     const [y, m, d] = date.split("-").map(Number);
     const x = new Date(y, m - 1, d - 13 + k);
@@ -228,7 +229,7 @@ function Week({ g, date }: { g: GymState; date: string }) {
     return { key, rec: g.days[key] };
   });
   return (
-    <ol className={s.week} aria-label="14 days">
+    <ol className={s.week} aria-label={label}>
       {days.map(({ key, rec }) => <li key={key} title={key} className={rec?.done ? s.on : key === date ? s.now : undefined} style={rec?.done ? { opacity: 0.45 + 0.55 * rec.score } : undefined} />)}
     </ol>
   );
@@ -282,7 +283,7 @@ function Session({ reps, startAt, prior, data, locale, title, onRep, onFinish, o
         <p>{mmss(results.reduce((a, b) => a + b.ms, 0))} {t.time} · {t.xp(xp)}</p>
         <div className={s.sumActions}>
           {/* Today's workout is a mission task: its primary goes back to Hoy (a full load, at the top). */}
-          {home && <a className="btn btn-primary" href={home}>{locale === "es" ? "Seguir con tu día" : "Continue your day"} →</a>}
+          {home && <a className="btn btn-primary" href={home}>{locale === "es" ? "Seguir con tu día" : "Continue your day"} <Icon name="right" size={16} /></a>}
           {share && <ShareButton text={share(results)} locale={locale} />}
           {share && <ShareImage c={summaryOf(today(), results)} scores={results.map((r) => r.score)} streak={streak} text={share(results)} locale={locale} />}
           <button type="button" className={home ? "btn" : "btn btn-primary"} onClick={onClose}>{t.back}</button>

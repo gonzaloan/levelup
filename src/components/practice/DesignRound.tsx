@@ -11,6 +11,7 @@ import type { Locale } from "@/lib/types";
 import { addActivity, loadState, saveState } from "@/lib/practice/store";
 import { feedbackText } from "@/lib/design-round";
 import { CopyButton } from "../CopyButton";
+import { Icon } from "../Icon";
 
 export interface PhaseView { id: string; minutes: number; title: string; prompts: string[]; reference: ReactNode; followUp?: { q: string; a: ReactNode } }
 export interface DimView { id: string; title: string; levels: string[]; study: { id: string; title: string }[] }
@@ -145,7 +146,7 @@ export function DesignRound({ caseId, title, phases, rubric, locale, role = "sel
       </section>
       <div className="dr-actions">
         {idx + 1 < phases.length
-          ? <button type="button" className="btn btn-primary" onClick={() => setIdx(idx + 1)}>{t.next} →</button>
+          ? <button type="button" className="btn btn-primary" onClick={() => setIdx(idx + 1)}>{t.next} <Icon name="right" size={16} /></button>
           : <button type="button" className="btn btn-primary" onClick={() => { setRunning(false); setStage("assess"); }}>{t.finish}</button>}
       </div>
     </div>
@@ -179,7 +180,7 @@ export function DesignRound({ caseId, title, phases, rubric, locale, role = "sel
         <pre className="dr-feedback">{text}</pre>
         <div className="dr-actions">
           <CopyButton text={text} label={t.iCopy} done={t.copied} />
-          <Link className="btn" href={`/${locale}/practice/design/`}>{t.iAgain} →</Link>
+          <Link className="btn" href={`/${locale}/practice/design/`}>{t.iAgain} <Icon name="right" size={16} /></Link>
         </div>
       </div>
     );
@@ -195,7 +196,7 @@ export function DesignRound({ caseId, title, phases, rubric, locale, role = "sel
         </div>
       )}
       <History history={history} rubric={rubric} t={t} locale={locale} />
-      <Link className="btn" href={`/${locale}/practice/design/`}>{t.again} →</Link>
+      <Link className="btn" href={`/${locale}/practice/design/`}>{t.again} <Icon name="right" size={16} /></Link>
       <span className="sr">{title}</span>
     </div>
   );

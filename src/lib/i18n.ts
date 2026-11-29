@@ -193,7 +193,7 @@ const UI = {
   pOf: { en: "of", es: "de" },
   pSkip: { en: "Skip", es: "Saltar" },
   checkTitle: { en: "Check yourself", es: "Pruébate" },
-  checkHint: { en: "Quick questions to make it stick. Nothing to lose.", es: "Preguntas rápidas para fijarlo. No hay nada que perder." },
+  checkHint: { en: "Answer to mark it learned; your answers aren't scored.", es: "Responde para marcarlo como aprendido; no se califica." },
   checkScore: { en: "right", es: "correctas" },
   checkDone: { en: "Concept learned ✓ Its cards come back in your Review just before you'd forget them.", es: "Concepto aprendido ✓ Sus tarjetas vuelven en tu Repaso justo antes de que lo olvides." },
   checkAgain: { en: "Try again", es: "Intentar de nuevo" },

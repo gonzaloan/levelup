@@ -11,6 +11,7 @@ import { inlineMd } from "@/lib/practice/md";
 import { learn, LEARN_XP, loadState, saveState } from "@/lib/practice/store";
 import { m, type UIKey } from "@/lib/i18n";
 import { ChoiceView, MatchView, MultiView, NumericView, OrderView, type ViewProps } from "./ItemViews";
+import { Icon } from "../Icon";
 
 const VIEWS: Record<string, (p: ViewProps) => React.ReactNode> = {
   multi: MultiView, order: OrderView, match: MatchView, numeric: NumericView,
@@ -52,7 +53,7 @@ export function QuickCheck({ items, conceptId, locale }: { items: PItem[]; conce
       <p>{earned && <strong className="qc-xp">+{LEARN_XP} XP · </strong>}{L("checkDone")}</p>
       <div className="qc-actions">
         {/* A full load, so Hoy opens at the top with its new count (the reward moment). */}
-        <a className="btn btn-primary" href={`/${locale}/`}>{locale === "es" ? "Seguir con tu día" : "Continue your day"} →</a>
+        <a className="btn btn-solid" href={`/${locale}/`}>{locale === "es" ? "Seguir con tu día" : "Continue your day"} <Icon name="right" size={16} /></a>
         <button type="button" className="link-btn" onClick={again}>{L("checkAgain")}</button>
       </div>
     </div>
@@ -77,8 +78,8 @@ export function QuickCheck({ items, conceptId, locale }: { items: PItem[]; conce
       )}
       <div className="qc-actions">
         {result
-          ? <button type="button" className="btn btn-primary" onClick={next}>{idx + 1 < items.length ? L("pNext") : L("pFinish")}</button>
-          : <button type="button" className="btn btn-primary" disabled={!response} onClick={check}>{L("pCheck")}</button>}
+          ? <button type="button" className="btn btn-solid" onClick={next}>{idx + 1 < items.length ? L("pNext") : L("pFinish")}</button>
+          : <button type="button" className="btn btn-solid" disabled={!response} onClick={check}>{L("pCheck")}</button>}
       </div>
     </div>
   );

@@ -37,6 +37,9 @@ export function Trail({ phases, current, title }: { phases: TrailPhase[]; curren
       ))}
       <path d="M44 150 q14 -18 34 -8 q10 -14 28 -4 q16 -2 16 12 h-78 Z" fill="#f4efe2" opacity="0.06" />
       <path d="M392 230 q14 -18 34 -8 q10 -14 28 -4 q16 -2 16 12 h-78 Z" fill="#f4efe2" opacity="0.05" />
+      {/* The horizon: two slow waves under the islands, as on CloudForge's map. */}
+      <path d="M0 262 C 70 244, 140 280, 210 262 S 350 244, 420 262 S 520 280, 560 264 V300 H0 Z" fill="#f4efe2" opacity="0.05" />
+      <path d="M0 280 C 80 266, 160 294, 240 280 S 400 266, 480 280 S 540 290, 560 284 V300 H0 Z" fill="#f4efe2" opacity="0.05" />
       {ISLES.slice(0, -1).map((a, k) => (
         <path key={k} d={seg(a, ISLES[k + 1])} fill="none" stroke={k < current ? "var(--gold-1)" : "#f4efe2"} strokeOpacity={k < current ? 0.95 : 0.4}
           strokeWidth={k < current ? 3 : 2.4} strokeLinecap="round" strokeDasharray={k < current ? "none" : "1 9"} />
@@ -47,9 +50,9 @@ export function Trail({ phases, current, title }: { phases: TrailPhase[]; curren
         <circle cx={here.x} cy={here.y - 2} r="7.5" fill="var(--gold-1)" stroke="#2a1d05" strokeWidth="2" />
       </g>
       {ISLES.map((p, k) => (
-        <text key={k} x={p.x} y={p.y + p.r * 0.62 + 26} textAnchor="middle" className="trail-label">
+        <text key={k} x={p.x} y={p.y + p.r * 0.62 + 24} textAnchor="middle" className="trail-label">
           <tspan>{phases[k]?.label.toUpperCase()}</tspan>
-          <tspan x={p.x} dy="15" className="trail-count">{phases[k] ? `${phases[k].done}/${phases[k].total}` : ""}</tspan>
+          <tspan x={p.x} dy="17" className="trail-count">{phases[k] ? `${phases[k].done}/${phases[k].total}` : ""}</tspan>
         </text>
       ))}
     </svg>

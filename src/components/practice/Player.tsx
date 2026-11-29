@@ -227,7 +227,7 @@ function Summary({ locale, log, total, L, mode, id }: { locale: Locale; log: Out
       <div className="p-actions">
         {mode === "daily"
           ? <>{/* The daily session is a mission task: back to Hoy (a full load, at the top) for the next one. */}
-            <a className="btn btn-primary" href={`/${locale}/`}>{locale === "es" ? "Seguir con tu día" : "Continue your day"} →</a>
+            <a className="btn btn-primary" href={`/${locale}/`}>{locale === "es" ? "Seguir con tu día" : "Continue your day"} <Icon name="right" size={16} /></a>
             <a className="btn" href={again}>{L("pAnother")}</a></>
           : <><a className="btn btn-primary" href={again}>{L("pAnother")}</a>
             <Link className="btn" href={`/${locale}/practice/`}>{L("pBackHub")}</Link></>}
