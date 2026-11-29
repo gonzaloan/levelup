@@ -19,6 +19,11 @@ import { QuickCheck } from "@/components/practice/QuickCheck";
 import { SolvedMark } from "@/components/practice/SolvedMark";
 import { Illustration, StackRow } from "@/components/Visual";
 
+// Each lab gets a drawn icon that says what it shows (not one generic glyph for all).
+const LAB_ICON: Record<string, string> = {
+  capacity: "gauge", latency: "zap", loops: "cycle", "big-o": "chart", "sliding-window": "layers", "consistent-hashing": "network",
+  "rate-limiter": "shield", quorum: "check", "gpu-memory": "cpu", sampling: "shuffle", "cache-sim": "server", queueing: "list", bloom: "search",
+};
 type P = { params: Promise<{ locale: Locale; id: string }> };
 export const dynamicParams = false;
 export const generateStaticParams = () => LOCALES.flatMap((locale) => allConcepts().map((c) => ({ locale, id: c.id })));
@@ -134,7 +139,7 @@ export default async function ConceptPage({ params }: P) {
           <div className="fold-group">
           {labs.map((l) => (
             <Link key={l.id} href={`/${locale}/labs/${l.id}/`} className="fold fold-link">
-              <span className="fl-icon" aria-hidden="true"><Icon name="sliders" size={18} /></span><span>{t(l.title, locale)} <small>{L("tryLab")}</small></span><Icon name="right" size={18} />
+              <span className="fl-icon" aria-hidden="true"><Icon name={LAB_ICON[l.id] ?? "sliders"} size={18} /></span><span>{t(l.title, locale)} <small>{L("tryLab")}</small></span><Icon name="right" size={18} />
             </Link>
           ))}
           {(isCase || id === "behavioral-star") && (

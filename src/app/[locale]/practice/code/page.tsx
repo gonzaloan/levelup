@@ -32,7 +32,7 @@ export default async function CodeIndex({ params }: P) {
       </header>
       <ResolveDue locale={locale} />
       <Link href={`/${locale}/practice/code/mock/`} className="lab-promo-card code-mock-promo">
-        <span className="promo-icon" aria-hidden="true"><Icon name="calendar" size={22} /></span>
+        <span className="promo-icon" aria-hidden="true"><Icon name="clock" size={22} /></span>
         <span>
           <small>{es ? "Simulacro" : "Mock interview"}</small>
           <strong>{es ? "Dos problemas en 45 minutos, sin pistas" : "Two problems in 45 minutes, no hints"}</strong>

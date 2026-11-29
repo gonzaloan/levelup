@@ -237,7 +237,7 @@ function Week({ g, date, label }: { g: GymState; date: string; label: string }) 
 
 function Spark({ hist }: { hist: { d: string; s: number }[] }) {
   const pts = hist.slice(-14);
-  if (pts.length < 2) return <svg className={s.spark} viewBox="0 0 100 24" aria-hidden />;
+  if (pts.length < 2) return null; // no line to draw yet: no empty box either
   const x = (i: number) => (i / (pts.length - 1)) * 96 + 2;
   const y = (v: number) => 21 - v * 18;
   return (
