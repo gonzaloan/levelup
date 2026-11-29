@@ -39,7 +39,7 @@ export function MeStats({ locale, total }: { locale: Locale; total: number }) {
       {/* No zero stats: streak and activity appear with the first XP. */}
       {xp > 0 && <>
       <div className="me-pair">
-        <section className="me-card"><span className="hub-label">{t.streak}</span><strong className="me-big">🔥 {streak}</strong><small>{t.forgive}</small></section>
+        <section className="me-card"><span className="hub-label">{t.streak}</span><strong className="me-big me-streak"><Icon name="flame" size={24} /> {streak}</strong><small>{t.forgive}</small></section>
         <section className="me-card"><span className="hub-label">{t.read}</span><strong className="me-big">{read}<small>/{total}</small></strong><small>{t.readSub}</small></section>
       </div>
       <section className="me-card">

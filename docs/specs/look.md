@@ -1,0 +1,22 @@
+# Look: a field journal, sibling of CloudForge (spec, 2026-11)
+
+levelup and CloudForge (architecture.skillrealm.dev) are the same family: a study journal, not a
+generic dashboard. The reference is CloudForge's live home page and `frontend/src/styles/identity.css`.
+
+## Rules
+1. **Type.** Fraunces (warm serif, self-hosted, OFL) for titles, big numbers and the brand;
+   Inter for everything you read or tap. One italic accent per hero ("*un concepto a la vez.*").
+2. **Paper and spruce.** Light: warm paper with a faint grain, ink text, deep spruce as the brand
+   and accent (links, active tab, progress). Dark: a spruce night, not a neutral grey.
+3. **Gold means "go".** The one primary action on a screen is a gold, tactile button with dark
+   ink. Gold is also the colour of reward (XP, streak). Nothing else is gold.
+4. **The next step lives in a dark card.** Hoy, Ruta and Práctica show their next step in the same
+   dark spruce card with a gold button; everything else sits on light paper cards.
+5. **Made, not generated.** No emoji as UI icons (icons are drawn SVG; Fluent illustrations stay
+   only as concept art), no gradient-for-its-own-sake, no glass. Tactile edges (a 2 px bottom
+   shadow) instead of floating blur shadows. Motion only where something changes.
+6. **The trail.** Progress through the three phases is drawn as a small illustrated map (three
+   islands on a dotted trail, a marker where you are), echoing CloudForge's world map.
+
+Everything else (four places, one next step, phones first, contrast AA in both themes) is
+unchanged from `docs/specs/simplify.md`.

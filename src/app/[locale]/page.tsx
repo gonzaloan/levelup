@@ -16,17 +16,22 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: L
 export default async function Home({ params }: { params: Promise<{ locale: Locale }> }) {
   const { locale } = await params;
   const es = locale === "es";
-  const order: PathStop[] = getPath().flatMap((p) => p.modules.flatMap((mod) => mod.concepts.map((id) => ({ id, t: t(getConcept(id)!.title, locale), m: t(mod.title, locale) }))));
+  const path = getPath();
+  const order: PathStop[] = path.flatMap((ph, p) => ph.modules.flatMap((mod) => mod.concepts.map((id) => ({ id, t: t(getConcept(id)!.title, locale), m: t(mod.title, locale), p }))));
+  // "Fase 2 · Construir y operar a escala" → "Construir": a short name fits under an island.
+  const phases = path.map((ph) => (t(ph.title, locale).split(" · ").pop() ?? "").split(/ (?:y|and) /)[0]);
+  const pitch = (
+    <div className="hero-pitch">
+      <p className="pitch-title">{es ? <>Prepara tu entrevista Staff y AI Architect, <em>un concepto a la vez.</em></> : <>Get ready for Staff and AI Architect interviews, <em>one concept at a time.</em></>}</p>
+      <p className="hero-sub">{es
+        ? `${allConcepts().length} conceptos y ${getProblems().length} problemas en una ruta. Una misión corta al día.`
+        : `${allConcepts().length} concepts and ${getProblems().length} problems in one path. One short mission a day.`}</p>
+    </div>
+  );
   return (
     <main className="page today-page">
       <h1 className="sr-only">{es ? "Hoy" : "Today"}</h1>
-      <section className="hero-pitch">
-        <p className="pitch-title">{es ? "Prepara tu entrevista Staff y AI Architect" : "Prepare for Staff and AI Architect interviews"}</p>
-        <p className="hero-sub">{es
-          ? `${allConcepts().length} conceptos y ${getProblems().length} problemas en una ruta. Una misión corta al día.`
-          : `${allConcepts().length} concepts and ${getProblems().length} problems in one path. One short mission a day.`}</p>
-      </section>
-      <Today order={order} locale={locale} />
+      <Today order={order} phases={phases} locale={locale} pitch={pitch} />
     </main>
   );
 }

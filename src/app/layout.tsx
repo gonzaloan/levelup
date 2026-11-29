@@ -1,4 +1,7 @@
 import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/inter/opsz.css";
+import "@fontsource-variable/fraunces/opsz.css";
+import "@fontsource-variable/fraunces/wght-italic.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -8,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [{ media: "(prefers-color-scheme: dark)", color: "#0b0e14" }, { media: "(prefers-color-scheme: light)", color: "#fafaf8" }],
+  themeColor: [{ media: "(prefers-color-scheme: dark)", color: "#0b1a1c" }, { media: "(prefers-color-scheme: light)", color: "#f4f1e9" }],
 };
 
 // Runs before paint: theme (stored or system) and <html lang> from the URL, so there is no flash.

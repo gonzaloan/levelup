@@ -24,8 +24,11 @@ export function Header({ locale }: { locale: Locale }) {
       <header className="site-header">
         <div className="header-inner">
           <Link href={home} className="brand" title={L("brand")}>
-            <span className="brand-mark" aria-hidden="true">◆</span>
-            <span className="brand-name">levelup</span>
+            {/* A staircase: three steps up, drawn (no emoji, no stock glyph). */}
+            <span className="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 19h5v-4.5h5V10h6V5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /><circle cx="20" cy="5" r="1.6" fill="currentColor" /></svg>
+            </span>
+            <span className="brand-name">level<em>up</em></span>
           </Link>
           <MainNav items={items} home={home} />
           <div className="header-tools">
