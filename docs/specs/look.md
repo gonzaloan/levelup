@@ -20,3 +20,7 @@ generic dashboard. The reference is CloudForge's live home page and `frontend/sr
 
 Everything else (four places, one next step, phones first, contrast AA in both themes) is
 unchanged from `docs/specs/simplify.md`.
+
+**Status:** approved by two independent design reviewers (round 4, 2026-11-29), after three rounds of
+changes: diagrams re-rendered in Inter and the palette, four radius tokens, one "go" button
+(`src/components/Go.tsx`), grouped lists, drawn icons only, a lifted next-step card in dark mode.
