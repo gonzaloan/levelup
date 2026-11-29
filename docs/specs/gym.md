@@ -36,7 +36,7 @@ Sources: anthropic.com/research/AI-assistance-coding-skills, arXiv 2601.20245.
 | `trace` | Leer código sin correrlo / Trace code | Predict the exact output of a 4–8 line Python snippet | exact match |
 | `debug` | Encontrar el bug / Spot the bug | Tap the line with the bug in a short function, given an input whose output is wrong | 1st try 1, 2nd try 0.5 |
 | `bigo` | Big-O a ojo / Big-O by eye | Pick the time complexity of a snippet | exact |
-| `explain` | Explícalo sin mirar / Explain it cold | Write 2–4 sentences on a concept you studied; then tick which of its key points you covered | covered ÷ total key points (self-check) |
+| `explain` | Explícalo sin mirar / Explain it cold | Write 2–4 sentences on a concept you studied, or say it **out loud** against a 60 s clock (as in the interview; optional local recording to listen back, never uploaded or stored); then tick which of its key points you covered | covered ÷ total key points (self-check) |
 | `blank` | Código desde cero / From a blank page | Re-solve a coding problem with only the signature: no hint comment, no hints, no paste | tests passed ÷ total (Pyodide) |
 
 ## The daily workout

@@ -606,6 +606,22 @@ test("gym: today's workout, by hand, end to end", async ({ page, context }) => {
   expect(Object.values(state.days as Record<string, { done: boolean; reps: number }>)[0]).toMatchObject({ done: true, reps: 8 });
 });
 
+test("gym: explain it out loud against a one-minute clock, without a microphone too", async ({ page }) => {
+  await page.goto("/en/gym/");
+  await page.locator("article").filter({ hasText: "Explain it cold" }).getByRole("button", { name: /10 reps/ }).click();
+  await page.getByRole("button", { name: /Out loud/ }).click();
+  await expect(page.getByRole("button", { name: /Out loud/ })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /Speak for 60 s/ }).click();
+  await expect(page.getByRole("timer")).toHaveText(/^[01]:\d\d$/);
+  // Headless has no microphone: the clock still runs and the rep still completes.
+  await page.getByRole("button", { name: "Done talking" }).click();
+  await page.locator("input[type=checkbox]").first().check();
+  await page.getByRole("button", { name: /^Done/ }).click();
+  await expect(page.locator('[class*="repHead"]')).toBeVisible();
+  // The choice is remembered for the next rep.
+  await expect(page.getByRole("button", { name: /Out loud/ })).toHaveAttribute("aria-pressed", "true");
+});
+
 test("gym: a reload mid-workout resumes at the same rep", async ({ page }) => {
   await page.goto("/en/gym/");
   await page.getByRole("button", { name: /^Start/ }).click();

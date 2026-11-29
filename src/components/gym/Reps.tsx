@@ -23,6 +23,10 @@ const T = {
     compare: "Compare with the key points", covered: "Tick what your explanation covered (be honest)", done: "Done",
     blankHelp: "Write it from the signature. No hints, no paste. Run the tests when you're ready.", finish: "Finish", giveUp: "Skip",
     noPaste: "Manual mode: type it yourself.", needMore: "Write a little more first.",
+    write: "Write", voice: "Out loud", voiceHelp: "Say it out loud, as in the interview: about a minute.",
+    speak: "Speak for 60 s", stop: "Done talking", recording: "Recording on this device", noMic: "No microphone: just the clock",
+    micNote: "If you allow the microphone you can listen back. The recording never leaves this device and isn't saved.",
+    listen: "Listen to yourself, then tick what you covered (be honest)",
   },
   es: {
     check: "Revisar", next: "Siguiente", answer: "Tu respuesta", truth: "Respuesta", typeIt: "Escríbelo, sin calculadora", unit: { count: "", rps: "requests/s (ej: 5.8k)", bytes: "bytes (ej: 12 TB)", bps: "bytes/s (ej: 300 MB/s)", servers: "servidores" },
@@ -33,6 +37,10 @@ const T = {
     compare: "Comparar con los puntos clave", covered: "Marca lo que tu explicación cubrió (con honestidad)", done: "Listo",
     blankHelp: "Escríbelo desde la firma. Sin pistas, sin pegar. Corre los tests cuando estés listo.", finish: "Terminar", giveUp: "Saltar",
     noPaste: "Modo manual: escríbelo tú.", needMore: "Escribe un poco más primero.",
+    write: "Escribir", voice: "En voz alta", voiceHelp: "Dilo en voz alta, como en la entrevista: un minuto, más o menos.",
+    speak: "Hablar 60 s", stop: "Terminé", recording: "Grabando en este dispositivo", noMic: "Sin micrófono: solo el cronómetro",
+    micNote: "Si permites el micrófono, puedes escucharte después. La grabación no sale de tu dispositivo y no se guarda.",
+    listen: "Escúchate y marca lo que cubriste (con honestidad)",
   },
 };
 
@@ -185,33 +193,141 @@ export function BigOCard({ rep, onDone, locale }: { rep: BigORep; onDone: Done }
 }
 
 /* ------------------------------------------------------------------ explain */
+// In the interview you say it, you don't write it: "out loud" runs a one-minute clock and, if the
+// microphone is allowed, records locally so you can listen back. The audio stays in memory on this
+// device (an object URL), is never uploaded or stored, and the mic is released when you stop.
+type ExplainMode = "write" | "voice";
+const MODE_KEY = "fg.gym.explain";
+const TALK_S = 60;
+
+function useExplainMode(): [ExplainMode, (m: ExplainMode) => void] {
+  const [mode, setMode] = useState<ExplainMode>("write");
+  useEffect(() => { try { if (localStorage.getItem(MODE_KEY) === "voice") setMode("voice"); } catch { /* ignore */ } }, []);
+  return [mode, (m) => { setMode(m); try { localStorage.setItem(MODE_KEY, m); } catch { /* ignore */ } }];
+}
+
+function useRecorder() {
+  const rec = useRef<MediaRecorder | null>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const live = useRef(false);
+  const [url, setUrl] = useState<string | null>(null);
+  const [mic, setMic] = useState<"wait" | "on" | "none">("wait");
+  const release = () => { stream.current?.getTracks().forEach((tr) => tr.stop()); stream.current = null; };
+  const start = async () => {
+    live.current = true;
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") throw new Error("unsupported");
+      const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!live.current) { st.getTracks().forEach((tr) => tr.stop()); return; } // stopped while asking
+      stream.current = st;
+      const r = new MediaRecorder(st);
+      const chunks: Blob[] = [];
+      r.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      r.onstop = () => { if (chunks.length) setUrl(URL.createObjectURL(new Blob(chunks, { type: r.mimeType || "audio/webm" }))); release(); };
+      r.start();
+      rec.current = r;
+      setMic("on");
+    } catch { setMic("none"); }
+  };
+  const stop = () => {
+    live.current = false;
+    if (rec.current?.state === "recording") rec.current.stop(); else release();
+    rec.current = null;
+  };
+  useEffect(() => () => { live.current = false; if (rec.current?.state === "recording") rec.current.stop(); release(); }, []);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  return { start, stop, url, mic };
+}
+
+function Checklist({ points, label, onDone, locale }: { points: string[]; label: string; onDone: Done } & Lang) {
+  const t = T[locale];
+  const [ticked, setTicked] = useState<boolean[]>(() => points.map(() => false));
+  return (
+    <>
+      <p className={s.hint}>{label}</p>
+      <ul className={s.points}>
+        {points.map((p, i) => (
+          <li key={i}><label><input type="checkbox" checked={ticked[i]} onChange={() => setTicked((x) => x.map((y, k) => (k === i ? !y : y)))} /><span dangerouslySetInnerHTML={{ __html: inlineMd(p) }} /></label></li>
+        ))}
+      </ul>
+      <button type="button" className={`btn btn-primary ${s.go}`} onClick={() => onDone(points.length ? ticked.filter(Boolean).length / points.length : 0)}>{t.done} →</button>
+    </>
+  );
+}
+
 export function ExplainCard({ title, points, onDone, locale }: { title: string; points: string[]; onDone: Done } & Lang) {
   const t = T[locale];
+  const [mode, setMode] = useExplainMode();
+  const [stage, setStage] = useState<"ready" | "talk" | "check">("ready");
+  return (
+    <div className={s.rep}>
+      {stage === "ready" && (
+        <div className={s.modes} role="group" aria-label={`${t.write} / ${t.voice}`}>
+          {(["write", "voice"] as const).map((m) => (
+            <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{m === "voice" ? "🎙️ " : ""}{t[m]}</button>
+          ))}
+        </div>
+      )}
+      <p className={s.eyebrow}>{mode === "voice" ? t.voiceHelp : t.cold}</p>
+      <p className={s.concept}>{title}</p>
+      {mode === "write"
+        ? <WriteExplain points={points} onDone={onDone} locale={locale} onStage={setStage} />
+        : <VoiceExplain points={points} onDone={onDone} locale={locale} stage={stage} onStage={setStage} />}
+    </div>
+  );
+}
+
+function WriteExplain({ points, onDone, locale, onStage }: { points: string[]; onDone: Done; onStage: (st: "ready" | "check") => void } & Lang) {
+  const t = T[locale];
   const [v, setV] = useState("");
-  const [stage, setStage] = useState<"write" | "check">("write");
-  const [ticked, setTicked] = useState<boolean[]>(() => points.map(() => false));
+  const [check, setCheck] = useState(false);
   const np = useNoPaste(locale);
   const enough = v.trim().split(/\s+/).length >= 12;
   return (
-    <div className={s.rep}>
-      <p className={s.eyebrow}>{t.cold}</p>
-      <p className={s.concept}>{title}</p>
-      <textarea className={s.essay} value={v} onChange={(e) => setV(e.target.value)} onPaste={np.onPaste} rows={5} placeholder={t.coldPh} readOnly={stage === "check"} />
+    <>
+      <textarea className={s.essay} value={v} onChange={(e) => setV(e.target.value)} onPaste={np.onPaste} rows={5} placeholder={t.coldPh} readOnly={check} />
       {np.note && <p className={s.note}>{np.note}</p>}
-      {stage === "write"
-        ? <button type="button" className="btn btn-primary" disabled={!enough} onClick={() => setStage("check")} title={enough ? undefined : t.needMore}>{t.compare}</button>
-        : (
-          <>
-            <p className={s.hint}>{t.covered}</p>
-            <ul className={s.points}>
-              {points.map((p, i) => (
-                <li key={i}><label><input type="checkbox" checked={ticked[i]} onChange={() => setTicked((x) => x.map((y, k) => (k === i ? !y : y)))} /><span dangerouslySetInnerHTML={{ __html: inlineMd(p) }} /></label></li>
-              ))}
-            </ul>
-            <button type="button" className={`btn btn-primary ${s.go}`} onClick={() => onDone(points.length ? ticked.filter(Boolean).length / points.length : 0)}>{t.done} →</button>
-          </>
-        )}
-    </div>
+      {!check
+        ? <button type="button" className="btn btn-primary" disabled={!enough} onClick={() => { setCheck(true); onStage("check"); }} title={enough ? undefined : t.needMore}>{t.compare}</button>
+        : <Checklist points={points} label={t.covered} onDone={onDone} locale={locale} />}
+    </>
+  );
+}
+
+function VoiceExplain({ points, onDone, locale, stage, onStage }: { points: string[]; onDone: Done; stage: "ready" | "talk" | "check"; onStage: (st: "ready" | "talk" | "check") => void } & Lang) {
+  const t = T[locale];
+  const rec = useRecorder();
+  const [left, setLeft] = useState(TALK_S);
+  const finish = () => { rec.stop(); onStage("check"); };
+  useEffect(() => {
+    if (stage !== "talk") return;
+    const end = Date.now() + TALK_S * 1000;
+    const id = setInterval(() => {
+      const s2 = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      setLeft(s2);
+      if (s2 === 0) { clearInterval(id); rec.stop(); onStage("check"); }
+    }, 250);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the clock runs once per talk
+  }, [stage]);
+  if (stage === "ready") return (
+    <>
+      <button type="button" className="btn btn-primary" onClick={() => { setLeft(TALK_S); onStage("talk"); void rec.start(); }}>🎙️ {t.speak}</button>
+      <p className={s.note}>{t.micNote}</p>
+    </>
+  );
+  if (stage === "talk") return (
+    <>
+      <p className={s.talkClock} role="timer" aria-live="off">{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</p>
+      <p className={s.note}>{rec.mic === "on" ? `● ${t.recording}` : rec.mic === "none" ? t.noMic : "…"}</p>
+      <button type="button" className="btn btn-primary" onClick={finish}>{t.stop}</button>
+    </>
+  );
+  return (
+    <>
+      {rec.url && <audio className={s.playback} controls src={rec.url} />}
+      <Checklist points={points} label={rec.url ? t.listen : t.covered} onDone={onDone} locale={locale} />
+    </>
   );
 }
 
