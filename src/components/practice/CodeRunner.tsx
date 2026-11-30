@@ -177,6 +177,8 @@ export function CodeRunner({ id, fn, starter, tests, compare, concept, nextId, l
   return (
     <div className="code-runner">
       <div className="cr-editor">
+        {/* Line numbers: the textarea grows with the code (rows), so the gutter never needs to scroll. */}
+        <pre className="cr-gutter" aria-hidden="true">{code.split("\n").map((_, i) => `${i + 1}\n`).join("")}</pre>
         <pre ref={hl} className="cr-hl" aria-hidden="true">{tokens.map((tk, i) => (tk.k ? <span key={i} className={`t-${tk.k}`}>{tk.s}</span> : tk.s))}{"\n"}</pre>
         <textarea ref={area} value={code} onChange={(e) => edit(e.target.value)} onKeyDown={onKey} onScroll={syncScroll} wrap="off" onFocus={() => void boot().catch(() => undefined)}
           onPaste={noPaste ? (e) => { e.preventDefault(); setNotice(t.noPaste); } : undefined}

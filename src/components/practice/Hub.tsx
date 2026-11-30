@@ -63,9 +63,9 @@ export function Hub({ locale }: { locale: Locale }) {
   );
 }
 
-/** GitHub-style activity grid for the last 18 weeks. */
+/** GitHub-style activity grid: up to 36 weeks; a narrow card shows the newest (CSS clips the oldest). */
 export function Heatmap({ state, now }: { state: StudyState; now: Date }) {
-  const weeks = 18;
+  const weeks = 36;
   const end = new Date(now);
   end.setDate(end.getDate() + (6 - end.getDay()));
   const cells: { k: string; xp: number; future: boolean }[] = [];
