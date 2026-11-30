@@ -42,7 +42,7 @@ export default async function Questions({ params }: P) {
                     <span className="qa-reveal">{L("showAnswer")}</span>
                   </summary>
                   <Markdown src={t(x.a, locale)} locale={locale} className="qa-a" />
-                  <Link href={`/${locale}/c/${c.id}/`} className="qa-concept">{t(c.title, locale)} <Icon name="right" size={14} /></Link>
+                  <Link href={`/${locale}/c/${c.id}/`} className="qa-concept">{t(c.title, locale)}<Icon name="right" size={14} /></Link>
                 </details>
               )))}
             </div>
