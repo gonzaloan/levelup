@@ -24,3 +24,7 @@ unchanged from `docs/specs/simplify.md`.
 **Status:** approved by two independent design reviewers (round 4, 2026-11-29), after three rounds of
 changes: diagrams re-rendered in Inter and the palette, four radius tokens, one "go" button
 (`src/components/Go.tsx`), grouped lists, drawn icons only, a lifted next-step card in dark mode.
+Secondary pages (library, topics, labs, map, graph, cheatsheet, questions, numbers, plan, mocks,
+design round, stories, coding, Pro, 404) joined the system in a second audit, also approved by both
+reviewers (round S3, 2026-11-30): grouped lists, one centred 880 px column for narrow pages and 1180 px
+for wide canvases, neutral badges, drawn icons only, and a 404 that keeps the header and the hero.
