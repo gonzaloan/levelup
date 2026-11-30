@@ -9,7 +9,6 @@ import { norm } from "@/lib/search";
 import { Filter } from "@/components/Filter";
 import { LevelBadge } from "@/components/Bits";
 import { Markdown } from "@/components/Markdown";
-import { Icon } from "@/components/Icon";
 
 type P = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: P): Promise<Metadata> {
@@ -35,7 +34,7 @@ export default async function Cheatsheet({ params }: P) {
       <div id="sheet">
         {domains.map((d, i) => (
           <section key={d.id} data-section className="sheet-domain" style={{ ["--h" as string]: hueFor(i) }}>
-            <h2><Icon name={d.icon} size={18} /> {t(d.title, locale)}</h2>
+            <h2>{t(d.title, locale)}</h2>
             <div className="sheet-rows">
               {conceptsOf(d.id).map((c) => (
                 <div key={c.id} className="sheet-row" data-domain={d.id} data-level={c.level}
