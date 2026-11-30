@@ -5,7 +5,6 @@ import { pageMeta } from "@/lib/meta";
 import { t } from "@/lib/i18n";
 import { conceptsOf, getDomain } from "@/lib/content";
 import { DESIGN_DOMAINS, TOTAL_MINUTES } from "@/lib/design-round";
-import { Illustration } from "@/components/Visual";
 import { LevelBadge } from "@/components/Bits";
 import { BestScore } from "@/components/practice/DesignRound";
 import { RandomCase } from "@/components/practice/RandomCase";
@@ -39,7 +38,6 @@ export default async function DesignIndex({ params }: P) {
             {cases.map((c) => (
               <li key={c.id}>
                 <Link href={`/${locale}/practice/design/${c.id}/`}>
-                  <Illustration id={c.id} size={22} />
                   <span className="cl-title">{t(c.title, locale)}</span>
                   <LevelBadge level={c.level} locale={locale} />
                   <BestScore caseId={c.id} />

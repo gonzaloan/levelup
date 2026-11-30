@@ -44,7 +44,7 @@ export default async function MapPage({ params }: P) {
           <p className="page-sub">{t(map.subtitle, locale)}</p>
           {hub && (
             <div className="hero-ctas">
-              <Link className="btn btn-primary" href={`/${locale}/c/${hub.id}/`}>
+              <Link className="btn" href={`/${locale}/c/${hub.id}/`}>
                 {t(hub.title, locale)} <Icon name="right" size={16} />
               </Link>
               <Link className="btn" href={`/${locale}/d/architecture/`}><Icon name="layers" size={16} /> {m("navDomains", locale)}: {locale === "es" ? "Arquitectura" : "Architecture"}</Link>
@@ -55,7 +55,7 @@ export default async function MapPage({ params }: P) {
 
       <div className="arch">
         <div className="arch-stack">
-          <div className="arch-flow" aria-hidden="true">{locale === "es" ? "request ↓" : "request ↓"}</div>
+          <div className="arch-flow" aria-hidden="true">request</div>
           {map.layers.map((g, i) => (
             <section key={g.id} className="arch-layer" aria-labelledby={`al-${g.id}`}>
               <div className="al-head">

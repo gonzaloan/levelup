@@ -68,7 +68,7 @@ export function StoryBank({ locale }: { locale: Locale }) {
       {tab === "mine" && (edit ? <Editor story={edit} onSave={save} onDelete={remove} onCancel={() => setEdit(null)} t={t} name={name} /> : (
         <>
           <div className="sb-bar">
-            <button type="button" className="btn btn-primary" onClick={() => setEdit(blank())}>+ {t.add}</button>
+            <button type="button" className="btn btn-primary" onClick={() => setEdit(blank())}><Icon name="plus" size={16} /> {t.add}</button>
             <button type="button" className="btn" onClick={doExport} disabled={!stories.length}>{t.export}</button>
             <label className="btn">{t.import}<input type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && void doImport(e.target.files[0])} /></label>
           </div>

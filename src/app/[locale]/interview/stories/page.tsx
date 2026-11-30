@@ -6,6 +6,7 @@ import { t } from "@/lib/i18n";
 import { getConcept } from "@/lib/content";
 import { LPS_SOURCE } from "@/lib/stories";
 import { StoryBank } from "@/components/StoryBank";
+import { Icon } from "@/components/Icon";
 
 type P = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: P): Promise<Metadata> {
@@ -25,7 +26,7 @@ export default async function StoriesPage({ params }: P) {
           <p className="page-sub">{es
             ? "En la ronda conductual se repiten las mismas competencias. Escribe 6–8 historias fuertes, etiquétalas y practica contarlas en dos minutos."
             : "Behavioral rounds probe the same competencies again and again. Write 6–8 strong stories, tag them and practice telling them in two minutes."}</p>
-          {star && <p><Link href={`/${locale}/c/${star.id}/`}>{t(star.title, locale)} →</Link></p>}
+          {star && <p><Link href={`/${locale}/c/${star.id}/`}>{t(star.title, locale)} <Icon name="right" size={14} /></Link></p>}
         </div>
       </header>
       <StoryBank locale={locale} />

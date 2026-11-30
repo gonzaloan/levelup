@@ -12,6 +12,7 @@ import { addActivity, loadState, saveState } from "@/lib/practice/store";
 import { feedbackText } from "@/lib/design-round";
 import { CopyButton } from "../CopyButton";
 import { Icon } from "../Icon";
+import { GoButton } from "../Go";
 
 export interface PhaseView { id: string; minutes: number; title: string; prompts: string[]; reference: ReactNode; followUp?: { q: string; a: ReactNode } }
 export interface DimView { id: string; title: string; levels: string[]; study: { id: string; title: string }[] }
@@ -111,10 +112,10 @@ export function DesignRound({ caseId, title, phases, rubric, locale, role = "sel
       <p className="dr-intro">{iv ? t.iIntro(total / 60) : t.intro(total / 60)}</p>
       {iv && <p className="dr-say">🎤 {t.iSay(title.replace(/^(Design|Diseño)\s*:\s*/i, ""))}</p>}
       <ol className="dr-plan">{phases.map((ph) => <li key={ph.id}><strong>{ph.title}</strong><span>{ph.minutes} min</span></li>)}</ol>
-      <button type="button" className="btn btn-primary" onClick={() => { setStage("run"); setRunning(true); }}>{t.start}</button>
+      <GoButton onClick={() => { setStage("run"); setRunning(true); }} title={t.start} sub={locale === "es" ? "45 minutos, por fases" : "45 minutes, phase by phase"} />
       {origin && (
         <div className="dr-peer">
-          <strong>👥 {iv ? t.iCandidate : t.friend}</strong>
+          <strong className="dr-friend-t"><Icon name="user" size={16} /> {iv ? t.iCandidate : t.friend}</strong>
           {!iv && <span>{t.friendHow}</span>}
           <span className="dr-link"><code>{iv ? candidateUrl : interviewerUrl}</code><CopyButton text={iv ? candidateUrl : interviewerUrl} label={t.copyLink} done={t.copied} /></span>
         </div>

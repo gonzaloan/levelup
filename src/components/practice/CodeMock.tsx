@@ -11,6 +11,7 @@ import { loadCode, saveCode } from "@/lib/practice/code-store";
 import { CodeRunner } from "./CodeRunner";
 import { pickTwo, type MockProblem as Prob } from "@/lib/practice/mock";
 import { Icon } from "../Icon";
+import { GoButton } from "../Go";
 
 interface Attempt { at: number; minutes: number; results: { id: string; t: string; passed: number; total: number }[] }
 
@@ -99,7 +100,7 @@ export function CodeMock({ locale }: { locale: Locale }) {
     <div className="dr">
       <p className="dr-intro">{t.intro}</p>
       <ul className="dr-prompts">{t.rules.map((r) => <li key={r}>{r}</li>)}</ul>
-      <div><button type="button" className="btn btn-primary" disabled={stage === "loading"} onClick={() => void begin()}>{stage === "loading" ? t.loading : t.start}</button></div>
+      <div><GoButton onClick={() => void begin()} title={stage === "loading" ? t.loading : t.start} sub={locale === "es" ? "2 problemas · 45 minutos" : "2 problems · 45 minutes"} /></div>
       {history.length > 0 && <MockHistory history={history} t={t} locale={locale} />}
     </div>
   );

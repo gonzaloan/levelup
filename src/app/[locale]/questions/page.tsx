@@ -8,6 +8,7 @@ import { hueFor } from "@/lib/hue";
 import { norm } from "@/lib/search";
 import { Markdown } from "@/components/Markdown";
 import { Filter } from "@/components/Filter";
+import { Icon } from "@/components/Icon";
 
 type P = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: P): Promise<Metadata> {
@@ -41,7 +42,7 @@ export default async function Questions({ params }: P) {
                     <span className="qa-reveal">{L("showAnswer")}</span>
                   </summary>
                   <Markdown src={t(x.a, locale)} locale={locale} className="qa-a" />
-                  <Link href={`/${locale}/c/${c.id}/`} className="qa-concept">{t(c.title, locale)} →</Link>
+                  <Link href={`/${locale}/c/${c.id}/`} className="qa-concept">{t(c.title, locale)} <Icon name="right" size={14} /></Link>
                 </details>
               )))}
             </div>

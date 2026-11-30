@@ -5,6 +5,7 @@ import { hueFor } from "@/lib/hue";
 import { domainIndex, getDomain } from "@/lib/content";
 import { MasteredDot } from "./Mastered";
 import { Illustration } from "./Visual";
+import { Icon } from "./Icon";
 
 export function LevelBadge({ level, locale }: { level: Level; locale: Locale }) {
   return <span className={`lvl lvl-${level}`}>{m(`level_${level}`, locale)}</span>;
@@ -33,8 +34,8 @@ export function ConceptCard({ c, locale, n, showDomain }: { c: Concept; locale: 
       <div className="cc-foot">
         <LevelBadge level={c.level} locale={locale} />
         {showDomain && <DomainChip id={c.domain} locale={locale} link={false} />}
-        {c.diagram && <span className="cc-has">◇ {m("diagram", locale)}</span>}
-        {c.code && <span className="cc-has">{"</>"} {m("code", locale)}</span>}
+        {c.diagram && <span className="cc-has"><Icon name="network" size={13} /> {m("diagram", locale)}</span>}
+        {c.code && <span className="cc-has"><Icon name="code" size={13} /> {m("code", locale)}</span>}
       </div>
     </Link>
   );

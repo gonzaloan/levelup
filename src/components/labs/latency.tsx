@@ -6,6 +6,7 @@ import { useState, type CSSProperties } from "react";
 import type { Locale } from "@/lib/types";
 import { Insight, LabGrid, LabMore, Seg, Stat, fmtDuration, fmtNum, fmtTime } from "./ui";
 import { useSweep } from "./motion";
+import { Icon } from "../Icon";
 
 type Tier = "cpu" | "mem" | "disk" | "net";
 type Op = { id: string; ns: number; tier: Tier; en: string; es: string };
@@ -93,7 +94,7 @@ export default function LatencyLab({ locale }: { locale: Locale }) {
     >
       <div className="lab-hero">
         <div className="lat-feel">
-          <button type="button" className="btn btn-primary" onClick={sweep.start}>{clockNs === null ? t.feel : t.again} ▶</button>
+          <button type="button" className="btn btn-primary" onClick={sweep.start}><Icon name="play" size={15} /> {clockNs === null ? t.feel : t.again}</button>
           {clockNs !== null && <span className="lat-clock"><small>{t.clock}</small> <strong>{show(clockNs)}</strong></span>}
         </div>
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexWrap: "wrap", gap: "6px 14px", fontSize: 12.5, color: "var(--text-2)" }}>

@@ -6,6 +6,7 @@ import { useMemo, useState, type CSSProperties } from "react";
 import type { Locale } from "@/lib/types";
 import { Insight, LabGrid, LabMore, LogRange, Seg, Stat, YEAR_S, fmtDuration, fmtNum, fmtTime } from "./ui";
 import { useSweep } from "./motion";
+import { Icon } from "../Icon";
 
 const LG_OPS = 8; // log10 of the assumed 10⁸ simple operations per second
 const AXIS = 16; // the track spans 10⁰ … 10¹⁶ steps; the 1 s budget (10⁸ steps) sits at 50%
@@ -132,7 +133,7 @@ function Race({ rows, n, locale, t }: { rows: Row[]; n: number; locale: Locale; 
     <section className="race" aria-label={t.raceTitle}>
       <div className="race-head">
         <h3 className="section-label">{t.raceTitle}</h3>
-        <button type="button" className="btn btn-primary race-go" onClick={start}>{clock === null ? t.race : t.again} ▶</button>
+        <button type="button" className="btn btn-primary race-go" onClick={start}><Icon name="play" size={15} /> {clock === null ? t.race : t.again}</button>
       </div>
       <div className="race-clock" aria-live="off"><span>{t.clock}</span><strong className="mo-ticker">{clock === null ? "—" : clockText}</strong></div>
       <ul className="race-lanes">

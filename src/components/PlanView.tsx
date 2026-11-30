@@ -97,7 +97,7 @@ export function PlanView({ items, locale }: { items: PlanItem[]; locale: Locale 
   const form = (
     <div className="plan-form">
       <label className="plan-date"><span className="ls-label">{t.date}</span>
-        <input type="date" value={cfg.date} min={today ? iso(today) : undefined} onChange={(e) => set({ date: e.target.value })} />
+        <input type="date" lang={locale} value={cfg.date} min={today ? iso(today) : undefined} onChange={(e) => set({ date: e.target.value })} />
       </label>
       <Seg label={t.role} value={cfg.role} onChange={(role) => set({ role })} options={(["swe", "ai", "both"] as const).map((r) => ({ value: r, label: t.roles[r] }))} />
       <Seg label={t.minutes} value={cfg.minutes} onChange={(minutes) => set({ minutes })} options={MINUTE_OPTIONS.map((m) => ({ value: m, label: String(m) }))} />

@@ -365,7 +365,7 @@ test("peer mock: the interviewer sheet runs the round and writes feedback for th
 
 test("story bank: a tagged story fills its competency in coverage", async ({ page }) => {
   await page.goto("/en/interview/stories/");
-  await page.getByRole("button", { name: "+ New story" }).click();
+  await page.getByRole("button", { name: "New story" }).click();
   await page.getByLabel(/Action/).fill("I split the migration into reversible steps and ran it with two teams.");
   await page.getByRole("button", { name: "Influence without authority" }).click();
   await page.getByRole("button", { name: "Save" }).click();

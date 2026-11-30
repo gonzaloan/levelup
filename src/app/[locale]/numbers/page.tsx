@@ -21,7 +21,7 @@ export default async function Numbers({ params }: P) {
   const L = (k: Parameters<typeof m>[0]) => m(k, locale);
   const domains = getDomains();
   return (
-    <main className="page interview">
+    <main className="page interview numbers-page">
       <header className="page-head plain"><div><h1>{L("numbersBank")}</h1></div></header>
       <section>
                 <Filter scope="numbers" placeholder={L("filter")} allLabel={L("all")}

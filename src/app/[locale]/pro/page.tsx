@@ -73,7 +73,7 @@ export default async function ProPage({ params }: P) {
       <section className="pro-faq">
         {faq.map(([q, a]) => <details key={q} className="fold-mini"><summary>{q}</summary><p>{a}</p></details>)}
       </section>
-      <p className="lab-note"><Link href={`/${locale}/`}>{es ? "Volver a estudiar gratis" : "Back to studying for free"} →</Link></p>
+      <p className="lab-note"><Link href={`/${locale}/`}>{es ? "Volver a estudiar gratis" : "Back to studying for free"} <Icon name="right" size={14} /></Link></p>
     </main>
   );
 }

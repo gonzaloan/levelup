@@ -49,7 +49,7 @@ export function Trail({ phases, current, title }: { phases: TrailPhase[]; curren
       {ISLES.map((p, k) => (
         <text key={k} x={p.x} y={p.y + p.r * 0.62 + 24} textAnchor="middle" className="trail-label">
           <tspan>{phases[k]?.label.toUpperCase()}</tspan>
-          <tspan x={p.x} dy="17" className="trail-count">{phases[k] ? `${phases[k].done}/${phases[k].total}` : ""}</tspan>
+          <tspan x={p.x} dy="17" className="trail-count">{phases[k]?.total ? `${phases[k].done}/${phases[k].total}` : ""}</tspan>
         </text>
       ))}
     </svg>
