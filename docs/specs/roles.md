@@ -17,11 +17,11 @@ Evidence (all dated, URLs inside):
    leadership without authority (7/7 infra), setting technical direction (7/8 AI teams), turning
    ambiguity into a sequenced plan (6/7). Principal adds org-wide scope and multi-year strategy.
 3. **At staff+, loops keep the senior rounds and add a past-project deep dive or presentation**
-   (Stripe, OpenAI, Anthropic, Databricks, AWS). Guides agree the system design round sets the
+   (Stripe, OpenAI, Anthropic, AWS). Guides agree the system design round sets the
    level; being offered the level below is the common outcome.
 4. **Lab and FDE loops avoid puzzles.** They use coding that grows mid-interview, debugging an
-   unfamiliar codebase, decomposing a vague customer problem ("improve NYC traffic" at both Palantir
-   and Databricks), enterprise RAG design, "design the evals before launch" and a project deep dive.
+   unfamiliar codebase, decomposing a vague customer problem ("improve NYC traffic" at
+   Palantir), enterprise RAG design, "design the evals before launch" and a project deep dive.
 5. **AI in the interview splits the market.** AI-assisted rounds grade how you verify AI output
    (Meta, Canva, Datadog, Google pilot); others ban AI unless told (Anthropic) or add in-person
    rounds (Google, Cloudflare). A reader must practise both.
@@ -94,11 +94,11 @@ skill, and the next stage to rehearse.
 ## New practices, in order of evidence
 | # | Stage | Practice | Graded on (rubric) | Seen in |
 |---|---|---|---|---|
-| 1 | deep-dive | 1-page project brief written in the app, then 45 min of timed follow-ups out loud (problem → your decisions → alternatives → metrics → incident → what you'd change); peer mode like the design round | ownership, real scale and numbers, trade-offs, recall of specifics, business link | Stripe, OpenAI, Anthropic, Databricks, AWS, Meta E6 |
+| 1 | deep-dive | 1-page project brief written in the app, then 45 min of timed follow-ups out loud (problem → your decisions → alternatives → metrics → incident → what you'd change); peer mode like the design round | ownership, real scale and numbers, trade-offs, recall of specifics, business link | Stripe, OpenAI, Anthropic, AWS, Meta E6 |
 | 2 | progressive | coding problems in 3–4 levels; each level adds tests and the earlier ones must keep passing | working code first, extension without breaking, tests | Anthropic, OpenAI, Scale, Palantir |
 | 3 | debugging | a small Python service (one file, 40–90 lines) with 2–3 real bugs and a bug report, run in Pyodide | navigation, tracing, verifying each fix, priorities | Scale, Palantir, Stripe bug bash, Meta, Google |
 | 4 | coding-ai | "review the assistant": a task, code an assistant proposed (with seeded, realistic bugs), tests to write; no AI needed in levelup | verify before trusting, find the bugs, explain choices | Meta, Canva, Datadog, Google |
-| 5 | decomposition + customer | a vague brief → user, decision, data, v1 in a week, metrics, v2; customer mode with a scripted skeptical VP; peer mode | clarifying first, a named user, realistic v1, push-back handled | Palantir, Databricks, Anthropic, OpenAI FDE, AWS |
+| 5 | decomposition + customer | a vague brief → user, decision, data, v1 in a week, metrics, v2; customer mode with a scripted skeptical VP; peer mode | clarifying first, a named user, realistic v1, push-back handled | Palantir, Anthropic, OpenAI FDE, AWS |
 | 6 | design-review | a design doc with planted risks: rank the top risks, propose the revision | risk ranking, clarity, usefulness of feedback | Anthropic, Larson's staff loop |
 | 7 | ml-design / eval plan | "design the evals before launch" as a design case | golden + regression sets, judge agreement, human review, online signals, thresholds | OpenAI FDE, Scale, Anthropic, Meta |
 | 8 | take-home | brief + timebox + your repo link; README written as an RFC in the app | summary, decisions, how to run, tests, security, what's next, time spent | OpenAI FDE, owner's survey |
