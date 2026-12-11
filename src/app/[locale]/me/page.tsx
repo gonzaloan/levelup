@@ -16,8 +16,8 @@ type P = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { locale } = await params;
   return locale === "es"
-    ? pageMeta(locale, "/me/", "Tú", "Tu progreso, tu fecha de entrevista, tu cuenta y la biblioteca completa.")
-    : pageMeta(locale, "/me/", "You", "Your progress, your interview date, your account and the full library.");
+    ? pageMeta(locale, "/me/", "Perfil", "Tu progreso, tu fecha de entrevista, tu cuenta y la biblioteca completa.")
+    : pageMeta(locale, "/me/", "Profile", "Your progress, your interview date, your account and the full library.");
 }
 
 export default async function Me({ params }: P) {
@@ -25,7 +25,7 @@ export default async function Me({ params }: P) {
   const es = locale === "es";
   return (
     <main className="page me-page">
-      <header className="page-head plain"><div><h1>{es ? "Tú" : "You"}</h1></div></header>
+      <header className="page-head plain"><div><h1>{es ? "Perfil" : "Profile"}</h1></div></header>
       <MeStats locale={locale} total={allConcepts().length} />
       <Link className="me-card me-link" href={`/${locale}/library/`}>
         <span className="hub-label">{es ? "Biblioteca" : "Library"}</span>

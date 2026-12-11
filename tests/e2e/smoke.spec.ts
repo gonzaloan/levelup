@@ -377,14 +377,14 @@ test("four places: Today, Path, Practice, You — tabs on phones, links on deskt
   await page.goto("/en/");
   const nav = isMobile ? page.locator(".tabbar a.tab") : page.locator(".main-nav a");
   await expect(isMobile ? page.locator(".main-nav") : page.locator(".tabbar")).toBeHidden();
-  await expect(nav).toHaveText(["Today", "Path", "Practice", "You"]);
+  await expect(nav).toHaveText(["Home", "Learn", "Practice", "Profile"]);
   await nav.filter({ hasText: "Practice" }).click();
   await expect(page).toHaveURL(/\/en\/practice\/$/);
   // Practice owns the Gym and the mocks, so its tab stays lit there.
   await page.goto("/en/gym/");
   await expect(nav.filter({ hasText: "Practice" })).toHaveAttribute("aria-current", "page");
   await page.goto("/en/library/");
-  await expect(nav.filter({ hasText: "You" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.filter({ hasText: "Profile" })).toHaveAttribute("aria-current", "page");
 });
 
 const PROJECTS: { id: string; phase: string; milestones: unknown[] }[] = fs.readdirSync("content/projects").map((f) => JSON.parse(fs.readFileSync(`content/projects/${f}`, "utf8")));

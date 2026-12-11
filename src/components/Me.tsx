@@ -11,10 +11,10 @@ import { Icon } from "./Icon";
 
 const T = {
   en: { level: "Level", xp: "XP", next: (n: number, l: string) => `${n.toLocaleString()} XP to ${l}`, streak: "Streak", forgive: "One missed day a week is forgiven.",
-    read: "Concepts", readSub: "studied on your path", activity: "Activity", start: "Finish your first mission in Today to start earning XP and a streak.", plan: "Your interview", planSet: (d: string) => `Interview on ${d}: see today's plan`, planNone: "Set your interview date: get a day-by-day plan",
+    read: "Concepts", readSub: "studied on your path", activity: "Activity", start: "Finish your first mission on Home to start earning XP and a streak.", plan: "Your interview", planSet: (d: string) => `Interview on ${d}: see today's plan`, planNone: "Set your interview date: get a day-by-day plan",
     backupT: "Backup and reset", exportB: "Download backup", importB: "Restore backup", reset: "Reset all progress", resetQ: "Reset all progress? This can't be undone." },
   es: { level: "Nivel", xp: "XP", next: (n: number, l: string) => `${n.toLocaleString()} XP para ${l}`, streak: "Racha", forgive: "Se perdona un día sin estudiar por semana.",
-    read: "Conceptos", readSub: "estudiados de tu ruta", activity: "Actividad", start: "Completa tu primera misión en Hoy para empezar a sumar XP y racha.", plan: "Tu entrevista", planSet: (d: string) => `Entrevista el ${d}: mira el plan de hoy`, planNone: "Pon la fecha de tu entrevista y te armo un plan día a día",
+    read: "Conceptos", readSub: "estudiados de tu ruta", activity: "Actividad", start: "Completa tu primera misión en Inicio para empezar a sumar XP y racha.", plan: "Tu entrevista", planSet: (d: string) => `Entrevista el ${d}: mira el plan de hoy`, planNone: "Pon la fecha de tu entrevista y te armo un plan día a día",
     backupT: "Respaldo y reinicio", exportB: "Descargar respaldo", importB: "Restaurar respaldo", reset: "Borrar todo el progreso", resetQ: "¿Borrar todo el progreso? No se puede deshacer." },
 };
 

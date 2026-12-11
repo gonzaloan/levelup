@@ -30,7 +30,7 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
   );
   return (
     <main className="page today-page">
-      <h1 className="sr-only">{es ? "Hoy" : "Today"}</h1>
+      <h1 className="sr-only">{es ? "Inicio" : "Home"}</h1>
       <Today order={order} phases={phases} locale={locale} pitch={pitch} />
     </main>
   );

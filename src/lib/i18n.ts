@@ -13,9 +13,9 @@ const UI = {
   openMap: { en: "Architecture map", es: "Mapa de arquitectura" },
   navCheatsheet: { en: "Cheatsheet", es: "Cheatsheet" },
   navInterview: { en: "Interview", es: "Entrevista" },
-  navPractice: { en: "Practice", es: "Práctica" },
-  navToday: { en: "Today", es: "Hoy" },
-  navMe: { en: "You", es: "Tú" },
+  navPractice: { en: "Practice", es: "Practicar" },
+  navToday: { en: "Home", es: "Inicio" },
+  navMe: { en: "Profile", es: "Perfil" },
   navLabs: { en: "Labs", es: "Labs" },
   navMore: { en: "More", es: "Más" },
   navGym: { en: "Gym", es: "Gimnasio" },
@@ -122,7 +122,7 @@ const UI = {
   random: { en: "Random concept", es: "Concepto al azar" },
   shortcuts: { en: "Press / or ⌘K to search from anywhere; ← → to move between concepts.", es: "Presiona / o ⌘K para buscar desde cualquier parte; ← → para moverte entre conceptos." },
   // ---- practice
-  navPath: { en: "Path", es: "Ruta" },
+  navPath: { en: "Learn", es: "Aprender" },
   pHubTitle: { en: "Practice", es: "Práctica" },
   pHubSub: {
     en: "Retrieval practice + spaced repetition: answer, check, and the app brings each item back right before you'd forget it.",

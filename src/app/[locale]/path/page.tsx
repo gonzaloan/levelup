@@ -9,7 +9,7 @@ import { PathView, type PathPhaseView } from "@/components/PathView";
 type P = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { locale } = await params;
-  return pageMeta(locale, "/path/", locale === "es" ? "Ruta de estudio" : "Study path",
+  return pageMeta(locale, "/path/", locale === "es" ? "Aprender" : "Learn",
     locale === "es" ? "Por dónde empezar y en qué orden: 3 fases, de los fundamentos al nivel Staff." : "Where to start and in what order: 3 phases, from foundations to Staff level.");
 }
 
@@ -31,7 +31,7 @@ export default async function PathPage({ params }: P) {
     <main className="page path-page">
       <header className="page-head plain">
         <div>
-          <h1>{es ? "Ruta de estudio" : "Study path"}</h1>
+          <h1>{es ? "Aprender" : "Learn"}</h1>
           <p className="page-sub">{es ? "De los fundamentos al nivel Staff, en el orden en que conviene aprender." : "From foundations to Staff level, in the order worth learning."}</p>
         </div>
       </header>

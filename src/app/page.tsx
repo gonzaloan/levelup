@@ -1,6 +1,7 @@
 import Link from "next/link";
-// "/" has no content of its own: send the reader to their language (Spanish by default).
-const GO = `(function(){var l=(navigator.language||'es').toLowerCase().indexOf('en')===0?'en':'es';location.replace('/'+l+'/')})();`;
+// "/" has no content of its own: send the reader to the language they chose before (the switch
+// remembers it), else Spanish unless the browser is English.
+const GO = `(function(){var l=null;try{l=localStorage.getItem('fg.lang')}catch(e){}if(l!=='en'&&l!=='es')l=(navigator.language||'es').toLowerCase().indexOf('en')===0?'en':'es';location.replace('/'+l+'/')})();`;
 
 export default function Root() {
   return (
