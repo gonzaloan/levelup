@@ -4,6 +4,7 @@ import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { allConcepts, getLabs, getProblems } from "@/lib/content";
 import { Icon } from "@/components/Icon";
+import { Back } from "@/components/Bits";
 
 // levelup Pro, stage 1 (docs/business/pro-analysis.md): the proposal and a waitlist, nothing to
 // pay. The free site stays complete and static; Pro would be a separate app with a backend. The
@@ -45,6 +46,7 @@ export default async function ProPage({ params }: P) {
   const href = FORM ? `${FORM}${FORM.includes("?") ? "&" : "?"}lang=${locale}&src=pro-page` : "";
   return (
     <main className="page pro-page">
+      <Back href={`/${locale}/me/`}>{locale === "es" ? "Perfil" : "Profile"}</Back>
       <header className="page-head plain">
         <div>
           <p className="eyebrow">{es ? "En desarrollo · lista de espera" : "In development · waitlist"}</p>

@@ -6,6 +6,7 @@ import { t } from "@/lib/i18n";
 import { domainIndex, getConcept, getDomains } from "@/lib/content";
 import { hueFor } from "@/lib/hue";
 import { knowledgeGraph } from "@/lib/graph";
+import { Back } from "@/components/Bits";
 
 type P = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: P): Promise<Metadata> {
@@ -24,6 +25,7 @@ export default async function GraphPage({ params }: P) {
   const hubs = new Set([...g.nodes].sort((a, b) => b.degree - a.degree).slice(0, LABELLED).map((n) => n.id));
   return (
     <main className="page graph-page">
+      <Back href={`/${locale}/library/`}>{locale === "es" ? "Biblioteca" : "Library"}</Back>
       <header className="page-head plain">
         <div>
           <h1>{es ? "Grafo de conceptos" : "Concept graph"}</h1>

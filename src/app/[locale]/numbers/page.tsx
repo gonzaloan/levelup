@@ -8,6 +8,7 @@ import { hueFor } from "@/lib/hue";
 import { norm } from "@/lib/search";
 import { Markdown } from "@/components/Markdown";
 import { Filter } from "@/components/Filter";
+import { Back } from "@/components/Bits";
 
 // The numbers to know, from every concept's "numbers", filterable by topic (Library).
 type P = { params: Promise<{ locale: Locale }> };
@@ -22,6 +23,7 @@ export default async function Numbers({ params }: P) {
   const domains = getDomains();
   return (
     <main className="page interview numbers-page">
+      <Back href={`/${locale}/library/`}>{locale === "es" ? "Biblioteca" : "Library"}</Back>
       <header className="page-head plain"><div><h1>{L("numbersBank")}</h1></div></header>
       <section>
                 <Filter scope="numbers" placeholder={L("filter")} allLabel={L("all")}

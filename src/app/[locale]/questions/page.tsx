@@ -9,6 +9,7 @@ import { norm } from "@/lib/search";
 import { Markdown } from "@/components/Markdown";
 import { Filter } from "@/components/Filter";
 import { Icon } from "@/components/Icon";
+import { Back } from "@/components/Bits";
 
 type P = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: P): Promise<Metadata> {
@@ -22,6 +23,7 @@ export default async function Questions({ params }: P) {
   const domains = getDomains();
   return (
     <main className="page questions">
+      <Back href={`/${locale}/library/`}>{locale === "es" ? "Biblioteca" : "Library"}</Back>
       <header className="page-head plain">
         <div>
           <h1>{L("questionBank")}</h1>

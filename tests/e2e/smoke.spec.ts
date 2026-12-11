@@ -10,7 +10,7 @@ const PRACTICES: { id: string; route: string }[] = JSON.parse(fs.readFileSync("c
 const readDir = <T,>(dir: string): T[] => fs.readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(`${dir}/${f}`, "utf8")));
 const ROLES = readDir<{ id: string; title: { en: string; es: string }; loop: unknown[] }>("content/roles");
 const DRILLS = readDir<{ id: string; kind: string; rubric: unknown[]; followUps?: unknown[] }>("content/drills");
-const PROBLEMS = readDir<{ id: string; kind?: string; solution: string; levels?: unknown[] }>("content/problems");
+const PROBLEMS = readDir<{ id: string; kind?: string; concept: string; solution: string; levels?: unknown[] }>("content/problems");
 
 test("today: a new reader gets one mission and one button; search opens a concept", async ({ page }) => {
   await page.goto("/es/");
@@ -419,12 +419,44 @@ test("each phase with a project ends with it; a milestone pays its XP once", asy
 });
 
 test("no screen scrolls sideways (phones first)", async ({ page }) => {
-  for (const url of ["/es/", "/es/path/", "/es/practice/", "/es/me/", "/es/interview/", "/es/library/", `/es/c/${PATH[0]}/`, "/es/projects/rag-with-evals/"]) {
+  for (const url of ["/es/", "/es/path/", "/es/practice/", "/es/me/", "/es/interview/", "/es/library/", `/es/c/${PATH[0]}/`, "/es/projects/rag-with-evals/",
+    "/es/plan/", "/es/numbers/", "/es/roles/", `/es/roles/${ROLES[0].id}/`, "/es/practice/code/", "/es/practice/drills/", "/es/cheatsheet/", "/es/gym/"]) {
     await page.goto(url, { waitUntil: "networkidle" });
     // A phone widens its layout viewport to fit wide content, so measure against the screen too.
     const over = await page.evaluate(() => document.documentElement.scrollWidth - Math.min(window.innerWidth, screen.width));
     expect(over, url).toBeLessThanOrEqual(0);
   }
+});
+
+test("long lists fold, and every screen below the tabs has a way back", async ({ page }) => {
+  await page.goto("/en/practice/code/");
+  const patterns = page.locator(".code-pattern");
+  await expect(patterns).toHaveCount(new Set(PROBLEMS.filter((p) => !p.kind).map((p) => p.concept)).size);
+  await expect(page.locator(".code-pattern[open]")).toHaveCount(0);
+  await patterns.first().locator("summary").click();
+  await expect(patterns.first().locator(".code-list li").first()).toBeVisible();
+  for (const [url, parent] of [["/en/practice/code/", "/en/practice/"], ["/en/library/", "/en/me/"], ["/en/cheatsheet/", "/en/library/"], ["/en/roles/", "/en/me/"],
+    [`/en/roles/${ROLES[0].id}/`, "/en/roles/"], ["/en/gym/", "/en/practice/"], ["/en/practice/design/", "/en/interview/"]]) {
+    await page.goto(url);
+    await expect(page.locator(".crumbs-line a").first(), url).toHaveAttribute("href", parent);
+  }
+  // A role's skills are rows you open, not a wall of links.
+  await page.goto(`/en/roles/${ROLES[0].id}/`);
+  await expect(page.locator(".role-skill[open]")).toHaveCount(0);
+  await page.locator(".role-skill summary").first().click();
+  await expect(page.locator(".role-skill .rs-concepts a").first()).toBeVisible();
+});
+
+test("phones: the sticky filter is two rows you swipe, not a wall of chips", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "phone layout only");
+  await page.goto("/en/cheatsheet/");
+  const h = await page.locator(".filter-bar").evaluate((e) => e.getBoundingClientRect().height);
+  expect(h).toBeLessThan(200);
+  // The last topic is reachable by swiping the row, and filtering still works.
+  const last = page.locator(".filter-bar .chips").first().locator(".chip-btn").last();
+  await last.scrollIntoViewIfNeeded();
+  await last.click();
+  await expect(last).toHaveClass(/on/);
 });
 
 test("practice is four cards; mocks list every practice a loop names", async ({ page }) => {

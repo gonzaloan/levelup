@@ -5,7 +5,7 @@ import { pageMeta } from "@/lib/meta";
 import { t } from "@/lib/i18n";
 import { conceptsOf, getDomain } from "@/lib/content";
 import { DESIGN_DOMAINS, TOTAL_MINUTES } from "@/lib/design-round";
-import { LevelBadge } from "@/components/Bits";
+import { LevelBadge, Back } from "@/components/Bits";
 import { BestScore } from "@/components/practice/DesignRound";
 import { RandomCase } from "@/components/practice/RandomCase";
 
@@ -22,12 +22,13 @@ export default async function DesignIndex({ params }: P) {
   const groups = DESIGN_DOMAINS.map((d) => ({ d: getDomain(d)!, cases: conceptsOf(d).filter((c) => c.id.startsWith("case-")) }));
   return (
     <main className="page design-page">
+      <Back href={`/${locale}/interview/`}>{locale === "es" ? "Simulacros" : "Mock interviews"}</Back>
       <header className="page-head plain">
         <div>
           <h1>{es ? "Ronda de system design" : "System design round"}</h1>
           <p className="page-sub">{es
-            ? `Un simulacro de ${TOTAL_MINUTES} minutos: requisitos, estimaciones, API y datos, arquitectura, deep dives y cierre. Al final te evalúas con una rúbrica y ves tu punto más débil. Mejor aún con un amigo: cada caso trae una hoja para quien entrevista.`
-            : `A ${TOTAL_MINUTES}-minute mock: requirements, estimates, API and data, architecture, deep dives and wrap-up. Then a rubric shows your weakest dimension. Better with a friend: every case has a sheet for the interviewer.`}</p>
+            ? `${TOTAL_MINUTES} minutos por fases y, al final, una rúbrica que muestra tu punto más débil. Mejor con un amigo: cada caso trae la hoja de quien entrevista.`
+            : `${TOTAL_MINUTES} minutes in phases, then a rubric that shows your weakest dimension. Better with a friend: every case has a sheet for the interviewer.`}</p>
           <RandomCase ids={groups.flatMap((g) => g.cases.map((c) => c.id))} locale={locale} label={es ? "Caso al azar" : "Random case"} />
         </div>
       </header>

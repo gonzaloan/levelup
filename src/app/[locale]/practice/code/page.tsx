@@ -5,8 +5,9 @@ import { pageMeta } from "@/lib/meta";
 import { DIFF, KIND, t } from "@/lib/i18n";
 import { PROBLEM_KINDS, getConcept, getProblems, type Problem } from "@/lib/content";
 import { Icon } from "@/components/Icon";
-import { SolvedMark } from "@/components/practice/SolvedMark";
+import { SolvedCount, SolvedMark } from "@/components/practice/SolvedMark";
 import { ResolveDue } from "@/components/practice/ResolveDue";
+import { Back } from "@/components/Bits";
 
 type P = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: P): Promise<Metadata> {
@@ -34,12 +35,13 @@ export default async function CodeIndex({ params }: P) {
   );
   return (
     <main className="page code-page">
+      <Back href={`/${locale}/practice/`}>{locale === "es" ? "Practicar" : "Practice"}</Back>
       <header className="page-head plain">
         <div>
           <h1>{es ? "Coding en Python" : "Python coding"}</h1>
           <p className="page-sub">{es
-            ? `${problems.length} problemas de entrevista ordenados por patrón. Escribe la función y córrela contra los tests aquí mismo: Python corre en tu navegador.`
-            : `${problems.length} interview problems by pattern. Write the function and run it against the tests right here: Python runs in your browser.`}</p>
+            ? `${problems.length} problemas por patrón. Escribe, corre los tests: Python funciona en tu navegador.`
+            : `${problems.length} problems by pattern. Write, run the tests: Python works in your browser.`}</p>
         </div>
       </header>
       <ResolveDue locale={locale} />
@@ -63,15 +65,22 @@ export default async function CodeIndex({ params }: P) {
         ))}
         <h2 className="hub-label code-formats-label">{es ? "Por patrón" : "By pattern"}</h2>
       </>}
-      {[...byConcept.entries()].map(([cid, list]) => {
-        const c = getConcept(cid);
-        return (
-          <section key={cid} className="code-group">
-            <h2><Link href={`/${locale}/c/${cid}/`}>{t(c?.title, locale)}</Link></h2>
-            <ul className="code-list">{list.map(row)}</ul>
-          </section>
-        );
-      })}
+      <div className="module-group code-patterns">
+        {[...byConcept.entries()].map(([cid, list]) => {
+          const title = t(getConcept(cid)?.title, locale);
+          return (
+            <details key={cid} className="module-row code-pattern">
+              <summary>
+                <span className="mr-t">{title}</span>
+                <SolvedCount ids={list.map((p) => p.id)} />
+                <Icon name="right" size={16} className="mr-chev" />
+              </summary>
+              <ul className="code-list">{list.map(row)}</ul>
+              <Link className="code-pattern-concept" href={`/${locale}/c/${cid}/`}><Icon name="book" size={16} /> {es ? "Repasar el patrón" : "Review the pattern"}</Link>
+            </details>
+          );
+        })}
+      </div>
     </main>
   );
 }

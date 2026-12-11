@@ -7,6 +7,7 @@ import { getConcept } from "@/lib/content";
 import { LPS_SOURCE } from "@/lib/stories";
 import { StoryBank } from "@/components/StoryBank";
 import { Icon } from "@/components/Icon";
+import { Back } from "@/components/Bits";
 
 type P = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: P): Promise<Metadata> {
@@ -20,6 +21,7 @@ export default async function StoriesPage({ params }: P) {
   const star = getConcept("behavioral-star");
   return (
     <main className="page stories-page">
+      <Back href={`/${locale}/interview/`}>{locale === "es" ? "Simulacros" : "Mock interviews"}</Back>
       <header className="page-head plain">
         <div>
           <h1>{es ? "Banco de historias STAR" : "STAR story bank"}</h1>

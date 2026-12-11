@@ -58,7 +58,9 @@ detail one tap away. The study path answers one question first: "what do I do ne
   A page file may only export what Next expects: shared constants live in `src/lib/`.
 - `src/components/Nav.tsx` — four places (Inicio, Aprender, Practicar, Perfil — routes `/`, `/path`, `/practice`, `/me`; `docs/specs/simplify.md`), two
   shapes: header links (desktop) and a bottom tab bar (≤ 900 px). Everything else is reached from
-  those four, search or the Library in Perfil: don't add a fifth destination.
+  those four, search or the Library in Perfil: don't add a fifth destination. Every screen below
+  the four opens with `Back` (`src/components/Bits.tsx`, "‹ Parent"); long lists fold like the path's
+  modules (`docs/specs/look.md`, simplicity pass).
 - `src/lib/practice/` — the practice engine, pure and unit-tested: graders, seeded shuffles, FSRS
   state (ts-fsrs), sessions, XP/levels/streak, union `merge` for sync.
 - `content/projects/<id>.json` — one real build per path phase (at most one each; validated by

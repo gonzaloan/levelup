@@ -7,6 +7,7 @@ import { domainIndex, getArchitectureMap, getConcept, type MapGroup } from "@/li
 import { hueFor } from "@/lib/hue";
 import { Icon } from "@/components/Icon";
 import { MasteredDot } from "@/components/Mastered";
+import { Back } from "@/components/Bits";
 
 type P = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: P): Promise<Metadata> {
@@ -37,6 +38,7 @@ export default async function MapPage({ params }: P) {
   const hub = getConcept(map.hub);
   return (
     <main className="page map-page">
+      <Back href={`/${locale}/library/`}>{locale === "es" ? "Biblioteca" : "Library"}</Back>
       <header className="page-head plain">
         <div>
           <p className="eyebrow">{locale === "es" ? "Arquitectura" : "Architecture"}</p>

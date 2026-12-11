@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { Gym } from "@/components/gym/Gym";
+import { Back } from "@/components/Bits";
 
 type P = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: P): Promise<Metadata> {
@@ -18,6 +19,7 @@ export default async function GymPage({ params }: P) {
   const es = locale === "es";
   return (
     <main className="page gym-page">
+      <Back href={`/${locale}/practice/`}>{locale === "es" ? "Practicar" : "Practice"}</Back>
       <header className="page-head plain">
         <div>
           <h1>{es ? "Gimnasio" : "Gym"}</h1>

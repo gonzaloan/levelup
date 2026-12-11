@@ -13,10 +13,10 @@ import { Icon } from "./Icon";
 
 const T = {
   en: { target: "Your target", make: "Make this my target", level: "Level", ready: "ready", change: "Change role", weakest: "Weakest core skill", next: "Next rehearsal", allDone: "Every stage rehearsed in the last 30 days.",
-    setFor: (l: string) => `Set as your target at ${l} level.`, howTitle: "How this works", how: "Readiness counts what you have done: concepts studied, problems solved, project milestones (70%), and each stage of this loop rehearsed in the last 30 days (30%). It measures preparation, not a promise of an offer.",
+    setFor: (l: string) => `At ${l} level`, howTitle: "How this works", how: "Readiness counts what you have done: concepts studied, problems solved, project milestones (70%), and each stage of this loop rehearsed in the last 30 days (30%). It measures preparation, not a promise of an offer.",
     other: (r: string) => `Your target is ${r}.` },
   es: { target: "Tu objetivo", make: "Hacer este mi objetivo", level: "Nivel", ready: "listo", change: "Cambiar de rol", weakest: "Habilidad central más débil", next: "Próximo ensayo", allDone: "Todas las etapas ensayadas en los últimos 30 días.",
-    setFor: (l: string) => `Queda como tu objetivo a nivel ${l}.`, howTitle: "Cómo se calcula", how: "La preparación cuenta lo que hiciste: conceptos estudiados, problemas resueltos, hitos de proyecto (70 %) y cada etapa de este loop ensayada en los últimos 30 días (30 %). Mide preparación, no promete una oferta.",
+    setFor: (l: string) => `A nivel ${l}`, howTitle: "Cómo se calcula", how: "La preparación cuenta lo que hiciste: conceptos estudiados, problemas resueltos, hitos de proyecto (70 %) y cada etapa de este loop ensayada en los últimos 30 días (30 %). Mide preparación, no promete una oferta.",
     other: (r: string) => `Tu objetivo es ${r}.` },
 };
 
@@ -69,27 +69,28 @@ export function RoleSkills({ skills, locale }: { skills: SkillRow[]; locale: Loc
       {skills.map((k) => {
         const done = k.concepts.filter((c) => studied(c.id)).length;
         return (
-          <div key={k.id} className="module-row role-skill">
-            <div className="rs-head">
-              <strong>{k.t}</strong>
-              <span className={`rs-weight${k.core ? " core" : ""}`}>{k.core ? (es ? "Central" : "Core") : (es ? "Suma" : "Plus")}</span>
-              {s && <span className="rs-count">{done}/{k.concepts.length}</span>}
-            </div>
-            <small className="rs-ev">{k.ev}</small>
-            {s && <span className="today-bar rs-bar" aria-hidden="true"><span style={{ width: `${Math.round((done / Math.max(1, k.concepts.length)) * 100)}%` }} /></span>}
-            <details className="rs-fold">
-              <summary>{es ? `Ver los ${k.concepts.length} conceptos` : `See the ${k.concepts.length} concepts`}</summary>
-              <ul className="rs-concepts">
-                {k.concepts.map((c) => (
-                  <li key={c.id}>
-                    <Link href={`/${locale}/c/${c.id}/`} className={studied(c.id) ? "done" : undefined}>
-                      {studied(c.id) ? <Icon name="check" size={14} /> : <span className="rs-dot" aria-hidden="true" />}{c.t}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          </div>
+          <details key={k.id} className="module-row role-skill">
+            <summary>
+              <span className="mr-t">
+                <strong>{k.t}</strong>
+                <small className="rs-ev"><span className={`rs-weight${k.core ? " core" : ""}`}>{k.core ? (es ? "Central" : "Core") : (es ? "Suma" : "Plus")}</span> · {k.ev}</small>
+              </span>
+              {/* Same rule as the path's modules: progress shows once you have started. */}
+              {done > 0
+                ? <><span className="mr-count">{done}/{k.concepts.length}</span><span className="mr-bar"><span style={{ width: `${Math.round((100 * done) / k.concepts.length)}%` }} /></span></>
+                : <span className="mr-count mr-quiet">{k.concepts.length}</span>}
+              <Icon name="right" size={16} className="mr-chev" />
+            </summary>
+            <ul className="rs-concepts">
+              {k.concepts.map((c) => (
+                <li key={c.id}>
+                  <Link href={`/${locale}/c/${c.id}/`} className={studied(c.id) ? "done" : undefined}>
+                    {studied(c.id) ? <Icon name="check" size={14} /> : <span className="rs-dot" aria-hidden="true" />}{c.t}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </details>
         );
       })}
     </div>

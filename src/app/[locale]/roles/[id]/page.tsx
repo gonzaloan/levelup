@@ -8,6 +8,7 @@ import { getConcept, getPractices, getRole, getRoles } from "@/lib/content";
 import { Emoji } from "@/components/Visual";
 import { RoleLoop, RoleSkills, RoleTarget, type SkillRow, type StageRow } from "@/components/Role";
 import { LEVEL_NAME } from "@/lib/roles";
+import { Back } from "@/components/Bits";
 
 // One role: the job, how ready you are, what postings ask for (with counts), the interview loop with
 // a practice per stage, what changes by level, and the real postings and sources behind it all.
@@ -51,8 +52,8 @@ export default async function RolePage({ params }: P) {
   const fmt = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
   return (
     <main className="page role-page">
+      <Back href={`/${locale}/roles/`}>Roles</Back>
       <header className="concept-head">
-        <div className="crumbs"><Link className="path-pos" href={`/${locale}/roles/`}>Roles</Link></div>
         <div className="title-row">
           <Emoji name={r.art} size={56} className="head-ill" />
           <h1>{t(r.title, locale)}</h1>

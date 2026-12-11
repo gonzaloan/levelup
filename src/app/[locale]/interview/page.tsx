@@ -6,6 +6,7 @@ import { t } from "@/lib/i18n";
 import { getPractices } from "@/lib/content";
 import { Icon } from "@/components/Icon";
 import { YourLoop } from "@/components/Role";
+import { Back } from "@/components/Bits";
 
 // Simulacros: your target role's loop in order (Tu loop), then every kind of round levelup can
 // rehearse, grouped (docs/specs/roles.md). Each practice is one card; the list is content/practices.json.
@@ -29,6 +30,7 @@ export default async function Interview({ params }: P) {
   const practices = new Map(getPractices().map((p) => [p.id, p]));
   return (
     <main className="page interview">
+      <Back href={`/${locale}/practice/`}>{locale === "es" ? "Practicar" : "Practice"}</Back>
       <header className="page-head plain">
         <div>
           <h1>{es ? "Simulacros" : "Mock interviews"}</h1>

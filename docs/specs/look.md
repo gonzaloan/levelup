@@ -28,3 +28,13 @@ Secondary pages (library, topics, labs, map, graph, cheatsheet, questions, numbe
 design round, stories, coding, Pro, 404) joined the system in a second audit, also approved by both
 reviewers (round S3, 2026-11-30): grouped lists, one centred 880 px column for narrow pages and 1180 px
 for wide canvases, neutral badges, drawn icons only, and a 404 that keeps the header and the hero.
+
+**Simplicity pass (2026-12-11).** Same identity, less on screen. Three rules were added and are kept
+by `tests/e2e/smoke.spec.ts`:
+1. **A way back.** Every screen below the four tabs opens with "‹ Parent" (`Back` in
+   `src/components/Bits.tsx`): tools go back to Library, Library/Plan/Roles/Pro to Profile, Gym, Coding
+   and Mocks to Practice, design round and stories to Mocks.
+2. **Long lists fold.** A list of lists is rows you open, like the path's modules: coding patterns
+   (the index went from ~16,500 px to ~2,800 px on a phone) and a role's skills.
+3. **A sticky bar stays small.** On phones the filter's chip groups are single rows you swipe
+   (it covered two thirds of the screen when wrapped); a wide diagram shows a shadow on its cut edge.

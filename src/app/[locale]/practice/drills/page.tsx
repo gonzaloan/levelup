@@ -28,8 +28,8 @@ export default async function DrillsIndex({ params }: P) {
         <div>
           <h1>{es ? "Hablar y escribir" : "Talk and write"}</h1>
           <p className="page-sub">{es
-            ? "Las etapas del loop que no son código. Cada drill tiene reloj, te presiona como un entrevistador, y termina con una rúbrica y una respuesta de referencia. Pegar está desactivado: son tus palabras."
-            : "The loop stages that aren't code. Each drill is timed, pushes back like an interviewer, and ends with a rubric and a reference answer. Pasting is off: these are your words."}</p>
+            ? "Las etapas del loop que no son código: con reloj, repreguntas, rúbrica y una respuesta de referencia. Sin pegar: son tus palabras."
+            : "The loop stages that aren't code: timed, with push-back, a rubric and a reference answer. No pasting: these are your words."}</p>
         </div>
       </header>
       {groups.map(({ k, list }) => (

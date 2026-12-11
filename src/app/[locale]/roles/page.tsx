@@ -7,6 +7,7 @@ import { getRoles } from "@/lib/content";
 import { Emoji } from "@/components/Visual";
 import { Icon } from "@/components/Icon";
 import { RoleBadge } from "@/components/Role";
+import { Back } from "@/components/Bits";
 
 // Roles: pick the job you are preparing for. Each page says what it asks for, how its loop runs
 // and how ready you are (docs/specs/roles.md). Reached from Perfil, search and the Library.
@@ -25,6 +26,7 @@ export default async function Roles({ params }: P) {
   const postings = roles.reduce((n, r) => n + r.examples.length, 0);
   return (
     <main className="page roles-page">
+      <Back href={`/${locale}/me/`}>{locale === "es" ? "Perfil" : "Profile"}</Back>
       <header className="page-head plain">
         <div>
           <h1>Roles</h1>

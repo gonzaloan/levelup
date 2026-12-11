@@ -4,6 +4,7 @@ import { pageMeta } from "@/lib/meta";
 import { t } from "@/lib/i18n";
 import { getConcept, getPath } from "@/lib/content";
 import { PlanView, type PlanItem } from "@/components/PlanView";
+import { Back } from "@/components/Bits";
 
 type P = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: P): Promise<Metadata> {
@@ -23,6 +24,7 @@ export default async function PlanPage({ params }: P) {
   })));
   return (
     <main className="page plan-page">
+      <Back href={`/${locale}/me/`}>{locale === "es" ? "Perfil" : "Profile"}</Back>
       <header className="page-head plain">
         <div>
           <h1>{es ? "Plan de entrevista" : "Interview plan"}</h1>

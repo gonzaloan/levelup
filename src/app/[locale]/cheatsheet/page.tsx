@@ -7,7 +7,7 @@ import { conceptsOf, getDomains } from "@/lib/content";
 import { hueFor } from "@/lib/hue";
 import { norm } from "@/lib/search";
 import { Filter } from "@/components/Filter";
-import { LevelBadge } from "@/components/Bits";
+import { LevelBadge, Back } from "@/components/Bits";
 import { Markdown } from "@/components/Markdown";
 
 type P = { params: Promise<{ locale: Locale }> };
@@ -22,6 +22,7 @@ export default async function Cheatsheet({ params }: P) {
   const domains = getDomains();
   return (
     <main className="page cheatsheet">
+      <Back href={`/${locale}/library/`}>{locale === "es" ? "Biblioteca" : "Library"}</Back>
       <header className="page-head plain">
         <div>
           <h1>{L("cheatsheetTitle")}</h1>

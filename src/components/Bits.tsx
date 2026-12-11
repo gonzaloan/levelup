@@ -7,6 +7,12 @@ import { MasteredDot } from "./Mastered";
 import { Illustration } from "./Visual";
 import { Icon } from "./Icon";
 
+/** "‹ Parent" above the title: every screen below the four tabs says where it lives and goes back
+ *  in one tap (the tab bar only marks the section). */
+export function Back({ href, children }: { href: string; children: React.ReactNode }) {
+  return <p className="crumbs-line"><Link href={href}><Icon name="left" size={14} /> {children}</Link></p>;
+}
+
 export function LevelBadge({ level, locale }: { level: Level; locale: Locale }) {
   return <span className={`lvl lvl-${level}`}>{m(`level_${level}`, locale)}</span>;
 }

@@ -7,6 +7,7 @@ import { allConcepts, getDomains, getLabs } from "@/lib/content";
 import { hueFor } from "@/lib/hue";
 import { Icon } from "@/components/Icon";
 import { ProgressMeter } from "@/components/Mastered";
+import { Back } from "@/components/Bits";
 
 // The syllabus in three tracks. A topic missing here lands in the last one, so a new domain
 // still shows up.
@@ -37,6 +38,7 @@ export default async function Library({ params }: { params: Promise<{ locale: Lo
 
   return (
     <main className="page library">
+      <Back href={`/${locale}/me/`}>{locale === "es" ? "Perfil" : "Profile"}</Back>
       <header className="page-head plain">
         <div>
           <h1>{locale === "es" ? "Biblioteca" : "Library"}</h1>

@@ -8,6 +8,7 @@ import { Icon } from "@/components/Icon";
 import { Spotlight } from "@/components/Spotlight";
 import { hueFor } from "@/lib/hue";
 import { Emoji } from "@/components/Visual";
+import { Back } from "@/components/Bits";
 
 type P = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: P): Promise<Metadata> {
@@ -21,6 +22,7 @@ export default async function LabsPage({ params }: P) {
   const labs = getLabs();
   return (
     <main className="page labs-page">
+      <Back href={`/${locale}/library/`}>{locale === "es" ? "Biblioteca" : "Library"}</Back>
       <header className="page-head plain">
         <div>
           <h1>Labs</h1>
