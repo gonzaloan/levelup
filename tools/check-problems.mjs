@@ -46,6 +46,8 @@ for (const f of files) {
     else sol.results.forEach((r, i) => { if (!r.ok) errors.push(`solution fails tests[${i}]: got ${JSON.stringify(r.got)}${r.error ? ` (${r.error})` : ""}, expected ${JSON.stringify(p.tests[i].expected)}`); });
     const start = await run(p.starter);
     if (!start.error && start.results.every((r) => r.ok)) errors.push("starter passes every test: the tests check nothing");
+    // Coding that grows starts at level 1: the starter must fail there, not only at a later level.
+    if (p.kind === "levels" && !start.error && start.results.every((r, i) => r.ok || p.tests[i].level !== 1)) errors.push("levels: the starter must fail a level-1 test");
     if (p.perf && !errors.length) {
       const perf = (code) => runPerf(py, { code, fn: p.fn, compare: p.compare ?? "exact", perf: p.perf });
       // Best of three: a busy machine adds noise, never speed, so the minimum is the honest time.

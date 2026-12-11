@@ -1,0 +1,41 @@
+{
+  "id": "ai-review-chunk-text",
+  "kind": "ai-review",
+  "concept": "sliding-window",
+  "difficulty": "medium",
+  "title": { "en": "Token chunks with overlap: AI draft", "es": "Chunks de tokens con solape: borrador de IA" },
+  "prompt": {
+    "en": "You asked an AI assistant: \"Write `chunk_tokens(tokens, size, overlap)` for our RAG ingestion. Split `tokens` into chunks of `size` tokens; each chunk starts `size - overlap` tokens after the previous one, so neighbours share exactly `overlap` tokens (`a` to `g`, `size=3`, `overlap=1`: `abc`, `cde`, `efg`). Every token must land in a chunk: the last chunk may be shorter, and you stop after the first chunk that reaches the end. If `overlap >= size`, raise `ValueError`. `size >= 1` and `overlap >= 0`.\"\n\nIt returned the code below, saying it \"handles invalid overlaps gracefully\". Review it against your request and fix the bugs without rewriting it.\n\nThe tests call the provided `run_chunks(tokens, size, overlap)`: it returns your chunks, or the name of the exception your function raised.",
+    "es": "Le pediste a un asistente de IA: \"Escribe `chunk_tokens(tokens, size, overlap)` para nuestra ingesta de RAG. Divide `tokens` en chunks de `size` tokens; cada chunk empieza `size - overlap` tokens después del anterior, así que dos vecinos comparten exactamente `overlap` tokens (`a` a `g`, `size=3`, `overlap=1`: `abc`, `cde`, `efg`). Todo token debe quedar en algún chunk: el último puede ser más corto, y te detienes después del primer chunk que llega al final. Si `overlap >= size`, lanza `ValueError`. `size >= 1` y `overlap >= 0`.\"\n\nDevolvió el código de abajo, diciendo que \"maneja con elegancia los overlaps inválidos\". Revísalo contra lo que pediste y corrige los bugs sin reescribirlo.\n\nLos tests llaman a `run_chunks(tokens, size, overlap)`, ya incluida: devuelve tus chunks, o el nombre de la excepción que lanzó tu función."
+  },
+  "fn": "run_chunks",
+  "starter": "# --- your code ---\ndef chunk_tokens(tokens: list[str], size: int, overlap: int) -> list[list[str]]:\n    \"\"\"Split tokens into chunks of `size`; neighbours share `overlap` tokens.\"\"\"\n    chunks = []\n    start = 0\n    while start + size <= len(tokens):       # a full chunk still fits\n        end = start + size - 1               # index of the chunk's last token\n        chunks.append(tokens[start:end + 1])\n        # Start the next chunk `overlap` tokens back; always move forward.\n        start = max(start + 1, end - overlap)\n    return chunks\n\n\n# --- provided: do not edit ---\ndef run_chunks(tokens: list[str], size: int, overlap: int) -> list[list[str]] | str:\n    try:\n        return chunk_tokens(tokens, size, overlap)\n    except Exception as e:\n        return type(e).__name__\n",
+  "tests": [
+    { "args": [["a", "b", "c", "d", "e", "f", "g"], 3, 1], "expected": [["a", "b", "c"], ["c", "d", "e"], ["e", "f", "g"]], "visible": true },
+    { "args": [["x", "y", "z"], 3, 1], "expected": [["x", "y", "z"]], "visible": true },
+    { "args": [[], 3, 1], "expected": [], "visible": true },
+    { "args": [["a", "b", "c", "d", "e", "f"], 3, 1], "expected": [["a", "b", "c"], ["c", "d", "e"], ["e", "f"]] },
+    { "args": [["a", "b"], 4, 1], "expected": [["a", "b"]] },
+    { "args": [["a", "b", "c", "d", "e", "f"], 4, 2], "expected": [["a", "b", "c", "d"], ["c", "d", "e", "f"]] },
+    { "args": [["a", "b", "c", "d", "e"], 2, 0], "expected": [["a", "b"], ["c", "d"], ["e"]] },
+    { "args": [["a", "b", "c"], 2, 2], "expected": "ValueError" },
+    { "args": [["a", "b", "c"], 2, 5], "expected": "ValueError" },
+    { "args": [[], 2, 3], "expected": "ValueError" },
+    { "args": [["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"], 4, 1], "expected": [["a", "b", "c", "d"], ["d", "e", "f", "g"], ["g", "h", "i", "j"]] },
+    { "args": [["a"], 1, 0], "expected": [["a"]] },
+    { "args": [["a", "b", "c", "d", "e"], 1, 0], "expected": [["a"], ["b"], ["c"], ["d"], ["e"]] },
+    { "args": [["a", "b", "c", "d", "e", "f", "g", "h"], 5, 3], "expected": [["a", "b", "c", "d", "e"], ["c", "d", "e", "f", "g"], ["e", "f", "g", "h"]] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Work out the starts on paper: with `size=3` and `overlap=1`, chunks start at 0, 2 and 4. Where does the code start the second one?", "es": "Calcula los inicios en papel: con `size=3` y `overlap=1`, los chunks empiezan en 0, 2 y 4. ¿Dónde empieza el código el segundo?" },
+    { "en": "`end` is inclusive, so the next start is `end + 1 - overlap`. The loop also quits while tokens remain: loop while `start < len(tokens)` and break once a chunk reaches the last token.", "es": "`end` es inclusivo, así que el siguiente inicio es `end + 1 - overlap`. El ciclo además termina cuando aún quedan tokens: itera mientras `start < len(tokens)` y corta cuando un chunk llega al último token." },
+    { "en": "`max(start + 1, …)` hides a bad `overlap` instead of rejecting it: check `overlap >= size` before the loop and raise `ValueError`.", "es": "`max(start + 1, …)` esconde un `overlap` inválido en vez de rechazarlo: revisa `overlap >= size` antes del ciclo y lanza `ValueError`." }
+  ],
+  "solution": "# --- your code ---\ndef chunk_tokens(tokens: list[str], size: int, overlap: int) -> list[list[str]]:\n    \"\"\"Split tokens into chunks of `size`; neighbours share `overlap` tokens.\"\"\"\n    if overlap >= size:                      # the step would be zero or negative\n        raise ValueError(\"overlap must be smaller than size\")\n    chunks = []\n    start = 0\n    while start < len(tokens):               # some tokens are not in a chunk yet\n        end = start + size - 1               # index of the chunk's last token\n        chunks.append(tokens[start:end + 1])\n        if end >= len(tokens) - 1:           # this chunk reached the last token\n            break\n        # Start the next chunk `overlap` tokens back.\n        start = end + 1 - overlap\n    return chunks\n\n\n# --- provided: do not edit ---\ndef run_chunks(tokens: list[str], size: int, overlap: int) -> list[list[str]] | str:\n    try:\n        return chunk_tokens(tokens, size, overlap)\n    except Exception as e:\n        return type(e).__name__\n",
+  "complexity": { "time": "O(n · size / (size − overlap)), the size of the output", "space": "O(1) beyond the output" },
+  "explain": {
+    "en": "The step is off by one: `end` is inclusive, so the next chunk starts at `end + 1 - overlap`; the example from your own request (`a` to `g`) catches it. The loop emits only full chunks and drops the tail: 6 tokens with `size=3, overlap=1` must end with a 2-token chunk. `max(start + 1, …)` silently accepts `overlap >= size`: assert that it raises `ValueError`. \"Handles invalid input gracefully\" often means an error was swallowed.",
+    "es": "El paso está corrido en uno: `end` es inclusivo, así que el siguiente chunk empieza en `end + 1 - overlap`; el ejemplo de tu propio pedido (`a` a `g`) lo detecta. El ciclo emite solo chunks completos y pierde la cola: 6 tokens con `size=3, overlap=1` deben terminar en un chunk de 2. `max(start + 1, …)` acepta en silencio `overlap >= size`: verifica que lance `ValueError`. \"Maneja con elegancia la entrada inválida\" suele significar que se tragó un error."
+  }
+}

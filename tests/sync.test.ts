@@ -69,3 +69,27 @@ describe("coding progress in the synced item", () => {
     expect(unpackCode(undefined)).toEqual({ solved: {}, reviews: {} });
   });
 });
+
+describe("loop rehearsals in the synced item", () => {
+  it("round-trips to the minute and keeps the latest time per practice", async () => {
+    const { packLoop, unpackLoop } = await import("@/lib/sync");
+    const { mergeRehearsals } = await import("@/lib/roles");
+    const a = { code: 6_000_000, "design-round": 120_000 };
+    expect(unpackLoop(JSON.parse(JSON.stringify(packLoop(a))))).toEqual(a);
+    expect(mergeRehearsals(a, { code: 60_000, stories: 180_000 })).toEqual({ code: 6_000_000, "design-round": 120_000, stories: 180_000 });
+    expect(unpackLoop(undefined)).toEqual({});
+  });
+});
+
+describe("sync compares content, not key order", () => {
+  it("two devices holding the same rehearsals in a different order need no write", async () => {
+    const { contentOf } = await import("@/lib/sync");
+    const { emptyState } = await import("@/lib/practice/store");
+    const s = emptyState();
+    s.read = { a: 1, b: 2 };
+    const t = emptyState();
+    t.read = { b: 2, a: 1 };
+    expect(contentOf(s, undefined, undefined, { code: 60_000, debug: 120_000 })).toBe(contentOf(t, undefined, undefined, { debug: 120_000, code: 60_000 }));
+    expect(contentOf(s, undefined, undefined, { code: 60_000 })).not.toBe(contentOf(s, undefined, undefined, { code: 120_000 }));
+  });
+});

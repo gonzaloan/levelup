@@ -31,7 +31,7 @@ describe("dayKinds", () => {
 describe("buildPlan", () => {
   it("spreads the work evenly in path order when it fits", () => {
     const concepts = [...mk(6, "coding"), ...mk(4, "systems", "staff")];
-    const p = buildPlan({ daysLeft: 7, role: "swe", minutes: 60, concepts, studied: none });
+    const p = buildPlan({ daysLeft: 7, scope: null, minutes: 60, concepts, studied: none });
     expect(p.fits).toBe(true);
     expect(p.learnDays).toBe(5);
     expect(p.perDay).toBe(2);
@@ -44,7 +44,7 @@ describe("buildPlan", () => {
   });
   it("puts essentials first, then cases, and leaves the rest out when it does not fit", () => {
     const concepts = [...mk(3, "systems", "staff"), ...mk(2, "sysdesign", "advanced"), ...mk(3, "coding", "core"), ...mk(2, "systems", "advanced")];
-    const p = buildPlan({ daysLeft: 3, role: "swe", minutes: 30, concepts, studied: none });
+    const p = buildPlan({ daysLeft: 3, scope: null, minutes: 30, concepts, studied: none });
     expect(p.capacity).toBe(1);
     expect(p.fits).toBe(false);
     expect(p.learnDays).toBe(2);
@@ -52,17 +52,15 @@ describe("buildPlan", () => {
     expect(p.later.slice(0, 3)).toEqual(["coding-core-2", "sysdesign-advanced-0", "sysdesign-advanced-1"]);
     expect(p.queue.length + p.later.length).toBe(p.remaining);
   });
-  it("only counts what the role is asked about and skips what is already studied", () => {
+  it("only counts the target role's concepts and skips what is already studied", () => {
     const concepts = [...mk(4, "coding"), ...mk(4, "rag"), ...mk(2, "leadership")];
-    const swe = buildPlan({ daysLeft: 10, role: "swe", minutes: 60, concepts, studied: (id) => id === "coding-core-0" });
-    expect(swe.scope).toBe(6);
-    expect(swe.remaining).toBe(5);
-    expect(buildPlan({ daysLeft: 10, role: "ai", minutes: 60, concepts, studied: none }).scope).toBe(6);
-    expect(buildPlan({ daysLeft: 10, role: "both", minutes: 60, concepts, studied: none }).scope).toBe(10);
-  });
-  it("gives the design method to both roles", () => {
-    expect(inScope("swe", { id: "design-framework", domain: "design", level: "core" })).toBe(true);
-    expect(inScope("swe", { id: "case-support-agent", domain: "design", level: "staff" })).toBe(false);
+    const scope = new Set([...mk(4, "coding"), ...mk(2, "leadership")].map((c) => c.id));
+    const p = buildPlan({ daysLeft: 10, scope, minutes: 60, concepts, studied: (id) => id === "coding-core-0" });
+    expect(p.scope).toBe(6);
+    expect(p.remaining).toBe(5);
+    expect(buildPlan({ daysLeft: 10, scope: null, minutes: 60, concepts, studied: none }).scope).toBe(10);
+    expect(inScope(scope, { id: "rag-core-0" })).toBe(false);
+    expect(inScope(null, { id: "rag-core-0" })).toBe(true);
   });
 });
 

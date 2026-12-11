@@ -1,0 +1,111 @@
+{
+  "id": "postgres-rls",
+  "domain": "systems",
+  "level": "advanced",
+  "title": { "en": "Postgres row-level security (RLS)", "es": "Row-level security (RLS) en Postgres" },
+  "aliases": ["RLS", "row-level security", "CREATE POLICY", "FORCE ROW LEVEL SECURITY", "BYPASSRLS", "Supabase RLS", "auth.uid()", "SET LOCAL"],
+  "tldr": {
+    "en": "Row-level security makes Postgres add a policy's condition to every query on a table, so a tenant only reads and writes its own rows even when the application forgets the filter.",
+    "es": "Row-level security hace que Postgres agregue la condición de una policy a cada consulta sobre una tabla, así un tenant solo lee y escribe sus propias filas aunque la aplicación olvide el filtro."
+  },
+  "analogy": {
+    "en": "A hotel key card: the elevator decides which floors you reach, whatever button you press. The app can send any query; the database still only opens your floor.",
+    "es": "Una tarjeta de hotel: el ascensor decide a qué pisos llegas, aprietes el botón que aprietes. La app puede mandar cualquier consulta; la base igual solo abre tu piso."
+  },
+  "explain": {
+    "en": "**Row-level security (RLS)** moves the tenant filter from application code into the database. After `ALTER TABLE … ENABLE ROW LEVEL SECURITY`, Postgres adds the table's policies to every query. With RLS on and no policy, the default is **deny all**.\n\n- `USING (expr)` filters **existing** rows for `SELECT`, `UPDATE` and `DELETE`: failing rows are skipped silently.\n- `WITH CHECK (expr)` validates **new** rows from `INSERT` and `UPDATE`: a failing row raises an error, so nobody writes into another tenant.\n- **Permissive** policies combine with OR; **restrictive** ones with AND.\n\nThe tenant must come from verified auth, never from the client:\n\n- **Session setting**: after checking the token, the app runs `SET LOCAL app.tenant_id = '42'` inside the transaction and the policy reads `current_setting('app.tenant_id')`. `SET LOCAL` ends with the transaction, so a pooler like PgBouncer in transaction mode can't hand it to the next client.\n- **Supabase**: policies call `auth.uid()`, the user id from the request's JWT.\n\nThe big trap: **superusers and `BYPASSRLS` roles always skip policies**, and so does the **table owner** unless you set `FORCE ROW LEVEL SECURITY`. Run the app as a separate, non-owner role.\n\nA policy is an extra `WHERE`, so **index the policy column**, and write `(select auth.uid())` so the function runs once per query, not once per row.",
+    "es": "**Row-level security (RLS)** lleva el filtro por tenant del código de la aplicación a la base de datos. Después de `ALTER TABLE … ENABLE ROW LEVEL SECURITY`, Postgres agrega las policies de la tabla a cada consulta. Con RLS activo y sin policies, el default es **denegar todo**.\n\n- `USING (expr)` filtra filas **existentes** en `SELECT`, `UPDATE` y `DELETE`: las que no pasan se omiten en silencio.\n- `WITH CHECK (expr)` valida filas **nuevas** de `INSERT` y `UPDATE`: una fila que no pasa lanza un error, así nadie escribe en otro tenant.\n- Las policies **permisivas** se combinan con OR; las **restrictivas**, con AND.\n\nEl tenant tiene que salir de la autenticación verificada, nunca del cliente:\n\n- **Setting de sesión**: tras validar el token, la app ejecuta `SET LOCAL app.tenant_id = '42'` dentro de la transacción y la policy lee `current_setting('app.tenant_id')`. `SET LOCAL` muere con la transacción, así un pooler como PgBouncer en modo transacción no se lo pasa al siguiente cliente.\n- **Supabase**: las policies llaman a `auth.uid()`, el id de usuario que viene en el JWT del request.\n\nLa gran trampa: **los superusuarios y los roles con `BYPASSRLS` siempre se saltan las policies**, y también el **dueño de la tabla**, salvo que actives `FORCE ROW LEVEL SECURITY`. Conecta la app con un rol aparte que no sea dueño.\n\nUna policy es un `WHERE` extra, así que **indexa la columna de la policy** y escribe `(select auth.uid())` para que la función corra una vez por consulta y no una vez por fila."
+  },
+  "keyPoints": [
+    {
+      "en": "Enable RLS and Postgres adds each policy to every query; with no policy, nothing is visible.",
+      "es": "Activa RLS y Postgres agrega cada policy a cada consulta; sin policies, no se ve nada."
+    },
+    {
+      "en": "`USING` silently filters existing rows; `WITH CHECK` rejects new rows that would land in another tenant.",
+      "es": "`USING` filtra en silencio las filas existentes; `WITH CHECK` rechaza filas nuevas que caerían en otro tenant."
+    },
+    {
+      "en": "Set the tenant with **SET LOCAL** inside the transaction, from verified auth, so a pooler can't leak it.",
+      "es": "Fija el tenant con **SET LOCAL** dentro de la transacción, desde la auth verificada, para que un pooler no lo filtre."
+    },
+    {
+      "en": "Superusers, `BYPASSRLS` roles and the table owner skip policies; use **FORCE** and a non-owner app role.",
+      "es": "Superusuarios, roles `BYPASSRLS` y el dueño de la tabla se saltan las policies: usa **FORCE** y un rol de app distinto del dueño."
+    },
+    {
+      "en": "Index the policy column and wrap calls as `(select auth.uid())` so they run once per query.",
+      "es": "Indexa la columna de la policy y envuelve las llamadas como `(select auth.uid())` para que corran una vez por consulta."
+    }
+  ],
+  "diagram": {
+    "code": "sequenceDiagram\n  participant C as Client\n  participant A as API\n  participant P as Pooler\n  participant D as Postgres\n  C->>A: Request + JWT\n  A->>A: Verify JWT, tenant 42\n  A->>P: BEGIN, SET LOCAL tenant 42\n  A->>P: SELECT FROM documents\n  P->>D: Same server connection\n  D->>D: Add policy tenant_id = 42\n  D-->>A: Only tenant 42 rows\n  A->>P: COMMIT\n  P->>D: Setting gone, connection reused\n  A-->>C: Response",
+    "caption": {
+      "en": "The tenant comes from the verified token and lives only for one transaction; the database, not the app, applies the filter.",
+      "es": "El tenant sale del token verificado y vive solo durante una transacción; el filtro lo aplica la base, no la app."
+    }
+  },
+  "code": {
+    "lang": "sql",
+    "title": { "en": "Tenant isolation with RLS and SET LOCAL", "es": "Aislamiento por tenant con RLS y SET LOCAL" },
+    "source": "-- Pool model: every row carries tenant_id\nCREATE TABLE documents (\n  id        bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  tenant_id bigint NOT NULL,\n  body      text\n);\nCREATE INDEX ON documents (tenant_id);  -- the policy is a WHERE: index it\n\nALTER TABLE documents ENABLE ROW LEVEL SECURITY;\nALTER TABLE documents FORCE ROW LEVEL SECURITY;  -- the owner obeys too\n\nCREATE POLICY tenant_isolation ON documents\n  FOR ALL TO app_user  -- app_user: not the owner, no BYPASSRLS\n  USING      (tenant_id = current_setting('app.tenant_id')::bigint)\n  WITH CHECK (tenant_id = current_setting('app.tenant_id')::bigint);\n\n-- Per request, after verifying the JWT (never a client-sent id)\nBEGIN;\nSELECT set_config('app.tenant_id', $1, true);  -- = SET LOCAL, takes a bind param\nSELECT count(*) FROM documents;    -- counts only tenant 42's rows\nINSERT INTO documents (tenant_id, body) VALUES (7, 'x');\n-- fails WITH CHECK: error, nothing written into tenant 7\nROLLBACK;  -- the setting dies with the transaction\n\n-- Supabase: wrap the call so Postgres evaluates it once, not per row\nCREATE POLICY own_profile ON profiles FOR SELECT TO authenticated\n  USING ((select auth.uid()) = user_id);"
+  },
+  "example": {
+    "en": "A B2B SaaS keeps 300 tenants in one `documents` table of ~40M rows. A developer ships an export endpoint and forgets `WHERE tenant_id = $1`. Because the app connects as `app_user` and the table has RLS enabled and forced, the export still returns only the caller's rows: a bug, not a breach. Load testing then shows every query seq-scanning all 40M rows to apply the policy; an index on `tenant_id` makes it an index scan over one tenant's ~130k rows. Migrations run under a separate owner role that never serves traffic.",
+    "es": "Un SaaS B2B guarda 300 tenants en una tabla `documents` de ~40M de filas. Un dev publica un endpoint de exportación y olvida `WHERE tenant_id = $1`. Como la app se conecta como `app_user` y la tabla tiene RLS activado y forzado, la exportación igual devuelve solo las filas de quien llama: un bug, no una filtración. Luego, una prueba de carga muestra que cada consulta hace seq scan de los 40M de filas para aplicar la policy; un índice en `tenant_id` lo convierte en un index scan sobre las ~130k filas de un tenant. Las migraciones corren con un rol dueño aparte que nunca atiende tráfico."
+  },
+  "pros": [
+    { "en": "Defense in depth: a forgotten WHERE returns nothing extra instead of another tenant's data.", "es": "Defensa en profundidad: un WHERE olvidado no devuelve nada de más en vez de datos de otro tenant." },
+    { "en": "One rule per table covers every path: ORM, raw SQL, BI tools, scripts.", "es": "Una regla por tabla cubre todos los caminos: ORM, SQL directo, herramientas de BI, scripts." },
+    { "en": "WITH CHECK blocks writes into another tenant, not only reads.", "es": "WITH CHECK bloquea las escrituras en otro tenant, no solo las lecturas." }
+  ],
+  "cons": [
+    { "en": "Easy to bypass by accident: owners, superusers and BYPASSRLS roles skip it.", "es": "Fácil de saltarse sin querer: dueños, superusuarios y roles BYPASSRLS no la aplican." },
+    { "en": "Hidden predicates make plans and bugs harder to read; a slow policy slows every query.", "es": "Los predicados ocultos hacen más difícil leer planes y bugs; una policy lenta frena todas las consultas." },
+    { "en": "Tenant context must reach the database in every transaction, coupling app, pooler and schema.", "es": "El contexto del tenant tiene que llegar a la base en cada transacción, lo que acopla app, pooler y esquema." }
+  ],
+  "whenToUse": {
+    "en": "Pooled multi-tenant tables, and any app whose clients reach the database through an API such as Supabase or PostgREST, where RLS is the authorization layer.",
+    "es": "Tablas multi-tenant compartidas, y cualquier app cuyos clientes llegan a la base por una API como Supabase o PostgREST, donde RLS es la capa de autorización."
+  },
+  "whenNotToUse": {
+    "en": "A database per tenant, cross-tenant analytics (use a separate role), or complex sharing graphs better served by a dedicated authorization service.",
+    "es": "Una base por tenant, analítica entre tenants (usa un rol aparte), o grafos de permisos complejos que resuelve mejor un servicio de autorización dedicado."
+  },
+  "numbers": [
+    { "en": "RLS enabled with no policy = default deny: zero rows visible or modifiable.", "es": "RLS activo sin policies = denegar por defecto: cero filas visibles o modificables." },
+    { "en": "Permissive policies are combined with OR; restrictive policies with AND.", "es": "Las policies permisivas se combinan con OR; las restrictivas, con AND." },
+    { "en": "Bypass: superusers and `BYPASSRLS` roles always; the table owner unless `FORCE ROW LEVEL SECURITY` is set.", "es": "Se la saltan: superusuarios y roles `BYPASSRLS` siempre; el dueño de la tabla, salvo con `FORCE ROW LEVEL SECURITY`." },
+    { "en": "Unique, primary-key and foreign-key checks always bypass RLS: a covert channel to design around.", "es": "Los chequeos de unique, primary key y foreign key siempre se saltan RLS: un canal encubierto a tener en cuenta en el diseño." },
+    { "en": "Views run with their owner's rights and policies unless created with `security_invoker` (Postgres 15+).", "es": "Las vistas corren con los permisos y policies de su dueño, salvo que se creen con `security_invoker` (Postgres 15+)." }
+  ],
+  "pitfalls": [
+    { "en": "Connecting the app as the table owner: RLS silently does nothing unless FORCE is set.", "es": "Conectar la app como dueña de la tabla: RLS no hace nada, en silencio, salvo que actives FORCE." },
+    { "en": "Session-level `SET` behind a transaction pooler: the next client on that connection inherits your tenant.", "es": "Usar `SET` de sesión detrás de un pooler en modo transacción: el siguiente cliente de esa conexión hereda tu tenant." },
+    { "en": "Taking the tenant id from a request header or body instead of the verified token.", "es": "Tomar el id del tenant de un header o del body del request en vez del token verificado." },
+    { "en": "Calling `auth.uid()` per row on an unindexed column: a seq scan plus a function call per row.", "es": "Llamar a `auth.uid()` por fila sobre una columna sin índice: un seq scan más una llamada a función por fila." }
+  ],
+  "interview": [
+    {
+      "q": { "en": "How do you guarantee tenant isolation in a pooled Postgres database?", "es": "¿Cómo garantizas el aislamiento entre tenants en una base Postgres compartida?" },
+      "a": {
+        "en": "I put the filter in the database, not only in the app. Every tenant table gets tenant_id, an index on it, RLS enabled and forced, and one policy with USING and WITH CHECK against current_setting('app.tenant_id'). The app connects as a non-owner role without BYPASSRLS. Per request, after verifying the JWT, it opens a transaction and sets the tenant with SET LOCAL, so the pooler can't leak it. Then I prove it in CI: write rows as tenant A, query as tenant B, expect zero. Migrations and analytics use separate roles.",
+        "es": "Pongo el filtro en la base, no solo en la app. Cada tabla con tenants lleva tenant_id, un índice sobre esa columna, RLS activado y forzado, y una policy con USING y WITH CHECK contra current_setting('app.tenant_id'). La app se conecta con un rol que no es dueño y sin BYPASSRLS. En cada request, tras verificar el JWT, abre una transacción y fija el tenant con SET LOCAL, para que el pooler no lo filtre. Después lo pruebo en CI: escribo filas como tenant A, consulto como tenant B y espero cero. Migraciones y analítica usan roles aparte."
+      }
+    },
+    {
+      "q": { "en": "RLS is enabled, yet one tenant sees another's rows. Where do you look?", "es": "RLS está activado y aun así un tenant ve filas de otro. ¿Dónde miras?" },
+      "a": {
+        "en": "First the role: a superuser, a BYPASSRLS role or the table owner without FORCE skips every policy. Second, how the tenant is set: a session-level SET behind a transaction-pooling PgBouncer leaks between clients, so it must be SET LOCAL or set_config with is_local true. Third, the access path: a view owned by a privileged role applies its owner's policies unless security_invoker is on, and a SECURITY DEFINER function runs as its owner. Last, the policies themselves: permissive ones are OR'ed, so one broad policy opens the whole table.",
+        "es": "Primero el rol: un superusuario, un rol con BYPASSRLS o el dueño de la tabla sin FORCE se saltan todas las policies. Segundo, cómo se fija el tenant: un SET de sesión detrás de un PgBouncer en modo transacción se filtra entre clientes, así que debe ser SET LOCAL o set_config con is_local en true. Tercero, el camino de acceso: una vista de un rol privilegiado aplica las policies de su dueño salvo que tenga security_invoker, y una función SECURITY DEFINER corre como su dueño. Por último, las policies: las permisivas se combinan con OR, así que una sola policy amplia abre toda la tabla."
+      }
+    }
+  ],
+  "related": ["multi-tenancy", "tenant-isolation", "authn-authz", "permission-aware-retrieval", "query-plans"],
+  "sources": [
+    { "title": "PostgreSQL docs — Row Security Policies", "url": "https://www.postgresql.org/docs/current/ddl-rowsecurity.html" },
+    { "title": "PostgreSQL docs — CREATE POLICY", "url": "https://www.postgresql.org/docs/current/sql-createpolicy.html" },
+    { "title": "Supabase docs — Row Level Security", "url": "https://supabase.com/docs/guides/database/postgres/row-level-security" },
+    { "title": "PgBouncer — Features (pooling modes)", "url": "https://www.pgbouncer.org/features.html" }
+  ]
+}

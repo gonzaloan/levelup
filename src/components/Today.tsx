@@ -12,6 +12,8 @@ import { isToday, missionOf, type TaskId } from "@/lib/today";
 import { Icon } from "./Icon";
 import { Trail } from "./Trail";
 import { GoLink } from "./Go";
+import { useReadiness } from "./useRoles";
+import { LEVEL_NAME } from "@/lib/roles";
 
 /** One concept on the path: id, title, module title, phase index. */
 export interface PathStop { id: string; t: string; m: string; p: number }
@@ -51,12 +53,15 @@ export function Today({ order, phases, locale, pitch }: { order: PathStop[]; pha
   useEffect(() => { const d = loadGym().days[gymToday()]; setGymScore(d?.done ? d.score : null); }, []);
   const gymDone = gymScore !== null;
   const now = useMemo(() => new Date(), []);
+  const ready = useReadiness(locale);
+  const scope = useMemo(() => (ready ? new Set(ready.role.scope) : null), [ready]);
 
   const view = useMemo(() => {
     if (!s) return null;
     const practiced = new Set(Object.keys(s.cards).map((k) => k.slice(0, k.indexOf("."))));
     const isStudied = (id: string) => !!s.read[id] || practiced.has(id);
-    const next = order.find((c) => !isStudied(c.id)) ?? null;
+    // With a target role, its concepts come first (in path order), then the rest of the path.
+    const next = (scope ? order.find((c) => scope.has(c.id) && !isStudied(c.id)) : undefined) ?? order.find((c) => !isStudied(c.id)) ?? null;
     // Once today's concept is learned, its row shows what you learned, not the next one.
     const learned = order.filter((c) => isToday(s.read[c.id], now)).sort((a, b) => s.read[b.id] - s.read[a.id])[0] ?? null;
     const cards = Object.values(s.cards);
@@ -75,7 +80,7 @@ export function Today({ order, phases, locale, pitch }: { order: PathStop[]; pha
     const xp = totalXp(s);
     const studied = trail.reduce((n, ph) => n + ph.done, 0);
     return { next, learned, studied, due, reviewed, mission, trail, xp, lvl: levelOf(xp), streak: streakOf(s, now).days };
-  }, [s, order, phases, now, gymDone]);
+  }, [s, order, phases, now, gymDone, scope]);
 
   // Until the reader's state loads (and on the server), the hero shows the pitch, which the root
   // layout hides before paint for a returning reader ([data-returning]).
@@ -154,6 +159,18 @@ export function Today({ order, phases, locale, pitch }: { order: PathStop[]; pha
         </ol>
         {!mission.next && <p className="today-sub">{t.dayDoneSub}</p>}
       </section>
+
+      {/* The target role: how ready you are and the next stage of its loop to rehearse. */}
+      {ready && (
+        <Link className="today-target" href={ready.r.nextStage ? `/${locale}/${ready.r.nextStage.route}` : `/${locale}/roles/${ready.role.id}/`}>
+          <span className="tt-mark todo" aria-hidden="true"><Icon name="user" size={16} /></span>
+          <span className="tt-text">
+            <strong>{ready.role.t} · {LEVEL_NAME[locale][ready.target.level]} · {ready.r.pct} % {locale === "es" ? "listo" : "ready"}</strong>
+            <small>{ready.r.nextStage ? `${locale === "es" ? "Próximo ensayo" : "Next rehearsal"}: ${ready.r.nextStage.t}` : (locale === "es" ? "Todo tu loop ensayado este mes" : "Your whole loop rehearsed this month")}</small>
+          </span>
+          <Icon name="right" size={16} />
+        </Link>
+      )}
     </>
   );
 }

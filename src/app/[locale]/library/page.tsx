@@ -45,6 +45,7 @@ export default async function Library({ params }: { params: Promise<{ locale: Lo
       </header>
       <nav className="lib-tools" aria-label={locale === "es" ? "Herramientas" : "Tools"}>
         {[
+          ["roles", "user", locale === "es" ? "Roles y sus entrevistas" : "Roles and their interviews"],
           ["map", "map", locale === "es" ? "Mapa de arquitectura" : "Architecture map"],
           ["cheatsheet", "list", "Cheatsheet"],
           ["questions", "message", locale === "es" ? `Preguntas (${stats[3][0]})` : `Questions (${stats[3][0]})`],

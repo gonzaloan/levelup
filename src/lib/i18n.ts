@@ -211,3 +211,19 @@ export const isLocale = (x: string): x is Locale => x === "en" || x === "es";
 
 /** Difficulty labels of coding problems. */
 export const DIFF = { easy: { en: "easy", es: "fácil" }, medium: { en: "medium", es: "media" }, hard: { en: "hard", es: "difícil" } } as const;
+/** Drill kinds (src/lib/drills.ts): name, one line, and the drawn icon. */
+export const DRILL_KIND = {
+  "deep-dive": { icon: "star", en: { t: "Project deep dive", sub: "Present a past project and survive the follow-ups: your decisions, your numbers." }, es: { t: "Deep dive de un proyecto", sub: "Presenta un proyecto pasado y aguanta las preguntas: tus decisiones, tus números." } },
+  decomposition: { icon: "compass", en: { t: "Decompose a vague problem", sub: "A fuzzy goal from a customer: clarify, scope a v1, measure it." }, es: { t: "Descomponer un problema vago", sub: "Un objetivo difuso de un cliente: aclara, acota una v1, mídela." } },
+  "design-review": { icon: "blueprint", en: { t: "Review a design doc", sub: "A doc with risks nobody named: find them, rank them, ask the author." }, es: { t: "Revisar un design doc", sub: "Un doc con riesgos que nadie nombró: encuéntralos, ordénalos, pregúntale al autor." } },
+  "take-home": { icon: "list", en: { t: "Take-home README", sub: "The write-up a reviewer grades like a PR: decisions, tests, what's next." }, es: { t: "README del take-home", sub: "El texto que un revisor evalúa como un PR: decisiones, tests, lo que sigue." } },
+  written: { icon: "message", en: { t: "Written answers", sub: "A written stage: point first, options compared, within the word limit." }, es: { t: "Respuestas escritas", sub: "Una etapa escrita: la idea primero, opciones comparadas, dentro del límite de palabras." } },
+  async: { icon: "message", en: { t: "Async messages", sub: "The Slack message or status update that gets a decision without a meeting." }, es: { t: "Mensajes async", sub: "El mensaje de Slack o el status que consigue una decisión sin reunión." } },
+} as const;
+
+/** Interview formats besides pattern problems (docs/PROBLEMS.md): name, one line, and the drawn icon. */
+export const KIND = {
+  levels: { icon: "layers", en: { t: "Coding that grows", sub: "One task in levels: each adds requirements and the earlier tests keep running." }, es: { t: "Coding por niveles", sub: "Una tarea en niveles: cada uno agrega requisitos y los tests anteriores siguen corriendo." } },
+  debug: { icon: "search", en: { t: "Debug unfamiliar code", sub: "A small service with real bugs and a bug report: reproduce, trace, fix." }, es: { t: "Debug de código ajeno", sub: "Un servicio chico con bugs reales y un reporte: reproduce, sigue el rastro, corrige." } },
+  "ai-review": { icon: "bot", en: { t: "Review the AI's code", sub: "What an assistant returned, confident and subtly wrong: verify before you trust it." }, es: { t: "Revisa el código de la IA", sub: "Lo que devolvió un asistente, seguro y sutilmente mal: verifícalo antes de confiar." } },
+} as const;

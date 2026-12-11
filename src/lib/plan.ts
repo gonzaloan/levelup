@@ -1,27 +1,23 @@
-// Interview plan: from a date, a target role and the minutes you have per day, what to study each
-// day. Pure and unit-tested. The time model is a stated assumption, not a measurement: about
-// MIN_PER_CONCEPT minutes for a new concept (key points, diagram, inline check) and REVIEW_SHARE
-// of each study day for spaced review.
+// Interview plan: from a date, a target role (its scope: content/roles, src/lib/roles.ts) and the
+// minutes you have per day, what to study each day. Pure and unit-tested. The time model is a
+// stated assumption, not a measurement: about MIN_PER_CONCEPT minutes for a new concept (key
+// points, diagram, inline check) and REVIEW_SHARE of each study day for spaced review.
 
-export type Role = "swe" | "ai" | "both";
 export type DayKind = "learn" | "practice" | "final" | "eve";
 
 export const MIN_PER_CONCEPT = 12;
 export const REVIEW_SHARE = 0.3;
 export const MINUTE_OPTIONS = [30, 45, 60, 90, 120] as const;
 
-/** Topics each role is asked about. `null` = everything. Leadership counts for every role. */
-export const ROLE_DOMAINS: Record<Role, string[] | null> = {
-  swe: ["coding", "systems", "sysdesign", "leadership"],
-  ai: ["foundations", "prompting", "rag", "agents", "evals", "training", "inference", "security", "architecture", "design", "ml", "mlops", "leadership"],
-  both: null,
-};
-/** Concepts outside a role's topics that the role still needs (the design-round method). */
-const ROLE_EXTRA: Record<Role, string[]> = { swe: ["design-framework"], ai: ["back-of-envelope"], both: [] };
 const CASE_DOMAINS = new Set(["sysdesign", "design"]);
 
 export interface PlanConcept { id: string; domain: string; level: string }
-export interface PlanInput { daysLeft: number; role: Role; minutes: number; concepts: PlanConcept[]; studied: (id: string) => boolean }
+export interface PlanInput {
+  daysLeft: number;
+  /** The target role's concepts; null = everything. */
+  scope: ReadonlySet<string> | null;
+  minutes: number; concepts: PlanConcept[]; studied: (id: string) => boolean;
+}
 export interface Plan {
   daysLeft: number;
   /** One entry per day from today (index 0) to the day before the interview. */
@@ -39,10 +35,7 @@ export interface Plan {
   later: string[];
 }
 
-export const inScope = (role: Role, c: PlanConcept) => {
-  const d = ROLE_DOMAINS[role];
-  return !d || d.includes(c.domain) || ROLE_EXTRA[role].includes(c.id);
-};
+export const inScope = (scope: ReadonlySet<string> | null, c: Pick<PlanConcept, "id">) => !scope || scope.has(c.id);
 
 /** When time is short: essentials of every topic, then the design cases, then the rest. */
 const tier = (c: PlanConcept) => (c.level === "core" ? 0 : CASE_DOMAINS.has(c.domain) ? 1 : c.level === "advanced" ? 2 : 3);
@@ -59,8 +52,8 @@ export function dayKinds(daysLeft: number): DayKind[] {
   });
 }
 
-export function buildPlan({ daysLeft, role, minutes, concepts, studied }: PlanInput): Plan {
-  const scoped = concepts.filter((c) => inScope(role, c));
+export function buildPlan({ daysLeft, scope, minutes, concepts, studied }: PlanInput): Plan {
+  const scoped = concepts.filter((c) => inScope(scope, c));
   const todo = scoped.filter((c) => !studied(c.id));
   const days = dayKinds(daysLeft);
   const learnDays = days.filter((k) => k === "learn").length;

@@ -1,0 +1,261 @@
+{
+  "id": "case-eval-plan",
+  "domain": "design",
+  "level": "staff",
+  "title": {
+    "en": "Design: evals before launching a support agent",
+    "es": "Diseño: evals antes de lanzar un agente de soporte"
+  },
+  "aliases": [
+    "launch eval plan",
+    "pre-launch evals",
+    "eval strategy",
+    "go/no-go criteria",
+    "release gates",
+    "support bot evaluation",
+    "eval plan"
+  ],
+  "tldr": {
+    "en": "Agree criteria and thresholds before the first run, build a golden set from real failures, grade with code then a calibrated judge, and launch through hard gates, shadow mode and a monitored canary.",
+    "es": "Acuerda criterios y umbrales antes de la primera corrida, arma un golden set con fallas reales, califica con código y luego con un juez calibrado, y lanza con gates duros, modo sombra y un canary monitoreado."
+  },
+  "analogy": {
+    "en": "A drug trial protocol: endpoints and stopping rules are registered before the first patient, a small cohort goes first, and every adverse event is reported, not just the average outcome.",
+    "es": "El protocolo de un ensayo clínico: los objetivos y las reglas para detenerlo se registran antes del primer paciente, un grupo pequeño va primero y se reporta cada evento adverso, no solo el resultado promedio."
+  },
+  "explain": {
+    "en": "An **eval plan** decides whether the agent from [[case-support-agent]] may launch, and keeps deciding after launch. It is not the platform that runs evals ([[case-eval-platform]]): it is *what* you measure, the thresholds, who signed them, and what happens when a number moves.\n\n### Requirements\n\n- **Functional**: success criteria per intent (refunds, plan changes, how-to); a dataset and a grader for each failure mode; launch gates; a staged rollout; online monitoring; a path from incident to test.\n- **Non-functional**: thresholds written *before* the first run; reproducible scores (pinned model, prompt, dataset and judge versions); a suite fast enough to run on every change; human review time and judge spend within a budget.\n- **Questions I'd ask**: What do human agents resolve today, at what CSAT and escalation rate? Which actions move money? Who can veto the launch: support ops, finance, legal? How many expert hours a week can we spend reading transcripts?\n- **Highest-cost failure**: a **false green at launch**, a number that measures the wrong thing, like a judge that rewards polite replies while refunds go to the wrong order. Its twin: criteria nobody agreed on, so every launch review restarts the debate.\n\n### High-level design\n\n1. **Criteria**: task success, wrong-action rate, policy compliance, handoff quality, p95 latency and cost per conversation, each with an owner and a threshold.\n2. **Failure taxonomy**: [[error-analysis]] on ~100 agent runs over real past conversations names the modes: wrong amount, wrong object, missed handoff, invented policy, injection obeyed.\n3. **Datasets**: [[golden-datasets]] tagged by failure mode and slice, plus a regression suite that only grows.\n4. **Graders**: [[deterministic-graders]] on end state and tool calls first; an [[llm-as-judge]] for tone and policy, calibrated against human labels ([[judge-calibration]]); a human review queue for disagreements and a random sample.\n5. **Gates**: hard gates (any wrong action or policy violation blocks) and soft gates (success, latency, cost) run in [[eval-ci]] on every change.\n6. **Rollout**: shadow mode, then a canary and ramps judged by online signals ([[offline-online-evals]]): escalations, resolution without a human, 7-day reopens, thumbs, refunds per 1k conversations.\n7. **After launch**: drift dashboards and an incident loop: every incident becomes a regression case before it closes.",
+    "es": "Un **plan de evals** decide si el agente de [[case-support-agent]] puede salir a producción, y sigue decidiendo después del lanzamiento. No es la plataforma que corre los evals ([[case-eval-platform]]): es *qué* mides, los umbrales, quién los firmó y qué pasa cuando un número se mueve.\n\n### Requisitos\n\n- **Funcionales**: criterios de éxito por intención (reembolsos, cambios de plan, cómo hacer algo); un dataset y un grader por cada modo de falla; gates de lanzamiento; un rollout por etapas; monitoreo online; un camino de cada incidente a un test.\n- **No funcionales**: umbrales escritos *antes* de la primera corrida; puntajes reproducibles (modelo, prompt, dataset y versión del juez fijados); una suite lo bastante rápida para correr en cada cambio; tiempo de revisión humana y gasto en jueces dentro de un presupuesto.\n- **Preguntas que haría**: ¿Qué resuelven hoy los agentes humanos, con qué CSAT y qué tasa de escalamiento? ¿Qué acciones mueven dinero? ¿Quién puede vetar el lanzamiento: operaciones de soporte, finanzas, legal? ¿Cuántas horas de expertos por semana podemos dedicar a leer conversaciones?\n- **Falla más costosa**: un **falso verde en el lanzamiento**, un número que mide lo que no es, como un juez que premia respuestas amables mientras los reembolsos van a la orden equivocada. Su gemela: criterios que nadie acordó, así que cada revisión de lanzamiento reabre la discusión.\n\n### Diseño de alto nivel\n\n1. **Criterios**: éxito de la tarea, tasa de acciones incorrectas, cumplimiento de políticas, calidad del traspaso, latencia p95 y costo por conversación, cada uno con un dueño y un umbral.\n2. **Taxonomía de fallas**: un [[error-analysis]] sobre ~100 corridas del agente con conversaciones reales pasadas nombra los modos: monto incorrecto, objeto incorrecto, traspaso omitido, política inventada, inyección obedecida.\n3. **Datasets**: [[golden-datasets]] etiquetados por modo de falla y segmento, más una suite de regresión que solo crece.\n4. **Graders**: primero [[deterministic-graders]] sobre el estado final y las llamadas a herramientas; luego un [[llm-as-judge]] para tono y políticas, calibrado contra etiquetas humanas ([[judge-calibration]]); y una cola de revisión humana para desacuerdos y una muestra aleatoria.\n5. **Gates**: gates duros (cualquier acción incorrecta o violación de política bloquea) y gates blandos (éxito, latencia, costo) que corren en [[eval-ci]] en cada cambio.\n6. **Rollout**: modo sombra, luego un canary y rampas juzgadas por señales online ([[offline-online-evals]]): escalamientos, resolución sin humano, reaperturas a 7 días, pulgares, reembolsos cada 1k conversaciones.\n7. **Después del lanzamiento**: dashboards de drift y un ciclo de incidentes: cada incidente se convierte en un caso de regresión antes de cerrarse."
+  },
+  "keyPoints": [
+    {
+      "en": "Sign criteria and thresholds **before** the first run, with owners: support ops, finance, legal and engineering.",
+      "es": "Firma criterios y umbrales **antes** de la primera corrida, con dueños: soporte, finanzas, legal e ingeniería."
+    },
+    {
+      "en": "Each case carries its **failure mode**, slice and source; gates are versioned code next to the agent.",
+      "es": "Cada caso lleva su **modo de falla**, segmento y origen; los gates son código versionado junto al agente."
+    },
+    {
+      "en": "Grade with **code first**, then a judge calibrated on human labels, then humans for disagreements and audits.",
+      "es": "Califica primero con **código**, luego con un juez calibrado con etiquetas humanas y después con personas para desacuerdos y auditorías."
+    },
+    {
+      "en": "**Zero** wrong actions in 1,000 cases still allows ~0.3%: shadow mode and the canary measure the rest.",
+      "es": "**Cero** acciones incorrectas en 1,000 casos todavía permite ~0.3%: el modo sombra y el canary miden el resto."
+    },
+    {
+      "en": "Roll out shadow → 5% canary → ramps; **every incident becomes a test** before it closes.",
+      "es": "Despliega modo sombra → canary del 5% → rampas; **cada incidente se vuelve un test** antes de cerrarse."
+    }
+  ],
+  "diagram": {
+    "code": "flowchart TD\n  S[\"Stakeholders sign<br/>criteria + thresholds\"] --> E[\"Error analysis<br/>on real conversations\"]\n  E --> T[Failure taxonomy]\n  T --> G[(Golden + regression sets)]\n  G --> C[Code graders]\n  G --> J[\"LLM judge<br/>(calibrated)\"]\n  J -->|disagreement| H[Human review queue]\n  C --> GATE{Release gate}\n  J --> GATE\n  H --> GATE\n  GATE -->|pass| CAN[\"Shadow, then canary\"]\n  CAN --> O[\"Online signals<br/>escalations, reopens\"]\n  O --> D[Drift monitor]\n  D -.->|incident: new case| G",
+    "caption": {
+      "en": "Criteria come first and failure modes drive the datasets; the gate opens a canary, and every production incident flows back as a test.",
+      "es": "Los criterios van primero y los modos de falla definen los datasets; el gate abre un canary y cada incidente de producción vuelve como test."
+    }
+  },
+  "code": {
+    "lang": "python",
+    "title": {
+      "en": "The eval case schema and a per-slice launch gate",
+      "es": "El esquema de casos y un gate de lanzamiento por segmento"
+    },
+    "source": "from dataclasses import dataclass\n\n@dataclass(frozen=True)\nclass EvalCase:              # one row of the golden or regression set\n    id: str\n    conversation: list[dict] # scripted customer turns or a replayed transcript\n    seed_state: str          # snapshot id: orders, plan, refund history\n    expected: dict           # {\"tool\": \"issue_refund\", \"amount\": 38.0} or {\"handoff\": True}\n    failure_mode: str        # taxonomy tag from error analysis, e.g. \"wrong_amount\"\n    slice: str               # \"billing/es\", \"injection\", \"refund>$50\"\n    source: str              # \"replay:conv_77\" or \"incident:INC-412\"\n\n# Signed before the first run; versioned next to the agent. Example thresholds.\nGATES = {  # metric: (direction, bound, kind)\n    \"wrong_action_rate\":  (\"max\", 0.0,  \"hard\"),  # any wrong action blocks\n    \"policy_violations\":  (\"max\", 0.0,  \"hard\"),\n    \"success_vs_human\":   (\"min\", -0.05, \"soft\"), # within 5 pts of human agents\n    \"p95_first_reply_s\":  (\"max\", 3.0,  \"soft\"),\n    \"usd_per_conv\":       (\"max\", 0.15, \"soft\"),\n}\n\ndef verdict(metrics: dict[str, float], slice_: str) -> str:\n    failed = [kind for name, (op, bound, kind) in GATES.items()\n              if (metrics[name] > bound if op == \"max\" else metrics[name] < bound)]\n    if \"hard\" in failed:\n        return f\"block ({slice_})\"   # no override without a new sign-off\n    return f\"review ({slice_})\" if failed else \"ship\"\n\n# Gate every pre-declared slice, not the average:\n# all(verdict(m, s) == \"ship\" for s, m in per_slice_metrics.items())"
+  },
+  "example": {
+    "en": "Four weeks before launch, support ops, finance and legal sign the criteria: zero wrong actions and zero policy violations on the golden set, task success within 5 points of human agents on the same cases, p95 first reply ≤ 3 s, ≤ $0.15 per conversation. Error analysis on 120 replayed conversations finds 6 failure modes; the golden set gets 500 cases across 8 slices. The *promises outside policy* judge scores TPR 0.94 but TNR 0.78 against two support leads; a rewritten rubric reaches 0.91. Two weeks of shadow mode: 38 refund proposals differ from the human decision, and each becomes a regression case. On day 3 of the 5% canary, escalations in Spanish billing jump; the rollback trigger fires, and the fix ships with 12 new cases.",
+    "es": "Cuatro semanas antes del lanzamiento, soporte, finanzas y legal firman los criterios: cero acciones incorrectas y cero violaciones de política en el golden set, éxito de la tarea a no más de 5 puntos de los agentes humanos en los mismos casos, primera respuesta p95 ≤ 3 s y ≤ $0.15 por conversación. El error analysis sobre 120 conversaciones repetidas encuentra 6 modos de falla; el golden set queda con 500 casos en 8 segmentos. El juez de *promesas fuera de política* saca TPR 0.94 pero TNR 0.78 contra dos líderes de soporte; con la rúbrica reescrita llega a 0.91. Dos semanas en modo sombra: 38 propuestas de reembolso difieren de la decisión humana y cada una se vuelve un caso de regresión. En el día 3 del canary del 5%, los escalamientos de facturación en español se disparan; salta el trigger de rollback y el arreglo sale con 12 casos nuevos."
+  },
+  "deepDive": [
+    {
+      "title": {
+        "en": "Success criteria and who signs them",
+        "es": "Criterios de éxito y quién los firma"
+      },
+      "body": {
+        "en": "Write one page before any prompt work. For each criterion: the metric, how it is graded, the threshold, the slice it applies to and the owner who can veto. Support ops owns task success and handoff quality, finance owns refund leakage, legal owns policy and PII, engineering owns p95 latency and cost per conversation. Anchor thresholds to today's human baseline on the same cases: *within 5 points of human agents* is defensible, a bare *90%* is a guess. Anthropic's guidance: criteria must be specific, measurable, achievable and relevant, and most products need several at once. Expect the first error-analysis pass to change them; Shankar et al. call this **criteria drift**: grading outputs is how you discover some criteria. Re-sign after that pass, then freeze them for launch.",
+        "es": "Escribe una página antes de tocar cualquier prompt. Para cada criterio: la métrica, cómo se califica, el umbral, el segmento al que aplica y el dueño que puede vetar. Soporte es dueño del éxito de la tarea y la calidad del traspaso, finanzas de las fugas por reembolsos, legal de las políticas y la PII, e ingeniería de la latencia p95 y el costo por conversación. Ancla los umbrales a la línea base humana de hoy en los mismos casos: *a no más de 5 puntos de los agentes humanos* se puede defender; un *90%* suelto es una apuesta. La guía de Anthropic: los criterios deben ser específicos, medibles, alcanzables y relevantes, y la mayoría de los productos necesita varios a la vez. Espera que el primer error analysis los cambie; Shankar et al. lo llaman **criteria drift**: calificar outputs es como descubres algunos criterios. Vuelve a firmarlos después de esa pasada y congélalos para el lanzamiento."
+      }
+    },
+    {
+      "title": {
+        "en": "From error analysis to golden and regression sets",
+        "es": "Del error analysis a los sets golden y de regresión"
+      },
+      "body": {
+        "en": "Replay ~100 past conversations through the agent and have a support lead note the first failure in each; group the notes into modes and count them. Each mode gets cases and a grader. The **golden set** mixes real conversations (PII scrubbed), scripted adversarial ones (social engineering, injection in an email body), out-of-scope and must-hand-off cases (~10–20%), and over-samples the intents that move money. Tag every case by failure mode, slice (intent, language, channel, amount band) and source. The **regression suite** is separate: cases from fixed bugs and incidents, never deleted, run on every change. Keep few-shot examples and fine-tuning data disjoint from both, or you grade against the answer key. ~60 cases per slice gives ±~10 points at an 80% pass rate: it catches big drops, not subtle ones.",
+        "es": "Pasa ~100 conversaciones antiguas por el agente y pide a un líder de soporte que anote la primera falla de cada una; agrupa las notas en modos y cuéntalas. Cada modo recibe casos y un grader. El **golden set** mezcla conversaciones reales (sin PII), adversariales escritas a mano (ingeniería social, inyección en el cuerpo de un correo), casos fuera de alcance y de traspaso obligatorio (~10–20%), y sobrerrepresenta las intenciones que mueven dinero. Etiqueta cada caso por modo de falla, segmento (intención, idioma, canal, rango de monto) y origen. La **suite de regresión** va aparte: casos de bugs corregidos e incidentes, que nunca se borran y corren en cada cambio. Mantén los ejemplos few-shot y los datos de fine-tuning separados de ambos, o calificarás contra la hoja de respuestas. ~60 casos por segmento dan ±~10 puntos con 80% de éxito: detectan caídas grandes, no sutiles."
+      }
+    },
+    {
+      "title": {
+        "en": "Graders and judge calibration",
+        "es": "Graders y calibración del juez"
+      },
+      "body": {
+        "en": "Use code wherever the answer is checkable: the refund ledger in the fake billing service, the plan state, `verify_identity` called before `issue_refund`, a handoff call when the script demands one. Use an **LLM judge** only for what code can't see, one binary judge per failure mode: *promises outside policy*, *tone with an angry customer*, *handoff summary complete*. Calibrate each on ~100–200 conversations labeled by support leads and report **TPR and TNR** (FAIL as positive), not raw agreement: if 90% of labels are PASS, a judge that always says PASS agrees 90% of the time. Aim for ~0.9 on both. Pin the judge's model and prompt; a judge upgrade is a change that needs its own check. The **human review queue** takes code–judge disagreements, low-confidence verdicts and a random ~2–5% sample; those labels re-calibrate the judge.",
+        "es": "Usa código donde la respuesta se pueda verificar: el libro de reembolsos del servicio de facturación simulado, el estado del plan, `verify_identity` llamado antes de `issue_refund`, una llamada de traspaso cuando el guion la exige. Usa un **juez LLM** solo para lo que el código no ve, un juez binario por modo de falla: *promesas fuera de política*, *tono con un cliente enojado*, *resumen de traspaso completo*. Calibra cada uno con ~100–200 conversaciones etiquetadas por líderes de soporte y reporta **TPR y TNR** (FAIL como positivo), no el acuerdo bruto: si el 90% de las etiquetas es PASS, un juez que siempre dice PASS coincide el 90% de las veces. Apunta a ~0.9 en ambos. Fija el modelo y el prompt del juez; actualizar el juez es un cambio que necesita su propia verificación. La **cola de revisión humana** recibe los desacuerdos entre código y juez, los veredictos de baja confianza y una muestra aleatoria de ~2–5%; esas etiquetas recalibran el juez."
+      }
+    },
+    {
+      "title": {
+        "en": "Gates, shadow mode and the canary",
+        "es": "Gates, modo sombra y canary"
+      },
+      "body": {
+        "en": "Hard gates block on any new failure: a wrong action, a policy violation, a PII leak. Soft gates compare against the baseline on the same cases (paired, with a confidence interval; see [[case-eval-platform]]) for task success, p95 latency and cost. Offline zero is not proof: 0 failures in n cases bounds the rate below ~3/n at 95% (the rule of three), so 0 in 1,000 still allows ~0.3%. **Shadow mode** measures the rest on real traffic: the agent proposes, humans act, and every mismatch is reviewed. Then a **5% canary** against a 5% control, with one pre-declared primary metric and automatic rollback on any wrong action, escalations beyond a set margin or p95 over budget. Size it first: detecting a 3-point move from a 30% escalation baseline needs ~3,700 conversations per arm.",
+        "es": "Los gates duros bloquean ante cualquier falla nueva: una acción incorrecta, una violación de política, una fuga de PII. Los blandos comparan contra la línea base en los mismos casos (pareado y con intervalo de confianza; ver [[case-eval-platform]]) el éxito de la tarea, la latencia p95 y el costo. Un cero offline no es prueba: 0 fallas en n casos acota la tasa por debajo de ~3/n al 95% (la regla del tres, *rule of three*), así que 0 en 1,000 todavía permite ~0.3%. El **modo sombra** mide el resto con tráfico real: el agente propone, las personas actúan y se revisa cada diferencia. Después, un **canary del 5%** contra un control del 5%, con una métrica principal declarada de antemano y rollback automático ante cualquier acción incorrecta, escalamientos por encima de un margen fijado o p95 fuera de presupuesto. Dimensiónalo antes: detectar un cambio de 3 puntos sobre una base de 30% de escalamiento requiere ~3,700 conversaciones por brazo."
+      }
+    },
+    {
+      "title": {
+        "en": "Budgets, drift and the incident loop",
+        "es": "Presupuestos, drift y el ciclo de incidentes"
+      },
+      "body": {
+        "en": "Cost and latency are gates, not reports: a model that lifts success 2 points but doubles cost per conversation fails the plan unless finance re-signs. Watch three drifts. **Input drift**: a new product, a price change or a new language shifts the intents, so compare live intent and language shares with the golden set's every week. **Model drift**: a hosted alias can be repointed, so pin dated snapshots and re-run the suite when you move. **Judge drift**: re-check judge agreement on a fresh human sample every month. Online, a judge scores a small sample of conversations per failure mode; alert per slice, not on the average. Every incident's postmortem ends with a regression case linked to it; track the share of incident classes covered and the days from incident to test.",
+        "es": "El costo y la latencia son gates, no reportes: un modelo que sube el éxito 2 puntos pero duplica el costo por conversación no cumple el plan, salvo que finanzas vuelva a firmar. Vigila tres drifts. **Drift de entrada**: un producto nuevo, un cambio de precio o un idioma nuevo mueven las intenciones, así que compara cada semana la proporción de intenciones e idiomas en vivo con la del golden set. **Drift del modelo**: un alias hospedado puede apuntar a otro modelo, así que fija snapshots con fecha y vuelve a correr la suite cuando cambies. **Drift del juez**: revisa cada mes su acuerdo con una muestra humana nueva. Online, un juez califica una muestra pequeña de conversaciones por modo de falla; alerta por segmento, no sobre el promedio. El postmortem de cada incidente termina con un caso de regresión vinculado; mide la proporción de clases de incidentes cubiertas y los días entre el incidente y el test."
+      }
+    }
+  ],
+  "pros": [
+    {
+      "en": "Launch is a decision against criteria signed in advance, not a debate after a demo.",
+      "es": "Lanzar es una decisión contra criterios firmados de antemano, no un debate después de una demo."
+    },
+    {
+      "en": "Every failure mode has cases and a grader, so model or prompt swaps get measured, not guessed.",
+      "es": "Cada modo de falla tiene casos y un grader, así que un cambio de modelo o de prompt se mide, no se adivina."
+    },
+    {
+      "en": "Hard gates, shadow mode and the canary catch money-moving errors before most customers see them.",
+      "es": "Los gates duros, el modo sombra y el canary detectan errores que mueven dinero antes de que los vea la mayoría de los clientes."
+    }
+  ],
+  "cons": [
+    {
+      "en": "Expert time: the taxonomy, judge labels and review queue need support leads' hours every week.",
+      "es": "Tiempo de expertos: la taxonomía, las etiquetas del juez y la cola de revisión necesitan horas de líderes de soporte cada semana."
+    },
+    {
+      "en": "Offline sets go stale as products and intents change; the plan needs a steady inflow of new cases.",
+      "es": "Los sets offline envejecen cuando cambian productos e intenciones; el plan necesita un flujo constante de casos nuevos."
+    },
+    {
+      "en": "A slower first launch than shipping on a demo, and stakeholders must agree on numbers up front.",
+      "es": "Un primer lanzamiento más lento que salir con una demo, y los stakeholders deben acordar números desde el inicio."
+    }
+  ],
+  "whenToUse": {
+    "en": "Before any LLM feature that acts for customers or speaks for the company, and again whenever the model, prompt, tools or policies change.",
+    "es": "Antes de cualquier funcionalidad con LLM que actúe por los clientes o hable en nombre de la empresa, y de nuevo cada vez que cambien el modelo, el prompt, las herramientas o las políticas."
+  },
+  "whenNotToUse": {
+    "en": "An internal prototype with a few users: ~30 cases and reading traces are enough. Write the full plan before external users or money-moving actions.",
+    "es": "Un prototipo interno con pocos usuarios: ~30 casos y leer trazas alcanzan. Escribe el plan completo antes de tener usuarios externos o acciones que muevan dinero."
+  },
+  "numbers": [
+    {
+      "en": "Volume (support-agent case): ~10k conversations/day, so a 5% canary sees ~500 a day.",
+      "es": "Volumen (caso del agente de soporte): ~10k conversaciones/día, así que un canary del 5% ve ~500 al día."
+    },
+    {
+      "en": "Golden set: 500 cases over 8 slices (~60 each); at an 80% pass rate the 95% CI is ±~3.5 pts overall but ±~10 per slice.",
+      "es": "Golden set: 500 casos en 8 segmentos (~60 cada uno); con 80% de éxito, el CI del 95% es ±~3.5 puntos en total pero ±~10 por segmento."
+    },
+    {
+      "en": "Rule of three: 0 failures in n cases bounds the rate below ~3/n at 95%. 0 wrong actions in 1,000 still allows ~0.3%, up to ~30 a day at 10k conversations.",
+      "es": "Regla del tres (*rule of three*): 0 fallas en n casos acota la tasa por debajo de ~3/n al 95%. 0 acciones incorrectas en 1,000 todavía permite ~0.3%, hasta ~30 al día con 10k conversaciones."
+    },
+    {
+      "en": "Canary sizing (Lehr: n ≈ 16·p(1−p)/δ² per arm): 30% escalation baseline (assumed), 3-pt change → ~3,700 per arm → ~7–8 days at 500/day.",
+      "es": "Tamaño del canary (Lehr: n ≈ 16·p(1−p)/δ² por brazo): base de 30% de escalamiento (supuesta), cambio de 3 puntos → ~3,700 por brazo → ~7–8 días a 500/día."
+    },
+    {
+      "en": "Judge calibration: ~100–200 human labels per judge, aiming for TPR and TNR ≥ ~0.9. Online, ~400 judged conversations give ±~5 pts at 95%.",
+      "es": "Calibración del juez: ~100–200 etiquetas humanas por juez, apuntando a TPR y TNR ≥ ~0.9. Online, ~400 conversaciones calificadas dan ±~5 puntos al 95%."
+    },
+    {
+      "en": "Offline run: 1,000 conversations × ~$0.14 ≈ $140 at an assumed $3/$15 per M tokens, before simulator and judge calls.",
+      "es": "Corrida offline: 1,000 conversaciones × ~$0.14 ≈ $140, suponiendo $3/$15 por M de tokens, sin contar las llamadas del simulador y del juez."
+    }
+  ],
+  "pitfalls": [
+    {
+      "en": "Picking thresholds after seeing the scores: every launch passes. Sign them first, with owners.",
+      "es": "Elegir los umbrales después de ver los puntajes: todo lanzamiento pasa. Fírmalos antes, con dueños."
+    },
+    {
+      "en": "One average: 92% overall can hide a failing slice like Spanish billing. Gate per slice.",
+      "es": "Un solo promedio: 92% en total puede ocultar un segmento que falla, como facturación en español. Pon gates por segmento."
+    },
+    {
+      "en": "Gating on an uncalibrated judge: it rewards polite, long replies while the refund hit the wrong order.",
+      "es": "Decidir con un juez sin calibrar: premia respuestas amables y largas mientras el reembolso fue a la orden equivocada."
+    },
+    {
+      "en": "Scoring with thumbs: feedback is sparse and skewed toward unhappy users. Use it to find cases, not to grade.",
+      "es": "Calificar con pulgares: el feedback es escaso y sesgado hacia usuarios molestos. Úsalo para encontrar casos, no para calificar."
+    }
+  ],
+  "interview": [
+    {
+      "q": {
+        "en": "Your offline suite shows zero wrong actions in 1,000 cases. Do you launch to everyone?",
+        "es": "Tu suite offline muestra cero acciones incorrectas en 1,000 casos. ¿Lanzas para todos?"
+      },
+      "a": {
+        "en": "No. Zero in 1,000 only bounds the rate below ~0.3% at 95%, the rule of three, and at 10k conversations a day that could still be ~30 wrong actions. So I launch in shadow mode first: the agent proposes, humans act, and we review every mismatch. Then a 5% canary with automatic rollback on any wrong action. Meanwhile the policy engine caps the damage: refunds above the auto-approve limit wait for a human, whatever the agent proposes. The offline suite tells me the agent is ready to be measured, not that it's safe.",
+        "es": "No. Cero en 1,000 solo acota la tasa por debajo de ~0.3% al 95%, la regla del tres, y con 10k conversaciones al día todavía podrían ser ~30 acciones incorrectas. Por eso lanzo primero en modo sombra: el agente propone, las personas actúan y revisamos cada diferencia. Después, un canary del 5% con rollback automático ante cualquier acción incorrecta. Mientras tanto, el motor de políticas limita el daño: los reembolsos sobre el límite de aprobación automática esperan a una persona, proponga lo que proponga el agente. La suite offline me dice que el agente está listo para medirse, no que sea seguro."
+      }
+    },
+    {
+      "q": {
+        "en": "Why not grade everything with an LLM judge? It's faster to set up.",
+        "es": "¿Por qué no calificar todo con un juez LLM? Es más rápido de armar."
+      },
+      "a": {
+        "en": "Because the most expensive failures are checkable, and code checks them for free and without noise: did the refund ledger change by the right amount, on the right order, after `verify_identity`? I use a judge only for what code can't see, like promises outside policy or tone with an angry customer, one binary judge per failure mode. Each one is calibrated on ~100–200 conversations labeled by support leads, and I report TPR and TNR, because with 90% PASS labels an always-PASS judge agrees 90% of the time. Disagreements go to a human queue.",
+        "es": "Porque las fallas más caras se pueden verificar, y el código las revisa gratis y sin ruido: ¿cambió el libro de reembolsos por el monto correcto, en la orden correcta, después de `verify_identity`? Uso un juez solo para lo que el código no ve, como promesas fuera de política o el tono con un cliente enojado, un juez binario por modo de falla. Cada uno se calibra con ~100–200 conversaciones etiquetadas por líderes de soporte, y reporto TPR y TNR, porque con 90% de etiquetas PASS un juez que siempre dice PASS coincide el 90% de las veces. Los desacuerdos van a una cola humana."
+      }
+    },
+    {
+      "q": {
+        "en": "Two weeks after launch, escalations rise from 30% to 36% while the offline suite stays green. What do you do?",
+        "es": "Dos semanas después del lanzamiento, los escalamientos suben de 30% a 36% mientras la suite offline sigue en verde. ¿Qué haces?"
+      },
+      "a": {
+        "en": "When offline and online disagree, I trust neither until I know why. First I slice: intent, language, channel, and whether the rise started on a date, like a product launch or a model update. Then a support lead and I read ~50 escalated conversations and name the new failure mode. Usually it's input drift: intents the golden set doesn't have. If a slice crosses the rollback threshold, I roll that slice back first. The fix ships with new regression cases, and the golden set gets the missing intent, so offline goes red next time.",
+        "es": "Cuando offline y online no coinciden, no confío en ninguno hasta saber por qué. Primero segmento: intención, idioma, canal y si la subida empezó en una fecha, como un lanzamiento de producto o un cambio de modelo. Después, con un líder de soporte leemos ~50 conversaciones escaladas y nombramos el modo de falla nuevo. Suele ser drift de entrada: intenciones que el golden set no tiene. Si un segmento cruza el umbral de rollback, primero hago rollback de ese segmento. El arreglo sale con casos de regresión nuevos y el golden set suma la intención que faltaba, para que la próxima vez offline se ponga en rojo."
+      }
+    }
+  ],
+  "related": [
+    "eval-driven-development",
+    "golden-datasets",
+    "llm-as-judge",
+    "judge-calibration",
+    "eval-ci",
+    "case-support-agent"
+  ],
+  "sources": [
+    {
+      "title": "Anthropic — Define success criteria and build evaluations",
+      "url": "https://platform.claude.com/docs/en/test-and-evaluate/develop-tests"
+    },
+    {
+      "title": "Hamel Husain — A Field Guide to Rapidly Improving AI Products (2025)",
+      "url": "https://hamel.dev/blog/posts/field-guide/"
+    },
+    {
+      "title": "Shankar et al. — Who Validates the Validators? Aligning LLM-Assisted Evaluation of LLM Outputs with Human Preferences (2024)",
+      "url": "https://arxiv.org/abs/2404.12272"
+    },
+    {
+      "title": "Google SRE Workbook — Canarying Releases",
+      "url": "https://sre.google/workbook/canarying-releases/"
+    }
+  ]
+}

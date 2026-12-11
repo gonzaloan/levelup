@@ -9,15 +9,16 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { AccountRow } from "@/components/Account";
 import { Offline } from "@/components/Offline";
 import { Icon } from "@/components/Icon";
+import { TargetCard } from "@/components/Role";
 
-// Tú: progress, your interview date, settings and the Library: everything that isn't "do the next
+// Perfil: your target role, progress, your interview date, settings and the Library: everything that isn't "do the next
 // thing" lives here, one tap away from every screen (docs/specs/simplify.md).
 type P = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { locale } = await params;
   return locale === "es"
-    ? pageMeta(locale, "/me/", "Perfil", "Tu progreso, tu fecha de entrevista, tu cuenta y la biblioteca completa.")
-    : pageMeta(locale, "/me/", "Profile", "Your progress, your interview date, your account and the full library.");
+    ? pageMeta(locale, "/me/", "Perfil", "Tu rol objetivo, tu progreso, tu fecha de entrevista, tu cuenta y la biblioteca completa.")
+    : pageMeta(locale, "/me/", "Profile", "Your target role, your progress, your interview date, your account and the full library.");
 }
 
 export default async function Me({ params }: P) {
@@ -26,6 +27,7 @@ export default async function Me({ params }: P) {
   return (
     <main className="page me-page">
       <header className="page-head plain"><div><h1>{es ? "Perfil" : "Profile"}</h1></div></header>
+      <TargetCard locale={locale} />
       <MeStats locale={locale} total={allConcepts().length} />
       <Link className="me-card me-link" href={`/${locale}/library/`}>
         <span className="hub-label">{es ? "Biblioteca" : "Library"}</span>

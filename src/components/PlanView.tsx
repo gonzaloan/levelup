@@ -5,7 +5,10 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { Locale } from "@/lib/types";
-import { buildPlan, daysBetween, inScope, schedule, MINUTE_OPTIONS, MIN_PER_CONCEPT, REVIEW_SHARE, type DayKind, type Role } from "@/lib/plan";
+import { buildPlan, daysBetween, inScope, schedule, MINUTE_OPTIONS, MIN_PER_CONCEPT, REVIEW_SHARE, type DayKind } from "@/lib/plan";
+import { LEVELS, TARGET_EVENT, parseTarget, type Level } from "@/lib/roles";
+import { useRoles } from "./useRoles";
+import { LEVEL_NAME } from "@/lib/roles";
 import { isDue } from "@/lib/practice/store";
 import { studyCalendar } from "@/lib/calendar";
 import { useResolveDue } from "./practice/ResolveDue";
@@ -16,15 +19,14 @@ import { Ill } from "./Ill";
 import { Icon } from "./Icon";
 
 export interface PlanItem { id: string; t: string; domain: string; level: string; module: string }
-interface Saved { date: string; role: Role; minutes: number; /** daily reminder time, HH:MM */ at: string }
+interface Saved { date: string; role: string; level: Level; minutes: number; /** daily reminder time, HH:MM */ at: string }
 const KEY = "fg.plan.v1";
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const parse = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 
 const T = {
   en: {
-    date: "Interview date", role: "Target role", minutes: "Minutes per day",
-    roles: { swe: "Staff SWE", ai: "AI Architect", both: "Both" },
+    date: "Interview date", role: "Target role", level: "Level", minutes: "Minutes per day", roleSee: "What this role asks for", rolePick: "Pick a role (all topics)", loading: "Loading…",
     pick: "Pick your interview date to get a day-by-day plan. No date yet? Choose one 6–8 weeks out and adjust later.",
     past: "That date has passed. Pick a new one.", today: "The interview is today. No new material: skim your cheatsheet and your stories, and trust the work.",
     left: (n: number) => (n === 1 ? "1 day left" : `${n} days left`),
@@ -47,8 +49,7 @@ const T = {
     remind: "Daily reminder", remindSub: "A study block every day at this time, until the day before the interview, plus the interview day. Your calendar app does the reminding.", addCal: "Add to calendar",
   },
   es: {
-    date: "Fecha de la entrevista", role: "Rol objetivo", minutes: "Minutos al día",
-    roles: { swe: "Staff SWE", ai: "AI Architect", both: "Ambos" },
+    date: "Fecha de la entrevista", role: "Rol objetivo", level: "Nivel", minutes: "Minutos al día", roleSee: "Qué pide este rol", rolePick: "Elige un rol (todos los temas)", loading: "Cargando…",
     pick: "Elige la fecha de tu entrevista y te armo un plan día a día. ¿Aún sin fecha? Pon una a 6–8 semanas y ajústala después.",
     past: "Esa fecha ya pasó. Elige una nueva.", today: "La entrevista es hoy. Nada nuevo: repasa tu cheatsheet y tus historias, y confía en el trabajo hecho.",
     left: (n: number) => (n === 1 ? "Falta 1 día" : `Faltan ${n} días`),
@@ -75,36 +76,59 @@ const T = {
 export function PlanView({ items, locale }: { items: PlanItem[]; locale: Locale }) {
   const t = T[locale];
   const [s] = useStudyState();
-  const [cfg, setCfg] = useState<Saved>({ date: "", role: "swe", minutes: 60, at: "19:00" });
+  // No role until the reader picks one: the plan must never set a target they didn't choose.
+  const [cfg, setCfg] = useState<Saved>({ date: "", role: "", level: "staff", minutes: 60, at: "19:00" });
+  const roles = useRoles(locale);
   const [today, setToday] = useState<Date | null>(null);
   const resolveDue = useResolveDue();
   useEffect(() => {
     setToday(new Date());
-    try { const v = JSON.parse(localStorage.getItem(KEY) ?? "null"); if (v?.role) setCfg({ date: v.date ?? "", role: v.role, minutes: v.minutes ?? 60, at: /^\d\d:\d\d$/.test(v.at ?? "") ? v.at : "19:00" }); } catch { /* ignore */ }
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY) ?? "null"), tg = parseTarget(v);
+      if (v && (tg || v.date)) setCfg((c) => ({ ...c, ...tg, date: v.date ?? "", minutes: v.minutes ?? 60, at: /^\d\d:\d\d$/.test(v.at ?? "") ? v.at : "19:00" }));
+    } catch { /* ignore */ }
   }, []);
   const set = (patch: Partial<Saved>) => {
     const next = { ...cfg, ...patch };
     setCfg(next);
-    try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* ignore */ }
+    // Role and level are stored only once a role is chosen (they are the target everywhere else).
+    const r = next.role;
+    const stored: Partial<Saved> = { ...next };
+    if (!r) { delete stored.role; delete stored.level; }
+    try { localStorage.setItem(KEY, JSON.stringify(stored)); } catch { /* ignore */ }
+    // The role and level are the target everywhere else too (Inicio, Aprender, the role pages).
+    if ("role" in patch || (patch.level && r)) try { window.dispatchEvent(new CustomEvent(TARGET_EVENT)); } catch { /* ignore */ }
   };
 
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const daysLeft = today && cfg.date ? daysBetween(today, parse(cfg.date)) : null;
-  const plan = useMemo(() => (daysLeft !== null && daysLeft > 0 && s
-    ? buildPlan({ daysLeft, role: cfg.role, minutes: cfg.minutes, concepts: items, studied: (id) => statusOf(s, id) !== "none" })
-    : null), [daysLeft, cfg.role, cfg.minutes, items, s]);
+  const role = roles?.roles.find((r) => r.id === cfg.role);
+  const scope = useMemo(() => (role ? new Set(role.scope) : null), [role]);
+  const plan = useMemo(() => (daysLeft !== null && daysLeft > 0 && s && roles
+    ? buildPlan({ daysLeft, scope, minutes: cfg.minutes, concepts: items, studied: (id) => statusOf(s, id) !== "none" })
+    : null), [daysLeft, scope, cfg.minutes, items, s, roles]);
 
   const form = (
     <div className="plan-form">
       <label className="plan-date"><span className="ls-label">{t.date}</span>
         <input type="date" lang={locale} value={cfg.date} min={today ? iso(today) : undefined} onChange={(e) => set({ date: e.target.value })} />
       </label>
-      <Seg label={t.role} value={cfg.role} onChange={(role) => set({ role })} options={(["swe", "ai", "both"] as const).map((r) => ({ value: r, label: t.roles[r] }))} />
+      <div className="plan-date">
+        <label className="plan-date"><span className="ls-label">{t.role}</span>
+          <select value={cfg.role} onChange={(e) => set({ role: e.target.value })}>
+            <option value="">{t.rolePick}</option>
+            {(roles?.roles ?? []).map((r) => <option key={r.id} value={r.id}>{r.t}</option>)}
+          </select>
+        </label>
+        {role && <Link className="plan-role-link" href={`/${locale}/roles/${role.id}/`}>{t.roleSee}</Link>}
+      </div>
+      <Seg label={t.level} value={cfg.level} onChange={(level) => set({ level })} options={LEVELS.map((l) => ({ value: l, label: LEVEL_NAME[locale][l] }))} />
       <Seg label={t.minutes} value={cfg.minutes} onChange={(minutes) => set({ minutes })} options={MINUTE_OPTIONS.map((m) => ({ value: m, label: String(m) }))} />
     </div>
   );
 
   if (!today || daysLeft === null || daysLeft < 0 || !s) return <div className="plan">{form}<p className="plan-msg">{daysLeft !== null && daysLeft < 0 ? t.past : t.pick}</p></div>;
+  if (daysLeft > 0 && !plan) return <div className="plan">{form}<p className="plan-msg" aria-busy="true">{t.loading}</p></div>;
   if (daysLeft === 0 || !plan) return (
     <div className="plan">{form}
       <p className="plan-msg">{t.today}</p>
@@ -117,14 +141,15 @@ export function PlanView({ items, locale }: { items: PlanItem[]; locale: Locale 
   const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const inScopeIds = new Set([...plan.queue, ...plan.later]);
   // Read today and part of this role's scope (they are no longer in the queue, so count them apart).
-  const doneToday = items.filter((i) => !inScopeIds.has(i.id) && (s.read[i.id] ?? 0) >= startOfDay && inScope(cfg.role, i)).length;
+  const doneToday = items.filter((i) => !inScopeIds.has(i.id) && (s.read[i.id] ?? 0) >= startOfDay && inScope(scope, i)).length;
   const kind = plan.days[0];
   const target = kind === "learn" ? plan.perDay : 0;
   const todo = plan.queue.slice(0, Math.max(plan.perDay, 1));
   const sched = schedule(plan);
   const weeks = chunkWeeks(plan.days, sched);
   const fmt = (offset: number) => new Date(startOfDay + offset * 86_400_000).toLocaleDateString(locale, { day: "numeric", month: "short" });
-  const wantsCode = cfg.role !== "ai";
+  // Every role's loop in content/roles has a coding stage; the FDE's is a practical screen.
+  const wantsCode = !!role?.loop.some((st) => st.practice.startsWith("code") || st.practice === "levels");
 
   return (
     <div className="plan">

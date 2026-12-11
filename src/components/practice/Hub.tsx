@@ -16,11 +16,11 @@ const T = {
   en: { review: "Review", reviewSub: "Spaced repetition: each card comes back just before you'd forget it.", due: (d: number, n: number) => (d || n ? `${d} due · ${n} new` : "All caught up"),
     start: "Start review", code: "Coding", codeSub: "Interview problems in Python, run in your browser.", codeDue: (n: number) => `${n} to re-solve today`,
     gym: "Gym", gymSub: "Today's 8 reps by hand: estimate, trace, spot the bug.", gymDone: "Done today ✓",
-    mocks: "Mock interviews", mocksSub: "Coding round, system design round, behavioral stories.", loading: "Loading…" },
+    mocks: "Mock interviews", mocksSub: "Your target role's loop: coding, debugging, design, deep dive, take-home and more.", loading: "Loading…" },
   es: { review: "Repaso", reviewSub: "Repaso espaciado: cada tarjeta vuelve justo antes de que la olvides.", due: (d: number, n: number) => (d || n ? `${d} pendientes · ${n} nuevas` : "Al día"),
     start: "Empezar repaso", code: "Coding", codeSub: "Problemas de entrevista en Python, en tu navegador.", codeDue: (n: number) => `${n} para re-resolver hoy`,
     gym: "Gimnasio", gymSub: "Los 8 ejercicios de hoy a mano: estimar, leer código, encontrar el bug.", gymDone: "Hecho hoy ✓",
-    mocks: "Simulacros", mocksSub: "Ronda de coding, ronda de system design e historias conductuales.", loading: "Cargando…" },
+    mocks: "Simulacros", mocksSub: "El loop de tu rol: coding, debugging, diseño, deep dive, take-home y más.", loading: "Cargando…" },
 };
 
 export function Hub({ locale }: { locale: Locale }) {

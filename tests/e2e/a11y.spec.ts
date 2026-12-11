@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 // Automated accessibility on the key screens, in both themes: no serious or critical WCAG 2.x A/AA
 // violation (contrast, names, roles, labels). Automated checks catch ~a third of issues; this is
 // the floor, not the ceiling.
-const PAGES = ["/es/", "/es/c/reranking/", "/es/practice/", "/es/practice/code/longest-run-without-repeats/", "/es/gym/", "/es/plan/", "/es/labs/loops/", "/es/pro/", "/es/path/", "/es/projects/rag-with-evals/"];
+const PAGES = ["/es/", "/es/c/reranking/", "/es/practice/", "/es/practice/code/longest-run-without-repeats/", "/es/gym/", "/es/plan/", "/es/labs/loops/", "/es/pro/", "/es/path/", "/es/projects/rag-with-evals/", "/es/roles/ai-engineer/", "/es/practice/drills/review-webhook-design/", "/es/practice/code/kv-store-levels/", "/es/interview/"];
 
 for (const theme of ["dark", "light"] as const) {
   for (const path of PAGES) {

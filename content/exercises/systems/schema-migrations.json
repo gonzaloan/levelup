@@ -1,0 +1,72 @@
+{
+  "concept": "schema-migrations",
+  "items": [
+    {
+      "id": "schema-migrations.a1",
+      "type": "mcq",
+      "prompt": {
+        "en": "A teammate wants to rename `users.fullname` to `display_name` in one step: `ALTER TABLE users RENAME COLUMN …`, shipped in the same rolling deploy as the code that uses the new name. What breaks?",
+        "es": "Un compañero quiere renombrar `users.fullname` a `display_name` en un solo paso: `ALTER TABLE users RENAME COLUMN …`, publicado en el mismo rolling deploy que el código que usa el nombre nuevo. ¿Qué se rompe?"
+      },
+      "options": [
+        { "text": { "en": "Pods still on the old version query `fullname` and fail mid-rollout", "es": "Los pods que siguen en la versión vieja consultan `fullname` y fallan a mitad del rollout" },
+          "why": { "en": "Old and new code run side by side during a deploy, so each schema step must work with both.", "es": "Durante un deploy conviven código viejo y nuevo, así que cada paso de esquema debe funcionar con ambos." } },
+        { "text": { "en": "The rename rewrites the whole table under an exclusive lock", "es": "El renombre reescribe toda la tabla bajo un lock exclusivo" },
+          "why": { "en": "A rename is a catalog change with no rewrite; the outage comes from old code, not from I/O.", "es": "Un renombre es un cambio de catálogo sin reescritura; la caída viene del código viejo, no del I/O." } },
+        { "text": { "en": "Postgres refuses to rename a column that has an index", "es": "Postgres se niega a renombrar una columna que tiene un índice" },
+          "why": { "en": "Indexes follow the column through a rename; nothing refuses here.", "es": "Los índices siguen a la columna en un renombre; aquí nada se rechaza." } },
+        { "text": { "en": "The rename discards the column's data, so a backfill is needed", "es": "El renombre descarta los datos de la columna, así que hace falta un backfill" },
+          "why": { "en": "The data stays; it is the clients still using the old name that break.", "es": "Los datos se quedan; lo que se rompe son los clientes que siguen usando el nombre viejo." } }
+      ],
+      "answer": 0,
+      "explain": {
+        "en": "Use expand/contract instead: add `display_name`, write both, backfill, switch reads, stop writing `fullname`, then drop it a release later. Each step is backward compatible, so any deploy can roll back.",
+        "es": "Usa expand/contract: agrega `display_name`, escribe en ambas, haz backfill, cambia las lecturas, deja de escribir `fullname` y elimínala un release después. Cada paso es compatible hacia atrás, así que cualquier deploy se puede revertir."
+      }
+    },
+    {
+      "id": "schema-migrations.a2",
+      "type": "order",
+      "prompt": {
+        "en": "Put the expand/contract steps for replacing a column on a live table in order.",
+        "es": "Ordena los pasos de expand/contract para reemplazar una columna en una tabla en producción."
+      },
+      "steps": [
+        { "en": "Add the new nullable column, with lock_timeout set", "es": "Agregar la columna nueva nullable, con lock_timeout fijado" },
+        { "en": "Deploy code that writes both columns", "es": "Desplegar código que escribe en ambas columnas" },
+        { "en": "Backfill old rows in small batches", "es": "Hacer backfill de las filas viejas en lotes chicos" },
+        { "en": "Deploy code that reads the new column", "es": "Desplegar código que lee la columna nueva" },
+        { "en": "Deploy code that stops writing the old column", "es": "Desplegar código que deja de escribir la columna vieja" },
+        { "en": "Drop the old column in a later release", "es": "Eliminar la columna vieja en un release posterior" }
+      ],
+      "explain": {
+        "en": "Writes to both come before the backfill, or rows written during it would miss the new column. Reads switch only once every row is filled, and the drop waits until no running code touches the old column.",
+        "es": "La doble escritura va antes del backfill; si no, las filas escritas durante el backfill quedarían sin la columna nueva. Las lecturas cambian solo cuando todas las filas están completas, y la eliminación espera a que ningún código en ejecución toque la columna vieja."
+      }
+    },
+    {
+      "id": "schema-migrations.a3",
+      "type": "multi",
+      "prompt": {
+        "en": "On a large live Postgres 12+ table, which operations avoid blocking writes for a full-table scan or rewrite? Select all that apply.",
+        "es": "En una tabla grande en producción con Postgres 12+, ¿qué operaciones evitan bloquear escrituras durante un recorrido completo o una reescritura de la tabla? Marca todas las que correspondan."
+      },
+      "options": [
+        { "text": { "en": "`CREATE INDEX CONCURRENTLY`", "es": "`CREATE INDEX CONCURRENTLY`" } },
+        { "text": { "en": "`ALTER TABLE … VALIDATE CONSTRAINT`", "es": "`ALTER TABLE … VALIDATE CONSTRAINT`" } },
+        { "text": { "en": "`ADD COLUMN` with a constant `DEFAULT`", "es": "`ADD COLUMN` con un `DEFAULT` constante" } },
+        { "text": { "en": "`ALTER COLUMN amount TYPE bigint` from `integer`", "es": "`ALTER COLUMN amount TYPE bigint` desde `integer`" },
+          "why": { "en": "Not binary compatible: it rewrites the table and its indexes under ACCESS EXCLUSIVE.", "es": "No es compatible a nivel binario: reescribe la tabla y sus índices bajo ACCESS EXCLUSIVE." } },
+        { "text": { "en": "A plain `CREATE INDEX`", "es": "Un `CREATE INDEX` simple" },
+          "why": { "en": "It blocks inserts, updates and deletes until the build finishes.", "es": "Bloquea inserts, updates y deletes hasta que termina de construirse." } },
+        { "text": { "en": "`SET NOT NULL` with no CHECK constraint in place", "es": "`SET NOT NULL` sin ningún CHECK constraint previo" },
+          "why": { "en": "Without a valid CHECK proving no NULLs, it scans the whole table under ACCESS EXCLUSIVE.", "es": "Sin un CHECK válido que pruebe que no hay NULLs, recorre toda la tabla bajo ACCESS EXCLUSIVE." } }
+      ],
+      "answers": [0, 1, 2],
+      "explain": {
+        "en": "The safe forms either skip the scan (a constant default is stored in the catalog) or scan under a weak lock that lets writes continue. `ADD COLUMN` still needs a brief exclusive lock, so set lock_timeout anyway.",
+        "es": "Las formas seguras o evitan el recorrido (un default constante se guarda en el catálogo) o recorren con un lock débil que deja seguir las escrituras. `ADD COLUMN` igual necesita un lock exclusivo breve, así que fija lock_timeout de todos modos."
+      }
+    }
+  ]
+}

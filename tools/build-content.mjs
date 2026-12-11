@@ -4,7 +4,7 @@
 // Usage: node tools/build-content.mjs [--allow-missing]   (runs automatically before dev/build)
 import fs from "node:fs";
 import path from "node:path";
-import { loadDomains, listConceptFiles, validateConcept, conceptPath, diagramHash, readDiagramHash, narrowCode, DIAGRAMS, ROOT, listExerciseFiles, validateExercises, listProblemFiles, validateProblem, listProjectFiles, validateProject } from "./content-lib.mjs";
+import { loadDomains, listConceptFiles, validateConcept, conceptPath, diagramHash, readDiagramHash, narrowCode, DIAGRAMS, ROOT, listExerciseFiles, validateExercises, listProblemFiles, validateProblem, listProjectFiles, validateProject, listRoleFiles, validateRole, loadPractices, validatePractices, listDrillFiles, validateDrill } from "./content-lib.mjs";
 
 const allowMissing = process.argv.includes("--allow-missing");
 const domains = loadDomains();
@@ -281,7 +281,9 @@ for (const lang of ["en", "es"]) {
 {
   const order = new Map(domains.flatMap((d) => d.concepts).map((id, i) => [id, i]));
   const all = listProblemFiles().map((f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return null; } })
-    .filter((p) => p && concepts.has(p.concept))
+    // Interview formats (levels, debug, review the AI) stay out: the mock, the Gym and re-solving
+    // from memory pose a blank starter, and those formats need theirs (or their levels).
+    .filter((p) => p && concepts.has(p.concept) && !p.kind)
     .sort((a, b) => (order.get(a.concept) ?? 0) - (order.get(b.concept) ?? 0) || a.id.localeCompare(b.id));
   // The mock gives no hints, so the starter's approach comment goes; the "# ---" section markers stay.
   const noHints = (src) => src.split("\n").filter((l) => !/^\s*#(?! ---)/.test(l)).join("\n");
@@ -304,6 +306,64 @@ for (const lang of ["en", "es"]) {
       const c = concepts.get(id);
       return { id, t: c.title[lang], kp: (c.keyPoints ?? []).map((k) => md(k[lang])) };
     })));
+  }
+}
+
+// Drills (content/drills, docs/DRILLS.md): schema and concept references. Pages read the files.
+{
+  const ids = new Set(domains.flatMap((d) => d.concepts));
+  const seen = new Set();
+  for (const f of listDrillFiles()) {
+    let d;
+    try { d = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { errors.push(`${path.relative(ROOT, f)}: invalid JSON (${e.message})`); continue; }
+    if (seen.has(d.id)) errors.push(`drill ${d.id}: duplicate id`);
+    seen.add(d.id);
+    validateDrill(d, ids, f).forEach((e) => errors.push(`drill ${d.id}: ${e}`));
+    for (const c of d.concepts ?? []) if (ids.has(c) && !concepts.has(c)) (allowMissing ? warnings : errors).push(`drill ${d.id}: "${c}" is not written yet`);
+  }
+}
+
+// Roles (content/roles) and the practices their loops name (content/practices.json). The client
+// index carries what readiness needs: each skill's concepts and the problems that practice them.
+{
+  const ids = new Set(domains.flatMap((d) => d.concepts));
+  const caseIds = new Set([...ids].filter((id) => id.startsWith("case-")));
+  const practices = loadPractices();
+  validatePractices(practices).forEach((e) => errors.push(e));
+  const practiceIds = new Set(practices.map((p) => p.id));
+  const projects = listProjectFiles().map((f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return null; } }).filter(Boolean);
+  const projectIds = new Set(projects.map((p) => p.id));
+  const problemsOf = new Map();
+  for (const f of listProblemFiles()) { try { const p = JSON.parse(fs.readFileSync(f, "utf8")); problemsOf.set(p.concept, [...(problemsOf.get(p.concept) ?? []), p.id]); } catch { /* reported above */ } }
+  const roles = [];
+  for (const f of listRoleFiles()) {
+    let r;
+    try { r = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { errors.push(`${path.relative(ROOT, f)}: invalid JSON (${e.message})`); continue; }
+    const errs = validateRole(r, { conceptIds: ids, caseIds, projectIds, practiceIds }, f);
+    errs.forEach((e) => errors.push(`role ${r.id}: ${e}`));
+    for (const s of r.skills ?? []) for (const c of s.concepts ?? []) if (ids.has(c) && !concepts.has(c)) (allowMissing ? warnings : errors).push(`role ${r.id}: "${c}" is not written yet`);
+    if (!errs.length) roles.push(r);
+  }
+  const byPractice = new Map(practices.map((p) => [p.id, p]));
+  const STAGE_CONCEPT = { "system-design": "design-framework", "ml-design": "design-framework", "deep-dive": "project-deep-dive", decomposition: "problem-decomposition", customer: "problem-decomposition",
+    "design-review": "design-review", "take-home": "take-home-craft", written: "async-communication", "coding-ai": "ai-assisted-interviews", behavioral: "behavioral-star", values: "behavioral-star" };
+  for (const lang of ["en", "es"]) {
+    fs.writeFileSync(path.join(outDir, `roles-${lang}.json`), JSON.stringify({
+      order: studyPath.phases.flatMap((p) => p.modules.flatMap((m) => m.concepts)).filter((id) => concepts.has(id)),
+      practices: practices.map((p) => ({ id: p.id, route: p.route, icon: p.icon, t: p.title[lang], sub: p.sub[lang] })),
+      roles: roles.map((r) => ({
+        id: r.id, t: r.title[lang], sum: r.summary[lang],
+        skills: r.skills.map((s) => ({
+          id: s.id, t: s.title[lang], core: s.weight === "core", concepts: s.concepts.filter((c) => concepts.has(c)),
+          problems: s.concepts.flatMap((c) => problemsOf.get(c) ?? []),
+          projects: (s.projects ?? []).map((id) => ({ id, n: projects.find((p) => p.id === id).milestones.length })),
+        })),
+        // What the plan and "only my role" cover: the skills' concepts, the design cases its loop
+        // uses, and the craft concept behind each kind of stage.
+        scope: [...new Set([...r.skills.flatMap((s) => s.concepts), ...r.loop.flatMap((st) => [st.case, STAGE_CONCEPT[st.stage]])])].filter((c) => c && concepts.has(c)),
+        loop: r.loop.map((st) => ({ stage: st.stage, t: st.title[lang], fmt: st.format[lang], practice: st.practice, route: st.case ? `practice/design/${st.case}/` : byPractice.get(st.practice).route, ...(st.from ? { from: st.from } : {}) })),
+      })),
+    }));
   }
 }
 

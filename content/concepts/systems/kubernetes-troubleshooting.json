@@ -1,0 +1,107 @@
+{
+  "id": "kubernetes-troubleshooting",
+  "domain": "systems",
+  "level": "advanced",
+  "title": { "en": "Kubernetes troubleshooting: pods, probes and Services", "es": "Troubleshooting en Kubernetes: pods, probes y Services" },
+  "aliases": ["CrashLoopBackOff", "ImagePullBackOff", "OOMKilled", "exit code 137", "Pending pod", "kubectl describe", "readiness probe", "EndpointSlice"],
+  "tldr": {
+    "en": "Read a pod's status and events before its logs: get, describe, logs --previous. Most failures are a crash loop, an image pull, OOMKilled, Pending, a bad probe, or a Service with no endpoints.",
+    "es": "Lee el estado y los eventos de un pod antes que sus logs: get, describe, logs --previous. Casi todas las fallas son un crash loop, un pull de imagen, OOMKilled, Pending, un probe mal hecho o un Service sin endpoints."
+  },
+  "explain": {
+    "en": "Debug top-down: **status → events → logs**.\n\n1. `kubectl get pods -o wide`: status, restarts, node.\n2. `kubectl describe pod <p>`: container state, last exit code and the **Events** at the bottom (scheduler, kubelet, probes).\n3. `kubectl logs <p> --previous`: logs of the container that **crashed**, not its fresh replacement.\n4. `kubectl get events --sort-by=.metadata.creationTimestamp`: the namespace's recent story.\n\nThe usual suspects:\n\n- **Pending**: nothing fits. The scheduler places pods by **requests**, not real usage. Look for `Insufficient cpu`/`memory`, taints without tolerations, or an unbound PersistentVolumeClaim.\n- **ImagePullBackOff**: wrong image name or tag, image never pushed, or missing registry credentials.\n- **CrashLoopBackOff**: the container keeps exiting, and the kubelet waits 10 s, 20 s, 40 s… up to 5 minutes between restarts. Read the `--previous` logs and the exit code.\n- **OOMKilled**, exit code **137** (128 + SIGKILL): the container passed its memory limit. CPU over its limit is throttled, never killed.\n- **Probes**: a failing **readiness** probe pulls the pod out of Service endpoints; a failing **liveness** probe restarts it. Never make liveness depend on a database: one blip restarts every pod at once.\n- **Service unreachable**: `kubectl get endpointslices -l kubernetes.io/service-name=<svc>`. Empty means the selector doesn't match the pod labels, or no pod is ready. Then test DNS from a pod: `nslookup <svc>.<ns>.svc.cluster.local`.",
+    "es": "Depura de arriba hacia abajo: **estado → eventos → logs**.\n\n1. `kubectl get pods -o wide`: estado, reinicios, nodo.\n2. `kubectl describe pod <p>`: estado del contenedor, último exit code y los **Events** al final (scheduler, kubelet, probes).\n3. `kubectl logs <p> --previous`: los logs del contenedor que **se cayó**, no de su reemplazo recién creado.\n4. `kubectl get events --sort-by=.metadata.creationTimestamp`: la historia reciente del namespace.\n\nLos sospechosos de siempre:\n\n- **Pending**: no cabe en ningún lado. El scheduler ubica pods según sus **requests**, no según el uso real. Busca `Insufficient cpu`/`memory`, taints sin tolerations o un PersistentVolumeClaim sin enlazar.\n- **ImagePullBackOff**: nombre o tag de imagen incorrecto, imagen nunca publicada o faltan credenciales del registry.\n- **CrashLoopBackOff**: el contenedor sale una y otra vez, y el kubelet espera 10 s, 20 s, 40 s… hasta 5 minutos entre reinicios. Lee los logs con `--previous` y el exit code.\n- **OOMKilled**, exit code **137** (128 + SIGKILL): el contenedor superó su límite de memoria. La CPU por encima de su límite se limita (throttling), nunca se mata.\n- **Probes**: un **readiness** probe que falla saca al pod de los endpoints del Service; un **liveness** probe que falla lo reinicia. Nunca hagas que el liveness dependa de una base de datos: un solo tropiezo reinicia todos los pods a la vez.\n- **Service inalcanzable**: `kubectl get endpointslices -l kubernetes.io/service-name=<svc>`. Si está vacío, el selector no coincide con las labels de los pods o ningún pod está listo. Después prueba el DNS desde un pod: `nslookup <svc>.<ns>.svc.cluster.local`."
+  },
+  "keyPoints": [
+    {
+      "en": "Go **status → events → logs**: `get`, then `describe`, then `logs --previous` for the crashed container.",
+      "es": "Ve de **estado → eventos → logs**: `get`, luego `describe` y luego `logs --previous` del contenedor que se cayó."
+    },
+    {
+      "en": "Pending means nothing fits by requests, taints or volumes; the scheduler never looks at real usage.",
+      "es": "Pending significa que no cabe por requests, taints o volúmenes; el scheduler nunca mira el uso real."
+    },
+    {
+      "en": "Exit code **137** with OOMKilled means the memory limit was hit; CPU limits throttle instead.",
+      "es": "Exit code **137** con OOMKilled significa que se alcanzó el límite de memoria; los límites de CPU solo frenan."
+    },
+    {
+      "en": "Failing readiness removes a pod from traffic; failing liveness restarts it, so never probe dependencies there.",
+      "es": "Un readiness que falla saca al pod del tráfico; un liveness que falla lo reinicia, así que ahí nunca pruebes dependencias."
+    },
+    {
+      "en": "A Service with no endpoints means a selector-label mismatch or no ready pods; then check DNS.",
+      "es": "Un Service sin endpoints indica selector y labels que no coinciden o ningún pod listo; después revisa el DNS."
+    }
+  ],
+  "diagram": {
+    "code": "flowchart TD\n  S[kubectl get pods] --> P{Pod status}\n  P -->|Pending| A[\"Requests, taints,<br/>unbound PVC\"]\n  P -->|ImagePullBackOff| B[\"Image tag, registry,<br/>pull secret\"]\n  P -->|CrashLoopBackOff| C[\"logs --previous,<br/>exit code\"]\n  C -->|137 OOMKilled| D[\"Raise limit<br/>or fix leak\"]\n  P -->|\"Running, not Ready\"| E[Readiness probe failing]\n  P -->|\"Running and Ready\"| F{\"Service has<br/>endpoints?\"}\n  F -->|no| G[Selector vs pod labels]\n  F -->|yes| H[\"Test DNS,<br/>then kube-proxy\"]",
+    "caption": {
+      "en": "The status names the branch; describe's events and the exit code usually name the cause.",
+      "es": "El estado indica la rama; los eventos de describe y el exit code suelen nombrar la causa."
+    }
+  },
+  "code": {
+    "lang": "bash",
+    "title": { "en": "From symptom to cause with kubectl", "es": "Del síntoma a la causa con kubectl" },
+    "source": "# 1. Status, restarts, node\nkubectl get pods -n shop -o wide\n\n# 2. Why: container state, last exit code, Events (read the bottom first)\nkubectl describe pod checkout-7d9f -n shop\n#   Last State: Terminated, Reason: OOMKilled, Exit Code: 137  -> memory limit\n#   Warning FailedScheduling ... Insufficient memory           -> requests don't fit\n#   Warning Unhealthy  Readiness probe failed: HTTP probe failed with statuscode: 503\n\n# 3. Logs of the container that crashed, not its fresh replacement\nkubectl logs checkout-7d9f -n shop -c app --previous\n\n# 4. The namespace's recent story (events are kept ~1 h by default)\nkubectl get events -n shop --sort-by=.metadata.creationTimestamp\n\n# Service returns errors or nothing? Does its selector find ready pods?\nkubectl get endpointslices -n shop -l kubernetes.io/service-name=checkout\n#   ENDPOINTS <unset>  -> selector doesn't match labels, or no pod is Ready\nkubectl get svc checkout -n shop -o jsonpath='{.spec.selector}'\nkubectl get pods -n shop --show-labels\n\n# DNS from inside the cluster\nkubectl run -it --rm dnstest -n shop --image=busybox:1.36 --restart=Never -- \\\n  nslookup checkout.shop.svc.cluster.local\n\n# Distroless image with no shell? Attach an ephemeral debug container\nkubectl debug -it checkout-7d9f -n shop --image=busybox:1.36 --target=app"
+  },
+  "example": {
+    "en": "After a release, `checkout` pods show `CrashLoopBackOff` with 9 restarts. `describe` shows `Reason: OOMKilled, Exit Code: 137`: the new build loads a ~600 MB price cache into a container limited to 512 Mi. Raising the limit to 1 Gi, and the request with it so the scheduler reserves the memory, stops the crashes. The ingress still returns 503s, though: the Service's EndpointSlice is empty, because the new Deployment labels pods `app: checkout-v2` while the Service selects `app: checkout`. Fixing the label restores endpoints as soon as the pods roll. Neither fix needed a line of application logs.",
+    "es": "Tras un release, los pods de `checkout` muestran `CrashLoopBackOff` con 9 reinicios. `describe` muestra `Reason: OOMKilled, Exit Code: 137`: el build nuevo carga un cache de precios de ~600 MB en un contenedor limitado a 512 Mi. Subir el límite a 1 Gi, y el request con él para que el scheduler reserve la memoria, detiene los crashes. Pero el ingress sigue devolviendo 503: el EndpointSlice del Service está vacío, porque el Deployment nuevo etiqueta los pods con `app: checkout-v2` y el Service selecciona `app: checkout`. Corregir la label recupera los endpoints apenas se renuevan los pods. Ninguno de los dos arreglos necesitó leer una línea de logs de la aplicación."
+  },
+  "pros": [
+    { "en": "Status, exit codes and events name most failures directly; app logs are often unnecessary.", "es": "El estado, los exit codes y los eventos nombran la mayoría de las fallas; muchas veces no hacen falta los logs de la app." },
+    { "en": "The same handful of commands works on any cluster, managed or self-hosted.", "es": "El mismo puñado de comandos funciona en cualquier cluster, administrado o propio." },
+    { "en": "Readiness gating keeps a broken pod out of traffic while you debug it.", "es": "El readiness mantiene a un pod roto fuera del tráfico mientras lo depuras." }
+  ],
+  "cons": [
+    { "en": "Events expire after about an hour by default, so capture them before they vanish.", "es": "Los eventos expiran a la hora por defecto, así que guárdalos antes de que desaparezcan." },
+    { "en": "`kubectl logs` only reaches the current and previous container; older crashes need a log pipeline.", "es": "`kubectl logs` solo llega al contenedor actual y al anterior; los crashes más viejos necesitan un pipeline de logs." },
+    { "en": "Symptoms cascade: one failing dependency can look like crash loops everywhere.", "es": "Los síntomas se encadenan: una sola dependencia caída puede verse como crash loops en todas partes." }
+  ],
+  "whenToUse": {
+    "en": "Any pod that isn't Running and Ready, a rollout that stalls, or a Service that refuses or times out inside the cluster (503s from the ingress or mesh in front of it).",
+    "es": "Cualquier pod que no esté Running y Ready, un rollout que se traba o un Service que rechaza conexiones o da timeout dentro del cluster (503 desde el ingress o la malla delante)."
+  },
+  "whenNotToUse": {
+    "en": "Pods are Ready and endpoints are populated, yet requests are slow: that's application or node performance, so go to traces and the node's USE metrics.",
+    "es": "Los pods están Ready y los endpoints existen, pero los requests van lentos: eso es rendimiento de la app o del nodo, así que ve a las trazas y a las métricas USE del nodo."
+  },
+  "numbers": [
+    { "en": "Exit code 137 = 128 + 9 (SIGKILL); with `Reason: OOMKilled`, the container hit its memory limit.", "es": "Exit code 137 = 128 + 9 (SIGKILL); con `Reason: OOMKilled`, el contenedor alcanzó su límite de memoria." },
+    { "en": "Restart backoff: 10 s, 20 s, 40 s… capped at 300 s; it resets after 10 minutes of clean running.", "es": "Backoff de reinicio: 10 s, 20 s, 40 s… con tope de 300 s; se reinicia tras 10 minutos funcionando sin problemas." },
+    { "en": "Events are kept 1 hour by default (`kube-apiserver --event-ttl`).", "es": "Los eventos se guardan 1 hora por defecto (`kube-apiserver --event-ttl`)." },
+    { "en": "Pod DNS defaults to `ndots:5`, so short names try every search domain before going out as-is.", "es": "El DNS de los pods usa `ndots:5` por defecto, así que los nombres cortos prueban cada dominio de búsqueda antes de salir tal cual." },
+    { "en": "With a startup probe configured, liveness and readiness probes wait until it succeeds.", "es": "Con un startup probe configurado, los probes de liveness y readiness esperan hasta que tenga éxito." }
+  ],
+  "pitfalls": [
+    { "en": "Reading `kubectl logs` of the restarted container and finding nothing: add `--previous`.", "es": "Leer `kubectl logs` del contenedor reiniciado y no encontrar nada: agrega `--previous`." },
+    { "en": "A liveness probe that checks the database: one DB blip restarts every pod at once.", "es": "Un liveness probe que revisa la base de datos: un tropiezo de la base reinicia todos los pods a la vez." },
+    { "en": "Requests far below real usage: nodes overcommit, and under memory pressure the kubelet evicts pods.", "es": "Requests muy por debajo del uso real: los nodos se sobrecomprometen y, con presión de memoria, el kubelet desaloja pods." },
+    { "en": "Renaming pod labels without the Service selector: zero endpoints and no error anywhere.", "es": "Renombrar labels de los pods sin tocar el selector del Service: cero endpoints y ningún error en ningún lado." }
+  ],
+  "interview": [
+    {
+      "q": { "en": "A pod is in CrashLoopBackOff. Walk me through debugging it.", "es": "Un pod está en CrashLoopBackOff. Explícame cómo lo depuras." },
+      "a": {
+        "en": "I start with kubectl describe: the last state's reason and exit code usually tell the story. Exit code 137 with OOMKilled means the memory limit, so I compare the limit with real usage and look for a leak. A plain non-zero exit means the app failed, so I read kubectl logs --previous, because the new container's logs are empty. If the kill came from a liveness probe, I check whether the probe is too aggressive or depends on something external. Then the config: env vars, secrets, mounted files.",
+        "es": "Empiezo con kubectl describe: el motivo y el exit code del último estado suelen contar la historia. Exit code 137 con OOMKilled es el límite de memoria, así que comparo el límite con el uso real y busco una fuga. Un exit distinto de cero sin más indica que falló la app, así que leo kubectl logs --previous, porque los logs del contenedor nuevo están vacíos. Si lo mató un liveness probe, reviso si el probe es demasiado agresivo o depende de algo externo. Después, la configuración: variables de entorno, secrets, archivos montados."
+      }
+    },
+    {
+      "q": { "en": "Liveness vs readiness probes: what goes in each?", "es": "Liveness vs readiness: ¿qué va en cada uno?" },
+      "a": {
+        "en": "Readiness answers 'should I get traffic now?'. It may check dependencies, because failing it only takes the pod out of Service endpoints until it recovers. Liveness answers 'is this process stuck beyond repair?', like a deadlock, and failing it restarts the container, so it must check only the process itself. If liveness pings the database, one database blip fails every pod's probe and the kubelet restarts them all: a self-inflicted outage on top of the real one. Slow starters get a startup probe.",
+        "es": "Readiness responde '¿debo recibir tráfico ahora?'. Puede revisar dependencias, porque fallar solo saca al pod de los endpoints del Service hasta que se recupere. Liveness responde '¿este proceso está trabado sin remedio?', como un deadlock, y fallar reinicia el contenedor, así que solo debe revisar el proceso. Si el liveness consulta la base de datos, un tropiezo de la base hace fallar el probe de todos los pods y el kubelet los reinicia a todos: una caída autoinfligida encima de la real. Las apps que tardan en arrancar llevan un startup probe."
+      }
+    }
+  ],
+  "related": ["observability", "deployment-strategies", "linux-troubleshooting", "serving-stack", "slos"],
+  "sources": [
+    { "title": "Kubernetes docs — Debug Pods", "url": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-pods/" },
+    { "title": "Kubernetes docs — Debug Services", "url": "https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/" },
+    { "title": "Kubernetes docs — Pod Lifecycle (container restarts)", "url": "https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/" },
+    { "title": "Kubernetes docs — Liveness, Readiness, and Startup Probes", "url": "https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/" }
+  ]
+}

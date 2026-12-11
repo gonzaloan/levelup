@@ -1,0 +1,111 @@
+{
+  "id": "schema-migrations",
+  "domain": "systems",
+  "level": "advanced",
+  "title": { "en": "Zero-downtime schema migrations", "es": "Migraciones de esquema sin downtime" },
+  "aliases": ["expand and contract", "parallel change", "online schema change", "CREATE INDEX CONCURRENTLY", "lock_timeout", "backfill", "NOT VALID", "database migrations"],
+  "tldr": {
+    "en": "Change a live schema in small backward-compatible steps: expand (add), migrate (dual-write, batched backfill), contract (remove). Every step works with old and new code, and no step holds a heavy lock for long.",
+    "es": "Cambia un esquema en producción con pasos chicos y compatibles hacia atrás: expandir (agregar), migrar (doble escritura, backfill por lotes) y contraer (quitar). Cada paso funciona con código viejo y nuevo, y ninguno retiene un lock pesado por mucho tiempo."
+  },
+  "analogy": {
+    "en": "Replacing a bridge while traffic flows: build the new lanes beside the old ones, move cars over lane by lane, and demolish the old lanes only once nobody drives on them.",
+    "es": "Reemplazar un puente sin cortar el tránsito: construyes los carriles nuevos al lado de los viejos, pasas los autos carril por carril y demueles los viejos solo cuando ya nadie circula por ellos."
+  },
+  "explain": {
+    "en": "A **zero-downtime migration** changes a live database's schema without errors or long pauses. Two rules drive it.\n\n**1. Old and new code must both work at every step.** During a rolling deploy both versions run, and a rollback brings old code back. So use **expand/contract** (*parallel change*):\n\n1. **Expand**: add the new column or table, nullable, unused.\n2. **Migrate**: deploy code that writes both shapes, then **backfill** old rows in small batches, one short transaction each, with pauses so WAL and replicas keep up.\n3. Switch reads to the new shape, then stop writing the old one.\n4. **Contract**: drop the old column in a later release.\n\nSchema ships **before** the code that needs it; removals ship **after** the code stops using it. If a step goes wrong, fix forward with the next small step.\n\n**2. Never hold a heavy lock for long.** Most `ALTER TABLE` forms take an `ACCESS EXCLUSIVE` lock. One that waits behind a long transaction blocks every later query on the table, so an instant DDL becomes an outage. In Postgres:\n\n- `SET lock_timeout = '2s'` and retry, so a blocked DDL gives up instead of queueing everyone.\n- `CREATE INDEX CONCURRENTLY` instead of a write-blocking build.\n- `NOT NULL` via `CHECK (col IS NOT NULL) NOT VALID`, then `VALIDATE CONSTRAINT`, which doesn't block writes.\n- Avoid rewrites: `integer` → `bigint` rewrites the table; add a new column instead.",
+    "es": "Una **migración sin downtime** cambia el esquema de una base en producción sin errores ni pausas largas. La guían dos reglas.\n\n**1. El código viejo y el nuevo tienen que funcionar en cada paso.** Durante un rolling deploy corren ambas versiones, y un rollback trae de vuelta el código viejo. Por eso se usa **expand/contract** (*parallel change*):\n\n1. **Expandir**: agrega la columna o tabla nueva, nullable y sin uso.\n2. **Migrar**: despliega código que escribe en ambas formas y luego haz el **backfill** de las filas viejas en lotes chicos, una transacción corta cada uno, con pausas para que el WAL y las réplicas no se atrasen.\n3. Pasa las lecturas a la forma nueva y después deja de escribir en la vieja.\n4. **Contraer**: elimina la columna vieja en un release posterior.\n\nEl esquema sale **antes** que el código que lo necesita; lo que se elimina sale **después** de que el código deja de usarlo. Si un paso sale mal, corrige hacia adelante con el siguiente paso chico.\n\n**2. Nunca retengas un lock pesado por mucho tiempo.** La mayoría de los `ALTER TABLE` toman un lock `ACCESS EXCLUSIVE`. Si espera detrás de una transacción larga, bloquea todas las consultas que llegan después a esa tabla, y un DDL instantáneo se vuelve una caída. En Postgres:\n\n- `SET lock_timeout = '2s'` y reintenta, para que un DDL bloqueado se rinda en vez de encolar a todos.\n- `CREATE INDEX CONCURRENTLY` en vez de una creación que bloquea escrituras.\n- `NOT NULL` vía `CHECK (col IS NOT NULL) NOT VALID` y después `VALIDATE CONSTRAINT`, que no bloquea escrituras.\n- Evita reescrituras: pasar de `integer` a `bigint` reescribe la tabla; mejor agrega una columna nueva."
+  },
+  "keyPoints": [
+    {
+      "en": "Every step must work with both old and new code, because deploys overlap and rollbacks happen.",
+      "es": "Cada paso tiene que funcionar con el código viejo y el nuevo, porque los deploys se solapan y los rollbacks ocurren."
+    },
+    {
+      "en": "**Expand/contract**: add the new shape, dual-write, backfill in batches, switch reads, then drop the old.",
+      "es": "**Expand/contract**: agrega la forma nueva, escribe en ambas, haz backfill por lotes, cambia las lecturas y elimina la vieja."
+    },
+    {
+      "en": "Ship schema before the code that needs it; drop columns only after no code reads them.",
+      "es": "Publica el esquema antes que el código que lo necesita; elimina columnas solo cuando ningún código las lee."
+    },
+    {
+      "en": "A DDL waiting for its lock blocks every query behind it: set **lock_timeout** and retry.",
+      "es": "Un DDL que espera su lock bloquea todas las consultas detrás de él: fija **lock_timeout** y reintenta."
+    },
+    {
+      "en": "Build indexes CONCURRENTLY, add constraints NOT VALID then VALIDATE, and avoid changes that rewrite the table.",
+      "es": "Crea índices con CONCURRENTLY, agrega constraints NOT VALID y luego VALIDATE, y evita cambios que reescriben la tabla."
+    }
+  ],
+  "diagram": {
+    "code": "flowchart TD\n  E[\"Expand: add nullable column\"] --> W[\"Deploy: write both shapes\"]\n  W --> B[\"Backfill in small batches\"]\n  B --> V[\"Validate constraint,<br/>index CONCURRENTLY\"]\n  V --> R[\"Deploy: read new shape\"]\n  R --> S[\"Deploy: stop old writes\"]\n  S --> C[\"Contract: drop old column\"]\n  T[\"lock_timeout + retry\"] -.-> E\n  T -.-> V\n  T -.-> C",
+    "caption": {
+      "en": "Each box is its own deploy or migration, and each one is safe to pause or roll back on its own.",
+      "es": "Cada caja es su propio deploy o migración, y cada una se puede pausar o revertir por separado."
+    }
+  },
+  "code": {
+    "lang": "sql",
+    "title": { "en": "Widen a column without a rewrite (Postgres)", "es": "Ampliar una columna sin reescribir la tabla (Postgres)" },
+    "source": "-- Goal: payments.amount integer -> bigint, no downtime.\n-- ALTER COLUMN TYPE would rewrite the table under ACCESS EXCLUSIVE.\n\n-- 1. Expand (release N). Catalog-only, but still needs a brief lock:\nSET lock_timeout = '2s';  -- fail fast instead of queueing every query\nALTER TABLE payments ADD COLUMN amount_big bigint;  -- nullable, no rewrite\n-- deploy: app writes amount AND amount_big\n\n-- 2. Backfill: one short transaction per batch, sleep between batches\nUPDATE payments SET amount_big = amount\nWHERE id IN (SELECT id FROM payments\n             WHERE amount_big IS NULL\n             ORDER BY id LIMIT 1000);\n-- repeat until 0 rows; watch replica lag\n\n-- 3. Constraint and index without blocking writes\nALTER TABLE payments ADD CONSTRAINT amount_big_nn\n  CHECK (amount_big IS NOT NULL) NOT VALID;          -- new rows only\nALTER TABLE payments VALIDATE CONSTRAINT amount_big_nn;  -- writes continue\nALTER TABLE payments ALTER COLUMN amount_big SET NOT NULL;  -- scan skipped\nALTER TABLE payments DROP CONSTRAINT amount_big_nn;  -- separate statement\nCREATE INDEX CONCURRENTLY payments_amount_big_idx  -- not in a transaction\n  ON payments (amount_big);\n-- deploy: read amount_big; next deploy: stop writing amount\n\n-- 4. Contract (release N+3): no running code reads or writes it\nALTER TABLE payments DROP COLUMN amount;"
+  },
+  "example": {
+    "en": "A `payments` table of ~500M rows needs `amount` widened from `integer` to `bigint`. A plain `ALTER COLUMN TYPE` would rewrite the table and its indexes under an exclusive lock: hours of downtime. Instead the team adds `amount_big`, ships dual writes, backfills 1,000 rows per batch while watching replica lag, validates a `NOT VALID` check, switches reads and drops `amount` two releases later. On day one, the first `ADD COLUMN` queued behind a 40-minute analytics query and checkout requests started piling up behind it; `lock_timeout = '2s'` made it fail, the runner retried a minute later, and it succeeded.",
+    "es": "Una tabla `payments` de ~500M de filas necesita ampliar `amount` de `integer` a `bigint`. Un `ALTER COLUMN TYPE` directo reescribiría la tabla y sus índices bajo un lock exclusivo: horas de downtime. En cambio, el equipo agrega `amount_big`, despliega doble escritura, hace backfill de 1,000 filas por lote vigilando el lag de las réplicas, valida un check `NOT VALID`, cambia las lecturas y elimina `amount` dos releases después. El primer día, el `ADD COLUMN` quedó en cola detrás de una consulta analítica de 40 minutos y los requests de checkout empezaron a apilarse detrás; `lock_timeout = '2s'` lo hizo fallar, el runner reintentó un minuto después y funcionó."
+  },
+  "pros": [
+    { "en": "No maintenance window: users never notice the migration.", "es": "Sin ventana de mantenimiento: los usuarios nunca notan la migración." },
+    { "en": "Each step is small, so a failure is cheap and fixed by the next deploy.", "es": "Cada paso es chico, así que una falla es barata y se arregla con el siguiente deploy." },
+    { "en": "Old and new code coexist, so rolling and canary deploys keep working.", "es": "El código viejo y el nuevo conviven, así que los rolling deploys y canaries siguen funcionando." }
+  ],
+  "cons": [
+    { "en": "One logical change becomes several deploys spread over days or weeks.", "es": "Un cambio lógico se convierte en varios deploys repartidos en días o semanas." },
+    { "en": "Dual writes and backfills add code, database load and replica lag to manage.", "es": "La doble escritura y los backfills agregan código, carga en la base y lag de réplicas que gestionar." },
+    { "en": "Easy to leave half-done: old columns and sync code linger for months.", "es": "Es fácil dejarla a medias: columnas viejas y código de sincronización quedan meses dando vueltas." }
+  ],
+  "whenToUse": {
+    "en": "Any schema change on a table serving traffic, especially renames, type changes, splits and new constraints on large tables.",
+    "es": "Cualquier cambio de esquema en una tabla con tráfico, sobre todo renombres, cambios de tipo, divisiones y constraints nuevos en tablas grandes."
+  },
+  "whenNotToUse": {
+    "en": "New tables nothing reads yet, tiny tables where a brief lock is harmless, or a maintenance window you can genuinely afford.",
+    "es": "Tablas nuevas que nadie lee todavía, tablas chicas donde un lock breve no molesta, o una ventana de mantenimiento que de verdad puedes permitirte."
+  },
+  "numbers": [
+    { "en": "Postgres 11+: `ADD COLUMN` with a non-volatile `DEFAULT` skips the rewrite; a volatile one like `clock_timestamp()` rewrites the table.", "es": "Postgres 11+: `ADD COLUMN` con un `DEFAULT` no volátil evita la reescritura; uno volátil como `clock_timestamp()` reescribe la tabla." },
+    { "en": "`VALIDATE CONSTRAINT` takes only `SHARE UPDATE EXCLUSIVE`: reads and writes continue during its scan.", "es": "`VALIDATE CONSTRAINT` toma solo `SHARE UPDATE EXCLUSIVE`: lecturas y escrituras siguen durante su recorrido." },
+    { "en": "Postgres 12+: `SET NOT NULL` skips its scan if a valid `CHECK (col IS NOT NULL)` exists; Postgres 18+ also accepts `NOT NULL … NOT VALID`.", "es": "Postgres 12+: `SET NOT NULL` evita el recorrido si existe un `CHECK (col IS NOT NULL)` válido; Postgres 18+ además acepta `NOT NULL … NOT VALID`." },
+    { "en": "`CREATE INDEX CONCURRENTLY` scans the table twice, can't run in a transaction block, and leaves an INVALID index if it fails.", "es": "`CREATE INDEX CONCURRENTLY` recorre la tabla dos veces, no corre dentro de un bloque de transacción y deja un índice INVALID si falla." },
+    { "en": "`lock_timeout` defaults to 0 (wait forever); set it per migration session, not in `postgresql.conf`.", "es": "`lock_timeout` vale 0 por defecto (esperar para siempre); fíjalo por sesión de migración, no en `postgresql.conf`." }
+  ],
+  "pitfalls": [
+    { "en": "Running DDL without `lock_timeout`: one long query ahead of it stalls every request on the table.", "es": "Correr DDL sin `lock_timeout`: una sola consulta larga delante de él frena todos los requests sobre la tabla." },
+    { "en": "Dropping a column in the release that stops reading it: pods still on the old version fail mid-rollout.", "es": "Eliminar una columna en el mismo release que deja de leerla: los pods que siguen en la versión vieja fallan a mitad del rollout." },
+    { "en": "Backfilling in one giant `UPDATE`: a huge transaction, table bloat, replica lag and long row locks.", "es": "Hacer el backfill en un solo `UPDATE` gigante: una transacción enorme, bloat en la tabla, lag de réplicas y locks de fila largos." },
+    { "en": "Ignoring a failed `CREATE INDEX CONCURRENTLY`: the INVALID index still slows every write until dropped.", "es": "Ignorar un `CREATE INDEX CONCURRENTLY` fallido: el índice INVALID sigue frenando cada escritura hasta que lo eliminas." }
+  ],
+  "interview": [
+    {
+      "q": { "en": "How would you rename a column on a busy billion-row table with zero downtime?", "es": "¿Cómo renombrarías una columna en una tabla con mucho tráfico y mil millones de filas, sin downtime?" },
+      "a": {
+        "en": "I never rename in place: old code would break mid-deploy. I expand first: add the new column, nullable, with lock_timeout set. Then I deploy code that writes both columns and still reads the old one, and backfill in throttled batches while watching replica lag. I add NOT NULL through a NOT VALID check plus VALIDATE, and build any index concurrently. The next deploy reads the new column, the one after stops writing the old one, and only a release later I drop it. Every step is backward compatible, so any deploy can roll back.",
+        "es": "Nunca renombro en el lugar: el código viejo se rompería a mitad del deploy. Primero expando: agrego la columna nueva, nullable, con lock_timeout fijado. Después despliego código que escribe en ambas columnas y sigue leyendo la vieja, y hago el backfill en lotes con pausas vigilando el lag de las réplicas. Agrego el NOT NULL con un check NOT VALID más VALIDATE y creo los índices con CONCURRENTLY. El siguiente deploy lee la columna nueva, el siguiente deja de escribir la vieja y solo un release después la elimino. Cada paso es compatible hacia atrás, así que cualquier deploy se puede revertir."
+      }
+    },
+    {
+      "q": { "en": "An instant ADD COLUMN froze the site for 30 seconds. What happened?", "es": "Un ADD COLUMN instantáneo congeló el sitio por 30 segundos. ¿Qué pasó?" },
+      "a": {
+        "en": "Lock queueing. ADD COLUMN needs an ACCESS EXCLUSIVE lock, however briefly. It waited behind a long transaction that held a weaker lock on the table, and every query that arrived afterwards queued behind the waiting ALTER, so the table froze until the long transaction ended. The fix is to set lock_timeout to a couple of seconds for migrations and retry with backoff, and to keep long transactions off the primary or end them before migrating.",
+        "es": "Cola de locks. ADD COLUMN necesita un lock ACCESS EXCLUSIVE, aunque sea por un instante. Esperó detrás de una transacción larga que tenía un lock más débil sobre la tabla, y cada consulta que llegó después quedó en cola detrás del ALTER en espera, así que la tabla se congeló hasta que terminó la transacción larga. La solución es fijar lock_timeout en un par de segundos para las migraciones y reintentar con backoff, y mantener las transacciones largas fuera del primario o terminarlas antes de migrar."
+      }
+    }
+  ],
+  "related": ["deployment-strategies", "indexes", "query-plans", "postgres-rls"],
+  "sources": [
+    { "title": "PostgreSQL docs — ALTER TABLE", "url": "https://www.postgresql.org/docs/current/sql-altertable.html" },
+    { "title": "PostgreSQL docs — CREATE INDEX (Building Indexes Concurrently)", "url": "https://www.postgresql.org/docs/current/sql-createindex.html" },
+    { "title": "Danilo Sato — Parallel Change (martinfowler.com)", "url": "https://martinfowler.com/bliki/ParallelChange.html" },
+    { "title": "GitLab docs — Avoiding downtime in migrations", "url": "https://docs.gitlab.com/development/database/avoiding_downtime_in_migrations/" }
+  ]
+}

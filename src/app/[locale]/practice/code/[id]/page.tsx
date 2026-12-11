@@ -3,12 +3,13 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
-import { DIFF, LOCALES, t } from "@/lib/i18n";
+import { DIFF, KIND, LOCALES, t } from "@/lib/i18n";
 import { getConcept, getProblem, getProblems, labsFor } from "@/lib/content";
 import { Icon } from "@/components/Icon";
 import { Markdown } from "@/components/Markdown";
 import { CodeBlock } from "@/components/CodeBlock";
 import { CodeRunner } from "@/components/practice/CodeRunner";
+import { LevelSteps } from "@/components/practice/LevelSteps";
 
 type P = { params: Promise<{ locale: Locale; id: string }> };
 export const dynamicParams = false;
@@ -26,17 +27,21 @@ export default async function ProblemPage({ params }: P) {
   if (!p) notFound();
   const es = locale === "es";
   const c = getConcept(p.concept)!;
-  const all = getProblems();
+  // "Next" stays within the same format: pattern problems, or the same interview format.
+  const all = getProblems().filter((x) => x.kind === p.kind);
   const next = all[all.findIndex((x) => x.id === p.id) + 1];
   const examples = p.tests.filter((x) => x.visible);
   const lab = labsFor(p.concept)[0];
+  const kind = p.kind ? KIND[p.kind] : null;
+  const call = (x: (typeof p.tests)[number]) => <><code>{p.fn}({x.args.map((a) => JSON.stringify(a)).join(", ")})</code> → <code>{JSON.stringify(x.expected)}</code></>;
   return (
     <main className="page problem-page">
-      <p className="crumbs-line"><Link href={`/${locale}/practice/code/`}><Icon name="left" size={14} /> {es ? "Coding en Python" : "Python coding"}</Link></p>
+      <p className="crumbs-line"><Link href={`/${locale}/practice/code/${p.kind ? `#${p.kind}` : ""}`}><Icon name="left" size={14} /> {kind ? kind[locale].t : es ? "Coding en Python" : "Python coding"}</Link></p>
       <div className="problem-grid">
         <article className="problem-text">
           <header>
             <div className="crumbs">
+              {kind && <span className="chip kind-chip"><Icon name={kind.icon} size={14} /> {kind[locale].t}</span>}
               <Link className="chip" href={`/${locale}/c/${c.id}/`}>{t(c.title, locale)}</Link>
               <span className={`diff diff-${p.difficulty}`}>{DIFF[p.difficulty][locale]}</span>
             </div>
@@ -46,13 +51,30 @@ export default async function ProblemPage({ params }: P) {
           {p.perf && <p className="problem-perf"><Icon name="zap" size={15} /> {es
             ? <>Además de los tests, una entrada grande ({t(p.perf.size, locale)}) con límite de ~{p.perf.limitMs} ms (se ajusta a la velocidad de tu equipo): la fuerza bruta no pasa.</>
             : <>Besides the tests, one large input ({t(p.perf.size, locale)}) with a ~{p.perf.limitMs} ms limit (scaled to your device&apos;s speed): brute force won&apos;t pass.</>}</p>}
-          <h2 className="section-label">{es ? "Ejemplos" : "Examples"}</h2>
-          <ul className="examples">
-            {examples.map((x, i) => <li key={i}><code>{p.fn}({x.args.map((a) => JSON.stringify(a)).join(", ")})</code> → <code>{JSON.stringify(x.expected)}</code></li>)}
-          </ul>
+          {p.kind === "debug" && <p className="kind-note"><Icon name="search" size={15} /> {es
+            ? "El código del editor es el servicio con bugs. Corre los tests para reproducir, sigue el rastro y corrige solo lo que está mal."
+            : "The code in the editor is the buggy service. Run the tests to reproduce, trace it and fix only what is wrong."}</p>}
+          {p.kind === "ai-review" && <p className="kind-note"><Icon name="bot" size={15} /> {es
+            ? "El editor trae lo que devolvió el asistente. No lo rediseñes: verifícalo contra el pedido, encuentra los casos que falla y corrígelos."
+            : "The editor holds what the assistant returned. Don't redesign it: check it against the ask, find the cases it fails and fix them."}</p>}
+          {p.levels ? (
+            <LevelSteps id={p.id} locale={locale} steps={p.levels.map((l, i) => ({
+              title: t(l.title, locale),
+              body: <>
+                <Markdown src={t(l.prompt, locale)} locale={locale} />
+                <ul className="examples">{p.tests.filter((x) => x.visible && x.level === i + 1).map((x, j) => <li key={j}>{call(x)}</li>)}</ul>
+              </>,
+            }))} />
+          ) : <>
+            <h2 className="section-label">{es ? "Ejemplos" : "Examples"}</h2>
+            <ul className="examples">
+              {examples.map((x, i) => <li key={i}>{call(x)}</li>)}
+            </ul>
+          </>}
         </article>
         <section className="problem-code" aria-label={es ? "Tu solución" : "Your solution"}>
           <CodeRunner id={p.id} fn={p.fn} starter={p.starter} tests={p.tests} compare={p.compare ?? "exact"} concept={p.concept} nextId={next?.id} locale={locale}
+            levels={p.levels?.length} practice={p.kind ?? "code"} review={!p.kind}
             perf={p.perf && { gen: p.perf.gen, sha: p.perf.sha, limitMs: p.perf.limitMs, size: t(p.perf.size, locale) }} />
         </section>
         <div className="problem-extra">

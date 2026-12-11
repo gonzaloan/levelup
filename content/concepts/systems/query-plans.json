@@ -1,0 +1,110 @@
+{
+  "id": "query-plans",
+  "domain": "systems",
+  "level": "advanced",
+  "title": { "en": "Reading query plans (Postgres EXPLAIN)", "es": "Leer planes de consulta (EXPLAIN en Postgres)" },
+  "aliases": ["EXPLAIN", "EXPLAIN ANALYZE", "execution plan", "query planner", "seq scan", "bitmap heap scan", "hash join", "nested loop"],
+  "tldr": {
+    "en": "EXPLAIN shows the plan Postgres picked; EXPLAIN ANALYZE runs it and adds real times and rows. Find the slowest node, compare estimated with actual rows, then fix with statistics, an index or a rewrite.",
+    "es": "EXPLAIN muestra el plan que eligió Postgres; EXPLAIN ANALYZE lo ejecuta y agrega tiempos y filas reales. Busca el nodo más lento, compara filas estimadas con reales y corrige con estadísticas, un índice o reescribiendo la consulta."
+  },
+  "analogy": {
+    "en": "EXPLAIN is the GPS route with estimated times; EXPLAIN ANALYZE drives it and logs where you really got stuck. A wildly wrong estimate means the GPS map, the statistics, is out of date.",
+    "es": "EXPLAIN es la ruta del GPS con tiempos estimados; EXPLAIN ANALYZE la maneja y anota dónde te atascaste de verdad. Una estimación muy errada significa que el mapa del GPS, las estadísticas, está desactualizado."
+  },
+  "explain": {
+    "en": "A **query plan** is the tree of operations the Postgres planner chose by comparing estimated costs. Read it inside out: leaves read tables, parents join, sort and aggregate.\n\n- `EXPLAIN` shows **estimates** only: cost (arbitrary units, not ms) and rows.\n- `EXPLAIN ANALYZE` **runs the query** and adds actual time and rows per node. Writes really happen: wrap an `UPDATE` in `BEGIN … ROLLBACK`.\n- `BUFFERS` adds pages found in cache vs read from disk (on by default with `ANALYZE` since Postgres 18).\n\n**Scans**: *Seq Scan* reads the whole table; *Index Scan* walks the index and fetches each row; *Index Only Scan* answers from the index alone; *Bitmap Heap Scan* collects row locations from an index, sorts them into page order, then reads those pages: the middle ground for many rows.\n\n**Joins**: *Nested Loop* runs the inner side once per outer row (great for a small outer side and an indexed inner); *Hash Join* builds a hash table on one input and probes it with the other; *Merge Join* walks two inputs sorted on the key.\n\n**The loop**: find the node where time goes (time and rows are **per loop**: multiply by `loops`), then compare estimated and actual rows. A miss of 10× or more means the planner chose blind: refresh statistics with `ANALYZE` first, then add an index or rewrite.",
+    "es": "Un **plan de consulta** es el árbol de operaciones que eligió el planner de Postgres comparando costos estimados. Se lee de adentro hacia afuera: las hojas leen tablas y los padres hacen joins, ordenan y agregan.\n\n- `EXPLAIN` muestra solo **estimaciones**: costo (unidades arbitrarias, no ms) y filas.\n- `EXPLAIN ANALYZE` **ejecuta la consulta** y agrega tiempo y filas reales por nodo. Las escrituras ocurren de verdad: envuelve un `UPDATE` en `BEGIN … ROLLBACK`.\n- `BUFFERS` agrega las páginas encontradas en cache vs leídas de disco (viene activado con `ANALYZE` desde Postgres 18).\n\n**Scans**: *Seq Scan* lee toda la tabla; *Index Scan* recorre el índice y trae cada fila; *Index Only Scan* responde solo con el índice; *Bitmap Heap Scan* junta las ubicaciones de las filas desde un índice, las ordena por página y luego lee esas páginas: el punto medio cuando son muchas filas.\n\n**Joins**: *Nested Loop* ejecuta el lado interno una vez por cada fila externa (ideal con un lado externo chico y el interno indexado); *Hash Join* arma una tabla hash con una entrada y la consulta con la otra; *Merge Join* recorre dos entradas ordenadas por la clave.\n\n**El ciclo**: encuentra el nodo donde se va el tiempo (tiempo y filas son **por loop**: multiplica por `loops`) y compara filas estimadas con reales. Un error de 10× o más significa que el planner eligió a ciegas: primero refresca las estadísticas con `ANALYZE`, después agrega un índice o reescribe."
+  },
+  "keyPoints": [
+    {
+      "en": "`EXPLAIN` shows estimates only; `EXPLAIN ANALYZE` **runs the query** and adds real time and rows per node.",
+      "es": "`EXPLAIN` muestra solo estimaciones; `EXPLAIN ANALYZE` **ejecuta la consulta** y agrega tiempo y filas reales por nodo."
+    },
+    {
+      "en": "Scans range from Seq Scan (whole table) through Index and Bitmap Heap Scan to Index Only Scan.",
+      "es": "Los scans van desde Seq Scan (toda la tabla), pasando por Index y Bitmap Heap Scan, hasta Index Only Scan."
+    },
+    {
+      "en": "**Nested Loop** suits a small outer side; Hash Join suits big unsorted inputs; Merge Join suits sorted ones.",
+      "es": "**Nested Loop** sirve con un lado externo chico; Hash Join, con entradas grandes sin ordenar; Merge Join, con entradas ordenadas."
+    },
+    {
+      "en": "Find the slowest node, multiplying per-loop numbers by `loops`, then compare estimated with actual rows.",
+      "es": "Encuentra el nodo más lento, multiplicando los números por loop por `loops`, y compara filas estimadas con reales."
+    },
+    {
+      "en": "A 10× estimate miss usually means stale statistics: run `ANALYZE` first, then index or rewrite, then re-measure.",
+      "es": "Un error de 10× en la estimación suele indicar estadísticas viejas: corre `ANALYZE` primero, luego indexa o reescribe y vuelve a medir."
+    }
+  ],
+  "diagram": {
+    "code": "flowchart TD\n  Q[Slow query] --> E[\"EXPLAIN (ANALYZE, BUFFERS)\"]\n  E --> N[\"Find slowest node<br/>time x loops\"]\n  N --> C{\"Estimated vs<br/>actual rows\"}\n  C -->|off by 10x or more| S[\"ANALYZE or<br/>extended statistics\"]\n  C -->|close| K{Node type}\n  K -->|Seq Scan drops most rows| I[Add or fix index]\n  K -->|sort or hash spills| W[\"Raise work_mem<br/>or rewrite\"]\n  K -->|Nested Loop many loops| R[Rewrite the join]\n  S --> V[Re-run and compare]\n  I --> V\n  W --> V\n  R --> V",
+    "caption": {
+      "en": "Measure, trust the estimate only after it matches reality, then change one thing and measure again.",
+      "es": "Mide, confía en la estimación solo cuando coincide con la realidad, y luego cambia una cosa y vuelve a medir."
+    }
+  },
+  "code": {
+    "lang": "sql",
+    "title": { "en": "An annotated EXPLAIN (ANALYZE, BUFFERS) plan", "es": "Un plan de EXPLAIN (ANALYZE, BUFFERS) anotado" },
+    "source": "-- ANALYZE executes the statement: wrap writes in BEGIN ... ROLLBACK\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT o.id, o.total\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nWHERE c.country = 'CL' AND o.status = 'open';\n\n-- Read inside out. Time is in ms; time and rows are PER LOOP.\n-- Nested Loop  (cost=0.43..9120.55 rows=12 width=16)\n--              (actual time=0.091..2412.7 rows=48210 loops=1)\n--   Buffers: shared hit=145872 read=51230        <- 51k pages from disk\n--   -> Seq Scan on customers c  (cost=0.00..2041.00 rows=3 width=8)\n--        (actual time=0.012..18.4 rows=8034 loops=1)  <- est 3, got 8,034\n--        Filter: (country = 'CL')\n--        Rows Removed by Filter: 91966\n--   -> Index Scan using orders_customer_id_idx on orders o\n--        (actual time=0.05..0.29 rows=6 loops=8034)  <- 8,034 probes\n--        Index Cond: (customer_id = c.id)\n--        Filter: (status = 'open')\n-- Execution Time: 2431.9 ms\n\n-- Root cause: stale stats said 3 customers, so a nested loop looked cheap.\nANALYZE customers;   -- estimates now match: the planner picks a Hash Join\n\n-- Still slow? One partial index serves both predicates.\n-- CONCURRENTLY: build without blocking writes on a live table.\nCREATE INDEX CONCURRENTLY orders_open_customer_idx\n  ON orders (customer_id) WHERE status = 'open';"
+  },
+  "example": {
+    "en": "One night, an import job adds ~8,000 Chilean customers to a 100k-row table. That is 8% of the table, under autovacuum's default trigger (50 rows + 10%), so the statistics are not refreshed. The planner still believes `country = 'CL'` matches 3 rows and picks a nested loop: 8,034 index probes into `orders`, 51k pages read from disk, 2.4 s. `EXPLAIN (ANALYZE, BUFFERS)` shows the miss at the leaf: estimated 3, actual 8,034. `ANALYZE customers` fixes the estimate and the plan flips to a hash join; the team also schedules `ANALYZE` at the end of the import job.",
+    "es": "Una noche, un job de importación agrega ~8,000 clientes chilenos a una tabla de 100k filas. Es el 8% de la tabla, bajo el umbral por defecto de autovacuum (50 filas + 10%), así que las estadísticas no se refrescan. El planner sigue creyendo que `country = 'CL'` devuelve 3 filas y elige un nested loop: 8,034 búsquedas en el índice de `orders`, 51k páginas leídas de disco, 2.4 s. `EXPLAIN (ANALYZE, BUFFERS)` muestra el error en la hoja: estimadas 3, reales 8,034. `ANALYZE customers` corrige la estimación y el plan cambia a hash join; el equipo además agrega un `ANALYZE` al final del job de importación."
+  },
+  "pros": [
+    { "en": "Shows where the time actually goes, per node, instead of guessing from the SQL text.", "es": "Muestra dónde se va el tiempo de verdad, nodo por nodo, en vez de adivinar leyendo el SQL." },
+    { "en": "Estimated vs actual rows pinpoints stale statistics, a very common cause of a bad plan.", "es": "Comparar filas estimadas con reales delata estadísticas viejas, una causa muy común de un mal plan." },
+    { "en": "BUFFERS separates cache hits from disk reads, so you can tell I/O from CPU work.", "es": "BUFFERS separa aciertos de cache de lecturas a disco, así distingues I/O de trabajo de CPU." }
+  ],
+  "cons": [
+    { "en": "ANALYZE executes the statement: writes happen, and a 10-minute query takes 10 minutes to explain.", "es": "ANALYZE ejecuta la sentencia: las escrituras ocurren y una consulta de 10 minutos tarda 10 minutos en explicarse." },
+    { "en": "A plan reflects this data, these parameters and these settings; production may choose differently.", "es": "Un plan refleja estos datos, estos parámetros y esta configuración; producción puede elegir otro." },
+    { "en": "Timing overhead can be significant on fast nodes, and network transfer to the client is not counted.", "es": "El costo de medir tiempos puede ser significativo en nodos rápidos, y no cuenta el envío de filas al cliente por la red." }
+  ],
+  "whenToUse": {
+    "en": "Any query over its latency budget, after a plan regression (data growth, upgrade, new index), and before adding an index: prove the scan is the problem first.",
+    "es": "Cualquier consulta que supere su presupuesto de latencia, tras una regresión de plan (crecimiento de datos, upgrade, índice nuevo) y antes de agregar un índice: primero demuestra que el scan es el problema."
+  },
+  "whenNotToUse": {
+    "en": "Don't EXPLAIN ANALYZE an unbounded write or a long report on the primary at peak; use plain EXPLAIN, a replica or `auto_explain` logs.",
+    "es": "No hagas EXPLAIN ANALYZE de una escritura sin límite ni de un reporte largo en el primario en hora pico; usa EXPLAIN simple, una réplica o los logs de `auto_explain`."
+  },
+  "numbers": [
+    { "en": "Default cost settings: `seq_page_cost` 1.0, `random_page_cost` 4.0, `cpu_tuple_cost` 0.01. Costs are units, not milliseconds.", "es": "Costos por defecto: `seq_page_cost` 1.0, `random_page_cost` 4.0, `cpu_tuple_cost` 0.01. Son unidades, no milisegundos." },
+    { "en": "Autovacuum re-analyzes a table once 50 rows + 10% of it have changed (defaults); bulk loads below that leave stale stats.", "es": "Autovacuum vuelve a analizar una tabla cuando cambiaron 50 filas + el 10% (valores por defecto); cargas masivas por debajo dejan estadísticas viejas." },
+    { "en": "`default_statistics_target` = 100: up to 100 entries in each column's most-common-values list and histogram.", "es": "`default_statistics_target` = 100: hasta 100 entradas en la lista de valores más comunes y en el histograma de cada columna." },
+    { "en": "`work_mem` = 4 MB per sort by default, ×2 for hashes (`hash_mem_multiplier` = 2.0); past it, the node spills to temporary files.", "es": "`work_mem` = 4 MB por sort por defecto, ×2 para hashes (`hash_mem_multiplier` = 2.0); si se pasa, el nodo escribe a archivos temporales." },
+    { "en": "Postgres 18+: `EXPLAIN ANALYZE` includes `BUFFERS` without asking (`BUFFERS OFF` to hide it).", "es": "Postgres 18+: `EXPLAIN ANALYZE` incluye `BUFFERS` sin pedirlo (`BUFFERS OFF` para ocultarlo)." }
+  ],
+  "pitfalls": [
+    { "en": "Forgetting per-loop math: `actual time=0.29 rows=6 loops=8034` is ~2.3 s and ~48k rows, not 0.29 ms.", "es": "Olvidar la cuenta por loop: `actual time=0.29 rows=6 loops=8034` son ~2.3 s y ~48k filas, no 0.29 ms." },
+    { "en": "Running EXPLAIN ANALYZE on a `DELETE` in production without `BEGIN … ROLLBACK`.", "es": "Correr EXPLAIN ANALYZE sobre un `DELETE` en producción sin `BEGIN … ROLLBACK`." },
+    { "en": "Reading cost as milliseconds, or comparing costs across different queries.", "es": "Leer el costo como milisegundos, o comparar costos entre consultas distintas." },
+    { "en": "Tuning on a toy dev table: on one page the planner picks a Seq Scan whatever indexes exist.", "es": "Afinar sobre una tabla de juguete en dev: con una sola página el planner elige Seq Scan haya los índices que haya." }
+  ],
+  "interview": [
+    {
+      "q": { "en": "A query went from 50 ms to 5 s with no code change. How do you debug it?", "es": "Una consulta pasó de 50 ms a 5 s sin cambios de código. ¿Cómo la depuras?" },
+      "a": {
+        "en": "I run EXPLAIN (ANALYZE, BUFFERS) with the real parameters, on a replica or from auto_explain logs. I find the node where time goes, multiplying per-loop numbers, and compare estimated with actual rows. A big miss usually means statistics went stale after data growth or a bulk load, so the planner flipped to a nested loop or a seq scan; ANALYZE, or extended statistics for correlated columns, fixes the estimate. If estimates are right, the plan is honest and the fix is structural: an index, a rewrite, or more work_mem for a spilling sort.",
+        "es": "Corro EXPLAIN (ANALYZE, BUFFERS) con los parámetros reales, en una réplica o desde los logs de auto_explain. Busco el nodo donde se va el tiempo, multiplicando los números por loop, y comparo filas estimadas con reales. Un error grande suele significar estadísticas viejas tras crecimiento de datos o una carga masiva, y el planner cambió a nested loop o seq scan; ANALYZE, o estadísticas extendidas para columnas correlacionadas, corrige la estimación. Si las estimaciones están bien, el plan es honesto y el arreglo es estructural: un índice, reescribir, o más work_mem para un sort que se va a disco."
+      }
+    },
+    {
+      "q": { "en": "When is a sequential scan the right plan?", "es": "¿Cuándo un sequential scan es el plan correcto?" },
+      "a": {
+        "en": "When the query keeps a large share of the table, or the table is small. An index scan pays a random page read per row, priced at 4× a sequential page by default, so past a modest fraction of rows reading everything in order is cheaper; a bitmap heap scan covers the middle by sorting row locations into page order. So I don't panic at a Seq Scan: I check Rows Removed by Filter. Scanning 10M rows to keep 20 is a missing index; scanning 10M to keep 6M is correct.",
+        "es": "Cuando la consulta conserva una parte grande de la tabla, o la tabla es chica. Un index scan paga una lectura aleatoria de página por fila, con un precio de 4× una página secuencial por defecto, así que pasada una fracción moderada de filas es más barato leer todo en orden; el bitmap heap scan cubre el punto medio ordenando las ubicaciones por página. Por eso no me asusto con un Seq Scan: miro Rows Removed by Filter. Recorrer 10M de filas para quedarte con 20 es un índice faltante; recorrer 10M para quedarte con 6M es correcto."
+      }
+    }
+  ],
+  "related": ["indexes", "storage-engines", "sql-vs-nosql", "schema-migrations"],
+  "sources": [
+    { "title": "PostgreSQL docs — Using EXPLAIN", "url": "https://www.postgresql.org/docs/current/using-explain.html" },
+    { "title": "PostgreSQL docs — Statistics Used by the Planner", "url": "https://www.postgresql.org/docs/current/planner-stats.html" },
+    { "title": "PostgreSQL docs — EXPLAIN", "url": "https://www.postgresql.org/docs/current/sql-explain.html" }
+  ]
+}

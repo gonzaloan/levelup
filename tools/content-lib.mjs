@@ -251,7 +251,10 @@ export function validateProblem(p, ids) {
   if (!ids.has(p.concept)) E(`concept "${p.concept}" is not a concept id`);
   if (!["easy", "medium", "hard"].includes(p.difficulty)) E("difficulty must be easy, medium or hard");
   both("title", p.title, 1, 8);
-  both("prompt", p.prompt, 15, 180);
+  const KINDS = ["levels", "debug", "ai-review"];
+  if (p.kind !== undefined && !KINDS.includes(p.kind)) E(`kind must be one of ${KINDS.join(", ")}`);
+  // A bug report or an assistant's brief needs more words than a puzzle; levels prompt each step.
+  both("prompt", p.prompt, 15, p.kind === "debug" || p.kind === "ai-review" ? 230 : 180);
   both("explain", p.explain, 12, 90);
   if (!/^[a-z_][a-z0-9_]*$/.test(p.fn ?? "")) E("fn must be a Python identifier");
   for (const k of ["starter", "solution"]) if (typeof p[k] !== "string" || !p[k].includes(`def ${p.fn}(`)) E(`${k} must define def ${p.fn}(`);
@@ -259,7 +262,28 @@ export function validateProblem(p, ids) {
   else {
     p.tests.forEach((t, i) => { if (!Array.isArray(t.args) || !("expected" in t)) E(`tests[${i}]: needs args[] and expected`); });
     const vis = p.tests.filter((t) => t.visible).length;
-    if (vis < 2 || vis > 4) E(`tests: ${vis} visible, want 2-4 (the rest are hidden checks)`);
+    if (p.kind === "levels") {
+      // Coding that grows: 3-4 levels, each with its own tests (one visible at least); a level's
+      // tests keep running at the next level, so a later change can't break an earlier one.
+      const L = Array.isArray(p.levels) ? p.levels.length : 0;
+      if (L < 3 || L > 4) E("levels: want 3-4");
+      (p.levels ?? []).forEach((l, i) => { both(`levels[${i}].title`, l.title, 1, 8); both(`levels[${i}].prompt`, l.prompt, 10, 140); });
+      p.tests.forEach((t, i) => { if (!Number.isInteger(t.level) || t.level < 1 || t.level > L) E(`tests[${i}]: level must be 1-${L}`); });
+      for (let k = 1; k <= L; k++) {
+        const of = p.tests.filter((t) => t.level === k);
+        if (of.length < 2) E(`level ${k}: want at least 2 tests`);
+        if (!of.some((t) => t.visible)) E(`level ${k}: want a visible test`);
+      }
+    } else {
+      if (p.levels !== undefined) E("levels: only with kind \"levels\"");
+      if (p.tests.some((t) => t.level !== undefined)) E("tests: level only with kind \"levels\"");
+      if (vis < 2 || vis > 4) E(`tests: ${vis} visible, want 2-4 (the rest are hidden checks)`);
+    }
+    if (p.kind === "debug" && String(p.starter ?? "").split("\n").length < 30) E("debug: the starter is the unfamiliar code, want 30+ lines");
+    // The levels' final solution stays readable in an interview: 60 code lines of yours (no blanks,
+    // comments or the provided driver).
+    if (p.kind === "levels" && p.perf) E("levels: no perf block (the large input would face every level's code)");
+    if (p.kind === "levels") { const n = String(p.solution ?? "").split(/^# --- provided/m)[0].split("\n").filter((l) => l.trim() && !l.trim().startsWith("#")).length; if (n > 60) E(`levels: solution has ${n} code lines, want at most 60`); }
   }
   if (!PROBLEM_COMPARE.includes(p.compare ?? "exact")) E(`compare must be one of ${PROBLEM_COMPARE}`);
   if (!Array.isArray(p.hints) || p.hints.length < 1 || p.hints.length > 3) E("hints: want 1-3");
@@ -274,7 +298,7 @@ export function validateProblem(p, ids) {
     both("perf.size", q.size, 1, 6);
     for (const k of Object.keys(q)) if (!["gen", "naive", "limitMs", "sha", "size"].includes(k)) E(`perf: unknown field "${k}"`);
   }
-  const known = new Set(["id", "concept", "difficulty", "title", "prompt", "fn", "starter", "tests", "compare", "hints", "solution", "complexity", "explain", "perf"]);
+  const known = new Set(["id", "concept", "difficulty", "title", "prompt", "fn", "starter", "tests", "compare", "hints", "solution", "complexity", "explain", "perf", "kind", "levels"]);
   for (const k of Object.keys(p)) if (!known.has(k)) E(`unknown field "${k}"`);
   return errors;
 }
@@ -313,5 +337,164 @@ export function validateProject(p, conceptIds, phaseIds, file) {
   }
   const known = new Set(["id", "phase", "art", "title", "pitch", "why", "milestones", "deliverables", "stretch", "story"]);
   for (const k of Object.keys(p)) if (!known.has(k)) E(`unknown field "${k}"`);
+  return errors;
+}
+
+/* Roles (content/roles/*.json): a job and its interview loop, from dated postings and hiring
+   pages (docs/specs/roles.md). Practices come from content/practices.json. */
+export const ROLE_STAGES = ["screen", "coding", "coding-ai", "levels", "debugging", "take-home", "written", "system-design", "ml-design", "design-review", "decomposition", "customer", "deep-dive", "behavioral", "values", "trial"];
+export const ROLE_STRENGTH = ["official", "guide", "reported", "typical"];
+export const ROLE_LEVELS = ["senior", "staff", "principal"];
+
+export function listRoleFiles() {
+  const dir = path.join(CONTENT, "roles");
+  return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => path.join(dir, f)) : [];
+}
+
+export function loadPractices() {
+  const f = path.join(CONTENT, "practices.json");
+  return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : [];
+}
+
+export function validatePractices(list) {
+  const errors = [], seen = new Set();
+  for (const p of list) {
+    if (!/^[a-z0-9-]+$/.test(p.id ?? "")) errors.push(`practice id "${p.id}" must be kebab-case`);
+    if (seen.has(p.id)) errors.push(`practice "${p.id}" is listed twice`);
+    seen.add(p.id);
+    if (typeof p.route !== "string" || p.route.startsWith("/") || !/\/(#[a-z-]+)?$/.test(p.route)) errors.push(`practice ${p.id}: route must be relative and end in / (or /#anchor)`);
+    for (const k of ["title", "sub"]) if (!p[k]?.en?.trim() || !p[k]?.es?.trim()) errors.push(`practice ${p.id}: ${k} needs en and es`);
+  }
+  return errors;
+}
+
+const isoDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s ?? "") && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
+
+export function validateRole(r, { conceptIds, caseIds, projectIds, practiceIds, today = new Date().toISOString().slice(0, 10) }, file) {
+  const errors = [];
+  const E = (m) => errors.push(m);
+  const both = (x, what, min = 1, max = 400) => {
+    if (!x?.en?.trim() || !x?.es?.trim()) return E(`${what} needs en and es`);
+    const n = words(x.en);
+    if (n < min || n > max) E(`${what}: ${n} words, want ${min}-${max}`);
+  };
+  const dated = (d, what) => { if (!isoDay(d)) E(`${what}: checked must be YYYY-MM-DD`); else if (d > today) E(`${what}: checked ${d} is in the future`); };
+  if (!/^[a-z0-9-]+$/.test(r.id ?? "")) E("id must be kebab-case");
+  if (file && path.basename(file, ".json") !== r.id) E(`file name must be ${r.id}.json`);
+  if (!r.art) E("needs art (a Fluent Emoji Flat name)");
+  both(r.title, "title", 1, 8);
+  both(r.summary, "summary", 15, 70);
+  for (const l of ROLE_LEVELS) both(r.levels?.[l], `levels.${l}`, 8, 60);
+  for (const k of Object.keys(r.levels ?? {})) if (!ROLE_LEVELS.includes(k)) E(`levels: unknown level "${k}"`);
+
+  const skills = Array.isArray(r.skills) ? r.skills : [];
+  if (skills.length < 5 || skills.length > 10) E("needs 5–10 skills");
+  if (skills.filter((s) => s.weight === "core").length < 3) E("needs at least 3 core skills");
+  const sid = new Set();
+  for (const s of skills) {
+    const at = `skill ${s.id}`;
+    if (!/^[a-z0-9-]+$/.test(s.id ?? "")) E(`skill id "${s.id}" must be kebab-case`);
+    if (sid.has(s.id)) E(`${at}: duplicate id`);
+    sid.add(s.id);
+    both(s.title, `${at} title`, 1, 8);
+    both(s.evidence, `${at} evidence`, 2, 30);
+    if (!["core", "plus"].includes(s.weight)) E(`${at}: weight must be core or plus`);
+    if (!Array.isArray(s.concepts) || s.concepts.length < 2 || s.concepts.length > 12) E(`${at}: needs 2–12 concepts`);
+    for (const c of s.concepts ?? []) if (!conceptIds.has(c)) E(`${at}: unknown concept "${c}"`);
+    for (const p of s.projects ?? []) if (!projectIds.has(p)) E(`${at}: unknown project "${p}"`);
+    for (const k of Object.keys(s)) if (!["id", "title", "weight", "evidence", "concepts", "projects"].includes(k)) E(`${at}: unknown field "${k}"`);
+  }
+
+  const loop = Array.isArray(r.loop) ? r.loop : [];
+  if (loop.length < 4 || loop.length > 10) E("loop needs 4–10 stages");
+  for (const [i, st] of loop.entries()) {
+    const at = `loop[${i}]`;
+    if (!ROLE_STAGES.includes(st.stage)) E(`${at}: stage must be one of ${ROLE_STAGES.join(", ")}`);
+    both(st.title, `${at} title`, 1, 10);
+    both(st.format, `${at} format`, 1, 16);
+    both(st.graded, `${at} graded`, 3, 30);
+    if (!practiceIds.has(st.practice)) E(`${at}: unknown practice "${st.practice}" (content/practices.json)`);
+    if (st.case !== undefined && !caseIds.has(st.case)) E(`${at}: case "${st.case}" is not a design case`);
+    if (st.from !== undefined && !["staff", "principal"].includes(st.from)) E(`${at}: from must be staff or principal`);
+    if (!ROLE_STRENGTH.includes(st.strength)) E(`${at}: strength must be one of ${ROLE_STRENGTH.join(", ")}`);
+    for (const k of Object.keys(st)) if (!["stage", "title", "format", "graded", "practice", "case", "from", "strength"].includes(k)) E(`${at}: unknown field "${k}"`);
+  }
+
+  const ex = Array.isArray(r.examples) ? r.examples : [];
+  if (ex.length < 3 || ex.length > 8) E("needs 3–8 examples");
+  for (const [i, x] of ex.entries()) {
+    const at = `examples[${i}]`;
+    if (!x.company?.trim() || !x.title?.trim()) E(`${at}: needs company and title`);
+    if (!/^https:\/\//.test(x.url ?? "")) E(`${at}: url must be https`);
+    dated(x.checked, at);
+    if (!["company", "mirror"].includes(x.source)) E(`${at}: source must be company (its own job board) or mirror`);
+    if (x.ai !== undefined && !["allowed", "banned", "assisted-round", "unknown"].includes(x.ai)) E(`${at}: ai must be allowed, banned, assisted-round or unknown`);
+    both(x.note, `${at} note`, 3, 40);
+    for (const k of Object.keys(x)) if (!["company", "title", "url", "checked", "source", "ai", "note"].includes(k)) E(`${at}: unknown field "${k}"`);
+  }
+  const src = Array.isArray(r.sources) ? r.sources : [];
+  if (src.length < 1 || src.length > 10) E("needs 1–10 sources");
+  for (const [i, s] of src.entries()) {
+    if (!s.title?.trim() || !/^https:\/\//.test(s.url ?? "")) E(`sources[${i}]: needs title and an https url`);
+    dated(s.checked, `sources[${i}]`);
+  }
+  for (const k of Object.keys(r)) if (!["id", "art", "title", "summary", "levels", "skills", "loop", "examples", "sources"].includes(k)) E(`unknown field "${k}"`);
+  return errors;
+}
+
+/* Drills (content/drills/*.json): the written and spoken stages of a loop — project deep dive,
+   decomposing a vague brief (and the customer roleplay), reviewing a design doc, a take-home
+   README, written and async answers. Graded by the learner against a rubric, with a reference. */
+export const DRILL_KINDS = ["deep-dive", "decomposition", "design-review", "take-home", "written", "async"];
+/** The practice (content/practices.json) each kind of drill rehearses. */
+export const DRILL_PRACTICE = { "deep-dive": "deep-dive", decomposition: "decomposition", "design-review": "design-review", "take-home": "take-home", written: "written", async: "written" };
+
+export function listDrillFiles() {
+  const dir = path.join(CONTENT, "drills");
+  return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => path.join(dir, f)) : [];
+}
+
+export function validateDrill(d, conceptIds, file) {
+  const errors = [];
+  const E = (m) => errors.push(m);
+  const both = (x, what, min, max) => {
+    if (!x || typeof x.en !== "string" || typeof x.es !== "string" || !x.en.trim() || !x.es.trim()) return E(`${what} needs en and es`);
+    const n = words(x.en);
+    if (n < min || n > max) E(`${what}: ${n} words, want ${min}-${max}`);
+    if (x.en.trim() === x.es.trim() && n > 3) E(`${what}: es is identical to en`);
+  };
+  if (!/^[a-z0-9-]+$/.test(d.id ?? "")) E("id must be kebab-case");
+  if (file && path.basename(file, ".json") !== d.id) E(`file name must be ${d.id}.json`);
+  if (!DRILL_KINDS.includes(d.kind)) E(`kind must be one of ${DRILL_KINDS.join(", ")}`);
+  both(d.title, "title", 1, 10);
+  // A design review's brief is the design doc itself; everything else is a short brief.
+  both(d.brief, "brief", 20, d.kind === "design-review" ? 650 : 260);
+  if (!Number.isInteger(d.minutes) || d.minutes < 5 || d.minutes > 90) E("minutes: an integer, 5-90");
+  const fields = Array.isArray(d.fields) ? d.fields : [];
+  if (fields.length < 1 || fields.length > 8) E("fields: want 1-8");
+  const fid = new Set();
+  for (const [i, f] of fields.entries()) {
+    if (!/^[a-z0-9-]+$/.test(f.id ?? "") || fid.has(f.id)) E(`fields[${i}]: id must be kebab-case and unique`);
+    fid.add(f.id);
+    both(f.label, `fields[${i}].label`, 1, 10);
+    both(f.hint, `fields[${i}].hint`, 4, 45);
+    if (f.words !== undefined && !(Array.isArray(f.words) && f.words.length === 2 && f.words[0] >= 0 && f.words[1] > f.words[0])) E(`fields[${i}].words: [min, max]`);
+  }
+  const fu = d.followUps ?? [];
+  if (["deep-dive", "decomposition", "design-review"].includes(d.kind) && (fu.length < 3 || fu.length > 8)) E("followUps: want 3-8 (the interviewer's push-back)");
+  fu.forEach((q, i) => both(q, `followUps[${i}]`, 4, 45));
+  const rubric = Array.isArray(d.rubric) ? d.rubric : [];
+  if (rubric.length < 3 || rubric.length > 6) E("rubric: want 3-6 dimensions");
+  for (const [i, r] of rubric.entries()) {
+    both(r.title, `rubric[${i}].title`, 1, 6);
+    both(r.strong, `rubric[${i}].strong`, 5, 40);
+    both(r.weak, `rubric[${i}].weak`, 5, 40);
+  }
+  both(d.reference, "reference", 40, 420);
+  if (!Array.isArray(d.concepts) || d.concepts.length < 1 || d.concepts.length > 5) E("concepts: want 1-5");
+  for (const c of d.concepts ?? []) if (!conceptIds.has(c)) E(`unknown concept "${c}"`);
+  for (const [i, s] of (d.sources ?? []).entries()) if (!s.title || !/^https:\/\//.test(s.url ?? "")) E(`sources[${i}]: needs title and an https url`);
+  const known = new Set(["id", "kind", "title", "brief", "minutes", "fields", "followUps", "rubric", "reference", "concepts", "sources"]);
+  for (const k of Object.keys(d)) if (!known.has(k)) E(`unknown field "${k}"`);
   return errors;
 }

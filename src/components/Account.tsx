@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Locale } from "@/lib/types";
 import { AUTH_EVENT, accountEmail, deleteSynced, isLoggedIn, lastSyncedAt, login, logout, schedulePush, syncEnabled, syncNow } from "@/lib/sync";
 import { STUDY_EVENT } from "@/lib/practice/store";
+import { LOOP_EVENT } from "@/lib/roles";
 import { Icon } from "./Icon";
 
 /** Keeps a signed-in learner's progress in sync: pull on load/focus, debounced push after study,
@@ -20,8 +21,9 @@ export function SyncAgent() {
       else if (pending && isLoggedIn()) { pending = false; void syncNow(); }
     };
     window.addEventListener(STUDY_EVENT, onStudy);
+    window.addEventListener(LOOP_EVENT, onStudy); // a rehearsal alone (a story drill, a re-solve) syncs too
     document.addEventListener("visibilitychange", onVis);
-    return () => { window.removeEventListener(STUDY_EVENT, onStudy); document.removeEventListener("visibilitychange", onVis); };
+    return () => { window.removeEventListener(STUDY_EVENT, onStudy); window.removeEventListener(LOOP_EVENT, onStudy); document.removeEventListener("visibilitychange", onVis); };
   }, []);
   return null;
 }

@@ -4,6 +4,7 @@ import path from "node:path";
 import type { Concept, Domain, I18n, Locale } from "./types";
 import type { PItem } from "./practice/types";
 import { flowWalk, sequenceWalk, type WalkGraph, type WalkStep } from "./diagram-walk";
+import { DRILL_KINDS, type DrillKind } from "./drills";
 
 const ROOT = process.cwd();
 const CONTENT = path.join(ROOT, "content");
@@ -145,11 +146,15 @@ export const projectOfPhase = (phase: string) => getProjects().find((p) => p.pha
 /* Coding problems (content/problems/*.json), run in the browser with Pyodide. */
 export interface Problem {
   id: string; concept: string; difficulty: "easy" | "medium" | "hard"; title: I18n; prompt: I18n; fn: string; starter: string;
-  tests: { args: unknown[]; expected: unknown; visible?: boolean }[]; compare?: string; hints: I18n[]; solution: string;
+  tests: { args: unknown[]; expected: unknown; visible?: boolean; level?: number }[]; compare?: string; hints: I18n[]; solution: string;
   complexity: { time: string; space: string }; explain: I18n;
+  /** An interview format besides pattern problems (docs/PROBLEMS.md): coding that grows, debugging, reviewing AI code. */
+  kind?: ProblemKind; levels?: { title: I18n; prompt: I18n }[];
   /** One large, timed input (tools/check-problems.mjs proves the naive solution misses the limit). */
   perf?: { gen: string; naive: string; limitMs: number; sha: string; size: I18n };
 }
+export type ProblemKind = "levels" | "debug" | "ai-review";
+export const PROBLEM_KINDS: ProblemKind[] = ["levels", "debug", "ai-review"];
 let problems: Problem[] | null = null;
 export function getProblems(): Problem[] {
   if (problems) return problems;
@@ -164,3 +169,49 @@ export function getProblems(): Problem[] {
 }
 export const getProblem = (id: string) => getProblems().find((p) => p.id === id);
 export const problemsFor = (conceptId: string) => getProblems().filter((p) => p.concept === conceptId);
+
+/* Roles (content/roles/*.json) and the practices their loops name (content/practices.json). */
+export interface RoleSkill { id: string; title: I18n; weight: "core" | "plus"; evidence: I18n; concepts: string[]; projects?: string[] }
+export interface RoleStage { stage: string; title: I18n; format: I18n; graded: I18n; practice: string; case?: string; from?: "staff" | "principal"; strength: "official" | "guide" | "reported" | "typical" }
+export interface RoleExample { company: string; title: string; url: string; checked: string; source: "company" | "mirror"; ai?: "allowed" | "banned" | "assisted-round" | "unknown"; note: I18n }
+export interface Role {
+  id: string; art: string; title: I18n; summary: I18n; levels: Record<"senior" | "staff" | "principal", I18n>;
+  skills: RoleSkill[]; loop: RoleStage[]; examples: RoleExample[]; sources: { title: string; url: string; checked: string }[];
+}
+export interface Practice { id: string; route: string; icon: string; title: I18n; sub: I18n }
+let roles: Role[] | null = null;
+/** Roles in a fixed order: AI roles first, then the classic backend track. */
+const ROLE_ORDER = ["ai-engineer", "ai-platform-engineer", "forward-deployed-engineer", "ml-engineer", "backend-engineer"];
+export function getRoles(): Role[] {
+  if (roles) return roles;
+  const dir = path.join(CONTENT, "roles");
+  const all: Role[] = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"))) : [];
+  const rank = (id: string) => (ROLE_ORDER.indexOf(id) + 1 || 99);
+  roles = all.sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id));
+  return roles;
+}
+export const getRole = (id: string) => getRoles().find((r) => r.id === id);
+let practices: Practice[] | null = null;
+export function getPractices(): Practice[] {
+  if (practices) return practices;
+  const f = path.join(CONTENT, "practices.json");
+  practices = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : [];
+  return practices!;
+}
+
+/* Drills (content/drills/*.json, docs/DRILLS.md): the talking and writing stages of a loop. */
+export interface Drill {
+  id: string; kind: DrillKind; title: I18n; brief: I18n; minutes: number;
+  fields: { id: string; label: I18n; hint: I18n; words?: [number, number] }[];
+  followUps?: I18n[]; rubric: { title: I18n; strong: I18n; weak: I18n }[]; reference: I18n; concepts: string[];
+  sources?: { title: string; url: string }[];
+}
+let drills: Drill[] | null = null;
+export function getDrills(): Drill[] {
+  if (drills) return drills;
+  const dir = path.join(CONTENT, "drills");
+  const all: Drill[] = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"))) : [];
+  drills = all.sort((a, b) => DRILL_KINDS.indexOf(a.kind) - DRILL_KINDS.indexOf(b.kind) || a.minutes - b.minutes || a.id.localeCompare(b.id));
+  return drills;
+}
+export const getDrill = (id: string) => getDrills().find((d) => d.id === id);

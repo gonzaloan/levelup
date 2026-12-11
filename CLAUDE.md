@@ -64,7 +64,7 @@ detail one tap away. The study path answers one question first: "what do I do ne
 - `content/projects/<id>.json` — one real build per path phase (at most one each; validated by
   `validateProject` in `tools/content-lib.mjs`): pitch, why, 3–8 milestones each with a measurable
   "done when" and the concepts it uses, deliverables, stretch, how to tell it in an interview. No new
-  facts: they live in the concepts. Shown as the last card of its phase in Ruta and at
+  facts: they live in the concepts. Shown as the last card of its phase in Aprender and at
   `/projects/<id>`; milestone checks are local (`fg.projects.v1`, `src/lib/projects.ts`) and pay
   XP once into the study state (which syncs).
 - `content/labs.json` + `src/components/labs/<id>.tsx` — interactive labs (`/labs`): controls left,
@@ -85,6 +85,10 @@ detail one tap away. The study path answers one question first: "what do I do ne
   `npm run verify`): every reference solution must pass and every starter must fail. A `perf` block
   adds one large timed input (online-judge style): the gate proves the reference passes with 20×
   headroom and the brute force (`perf.naive`) misses the limit; correct but too slow is not solved.
+  `kind` adds interview formats, listed apart (`#levels`, `#debug`, `#ai-review`) and kept out of the
+  mock, the Gym and re-solving: `levels` (coding that grows: tests carry a level, passing one unlocks
+  the next, `fg.levels.v1`, `src/lib/practice/levels.ts`), `debug` (a buggy service + a bug report),
+  `ai-review` (an assistant's confident, subtly wrong code to verify and fix).
 - `/practice/code/review` — re-solve from memory: a solved problem comes back after 3, 7, 16, 35 and
   75 days (`src/lib/practice/resolve.ts`, a Leitner ladder; forgetting restarts it tomorrow), blank
   starter, no paste. Schedule in `fg.code.v1` (`reviews`), synced with the solved marks in the login
@@ -114,6 +118,19 @@ detail one tap away. The study path answers one question first: "what do I do ne
   `/practice/design/<case>/interviewer/` is the same round for a friend who interviews you (peer
   mock): reference open, push-back questions, rubric → `feedbackText` to send. `/interview/stories` — STAR story bank
   (`src/lib/stories.ts`: Amazon's 16 LPs, checked 2026-11-22, + Staff themes). Both local-only.
+- `content/roles/<id>.json` + `content/practices.json` — target roles (spec: `docs/specs/roles.md`,
+  research in `docs/research/`): what postings ask (skills → concepts), the interview loop stage by
+  stage (each names a practice and how strong its evidence is), levels, dated examples and sources;
+  validated by `validateRole`. `/roles`, `/roles/<id>`; the build writes the lazy
+  `src/generated/roles-<locale>.json`. Readiness (`src/lib/roles.ts`, pure, tested): 70% skills
+  (concepts studied, problems solved, milestones) + 30% loop stages rehearsed in the last 30 days.
+  The target (role + level) lives in `fg.plan.v1`, so Inicio, Aprender, Perfil, /plan and
+  Simulacros adapt; rehearsals in `fg.loop.v1` (`markPractice`), synced in the login item (`l`).
+- `content/drills/<id>.json` — the talking and writing stages (rules: `docs/DRILLS.md`, gold:
+  `decompose-late-deliveries.json`, `node tools/check-drills.mjs`): project deep dive,
+  decomposition, design-doc review, take-home README, written and async answers. `/practice/drills`,
+  `/practice/drills/<id>` (timed, paste off, push-back, rubric, reference; `src/lib/drills.ts`,
+  `fg.drills.v1`) and `/interviewer/` for a peer.
 - `/pro` — levelup Pro, stage 1 only: what stays free, what Pro would add, and a waitlist link to an
   external form (`NEXT_PUBLIC_PRO_FORM_URL`; empty → "opens soon"). Pro itself would be a separate
   private repo with a backend; this repo stays free and static. Runbook: `docs/business/stage-1.md`

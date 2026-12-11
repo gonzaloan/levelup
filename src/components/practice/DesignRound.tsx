@@ -13,6 +13,7 @@ import { feedbackText } from "@/lib/design-round";
 import { CopyButton } from "../CopyButton";
 import { Icon } from "../Icon";
 import { GoButton } from "../Go";
+import { markPractice } from "@/lib/roles";
 
 export interface PhaseView { id: string; minutes: number; title: string; prompts: string[]; reference: ReactNode; followUp?: { q: string; a: ReactNode } }
 export interface DimView { id: string; title: string; levels: string[]; study: { id: string; title: string }[] }
@@ -97,6 +98,7 @@ export function DesignRound({ caseId, title, phases, rubric, locale, role = "sel
     saveAttempts(all);
     setHistory(all);
     const st = loadState(); addActivity(st, new Date(), 30, true); st.read[caseId] ??= Date.now(); saveState(st);
+    markPractice("design-round");
     setStage("done");
   };
 

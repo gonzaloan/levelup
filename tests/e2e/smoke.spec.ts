@@ -6,6 +6,12 @@ const DOMAINS: { id: string; concepts: string[] }[] = JSON.parse(fs.readFileSync
 const PATH: string[] = (JSON.parse(fs.readFileSync("content/path.json", "utf8")) as { phases: { modules: { concepts: string[] }[] }[] })
   .phases.flatMap((p) => p.modules.flatMap((m) => m.concepts));
 
+const PRACTICES: { id: string; route: string }[] = JSON.parse(fs.readFileSync("content/practices.json", "utf8"));
+const readDir = <T,>(dir: string): T[] => fs.readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(`${dir}/${f}`, "utf8")));
+const ROLES = readDir<{ id: string; title: { en: string; es: string }; loop: unknown[] }>("content/roles");
+const DRILLS = readDir<{ id: string; kind: string; rubric: unknown[]; followUps?: unknown[] }>("content/drills");
+const PROBLEMS = readDir<{ id: string; kind?: string; solution: string; levels?: unknown[] }>("content/problems");
+
 test("today: a new reader gets one mission and one button; search opens a concept", async ({ page }) => {
   await page.goto("/es/");
   await expect(page.locator(".today-tasks .tt")).toHaveCount(3);
@@ -24,7 +30,7 @@ test("today: a new reader gets one mission and one button; search opens a concep
 test("library lists every topic and the reference tools", async ({ page }) => {
   await page.goto("/es/library/");
   await expect(page.locator(".domain-card")).toHaveCount(DOMAINS.length);
-  await expect(page.locator(".lib-tool")).toHaveCount(6);
+  await expect(page.locator(".lib-tool")).toHaveCount(7);
 });
 
 test("concept page has every section and a rendered diagram", async ({ page }, info) => {
@@ -421,12 +427,12 @@ test("no screen scrolls sideways (phones first)", async ({ page }) => {
   }
 });
 
-test("practice is four cards; mocks are three", async ({ page }) => {
+test("practice is four cards; mocks list every practice a loop names", async ({ page }) => {
   await page.goto("/en/practice/");
   await expect(page.locator(".hub .pc")).toHaveCount(4);
   await expect(page.locator(".hub .btn-primary")).toHaveCount(1);
   await page.goto("/en/interview/");
-  await expect(page.locator(".hub .pc")).toHaveCount(3);
+  await expect(page.locator(".hub .pc")).toHaveCount(PRACTICES.length);
 });
 
 test("interview plan: a date gives a pace, today's concepts and the weeks ahead", async ({ page }) => {
@@ -633,4 +639,84 @@ test("gym: a reload mid-workout resumes at the same rep", async ({ page }) => {
   await page.reload();
   await page.getByRole("button", { name: /Resume \(1\/8\)/ }).click();
   await expect(page.locator('[class*="repHead"]')).toContainText("Trace code");
+});
+
+test("roles: pick a target; readiness shows on the role, Profile and Mocks", async ({ page }) => {
+  const role = ROLES.find((r) => r.id === "ai-engineer")!;
+  await page.goto("/en/roles/");
+  await expect(page.locator(".role-card")).toHaveCount(ROLES.length);
+  await page.locator(".role-card").filter({ hasText: role.title.en }).click();
+  await expect(page.locator("h1")).toHaveText(role.title.en);
+  await expect(page.locator(".role-loop .rl-stage")).toHaveCount(role.loop.length);
+  await page.getByRole("button", { name: /Make this my target/ }).click();
+  await expect(page.locator(".role-target .ns-title")).toHaveText(/^\d+ % ready$/);
+  await page.getByRole("group", { name: "Level" }).getByRole("button", { name: "Principal" }).click();
+  await expect(page.locator(".role-target .hub-label")).toContainText("Principal");
+  await page.goto("/en/me/");
+  await expect(page.locator(".me-card").filter({ hasText: "Your target" })).toContainText(role.title.en);
+  await page.goto("/en/interview/");
+  await expect(page.locator(".your-loop .yl-row").first()).toBeVisible();
+  await page.goto("/en/path/");
+  await expect(page.locator(".pt-role")).toContainText(role.title.en);
+});
+
+test("drills: write against the clock with paste off, face the push-back, grade yourself, compare", async ({ page }) => {
+  const d = DRILLS.find((x) => x.id === "async-blocked-by-team")!;
+  await page.goto("/en/practice/drills/");
+  await expect(page.locator(".code-list li")).toHaveCount(DRILLS.length);
+  await page.goto(`/en/practice/drills/${d.id}/`);
+  await page.getByRole("button", { name: /Start/ }).click();
+  await expect(page.locator(".dr-clock")).toBeVisible();
+  const box = page.locator(".drill-field textarea").first();
+  await box.fill("Can you ship the v2 rate-limit field by Friday? We are blocked on it for the launch.");
+  await expect(page.locator(".df-count").first()).toContainText("17 words");
+  await box.dispatchEvent("paste");
+  await expect(page.locator(".cr-notice")).toContainText("pasting is off");
+  await page.getByRole("button", { name: /Done writing/ }).click();
+  await expect(page.locator(".drill-field")).toHaveCount(d.followUps!.length);
+  await page.getByRole("button", { name: /Grade yourself/ }).click();
+  const dims = page.locator(".dr-rubric fieldset");
+  await expect(dims).toHaveCount(d.rubric.length);
+  for (let i = 0; i < d.rubric.length; i++) await dims.nth(i).getByRole("button", { name: /Strong/ }).click();
+  await page.getByRole("button", { name: "Save attempt" }).click();
+  await expect(page.locator(".cr-notice")).toContainText("100/100");
+  await expect(page.locator(".drill-compare")).toContainText("A reference answer");
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("fg.loop.v1") ?? "{}")))).toContain("written");
+  // The interviewer's sheet ends in feedback to send.
+  await page.goto(`/en/practice/drills/${d.id}/interviewer/`);
+  await page.getByRole("button", { name: /Score the candidate/ }).click();
+  for (let i = 0; i < d.rubric.length; i++) await page.locator(".dr-rubric fieldset").nth(i).getByRole("button", { name: /Partly/ }).click();
+  await page.getByRole("button", { name: "Write the feedback" }).click();
+  await expect(page.locator(".dr-feedback")).toContainText("Score: 50/100");
+});
+
+test("coding formats are listed apart; a debug fix counts for the loop", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/en/practice/code/");
+  for (const k of ["levels", "debug", "ai-review"]) await expect(page.locator(`#${k} .code-list li`)).toHaveCount(PROBLEMS.filter((p) => p.kind === k).length);
+  const p = PROBLEMS.find((x) => x.kind === "debug")!;
+  await page.goto(`/en/practice/code/${p.id}/`);
+  await expect(page.locator(".kind-note")).toBeVisible();
+  await page.locator(".code-runner textarea").fill(p.solution);
+  await page.getByRole("button", { name: "Run tests" }).click();
+  await expect(page.locator(".cr-summary")).toHaveText(/All tests pass/, { timeout: 60_000 });
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("fg.loop.v1") ?? "{}")))).toContain("debug");
+});
+
+test("coding that grows: passing a level unlocks the next, earlier tests keep running", async ({ page }) => {
+  test.setTimeout(120_000);
+  const p = PROBLEMS.find((x) => x.kind === "levels")!;
+  const n = p.levels!.length;
+  await page.goto(`/en/practice/code/${p.id}/`);
+  await expect(page.locator(".level-steps .ls.open")).toHaveCount(1);
+  await expect(page.locator(".level-steps .ls.locked")).toHaveCount(n - 1);
+  await page.locator(".code-runner textarea").fill(p.solution);
+  for (let k = 2; k <= n; k++) {
+    await page.getByRole("button", { name: "Run tests" }).click();
+    await expect(page.locator(".cr-notice")).toContainText(`Level ${k} unlocked`, { timeout: 60_000 });
+    await expect(page.locator(".level-steps .ls.open")).toHaveCount(k);
+  }
+  await page.getByRole("button", { name: "Run tests" }).click();
+  await expect(page.locator(".cr-summary")).toHaveText(/All tests pass/, { timeout: 60_000 });
+  expect(await page.evaluate((id) => JSON.parse(localStorage.getItem("fg.code.v1") ?? "{}").solved?.[id], p.id)).toBeTruthy();
 });

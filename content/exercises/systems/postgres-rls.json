@@ -1,0 +1,74 @@
+{
+  "concept": "postgres-rls",
+  "items": [
+    {
+      "id": "postgres-rls.a1",
+      "type": "mcq",
+      "prompt": {
+        "en": "You enabled RLS on `invoices` and added a tenant policy. In staging, a request as tenant B still returns tenant A's invoices. The app connects as the role that created the table. Most likely cause?",
+        "es": "Activaste RLS en `invoices` y agregaste una policy por tenant. En staging, un request como tenant B igual devuelve las facturas del tenant A. La app se conecta con el rol que creó la tabla. ¿Causa más probable?"
+      },
+      "options": [
+        { "text": { "en": "The app role owns the table, and owners skip policies without FORCE", "es": "El rol de la app es dueño de la tabla, y los dueños se saltan las policies sin FORCE" },
+          "why": { "en": "Table owners bypass RLS unless `FORCE ROW LEVEL SECURITY` is set; better, connect as a non-owner role.", "es": "Los dueños se saltan RLS salvo con `FORCE ROW LEVEL SECURITY`; mejor aún, conéctate con un rol que no sea dueño." } },
+        { "text": { "en": "Policies only cover hand-written SQL, not the ORM's queries", "es": "Las policies solo cubren SQL escrito a mano, no las consultas del ORM" },
+          "why": { "en": "Postgres adds the policy to every query on the table, whoever wrote it.", "es": "Postgres agrega la policy a toda consulta sobre la tabla, la haya escrito quien la haya escrito." } },
+        { "text": { "en": "The policy has no WITH CHECK, so reads are not filtered", "es": "La policy no tiene WITH CHECK, así que las lecturas no se filtran" },
+          "why": { "en": "USING filters reads; WITH CHECK only validates new rows from INSERT and UPDATE.", "es": "USING filtra las lecturas; WITH CHECK solo valida filas nuevas de INSERT y UPDATE." } },
+        { "text": { "en": "RLS takes effect only after the database restarts", "es": "RLS solo surte efecto después de reiniciar la base" },
+          "why": { "en": "Enabling RLS is a table setting that applies to the next query; no restart is involved.", "es": "Activar RLS es un ajuste de la tabla que aplica desde la siguiente consulta; no hace falta reiniciar." } }
+      ],
+      "answer": 0,
+      "explain": {
+        "en": "RLS has a bypass list: superusers and BYPASSRLS roles always, the table owner unless FORCE is set. Run migrations as the owner and serve traffic as a separate role that is neither.",
+        "es": "RLS tiene una lista de excepciones: superusuarios y roles BYPASSRLS siempre, y el dueño de la tabla salvo con FORCE. Corre las migraciones como dueño y atiende el tráfico con un rol aparte que no sea ninguno de esos."
+      }
+    },
+    {
+      "id": "postgres-rls.a2",
+      "type": "code",
+      "prompt": {
+        "en": "The API sits behind PgBouncer in transaction mode. Complete the handler so the policy sees the right tenant and nothing leaks to the next client.",
+        "es": "La API está detrás de PgBouncer en modo transacción. Completa el handler para que la policy vea el tenant correcto y nada se filtre al siguiente cliente."
+      },
+      "lang": "python",
+      "code": "def list_documents(conn, jwt):\n    tenant_id = verify_jwt(jwt)[\"tenant_id\"]\n    with conn.transaction():\n        ____\n        return conn.execute(\"SELECT id, body FROM documents\").fetchall()",
+      "options": [
+        { "text": "conn.execute(\"SELECT set_config('app.tenant_id', %s, true)\", [str(tenant_id)])" },
+        { "text": "conn.execute(\"SELECT set_config('app.tenant_id', %s, false)\", [str(tenant_id)])",
+          "why": { "en": "is_local false is a session-level SET: the next client on that pooled connection inherits this tenant.", "es": "is_local en false es un SET de sesión: el siguiente cliente de esa conexión del pool hereda este tenant." } },
+        { "text": "conn.execute(\"SELECT set_config('app.tenant_id', %s, true)\", [request.args[\"tenant\"]])",
+          "why": { "en": "The tenant comes from the client, so anyone can claim any tenant. Use the verified token.", "es": "El tenant viene del cliente, así que cualquiera puede decir ser cualquier tenant. Usa el token verificado." } },
+        { "text": "conn.execute(f\"SET app.tenant_id = '{tenant_id}'\")",
+          "why": { "en": "A session-level SET survives the transaction and leaks through the pooler, and it builds SQL from a string.", "es": "Un SET de sesión sobrevive a la transacción y se filtra por el pooler, y además arma SQL concatenando texto." } }
+      ],
+      "answer": 0,
+      "explain": {
+        "en": "Two rules: the tenant comes from the verified token, and it lives only for the transaction (`set_config(..., true)` is `SET LOCAL`). In transaction pooling a server connection serves another client right after COMMIT.",
+        "es": "Dos reglas: el tenant sale del token verificado y vive solo durante la transacción (`set_config(..., true)` equivale a `SET LOCAL`). Con pooling por transacción, una conexión del servidor atiende a otro cliente justo después del COMMIT."
+      }
+    },
+    {
+      "id": "postgres-rls.a3",
+      "type": "multi",
+      "prompt": {
+        "en": "Which statements about Postgres row-level security are true? Select all that apply.",
+        "es": "¿Qué afirmaciones sobre row-level security en Postgres son verdaderas? Marca todas las que correspondan."
+      },
+      "options": [
+        { "text": { "en": "With RLS enabled and no policy, the table shows no rows", "es": "Con RLS activo y sin policies, la tabla no muestra filas" } },
+        { "text": { "en": "An UPDATE skips rows failing USING without an error", "es": "Un UPDATE omite sin error las filas que no pasan USING" } },
+        { "text": { "en": "FORCE ROW LEVEL SECURITY makes superusers obey the policies", "es": "FORCE ROW LEVEL SECURITY hace que los superusuarios respeten las policies" },
+          "why": { "en": "Superusers and BYPASSRLS roles always bypass; FORCE only applies to the table owner.", "es": "Los superusuarios y roles BYPASSRLS siempre se la saltan; FORCE solo aplica al dueño de la tabla." } },
+        { "text": { "en": "A new row failing WITH CHECK raises an error", "es": "Una fila nueva que no pasa WITH CHECK lanza un error" } },
+        { "text": { "en": "A second permissive policy narrows what each user sees", "es": "Una segunda policy permisiva reduce lo que ve cada usuario" },
+          "why": { "en": "Permissive policies are OR'ed, so another one widens access; RESTRICTIVE policies narrow it.", "es": "Las policies permisivas se combinan con OR, así que otra amplía el acceso; las RESTRICTIVE lo reducen." } }
+      ],
+      "answers": [0, 1, 3],
+      "explain": {
+        "en": "Reads fail closed and silently (default deny, USING filters), writes fail loudly (WITH CHECK errors). The surprises are who bypasses RLS and that permissive policies add up with OR.",
+        "es": "Las lecturas fallan cerradas y en silencio (deny por defecto, USING filtra) y las escrituras fallan con error (WITH CHECK). Las sorpresas son quién se salta RLS y que las policies permisivas se suman con OR."
+      }
+    }
+  ]
+}

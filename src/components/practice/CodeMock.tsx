@@ -12,6 +12,7 @@ import { CodeRunner } from "./CodeRunner";
 import { pickTwo, type MockProblem as Prob } from "@/lib/practice/mock";
 import { Icon } from "../Icon";
 import { GoButton } from "../Go";
+import { markPractice } from "@/lib/roles";
 
 interface Attempt { at: number; minutes: number; results: { id: string; t: string; passed: number; total: number }[] }
 
@@ -93,6 +94,7 @@ export function CodeMock({ locale }: { locale: Locale }) {
     const all = [...read<Attempt[]>(HIST, []), a].slice(-50);
     write(HIST, all); write(CUR, null);
     const st = loadState(); addActivity(st, new Date(), 30, true); saveState(st);
+    markPractice("code-mock");
     setHistory(all); setLast(a); setStage("done");
   };
 

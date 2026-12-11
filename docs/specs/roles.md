@@ -72,7 +72,7 @@ Level wording comes from published ladders (Dropbox IC5/IC6, GitLab job family, 
 (unfamiliar codebase) · take-home · written · system-design · ml-design · design-review ·
 decomposition · customer · deep-dive · behavioral · values · trial.
 
-## Readiness (pure, unit-tested: `src/lib/readiness.ts`)
+## Readiness (pure, unit-tested: `src/lib/roles.ts`)
 `readiness(role, level, state) = Σ weight(skill) × coverage(skill) + Σ stage rehearsed`. A skill's
 coverage counts its concepts studied, its problem patterns solved and its project milestones done;
 a stage counts once its practice has been done (and again, decaying, if not repeated in 30 days).
@@ -96,7 +96,7 @@ skill, and the next stage to rehearse.
 |---|---|---|---|---|
 | 1 | deep-dive | 1-page project brief written in the app, then 45 min of timed follow-ups out loud (problem → your decisions → alternatives → metrics → incident → what you'd change); peer mode like the design round | ownership, real scale and numbers, trade-offs, recall of specifics, business link | Stripe, OpenAI, Anthropic, Databricks, AWS, Meta E6 |
 | 2 | progressive | coding problems in 3–4 levels; each level adds tests and the earlier ones must keep passing | working code first, extension without breaking, tests | Anthropic, OpenAI, Scale, Palantir |
-| 3 | debugging | a small multi-file Python repo with failing tests, run in Pyodide | navigation, tracing, verifying each fix, priorities | Scale, Palantir, Stripe bug bash, Meta, Google |
+| 3 | debugging | a small Python service (one file, 40–90 lines) with 2–3 real bugs and a bug report, run in Pyodide | navigation, tracing, verifying each fix, priorities | Scale, Palantir, Stripe bug bash, Meta, Google |
 | 4 | coding-ai | "review the assistant": a task, code an assistant proposed (with seeded, realistic bugs), tests to write; no AI needed in levelup | verify before trusting, find the bugs, explain choices | Meta, Canva, Datadog, Google |
 | 5 | decomposition + customer | a vague brief → user, decision, data, v1 in a week, metrics, v2; customer mode with a scripted skeptical VP; peer mode | clarifying first, a named user, realistic v1, push-back handled | Palantir, Databricks, Anthropic, OpenAI FDE, AWS |
 | 6 | design-review | a design doc with planted risks: rank the top risks, propose the revision | risk ranking, clarity, usefulness of feedback | Anthropic, Larson's staff loop |
@@ -125,8 +125,10 @@ To add:
 
 ## Steps (one at a time, each verified and pushed before the next)
 - **A.** Research and this spec. Done.
-- **B.** Role data, validator and 2 roles end to end (AI Engineer, Backend/Platform).
-- **C.** Readiness, then Aprender, Inicio and Perfil.
-- **D.** Stage practices, in the order above.
-- **E.** Content gaps.
-- **F.** All 5 roles, then a review loop with two reviewers.
+- **B.** Role data, validator and 2 roles end to end (AI Engineer, Backend/Platform). Done.
+- **C.** Readiness, then Aprender, Inicio and Perfil. Done.
+- **D.** Stage practices, in the order above. Done: problem kinds (`levels`, `debug`, `ai-review`,
+  docs/PROBLEMS.md), drills (deep dive, decomposition and customer, design review, take-home,
+  written and async; docs/DRILLS.md) with a peer mode, and `case-eval-plan` as a design case.
+- **E.** Content gaps. Done: 16 concepts (systems, security, evals, agents, leadership).
+- **F.** All 5 roles, then a review loop with independent reviewers. Done.

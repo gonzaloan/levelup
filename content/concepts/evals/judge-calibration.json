@@ -1,0 +1,118 @@
+{
+  "id": "judge-calibration",
+  "domain": "evals",
+  "level": "advanced",
+  "title": { "en": "Calibrating an LLM judge", "es": "Calibrar un juez LLM" },
+  "aliases": ["judge alignment", "judge validation", "meta-evaluation", "TPR/TNR", "Cohen's kappa", "criteria drift", "Rogan-Gladen correction"],
+  "tldr": {
+    "en": "Treat an LLM judge as a classifier: experts label a sample, you tune the prompt on a dev split, report TPR, TNR and kappa on held-out labels, and re-check on every change.",
+    "es": "Trata a un juez LLM como un clasificador: expertos etiquetan una muestra, ajustas el prompt sobre un split de dev, reportas TPR, TNR y kappa sobre etiquetas reservadas, y vuelves a medir en cada cambio."
+  },
+  "analogy": {
+    "en": "A new bathroom scale: before trusting it, you weigh a few known weights. If it reads 2 kg heavy, you fix it or subtract 2 kg from every reading.",
+    "es": "Una balanza nueva: antes de confiar en ella, pesas algunas pesas conocidas. Si marca 2 kg de más, la ajustas o le restas 2 kg a cada lectura."
+  },
+  "explain": {
+    "en": "An [[llm-as-judge]] is a classifier, so its scores mean nothing until you test it. **Judge calibration** measures its agreement with human experts before it grades anything that matters.\n\n1. **Label.** Experts mark a sample of real traces PASS or FAIL for one criterion, with a one-line reason. You need both classes, ideally ≥ 50 of each.\n2. **Split.** A few go into the prompt as few-shot examples; split the rest about evenly into **dev** and **held-out**.\n3. **Iterate on dev.** Run the judge, read every disagreement, sharpen the criterion or the examples, repeat.\n4. **Report on held-out, once per judge version.** With FAIL as the positive class, **TPR** = share of human FAILs the judge catches and **TNR** = share of human PASSes it passes. Show the confusion matrix and **Cohen's kappa**, κ = (pₒ − pₑ) / (1 − pₑ), which subtracts chance agreement.\n5. **Correct and re-check.** Knowing TPR and TNR, convert the judge's raw failure rate into an estimate of the true one. Re-run held-out on every change to the judge prompt, judge model or product.\n\nKnown biases (Zheng et al., 2023): **position**, **verbosity** and **self-preference**. Labels age too: reading outputs changes what experts mean by \"good\" (**criteria drift**, Shankar et al., 2024), so relabel a fresh sample now and then.",
+    "es": "Un [[llm-as-judge]] es un clasificador, así que sus puntajes no significan nada hasta que lo pruebas. **Calibrar el juez** es medir cuánto coincide con expertos humanos antes de que califique algo importante.\n\n1. **Etiqueta.** Expertos marcan una muestra de trazas reales como PASS o FAIL para un criterio, con una razón de una línea. Necesitas ambas clases, idealmente ≥ 50 de cada una.\n2. **Divide.** Unas pocas van al prompt como ejemplos few-shot; el resto se divide más o menos a la mitad entre **dev** y **held-out**.\n3. **Itera sobre dev.** Corre el juez, lee cada desacuerdo, afina el criterio o los ejemplos y repite.\n4. **Reporta sobre held-out, una vez por versión del juez.** Con FAIL como clase positiva, **TPR** = proporción de FAIL humanos que el juez detecta y **TNR** = proporción de PASS humanos que el juez aprueba. Muestra la matriz de confusión y el **kappa de Cohen**, κ = (pₒ − pₑ) / (1 − pₑ), que descuenta el acuerdo por azar.\n5. **Corrige y vuelve a medir.** Con TPR y TNR conocidos, convierte la tasa de fallas cruda del juez en una estimación de la real. Vuelve a correr held-out con cada cambio del prompt del juez, del modelo juez o del producto.\n\nSesgos conocidos (Zheng et al., 2023): **posición**, **verbosidad** y **autopreferencia**. Las etiquetas también envejecen: leer outputs cambia lo que los expertos entienden por \"bueno\" (**criteria drift**, Shankar et al., 2024), así que reetiqueta una muestra nueva de vez en cuando."
+  },
+  "keyPoints": [
+    {
+      "en": "Experts label real traces PASS or FAIL for one criterion; you need both classes, ideally ≥ 50 each.",
+      "es": "Expertos etiquetan trazas reales como PASS o FAIL para un criterio; necesitas ambas clases, idealmente ≥ 50 de cada una."
+    },
+    {
+      "en": "Tune the judge prompt on **dev**; touch the held-out split only for the final report.",
+      "es": "Ajusta el prompt del juez sobre **dev**; usa el split held-out solo para el reporte final."
+    },
+    {
+      "en": "Report **TPR** and TNR with FAIL as positive, plus Cohen's kappa to remove chance agreement.",
+      "es": "Reporta **TPR** y TNR con FAIL como positivo, más el kappa de Cohen para descontar el acuerdo por azar."
+    },
+    {
+      "en": "Known TPR and TNR let you correct the judge's raw failure rate toward the true one.",
+      "es": "Con TPR y TNR conocidos puedes corregir la tasa de fallas cruda del juez hacia la real."
+    },
+    {
+      "en": "Re-check on every judge, model or product change; **criteria drift** means labels age too.",
+      "es": "Vuelve a medir con cada cambio de juez, modelo o producto; el **criteria drift** hace que las etiquetas también envejezcan."
+    }
+  ],
+  "diagram": {
+    "code": "flowchart TD\n  T[(Production traces)] --> L[\"Expert labels<br/>PASS / FAIL\"]\n  L --> SP{Split}\n  SP --> DV[Dev set]\n  SP --> HO[(Held-out set)]\n  DV --> J[\"Judge prompt v1..vN\"]\n  J -->|read disagreements| J\n  J --> M[\"TPR, TNR, kappa\"]\n  HO --> M\n  M --> G{Meets the bar?}\n  G -->|no: fresh labels| L\n  G -->|yes| P[Grade at scale]\n  C[Judge or model change] -.-> M",
+    "caption": {
+      "en": "Iterate freely on dev; the held-out score is the judge's report card, recomputed on every change.",
+      "es": "Itera libremente sobre dev; el puntaje en held-out es la libreta de notas del juez, y se recalcula con cada cambio."
+    }
+  },
+  "code": {
+    "lang": "python",
+    "title": { "en": "Judge report card and corrected failure rate", "es": "Libreta de notas del juez y tasa de fallas corregida" },
+    "source": "from sklearn.metrics import cohen_kappa_score, confusion_matrix\n\nPASS, FAIL = 0, 1   # FAIL is the positive class: the judge exists to catch failures\n\ndef judge_report(human: list[int], judge: list[int]) -> dict:\n    tn, fp, fn, tp = confusion_matrix(human, judge, labels=[PASS, FAIL]).ravel()\n    return {\n        \"tpr\": tp / (tp + fn),   # human FAILs the judge caught\n        \"tnr\": tn / (tn + fp),   # human PASSes the judge let through\n        \"kappa\": cohen_kappa_score(human, judge),\n        \"matrix\": {\"tp\": tp, \"fn\": fn, \"fp\": fp, \"tn\": tn},\n    }\n\ndef corrected_fail_rate(raw: float, tpr: float, tnr: float) -> float:\n    # Rogan-Gladen: undo the judge's known errors, then clip to [0, 1]\n    est = (raw + tnr - 1) / (tpr + tnr - 1)\n    return min(1.0, max(0.0, est))\n\n# Dev: iterate freely. Held-out: score once per judge version.\nheld_out = load_labels(\"labels/held_out.jsonl\")\nverdicts = [run_judge(JUDGE_PROMPT, ex.trace) for ex in held_out]\nreport = judge_report([ex.label for ex in held_out], verdicts)\nassert report[\"tpr\"] >= 0.9 and report[\"tnr\"] >= 0.9, f\"judge not trusted yet: {report}\""
+  },
+  "example": {
+    "en": "A support team builds a judge for one failure mode: *\"the bot promised something policy doesn't allow\"*. Experts label 200 traces: 20 become few-shot examples, 90 go to dev and 90 to held-out (30 FAIL, 60 PASS). After four prompt revisions on dev, the held-out run catches 27/30 FAILs (**TPR 0.90**) and passes 57/60 PASSes (**TNR 0.95**): 93% raw agreement, **κ ≈ 0.85**. In production the judge flags 12% of conversations. Corrected: (0.12 + 0.95 − 1) / (0.90 + 0.95 − 1) ≈ **8%**. False alarms on the many passing conversations inflated the raw rate.",
+    "es": "Un equipo de soporte arma un juez para un modo de falla: *\"el bot prometió algo que la política no permite\"*. Los expertos etiquetan 200 trazas: 20 quedan como ejemplos few-shot, 90 van a dev y 90 a held-out (30 FAIL, 60 PASS). Tras cuatro revisiones del prompt sobre dev, la corrida en held-out detecta 27/30 FAIL (**TPR 0.90**) y aprueba 57/60 PASS (**TNR 0.95**): 93% de acuerdo crudo, **κ ≈ 0.85**. En producción el juez marca el 12% de las conversaciones. Corregido: (0.12 + 0.95 − 1) / (0.90 + 0.95 − 1) ≈ **8%**. Las falsas alarmas sobre las muchas conversaciones buenas inflaban la tasa cruda."
+  },
+  "pros": [
+    { "en": "Turns \"the judge says 92%\" into a number with a known error rate.", "es": "Convierte \"el juez dice 92%\" en un número con una tasa de error conocida." },
+    { "en": "Catches judge regressions when the judge model or prompt changes.", "es": "Detecta regresiones del juez cuando cambia el modelo juez o su prompt." },
+    { "en": "Labeling forces the team to write down what PASS actually means.", "es": "Etiquetar obliga al equipo a escribir qué significa realmente PASS." }
+  ],
+  "cons": [
+    { "en": "Needs scarce expert time: a few hundred labels per criterion.", "es": "Requiere tiempo escaso de expertos: unos cientos de etiquetas por criterio." },
+    { "en": "Small held-out sets give wide error bars on TPR and TNR.", "es": "Los sets held-out chicos dan barras de error amplias sobre TPR y TNR." },
+    { "en": "Labels age: product changes and criteria drift force relabeling.", "es": "Las etiquetas envejecen: los cambios de producto y el criteria drift obligan a reetiquetar." }
+  ],
+  "whenToUse": {
+    "en": "Before any judge score gates a release, feeds a dashboard or replaces human review, and again after every judge, model or rubric change.",
+    "es": "Antes de que un puntaje del juez bloquee un release, alimente un dashboard o reemplace la revisión humana, y de nuevo tras cada cambio de juez, modelo o rúbrica."
+  },
+  "whenNotToUse": {
+    "en": "When code can check the answer (exact match, schema validation, unit tests): use a deterministic grader and skip the judge.",
+    "es": "Cuando el código puede verificar la respuesta (match exacto, validación de schema, tests unitarios): usa un grader determinístico y omite el juez."
+  },
+  "numbers": [
+    { "en": "Zheng et al. (2023): GPT-4 as judge agreed with experts on 85% of non-tie MT-bench votes; humans agreed with each other on 81%.", "es": "Zheng et al. (2023): GPT-4 como juez coincidió con expertos en el 85% de los votos sin empate de MT-bench; los humanos coincidieron entre sí en el 81%." },
+    { "en": "Same paper: with the two answers swapped, GPT-4 stayed consistent in 65% of cases; a \"repetitive list\" verbosity attack fooled it 8.7% of the time vs 91.3% for Claude-v1 and GPT-3.5.", "es": "Mismo paper: al invertir el orden de las respuestas, GPT-4 fue consistente en el 65% de los casos; un ataque de verbosidad con \"lista repetitiva\" lo engañó el 8.7% de las veces contra 91.3% para Claude-v1 y GPT-3.5." },
+    { "en": "Self-preference, same paper: GPT-4 gave itself a ~10% higher win rate, Claude-v1 ~25%.", "es": "Autopreferencia, mismo paper: GPT-4 se dio un win rate ~10% más alto, Claude-v1 ~25%." },
+    { "en": "Rule of thumb (Husain & Shankar): ≥ 50 PASS and ≥ 50 FAIL labels; split ~10–20% few-shot, ~40–45% dev, ~40–45% test.", "es": "Regla práctica (Husain y Shankar): ≥ 50 etiquetas PASS y ≥ 50 FAIL; split ~10–20% few-shot, ~40–45% dev, ~40–45% test." },
+    { "en": "True failure rate ≈ (judge rate + TNR − 1) / (TPR + TNR − 1); it breaks down as TPR + TNR approaches 1.", "es": "Tasa real de fallas ≈ (tasa del juez + TNR − 1) / (TPR + TNR − 1); se rompe cuando TPR + TNR se acerca a 1." }
+  ],
+  "pitfalls": [
+    { "en": "Reporting accuracy on a set that is 90% PASS: a judge that always says PASS scores 90%.", "es": "Reportar accuracy sobre un set con 90% de PASS: un juez que siempre dice PASS saca 90%." },
+    { "en": "Tuning the prompt until held-out agrees: it has become a dev set and the score is optimistic.", "es": "Ajustar el prompt hasta que held-out coincida: se volvió un set de dev y el puntaje es optimista." },
+    { "en": "Calibrating once, then swapping the judge model \"because the prompt is the same\".", "es": "Calibrar una vez y después cambiar el modelo juez \"porque el prompt es el mismo\"." },
+    { "en": "Labeling on a 1–10 scale: experts disagree on 6 vs 7, so there is nothing stable to match.", "es": "Etiquetar en una escala de 1 a 10: los expertos no coinciden entre 6 y 7, así que no hay nada estable con qué comparar." }
+  ],
+  "interview": [
+    {
+      "q": { "en": "How do you know your LLM judge can be trusted?", "es": "¿Cómo sabes que puedes confiar en tu juez LLM?" },
+      "a": {
+        "en": "I test it like any classifier. Experts label a few hundred real traces PASS or FAIL for one criterion. I iterate the judge prompt on a dev split and report once on a held-out split: TPR on the failures, TNR on the passes, the confusion matrix and Cohen's kappa. The bar depends on cost: a judge that gates releases needs high TPR. Then I re-run that held-out set whenever the judge model, its prompt or the product changes, and I publish TPR and TNR next to every score.",
+        "es": "Lo pruebo como a cualquier clasificador. Expertos etiquetan unos cientos de trazas reales como PASS o FAIL para un criterio. Itero el prompt del juez sobre un split de dev y reporto una sola vez sobre un split held-out: TPR sobre las fallas, TNR sobre los aprobados, la matriz de confusión y el kappa de Cohen. El umbral depende del costo: un juez que bloquea releases necesita TPR alto. Después vuelvo a correr ese held-out cada vez que cambia el modelo juez, su prompt o el producto, y publico TPR y TNR junto a cada puntaje."
+      }
+    },
+    {
+      "q": { "en": "Why report Cohen's kappa instead of raw agreement?", "es": "¿Por qué reportar el kappa de Cohen en vez del acuerdo crudo?" },
+      "a": {
+        "en": "Because raw agreement rewards the base rate. If 90% of outputs pass and both humans and judge say PASS about 90% of the time, they agree 82% by chance alone, so 90% raw agreement is only κ ≈ 0.44. Kappa subtracts what chance would give. I still show TPR and TNR, because kappa is one number and I need to know which error the judge makes: missing failures or raising false alarms.",
+        "es": "Porque el acuerdo crudo premia la tasa base. Si el 90% de los outputs pasa y tanto humanos como juez dicen PASS cerca del 90% de las veces, coinciden 82% solo por azar, así que 90% de acuerdo crudo es apenas κ ≈ 0.44. Kappa descuenta lo que daría el azar. Igual muestro TPR y TNR, porque kappa es un solo número y necesito saber qué error comete el juez: dejar pasar fallas o dar falsas alarmas."
+      }
+    },
+    {
+      "q": { "en": "Your judge passed calibration three months ago. What could be wrong now?", "es": "Tu juez pasó la calibración hace tres meses. ¿Qué podría estar mal ahora?" },
+      "a": {
+        "en": "Three things drift. The judge: a provider can update the model behind an alias, and my prompt or examples may have changed. The inputs: new features shift the traffic mix, so failures the judge never saw appear. The labels: experts' idea of good moves as they read outputs, which Shankar et al. call criteria drift. So I pin judge versions, re-run the held-out set on any change, and have experts label a small fresh sample regularly, comparing it with the judge.",
+        "es": "Tres cosas derivan. El juez: un proveedor puede actualizar el modelo detrás de un alias, y mi prompt o mis ejemplos pueden haber cambiado. Los inputs: funciones nuevas cambian la mezcla de tráfico y aparecen fallas que el juez nunca vio. Las etiquetas: la idea de bueno de los expertos se mueve a medida que leen outputs, lo que Shankar et al. llaman criteria drift. Por eso fijo versiones del juez, vuelvo a correr held-out ante cualquier cambio y hago que expertos etiqueten seguido una muestra nueva y chica para compararla con el juez."
+      }
+    }
+  ],
+  "related": ["llm-as-judge", "human-eval", "golden-datasets", "classification-metrics", "eval-ci", "error-analysis"],
+  "sources": [
+    { "title": "Zheng et al. — Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena (2023)", "url": "https://arxiv.org/abs/2306.05685" },
+    { "title": "Shankar et al. — Who Validates the Validators? Aligning LLM-Assisted Evaluation of LLM Outputs with Human Preferences (2024)", "url": "https://arxiv.org/abs/2404.12272" },
+    { "title": "Hamel Husain & Shreya Shankar — AI Evals: Everything You Need to Know (FAQ)", "url": "https://hamel.dev/blog/posts/evals-faq/" },
+    { "title": "scikit-learn — cohen_kappa_score", "url": "https://scikit-learn.org/stable/modules/generated/sklearn.metrics.cohen_kappa_score.html" }
+  ]
+}

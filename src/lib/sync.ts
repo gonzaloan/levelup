@@ -12,6 +12,7 @@ import { emptyState, loadState, merge, saveState, type CardRec, type StudyState 
 import { emptyGym, loadGym, mergeGym, saveGym, type GymState } from "./gym/store";
 import { loadCode, saveCode } from "./practice/code-store";
 import { mergeCode, type Reviews } from "./practice/resolve";
+import { loadRehearsals, mergeRehearsals, saveRehearsals, type Rehearsals } from "./roles";
 
 export const SYNC_CONFIG = {
   domain: process.env.NEXT_PUBLIC_COGNITO_DOMAIN ?? "",
@@ -161,7 +162,10 @@ async function ddb<T = Record<string, unknown>>(op: Op, body: Record<string, unk
 /* ------------------------------------------------------------------ compact wire format
  * Cards as arrays of numbers (minutes, 3-decimal floats), then gzip: every write costs capacity by
  * the KB, so smaller items mean more syncs inside the fixed budget. */
-type Packed = { v: 1; c: Record<string, number[]>; d: Record<string, number[]>; r: Record<string, number>; g: number; u: number; y?: PackedGym; k?: PackedCode };
+type Packed = { v: 1; c: Record<string, number[]>; d: Record<string, number[]>; r: Record<string, number>; g: number; u: number; y?: PackedGym; k?: PackedCode; l?: Record<string, number> };
+/** Loop rehearsals (src/lib/roles.ts): practice id → when, in minutes. */
+export const packLoop = (r: Rehearsals) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Math.round(v / 60000)]));
+export const unpackLoop = (p: Record<string, number> | undefined): Rehearsals => Object.fromEntries(Object.entries(p ?? {}).map(([k, v]) => [k, v * 60000]));
 /** Coding progress: solved problems and their re-solve schedule (drafts stay on the device). */
 export type CodeProgress = { solved: Record<string, number>; reviews: Reviews };
 type PackedCode = { s: Record<string, number>; r: Record<string, [number, number]> };
@@ -213,14 +217,19 @@ export function unpackGym(p: PackedGym | undefined): GymState {
 }
 
 /** What two states hold, ignoring when they were saved: equal content means no write is needed. */
-const contentOf = (s: StudyState, g?: GymState, k?: CodeProgress) => { const p = pack(s); return JSON.stringify([p.c, p.d, p.r, p.g, g ? packGym(g) : null, k ? packCode(k) : null]); };
+// Keys sorted at every depth: a merge keeps this device's key order and the stored copy keeps the
+// last writer's, so a plain JSON.stringify would see a change on every sync (and write each time).
+const stable = (v: unknown): string => Array.isArray(v) ? `[${v.map(stable).join(",")}]`
+  : v && typeof v === "object" ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`).join(",")}}`
+  : JSON.stringify(v) ?? "null";
+export const contentOf = (s: StudyState, g?: GymState, k?: CodeProgress, l?: Rehearsals) => { const p = pack(s); return stable([p.c, p.d, p.r, p.g, g ? packGym(g) : null, k ? packCode(k) : null, l ? packLoop(l) : null]); };
 
 const toB64 = (bytes: Uint8Array) => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 const fromB64 = (b: string) => Uint8Array.from(atob(b), (ch) => ch.charCodeAt(0));
 
 type Attr = { S?: string; B?: string; N?: string };
-export async function encode(s: StudyState, gym?: GymState, code?: CodeProgress): Promise<Record<string, Attr>> {
-  const json = JSON.stringify({ ...pack(s), ...(gym ? { y: packGym(gym) } : {}), ...(code ? { k: packCode(code) } : {}) });
+export async function encode(s: StudyState, gym?: GymState, code?: CodeProgress, loop?: Rehearsals): Promise<Record<string, Attr>> {
+  const json = JSON.stringify({ ...pack(s), ...(gym ? { y: packGym(gym) } : {}), ...(code ? { k: packCode(code) } : {}), ...(loop ? { l: packLoop(loop) } : {}) });
   if (typeof CompressionStream === "undefined") return { j: { S: json } };
   const gz = new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"));
   return { s: { B: toB64(new Uint8Array(await new Response(gz).arrayBuffer())) } };
@@ -238,9 +247,9 @@ export async function decode(item: Record<string, Attr> | undefined): Promise<St
   return p ? unpack(p) : emptyState();
 }
 /** Study state, gym and coding progress from one synced item. */
-export async function decodeAll(item: Record<string, Attr> | undefined): Promise<{ study: StudyState; gym: GymState; code: CodeProgress }> {
+export async function decodeAll(item: Record<string, Attr> | undefined): Promise<{ study: StudyState; gym: GymState; code: CodeProgress; loop: Rehearsals }> {
   const p = await rawOf(item);
-  return { study: p ? unpack(p) : emptyState(), gym: unpackGym(p?.y), code: unpackCode(p?.k) };
+  return { study: p ? unpack(p) : emptyState(), gym: unpackGym(p?.y), code: unpackCode(p?.k), loop: unpackLoop(p?.l) };
 }
 
 /* ------------------------------------------------------------------ sync */
@@ -265,8 +274,10 @@ export async function syncNow(retry = true): Promise<boolean> {
     saveState(merged, { silent: true });
     saveGym(gym);
     saveCode({ ...local, ...code });
-    if (!got.Item || contentOf(merged, gym, code) !== contentOf(remote.study, remote.gym, remote.code)) {
-      await ddb("PutItem", { Item: { ...Key, ...(await encode(merged, gym, code)), u: { N: String(Date.now()) } } }, c);
+    const loop = mergeRehearsals(loadRehearsals(), remote.loop);
+    saveRehearsals(loop, { fromSync: true });
+    if (!got.Item || contentOf(merged, gym, code, loop) !== contentOf(remote.study, remote.gym, remote.code, remote.loop)) {
+      await ddb("PutItem", { Item: { ...Key, ...(await encode(merged, gym, code, loop)), u: { N: String(Date.now()) } } }, c);
     }
     lastSynced = Date.now();
     try { window.dispatchEvent(new Event(AUTH_EVENT)); } catch { /* ignore */ }

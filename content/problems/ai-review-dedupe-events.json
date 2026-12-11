@@ -1,0 +1,39 @@
+{
+  "id": "ai-review-dedupe-events",
+  "kind": "ai-review",
+  "concept": "hash-maps",
+  "difficulty": "medium",
+  "title": { "en": "Webhook retry filter: AI draft", "es": "Filtro de reintentos de webhooks: borrador de IA" },
+  "prompt": {
+    "en": "You asked an AI assistant: \"Write `dedupe(events, window)` for our webhook receiver. Each event is `[id, ts]`, in arrival order, with `ts` in seconds and never decreasing. Providers retry, so drop an event if the same id was kept at most `window` seconds before it (`ts - kept_ts <= window`: a retry exactly `window` seconds later is still a duplicate). Return the kept events in arrival order. Each call handles one batch and must not remember earlier calls.\"\n\nIt returned the code below: \"O(n) with a hash map, and `seen` can be reused across batches.\" Review it against your request and fix the bugs without rewriting it.\n\nThe tests call the provided `run_dedupe(events, window)`: it calls `dedupe` twice with the same batch and returns the result, or both results if they differ.",
+    "es": "Le pediste a un asistente de IA: \"Escribe `dedupe(events, window)` para nuestro receptor de webhooks. Cada evento es `[id, ts]`, en orden de llegada, con `ts` en segundos y nunca decreciente. Los proveedores reintentan, así que descarta un evento si el mismo id se conservó como mucho `window` segundos antes (`ts - kept_ts <= window`: un reintento exactamente `window` segundos después sigue siendo un duplicado). Devuelve los eventos conservados en orden de llegada. Cada llamada procesa un lote y no debe recordar llamadas anteriores.\"\n\nDevolvió el código de abajo: \"O(n) con un hash map, y `seen` se puede reutilizar entre lotes.\" Revísalo contra lo que pediste y corrige los bugs sin reescribirlo.\n\nLos tests llaman a `run_dedupe(events, window)`, ya incluida: llama a `dedupe` dos veces con el mismo lote y devuelve el resultado, o ambos resultados si difieren."
+  },
+  "fn": "run_dedupe",
+  "starter": "# --- your code ---\ndef dedupe(events: list[list], window: int, seen: dict = {}) -> list[list]:\n    \"\"\"Drop webhook retries: an id already kept within the last `window` seconds.\"\"\"\n    kept = []\n    # Sort by id, then time, so each id's deliveries are checked oldest first.\n    for event_id, ts in sorted(events):\n        last = seen.get(event_id)            # when this id was last kept\n        if last is not None and ts - last < window:\n            continue                         # a retry inside the window\n        seen[event_id] = ts\n        kept.append([event_id, ts])\n    return kept\n\n\n# --- provided: do not edit ---\ndef run_dedupe(events: list[list], window: int) -> list[list] | dict:\n    first = dedupe(events, window)\n    again = dedupe(events, window)           # a separate call with the same batch\n    return first if first == again else {\"first call\": first, \"second call\": again}\n",
+  "tests": [
+    { "args": [[["e1", 0], ["e1", 4], ["e2", 5]], 10], "expected": [["e1", 0], ["e2", 5]], "visible": true },
+    { "args": [[["e1", 0], ["e1", 11]], 10], "expected": [["e1", 0], ["e1", 11]], "visible": true },
+    { "args": [[], 10], "expected": [], "visible": true },
+    { "args": [[["e1", 0], ["e1", 10]], 10], "expected": [["e1", 0]] },
+    { "args": [[["e9", 1], ["e3", 2]], 10], "expected": [["e9", 1], ["e3", 2]] },
+    { "args": [[["e5", 5], ["e5", 5], ["e5", 6]], 0], "expected": [["e5", 5], ["e5", 6]] },
+    { "args": [[["e1", 0], ["e1", 6], ["e1", 11], ["e1", 15]], 10], "expected": [["e1", 0], ["e1", 11]] },
+    { "args": [[["e5", 0], ["e2", 1], ["e5", 2], ["e8", 3], ["e2", 20]], 10], "expected": [["e5", 0], ["e2", 1], ["e8", 3], ["e2", 20]] },
+    { "args": [[["e7", 7]], 5], "expected": [["e7", 7]] },
+    { "args": [[["e4", 4], ["e3", 4]], 3], "expected": [["e4", 4], ["e3", 4]] },
+    { "args": [[["e6", 1], ["e6", 2], ["e6", 3]], 5], "expected": [["e6", 1]] },
+    { "args": [[["e1", 0], ["e2", 0], ["e1", 30], ["e2", 31]], 30], "expected": [["e1", 0], ["e2", 0], ["e2", 31]] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Call the function twice in a row with the same batch. Does the second call agree with the first? Look at the signature.", "es": "Llama a la función dos veces seguidas con el mismo lote. ¿La segunda llamada coincide con la primera? Mira la firma." },
+    { "en": "A default `{}` is built once, when `def` runs, and every call shares it. Default `seen` to `None` and create the dict inside.", "es": "Un `{}` por defecto se crea una sola vez, cuando corre el `def`, y todas las llamadas lo comparten. Usa `None` como valor por defecto de `seen` y crea el dict adentro." },
+    { "en": "Check the boundary against the request (`<=`), and ask why the loop sorts: `ts` never decreases, so arrival order already is time order.", "es": "Compara el borde con el pedido (`<=`) y pregúntate por qué el ciclo ordena: `ts` nunca decrece, así que el orden de llegada ya es orden de tiempo." }
+  ],
+  "solution": "# --- your code ---\ndef dedupe(events: list[list], window: int, seen: dict | None = None) -> list[list]:\n    \"\"\"Drop webhook retries: an id already kept within the last `window` seconds.\"\"\"\n    if seen is None:                         # a fresh dict on every call\n        seen = {}\n    kept = []\n    # ts never decreases, so arrival order already checks each id oldest first.\n    for event_id, ts in events:\n        last = seen.get(event_id)            # when this id was last kept\n        if last is not None and ts - last <= window:   # the boundary is inside\n            continue                         # a retry inside the window\n        seen[event_id] = ts\n        kept.append([event_id, ts])\n    return kept\n\n\n# --- provided: do not edit ---\ndef run_dedupe(events: list[list], window: int) -> list[list] | dict:\n    first = dedupe(events, window)\n    again = dedupe(events, window)           # a separate call with the same batch\n    return first if first == again else {\"first call\": first, \"second call\": again}\n",
+  "complexity": { "time": "O(n)", "space": "O(u), u = distinct ids" },
+  "explain": {
+    "en": "`seen={}` is evaluated once, so every call shares one dict: call `dedupe` twice with the same batch and the second returns `[]`. `ts - last < window` keeps a retry exactly `window` seconds later: test that boundary. `sorted(events)` orders by id, not arrival: `[[\"e9\", 1], [\"e3\", 2]]` comes back reversed; since `ts` never decreases the sort was never needed, and it made \"O(n)\" false. Defaulting `seen` to `None` still lets a caller pass state on purpose.",
+    "es": "`seen={}` se evalúa una sola vez, así que todas las llamadas comparten un dict: llama a `dedupe` dos veces con el mismo lote y la segunda devuelve `[]`. `ts - last < window` conserva un reintento exactamente `window` segundos después: prueba ese borde. `sorted(events)` ordena por id, no por llegada: `[[\"e9\", 1], [\"e3\", 2]]` vuelve invertido; como `ts` nunca decrece, el sort nunca hizo falta, y además volvió falso el \"O(n)\". Con `None` por defecto, quien llama aún puede pasar estado a propósito."
+  }
+}

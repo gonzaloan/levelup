@@ -64,3 +64,25 @@ judge's time limit. The learner sees it after the tests pass; correct but too sl
   so timing noise never turns it red). Keep both strict margins ≥ ~1.5× when you author.
 - Skip it when the only slower approach is a C-speed builtin barely slower than the reference
   (O(n) `list.index` vs O(log n) binary search): a timer can't tell them apart in Pyodide.
+
+## Interview formats (`kind`)
+Besides pattern problems, three formats rehearse stages of real loops (docs/specs/roles.md). They
+are listed apart on `/practice/code/` (`#levels`, `#debug`, `#ai-review`), not in the pattern lists
+or the mock. Everything above still applies unless said otherwise.
+- **`"kind": "levels"` — coding that grows** (Anthropic's leveled OA, OpenAI's multi-part practical,
+  per prep guides). One task in 3–4 `levels: [{ title, prompt }]`; `prompt` is the shared setup and
+  each level adds requirements. Every test has `"level": k`; level k unlocks when all tests of levels
+  ≤ k pass, and earlier tests keep running, so a later change can't break an earlier level. Each
+  level: ≥ 2 tests, ≥ 1 visible. Usually class design through a driver (`simulate(ops)` → outputs).
+  `solution` solves the last level; the starter fails level 1. Solution limit: 60 lines.
+- **`"kind": "debug"` — debug unfamiliar code** (Scale's debugging round, Stripe's bug bash, per
+  guides). `starter` is a small working-looking service (30–90 lines: a few functions or a class)
+  with 2–3 real bugs; `prompt` is a bug report from a user or on-call, not a spec of the fix. The
+  learner reads, reproduces with the tests and fixes. `solution` is the same code with the bugs
+  fixed (and nothing else changed); `explain` names each bug and how a trace finds it.
+- **`"kind": "ai-review"` — review the assistant** (AI-assisted rounds grade verifying AI output:
+  Meta, Canva, Datadog). `prompt` gives the task as the learner asked an AI assistant, then says the
+  code below is what it returned. `starter` is plausible, confident AI code with 2–3 subtle bugs of
+  the kinds assistants make (an off-by-one at a boundary, a mutable default, a missed edge case, the
+  wrong tie-break, a silently swallowed error). The learner writes no new design: finds and fixes.
+  `explain` lists each bug and the test that would have caught it.

@@ -1,0 +1,74 @@
+{
+  "concept": "agent-sandboxing",
+  "items": [
+    {
+      "id": "agent-sandboxing.a1",
+      "type": "mcq",
+      "prompt": {
+        "en": "Your multi-tenant code-interpreter agent runs each user's Python in a Docker container with the default runtime. A security review flags it as high risk. Which change addresses the core risk most directly?",
+        "es": "Tu agente code interpreter multi-tenant ejecuta el Python de cada usuario en un contenedor Docker con el runtime por defecto. Una revisión de seguridad lo marca como riesgo alto. ¿Qué cambio ataca el riesgo central de forma más directa?"
+      },
+      "options": [
+        { "text": { "en": "Run each session in gVisor or a Firecracker microVM", "es": "Ejecutar cada sesión en gVisor o en una microVM de Firecracker" },
+          "why": { "en": "Untrusted code shares the host kernel in a plain container; a second kernel boundary is the fix.", "es": "En un contenedor común el código no confiable comparte el kernel del host; la solución es una segunda frontera de kernel." } },
+        { "text": { "en": "Add a prompt-injection classifier before any code runs", "es": "Agregar un clasificador de prompt injection antes de ejecutar código" },
+          "why": { "en": "Detectors miss attacks, and buggy code is dangerous without any attacker. Isolation must hold when detection fails.", "es": "Los detectores dejan pasar ataques, y el código con bugs es peligroso aunque no haya atacante. El aislamiento debe resistir cuando la detección falla." } },
+        { "text": { "en": "Lint the generated code and reject dangerous imports", "es": "Pasar un linter al código generado y rechazar imports peligrosos" },
+          "why": { "en": "Blocklists on code are trivially bypassed with obfuscation, `exec` or a dependency.", "es": "Las blocklists sobre código se esquivan fácil con ofuscación, `exec` o una dependencia." } },
+        { "text": { "en": "Put each tenant's containers on a separate Docker network", "es": "Poner los contenedores de cada tenant en una red Docker separada" },
+          "why": { "en": "Network separation helps egress, but every container still shares one host kernel.", "es": "Separar redes ayuda con el egress, pero todos los contenedores siguen compartiendo un mismo kernel del host." } }
+      ],
+      "answer": 0,
+      "explain": {
+        "en": "A container isolates with namespaces over the shared host kernel, so a kernel or runc bug is a host escape into other tenants' data. For code an attacker can write, add a kernel boundary (gVisor's user-space kernel or a microVM's guest kernel), then layer egress, secrets and limits on top.",
+        "es": "Un contenedor aísla con namespaces sobre el kernel compartido del host, así que un bug del kernel o de runc es un escape hacia los datos de otros tenants. Para código que un atacante puede escribir, agrega una frontera de kernel (el kernel de espacio de usuario de gVisor o el kernel invitado de una microVM) y encima suma egress, secretos y límites."
+      }
+    },
+    {
+      "id": "agent-sandboxing.a2",
+      "type": "code",
+      "prompt": {
+        "en": "Complete the call so the untrusted code's syscalls never reach the host kernel directly.",
+        "es": "Completa la llamada para que las syscalls del código no confiable nunca lleguen directo al kernel del host."
+      },
+      "lang": "python",
+      "code": "box = client.containers.run(\n    \"python:3.12-slim\", [\"python\", \"-c\", code],\n    ____\n    network_mode=\"none\",\n    mem_limit=\"512m\", pids_limit=128,\n    environment={},\n    detach=True,\n)",
+      "options": [
+        { "text": "runtime=\"runsc\"," },
+        { "text": "runtime=\"runc\",",
+          "why": { "en": "runc is the default runtime: a plain container on the shared host kernel.", "es": "runc es el runtime por defecto: un contenedor común sobre el kernel compartido del host." } },
+        { "text": "privileged=True,",
+          "why": { "en": "Privileged mode removes most isolation and hands the code host devices.", "es": "El modo privileged quita casi todo el aislamiento y le entrega al código los dispositivos del host." } },
+        { "text": "cap_drop=[\"NET_RAW\"],",
+          "why": { "en": "Dropping one capability narrows the surface a little; syscalls still hit the host kernel.", "es": "Quitar una capability reduce un poco la superficie; las syscalls siguen llegando al kernel del host." } }
+      ],
+      "answer": 0,
+      "explain": {
+        "en": "`runsc` is gVisor's OCI runtime: its Sentry intercepts the code's syscalls and implements them in user space, so the host kernel never serves them directly. Capability drops and seccomp still help, but they only trim the same shared kernel.",
+        "es": "`runsc` es el runtime OCI de gVisor: su Sentry intercepta las syscalls del código y las implementa en espacio de usuario, así el kernel del host nunca las atiende directo. Quitar capabilities y usar seccomp sigue sumando, pero solo recortan el mismo kernel compartido."
+      }
+    },
+    {
+      "id": "agent-sandboxing.a3",
+      "type": "multi",
+      "prompt": {
+        "en": "Which statements about sandboxing agent code are true? Select all that apply.",
+        "es": "¿Qué afirmaciones sobre el sandboxing de código de agentes son verdaderas? Marca todas las que correspondan."
+      },
+      "options": [
+        { "text": { "en": "A microVM gives each sandbox its own guest kernel", "es": "Una microVM le da a cada sandbox su propio kernel invitado" } },
+        { "text": { "en": "A proxy outside the sandbox can add credentials to allowed requests", "es": "Un proxy fuera del sandbox puede agregar credenciales a las requests permitidas" } },
+        { "text": { "en": "Once code runs in a microVM, prompt injection stops mattering", "es": "Cuando el código corre en una microVM, el prompt injection deja de importar" },
+          "why": { "en": "The agent outside the box still holds its other tools; the sandbox only limits what the code inside can reach.", "es": "El agente fuera de la caja conserva sus otras herramientas; el sandbox solo limita lo que alcanza el código de adentro." } },
+        { "text": { "en": "Reusing a warm sandbox across users is safe after clearing `/tmp`", "es": "Reutilizar un sandbox caliente entre usuarios es seguro si limpias `/tmp`" },
+          "why": { "en": "Processes, caches and other writable paths survive; only a fresh sandbox per session is clean.", "es": "Procesos, caches y otras rutas con escritura sobreviven; solo un sandbox nuevo por sesión está limpio." } },
+        { "text": { "en": "Blocking `169.254.169.254` keeps code away from instance metadata credentials", "es": "Bloquear `169.254.169.254` aleja al código de las credenciales de metadata de la instancia" } }
+      ],
+      "answers": [0, 1, 4],
+      "explain": {
+        "en": "A sandbox bounds what the generated code can touch: kernel, network, secrets, time. It does not make the agent trustworthy. Injection still steers the agent's other tools, so pair the sandbox with least-privilege tools and a fresh box per session.",
+        "es": "Un sandbox acota lo que el código generado puede tocar: kernel, red, secretos, tiempo. No vuelve confiable al agente. La inyección todavía maneja las otras herramientas del agente, así que combina el sandbox con herramientas de mínimo privilegio y una caja nueva por sesión."
+      }
+    }
+  ]
+}

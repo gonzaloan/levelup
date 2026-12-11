@@ -1,0 +1,40 @@
+{
+  "id": "ai-review-top-k-terms",
+  "kind": "ai-review",
+  "concept": "heaps-top-k",
+  "difficulty": "medium",
+  "title": { "en": "Top-k search terms: AI draft", "es": "Top-k de términos buscados: borrador de IA" },
+  "prompt": {
+    "en": "You asked an AI assistant: \"Write `top_terms(terms, k)` for our search-log dashboard. Return the `k` most frequent terms, most frequent first. Count case-insensitively (`Kafka` and `kafka` are one term) and return terms in lowercase. Break ties by first appearance: the term seen earlier in `terms` ranks higher. If there are fewer than `k` distinct terms, return them all. Use a heap of size `k`.\"\n\nIt returned the code below: \"O(n log k) with a min-heap, ready to ship.\" Review it against your request and fix the bugs without rewriting it.",
+    "es": "Le pediste a un asistente de IA: \"Escribe `top_terms(terms, k)` para el dashboard de búsquedas. Devuelve los `k` términos más frecuentes, del más frecuente al menos frecuente. Cuenta sin distinguir mayúsculas (`Kafka` y `kafka` son un solo término) y devuelve los términos en minúsculas. Desempata por primera aparición: el término que aparece antes en `terms` queda más arriba. Si hay menos de `k` términos distintos, devuélvelos todos. Usa un heap de tamaño `k`.\"\n\nDevolvió el código de abajo: \"O(n log k) con un min-heap, listo para producción.\" Revísalo contra lo que pediste y corrige los bugs sin reescribirlo."
+  },
+  "fn": "top_terms",
+  "starter": "import heapq\nfrom collections import Counter\n\n\ndef top_terms(terms: list[str], k: int) -> list[str]:\n    \"\"\"Return the k most frequent terms, most frequent first.\"\"\"\n    counts = Counter(terms)\n    # Min-heap of size k: the root is the weakest of the current top k.\n    heap = []\n    for term, count in counts.items():\n        heapq.heappush(heap, (count, term))\n        if len(heap) > k:\n            heapq.heappop(heap)              # drop the weakest\n    # Pop weakest first, then reverse so the most frequent comes first.\n    top = [heapq.heappop(heap)[1] for _ in range(k)]\n    return top[::-1]\n",
+  "tests": [
+    { "args": [["cache", "db", "cache", "queue", "db", "cache"], 2], "expected": ["cache", "db"], "visible": true },
+    { "args": [["retry", "timeout", "retry"], 1], "expected": ["retry"], "visible": true },
+    { "args": [["api", "queue", "api", "queue"], 1], "expected": ["api"] },
+    { "args": [["log", "auth", "cdn"], 3], "expected": ["log", "auth", "cdn"] },
+    { "args": [["ssl", "dns", "ssl"], 5], "expected": ["ssl", "dns"] },
+    { "args": [["Kafka", "kafka", "redis"], 1], "expected": ["kafka"] },
+    { "args": [["API", "api", "API"], 1], "expected": ["api"] },
+    { "args": [["Go", "rust", "go", "Rust", "zig", "GO"], 2], "expected": ["go", "rust"] },
+    { "args": [["Beta", "alpha", "beta", "ALPHA", "gamma"], 2], "expected": ["beta", "alpha"] },
+    { "args": [[], 3], "expected": [] },
+    { "args": [["solo"], 0], "expected": [] },
+    { "args": [["pod", "node", "pod", "node"], 10], "expected": ["pod", "node"] },
+    { "args": [["queue", "Queue", "db", "DB", "db"], 2], "expected": ["db", "queue"] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Turn each sentence of your request into a test: mixed case, a tie, and `k` larger than the number of distinct terms.", "es": "Convierte cada frase de tu pedido en un test: mayúsculas mezcladas, un empate y un `k` mayor que la cantidad de términos distintos." },
+    { "en": "Count `term.lower()`. On equal counts the heap compares the strings, so ties go alphabetical: put the first-appearance index in the tuple, negated, so a later term is weaker.", "es": "Cuenta `term.lower()`. Con conteos iguales el heap compara los strings, así que los empates van por orden alfabético: agrega a la tupla el índice de primera aparición, negado, para que un término posterior sea más débil." },
+    { "en": "The last line pops `k` times, but the heap may hold fewer terms. Pop `len(heap)` times.", "es": "La última línea saca `k` veces, pero el heap puede tener menos términos. Saca `len(heap)` veces." }
+  ],
+  "solution": "import heapq\nfrom collections import Counter\n\n\ndef top_terms(terms: list[str], k: int) -> list[str]:\n    \"\"\"Return the k most frequent terms, most frequent first.\"\"\"\n    counts = Counter(term.lower() for term in terms)    # \"Kafka\" and \"kafka\" are one term\n    # Min-heap of size k: the root is the weakest of the current top k.\n    heap = []\n    # Counter keeps first-appearance order; on a tie the later term (smaller -i) is weaker.\n    for i, (term, count) in enumerate(counts.items()):\n        heapq.heappush(heap, (count, -i, term))\n        if len(heap) > k:\n            heapq.heappop(heap)              # drop the weakest\n    # Pop weakest first, then reverse so the most frequent comes first.\n    top = [heapq.heappop(heap)[2] for _ in range(len(heap))]   # may hold fewer than k\n    return top[::-1]\n",
+  "complexity": { "time": "O(n + u log k), u = distinct terms", "space": "O(u)" },
+  "explain": {
+    "en": "Each bug breaks one sentence of the request. `Counter(terms)` is case-sensitive: `[\"Kafka\", \"kafka\", \"redis\"]` with `k=1` must give `[\"kafka\"]`. Tuples `(count, term)` break ties alphabetically: `[\"api\", \"queue\", \"api\", \"queue\"]` with `k=1` must give `[\"api\"]`, so add the first-appearance index. Popping `k` times raises `IndexError` when there are fewer distinct terms: test a `k` larger than the vocabulary. Write those tests from the request before reading the code.",
+    "es": "Cada bug rompe una frase del pedido. `Counter(terms)` distingue mayúsculas: `[\"Kafka\", \"kafka\", \"redis\"]` con `k=1` debe dar `[\"kafka\"]`. Las tuplas `(count, term)` desempatan por orden alfabético: `[\"api\", \"queue\", \"api\", \"queue\"]` con `k=1` debe dar `[\"api\"]`, así que agrega el índice de primera aparición. Sacar `k` veces lanza `IndexError` si hay menos términos distintos: prueba un `k` mayor que el vocabulario. Escribe esos tests a partir del pedido antes de leer el código."
+  }
+}
