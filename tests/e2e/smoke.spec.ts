@@ -12,9 +12,18 @@ const ROLES = readDir<{ id: string; title: { en: string; es: string }; loop: unk
 const DRILLS = readDir<{ id: string; kind: string; rubric: unknown[]; followUps?: unknown[] }>("content/drills");
 const PROBLEMS = readDir<{ id: string; kind?: string; concept: string; solution: string; levels?: unknown[] }>("content/problems");
 
-test("today: a new reader gets one mission and one button; search opens a concept", async ({ page }) => {
+test("today: a new reader is asked for a role first; “not sure yet” gives one mission and one button; search opens a concept", async ({ page }) => {
   await page.goto("/es/");
+  // No target role yet: the home asks for it before anything else.
+  await expect(page.locator(".role-ask .ask-row")).toHaveCount(ROLES.length);
+  await expect(page.locator(".today-tasks")).toHaveCount(0);
+  await page.locator(".ask-skip").click();
   await expect(page.locator(".today-tasks .tt")).toHaveCount(3);
+  // "Not sure yet" is remembered, and the question stays one tap away.
+  await page.reload();
+  await expect(page.locator(".today-tasks .tt")).toHaveCount(3);
+  await expect(page.locator(".role-ask")).toBeHidden();
+  await expect(page.locator(".ask-again")).toBeVisible();
   // Brand new: learn first, review locked until there is something to review.
   await expect(page.locator(".tt.next")).toContainText("Aprende un concepto");
   await expect(page.locator(".tt.locked")).toContainText("Repasa");
@@ -188,8 +197,28 @@ test("arrow keys move along the study path", async ({ page }) => {
   await expect(page.locator("h1")).toHaveText(title(PATH[1]));
 });
 
+test("home: the first question is the role; two taps set it, and the home shows it from then on", async ({ page }) => {
+  const role = ROLES.find((r) => r.id === "ai-engineer")!;
+  await page.goto("/en/");
+  await page.locator(".ask-row").filter({ hasText: role.title.en }).click();
+  await expect(page.locator("#ask-q")).toHaveText("At what level?");
+  await page.locator(".ask-row").filter({ hasText: "Principal" }).click();
+  await expect(page.locator(".ht-role")).toContainText(`${role.title.en} · Principal`);
+  await expect(page.locator(".today-tasks .tt")).toHaveCount(3);
+  await expect(page.locator(".today-go")).toHaveCount(1);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("fg.plan.v1") ?? "{}"))).toMatchObject({ role: role.id, level: "principal" });
+  // Asked once: a reload goes straight to the mission, and the path and Profile know the role.
+  await page.reload();
+  await expect(page.locator(".ht-role")).toBeVisible();
+  await expect(page.locator(".role-ask")).toBeHidden();
+  await expect(page.locator(".ask-again")).toHaveCount(0);
+  await page.goto("/en/path/");
+  await expect(page.locator(".pt-role")).toContainText(role.title.en);
+});
+
 test("day one: Today → learn a concept → back to Today at 1/3, review unlocked, XP and a streak", async ({ page }) => {
   await page.goto("/en/");
+  await page.locator(".ask-skip").click(); // no role: the path's own order
   await expect(page.locator(".today-count")).toHaveText("0/3");
   await page.locator(".today-go").click();
   await expect(page).toHaveURL(new RegExp(`/en/c/${PATH[0]}/$`));
@@ -221,6 +250,7 @@ test("finishing today's review session ticks the review task, and it stays ticke
   await expect(page.getByRole("heading", { name: "Session complete" })).toBeVisible();
   await expect(page.locator(".p-summary .btn-primary")).toHaveAttribute("href", "/en/");
   await page.goto("/en/");
+  await page.locator(".ask-skip").click(); // progress but no target role: the home asks once
   // Learn + review done; the card just answered comes due again within minutes, the tick stays.
   await expect(page.locator(".today-count")).toHaveText("2/3");
   await expect(page.locator(".tt.next")).toContainText("Gym");

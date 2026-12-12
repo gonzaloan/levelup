@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { m, t } from "@/lib/i18n";
-import { allConcepts, getConcept, getPath, getProblems } from "@/lib/content";
+import { allConcepts, getConcept, getPath, getProblems, getRoles } from "@/lib/content";
 import { Today, type PathStop } from "@/components/Today";
+import { Emoji } from "@/components/Visual";
 
-// Hoy: one next step (docs/specs/simplify.md). A first-time reader sees two lines of pitch above
+// Hoy: one next step (docs/specs/simplify.md). A reader with no target role is asked for it first
+// (RoleAsk); then a first-time reader sees two lines of pitch above
 // the mission; a returning one (data-returning, set before paint by the root layout) only the mission.
 // The page's h1 is for screen readers: the tab already says where you are.
 export async function generateMetadata({ params }: { params: Promise<{ locale: Locale }> }): Promise<Metadata> {
@@ -31,7 +33,7 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
   return (
     <main className="page today-page">
       <h1 className="sr-only">{es ? "Inicio" : "Home"}</h1>
-      <Today order={order} phases={phases} locale={locale} pitch={pitch} />
+      <Today order={order} phases={phases} locale={locale} pitch={pitch} roles={getRoles().map((r) => ({ id: r.id, t: t(r.title, locale), art: <Emoji key={r.id} name={r.art} size={26} /> }))} />
     </main>
   );
 }

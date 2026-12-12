@@ -12,8 +12,9 @@ import { isToday, missionOf, type TaskId } from "@/lib/today";
 import { Icon } from "./Icon";
 import { Trail } from "./Trail";
 import { GoLink } from "./Go";
-import { useReadiness } from "./useRoles";
-import { LEVEL_NAME } from "@/lib/roles";
+import { useReadiness, useTarget } from "./useRoles";
+import { LEVEL_NAME, loadAskSkipped, saveAskSkipped, saveTarget, type Target } from "@/lib/roles";
+import { RoleAsk, type RoleOption } from "./RoleAsk";
 
 /** One concept on the path: id, title, module title, phase index. */
 export interface PathStop { id: string; t: string; m: string; p: number }
@@ -23,12 +24,14 @@ const T = {
     learn: "Learn a concept", learnHow: "read it and answer “Check yourself”", review: "Review", dueSub: (n: number) => `${n} due · what you're about to forget`, freshSub: "New cards from what you've read, ~5 min",
     reviewedSub: (n: number) => `${n} card${n === 1 ? "" : "s"} reviewed today`, gym: "Gym", gymSub: "8 reps by hand, ~12 min", gymDoneSub: (p: number) => `Done today · ${p}%`,
     locked: "After your first concept", go: { learn: "Learn now", review: "Review now", gym: "Go to the Gym" } as Record<TaskId, string>,
+    yourRole: "Your target role", askAgain: "Pick your target role and the path puts first what you will be asked.",
     level: "Level", streak: (n: number) => `${n}-day streak`, studied: "studied", pathDone: "Path complete!", trail: (p: string, d: number, n: number) => `Your path: ${p}, ${d} of ${n} concepts studied`,
     title: { learn: ["Today: ", ""], review: ["Time to ", "review."], gym: ["Time for the ", "Gym."], done: ["Day complete. ", "See you tomorrow."] } as Record<TaskId | "done", [string, string]> },
   es: { eyebrow: "La ruta a Staff y AI Architect", mission: "Misión de hoy", dayDone: "Día completo", dayDoneSub: "Vuelve mañana para mantener tu racha. ¿Quieres más? Practica lo que quieras.", more: "Practicar más",
     learn: "Aprende un concepto", learnHow: "léelo y responde «Pruébate»", review: "Repasa", dueSub: (n: number) => `${n} pendiente${n === 1 ? "" : "s"} · lo que estás por olvidar`, freshSub: "Tarjetas nuevas de lo que leíste, ~5 min",
     reviewedSub: (n: number) => `${n} tarjeta${n === 1 ? "" : "s"} repasada${n === 1 ? "" : "s"} hoy`, gym: "Gimnasio", gymSub: "8 ejercicios a mano, ~12 min", gymDoneSub: (p: number) => `Hecho hoy · ${p} %`,
     locked: "Tras tu primer concepto", go: { learn: "Aprender ahora", review: "Repasar ahora", gym: "Ir al Gimnasio" } as Record<TaskId, string>,
+    yourRole: "Tu rol objetivo", askAgain: "Elige tu rol objetivo y la ruta pone primero lo que te van a preguntar.",
     level: "Nivel", streak: (n: number) => `Racha de ${n} día${n === 1 ? "" : "s"}`, studied: "estudiados", pathDone: "¡Ruta completa!", trail: (p: string, d: number, n: number) => `Tu ruta: ${p}, ${d} de ${n} conceptos estudiados`,
     title: { learn: ["Hoy: ", ""], review: ["Hoy toca ", "repasar."], gym: ["Hoy toca el ", "Gimnasio."], done: ["Día completo. ", "Vuelve mañana."] } as Record<TaskId | "done", [string, string]> },
 };
@@ -45,9 +48,21 @@ function Waves() {
 }
 
 
-export function Today({ order, phases, locale, pitch }: { order: PathStop[]; phases: string[]; locale: Locale; pitch: ReactNode }) {
+export function Today({ order, phases, locale, pitch, roles }: { order: PathStop[]; phases: string[]; locale: Locale; pitch: ReactNode; roles: RoleOption[] }) {
   const t = T[locale];
   const [s] = useStudyState();
+  // The first question: with no target role (and no "not sure yet"), the home asks for it.
+  const target = useTarget();
+  const [skipped, setSkipped] = useState<boolean>();
+  useEffect(() => setSkipped(loadAskSkipped()), []);
+  // In private mode the choice cannot be stored: remember it for this page so the question ends.
+  const [answered, setAnswered] = useState(false);
+  const pick = (choice: Target) => { saveTarget(choice); setAnswered(true); };
+  const skip = () => { saveAskSkipped(true); setSkipped(true); };
+  // Also clears a target that names a role which no longer exists, or the question could not return.
+  const askAgain = () => { if (target) saveTarget(null); saveAskSkipped(false); setAnswered(false); setSkipped(false); };
+  const unknown = target === undefined || skipped === undefined;
+  const ask = !unknown && !answered && target === null && !skipped;
   // Today's workout score when it is done (null until then).
   const [gymScore, setGymScore] = useState<number | null>(null);
   useEffect(() => { const d = loadGym().days[gymToday()]; setGymScore(d?.done ? d.score : null); }, []);
@@ -84,14 +99,18 @@ export function Today({ order, phases, locale, pitch }: { order: PathStop[]; pha
 
   // Until the reader's state loads (and on the server), the hero shows the pitch, which the root
   // layout hides before paint for a returning reader ([data-returning]).
-  if (!view) return (
+  if (ask) return <RoleAsk roles={roles} locale={locale} onPick={pick} onSkip={skip} />;
+  // Before this browser's answer is known, both are drawn and CSS shows one: the question to a
+  // reader with no target, the skeleton to everyone else (html[data-target], set before paint).
+  if (!view || unknown) return (
     <>
-      <section className="hero-trail" aria-busy="true">
+      {unknown && <RoleAsk boot roles={roles} locale={locale} onPick={pick} onSkip={skip} />}
+      <section className="hero-trail today-boot" aria-busy="true">
         <div className="ht-copy"><span className="ht-eyebrow">{t.eyebrow}</span>{pitch}<span className="today-go-skel" /></div>
         <Trail phases={phases.map((label) => ({ label, done: 0, total: 0 }))} current={0} title={t.eyebrow} />
         <Waves />
       </section>
-      <div className="today-card skeleton" aria-busy="true" />
+      <div className="today-card skeleton today-boot" aria-busy="true" />
     </>
   );
 
@@ -109,13 +128,17 @@ export function Today({ order, phases, locale, pitch }: { order: PathStop[]; pha
     : id === "review" ? (mission.tasks[1].state === "done" ? t.reviewedSub(view.reviewed) : view.due ? t.dueSub(view.due) : t.freshSub)
     : gymScore !== null ? t.gymDoneSub(Math.round(gymScore * 100)) : t.gymSub);
   const [lead, em] = t.title[mission.next ?? "done"];
+  // The role you are after, on top of the home; its title comes with the page, so it shows at once.
+  const mine = target ? roles.find((r) => r.id === target.role) : undefined;
   const phaseNow = next ? next.p : phases.length - 1;
 
   return (
     <>
       <section className="hero-trail">
         <div className="ht-copy">
-          <span className="ht-eyebrow">{t.eyebrow}</span>
+          {mine && target
+            ? <Link className="ht-role" href={`/${locale}/roles/${mine.id}/`} aria-label={`${t.yourRole}: ${mine.t} · ${LEVEL_NAME[locale][target.level]}`}><Icon name="user" size={14} /><span>{mine.t} · {LEVEL_NAME[locale][target.level]}</span><Icon name="right" size={14} /></Link>
+            : <span className="ht-eyebrow">{t.eyebrow}</span>}
           {isNew ? pitch : <h2 className="ht-title">{lead}<em>{mission.next === "learn" ? next?.t : em}</em></h2>}
           {!isNew && (
             <p className="today-meta">
@@ -170,6 +193,12 @@ export function Today({ order, phases, locale, pitch }: { order: PathStop[]; pha
           </span>
           <Icon name="right" size={16} />
         </Link>
+      )}
+      {/* "Not sure yet" is not forever: the question is one tap away. */}
+      {!mine && (
+        <button type="button" className="path-target pt-none ask-again" onClick={askAgain}>
+          <span>{t.askAgain}</span><Icon name="right" size={16} />
+        </button>
       )}
     </>
   );

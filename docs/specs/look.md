@@ -38,3 +38,8 @@ by `tests/e2e/smoke.spec.ts`:
    (the index went from ~16,500 px to ~2,800 px on a phone) and a role's skills.
 3. **A sticky bar stays small.** On phones the filter's chip groups are single rows you swipe
    (it covered two thirds of the screen when wrapped); a wide diagram shows a shadow on its cut edge.
+4. **One question first.** With no target role, Inicio asks for it before anything else: the role,
+   then the level, one tap each (`src/components/RoleAsk.tsx`, in the dark card because it is the next
+   step; the choices are equals, so none is gold). "Not sure yet" is an answer (`fg.ask.v1`) and the
+   question stays one tap away below the mission. With a target, the hero opens with it (a pill that
+   links to the role). `<html data-target>`, set before paint, keeps the question from flashing.

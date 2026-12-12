@@ -127,7 +127,7 @@ detail one tap away. The study path answers one question first: "what do I do ne
   `src/generated/roles-<locale>.json`. Readiness (`src/lib/roles.ts`, pure, tested): 70% skills
   (concepts studied, problems solved, milestones) + 30% loop stages rehearsed in the last 30 days.
   The target (role + level) lives in `fg.plan.v1`, so Inicio, Aprender, Perfil, /plan and
-  Simulacros adapt; rehearsals in `fg.loop.v1` (`markPractice`), synced in the login item (`l`).
+  Simulacros adapt; with none, Inicio asks for it first (`src/components/RoleAsk.tsx`, skip in `fg.ask.v1`); rehearsals in `fg.loop.v1` (`markPractice`), synced in the login item (`l`).
 - `content/drills/<id>.json` — the talking and writing stages (rules: `docs/DRILLS.md`, gold:
   `decompose-late-deliveries.json`, `node tools/check-drills.mjs`): project deep dive,
   decomposition, design-doc review, take-home README, written and async answers. `/practice/drills`,

@@ -115,6 +115,23 @@ export function saveTarget(t: Target | null) {
     localStorage.setItem(PLAN_KEY, JSON.stringify(cur));
   } catch { /* private mode: the choice lasts this page */ }
   try { window.dispatchEvent(new CustomEvent(TARGET_EVENT)); } catch { /* ignore */ }
+  if (t) markAnswered();
+}
+
+/** The home asks for a role once. "Not sure yet" is an answer too: it is kept here so the question
+ *  does not come back on every visit. */
+export const ASK_KEY = "fg.ask.v1";
+export function loadAskSkipped(): boolean {
+  try { return localStorage.getItem(ASK_KEY) === "skip"; } catch { return false; }
+}
+export function saveAskSkipped(skip: boolean) {
+  try { if (skip) localStorage.setItem(ASK_KEY, "skip"); else localStorage.removeItem(ASK_KEY); } catch { /* private mode: lasts this page */ }
+  if (skip) markAnswered();
+}
+/** `<html data-target>`: the root layout sets it before paint when this browser has a target or
+ *  skipped the question; set it too when that happens later, so the home never flashes the question. */
+function markAnswered() {
+  try { document.documentElement.dataset.target = "1"; } catch { /* no document */ }
 }
 
 export const LOOP_KEY = "fg.loop.v1";
