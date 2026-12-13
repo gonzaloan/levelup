@@ -20,6 +20,21 @@ Architect**. They will use this page two ways: to *learn* a concept in five minu
   benchmark result, paper title or URL.
 - **Opinionated.** Say what you'd actually do and when. Staff engineers are paid for judgment.
 
+## Plain language (2026-12-13)
+
+The owner found the texts hard to follow. Every visible text is written so a tired reader gets it
+on the first read:
+
+- **Problem first.** Before *how*, say *what goes wrong without it*.
+- **One idea per sentence**, everyday words. No unexplained jargon: the first time a term appears,
+  explain it in a few plain words, `token (a word piece)`, `batch (requests served together)`.
+- **Key points tell a short story**, each opening with a bold label: **The problem** → **The
+  trick/idea** → **How** → **The gain** (the number) → **When not**. Labels may vary; the order holds.
+- **`example` is a scene, not a paragraph**: **Situation** → **What they do** → **Result** →
+  **Watch out**, one short paragraph each, with the concept's real numbers.
+- **`tldr`** says what it does and why it matters, with no term the reader must look up.
+- Gold: `content/concepts/inference/speculative-decoding.json`.
+
 ## Fields
 
 | field | required | limit | notes |

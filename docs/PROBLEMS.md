@@ -86,3 +86,11 @@ or the mock. Everything above still applies unless said otherwise.
   the kinds assistants make (an off-by-one at a boundary, a mutable default, a missed edge case, the
   wrong tie-break, a silently swallowed error). The learner writes no new design: finds and fixes.
   `explain` lists each bug and the test that would have caught it.
+
+## Plain statements (2026-12-13)
+
+A `prompt` reads in this order, each part its own paragraph: one or two sentences of setup → the
+task (`Write f(x)`: what it gets, what it returns) → **Example:** with the numbers worked out →
+**Rules:** as bullets → the harness note last, in italics. Explain any term a reader may not know.
+Gold: `content/problems/add-numbers-stored-as-digit-lists.json`.
+
