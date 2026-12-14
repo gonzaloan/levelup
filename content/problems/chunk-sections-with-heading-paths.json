@@ -1,0 +1,36 @@
+{
+  "id": "chunk-sections-with-heading-paths",
+  "concept": "chunking",
+  "difficulty": "medium",
+  "title": { "en": "Chunk sections with heading paths", "es": "Chunks por sección con ruta de títulos" },
+  "prompt": {
+    "en": "A RAG pipeline cuts a wiki page into chunks, one vector each. Each chunk stays in one section, with its **heading path** on top: text under `# Compensation`, `## On-call`, `### Mexico` gets `Compensation > On-call > Mexico`.\n\nWrite `chunk_with_headings(lines, max_words)`: it gets the page's lines and a word budget, and returns the chunks in order.\n\n**Example:** `[\"# Guide\", \"one two three\", \"four five\", \"six seven eight nine\"]` with `max_words = 5`: 3 + 2 words fit; the third paragraph would make 9: new chunk → `[\"Guide\\none two three four five\", \"Guide\\nsix seven eight nine\"]`.\n\n**Rules:**\n- A heading (`L` times `#`, a space, a title) sets path level `L`, drops deeper levels and closes the chunk.\n- Other non-blank lines are paragraphs. A chunk is its path joined with `\" > \"`, a newline, then its paragraphs joined with spaces.\n- Pack paragraphs while the chunk's words (path not counted) stay ≤ `max_words`; one that doesn't fit starts a new chunk. A paragraph is never split, even if alone it is longer.\n- Text before any heading has no path line; a heading with no text makes no chunk.",
+    "es": "Un pipeline de RAG corta una página de wiki en chunks (pedazos), un vector cada uno. Cada chunk queda dentro de una sección, con su **ruta de títulos** arriba: el texto bajo `# Compensation`, `## On-call`, `### Mexico` lleva `Compensation > On-call > Mexico`.\n\nEscribe `chunk_with_headings(lines, max_words)`: recibe las líneas de la página y un presupuesto de palabras, y devuelve los chunks en orden.\n\n**Ejemplo:** `[\"# Guide\", \"one two three\", \"four five\", \"six seven eight nine\"]` con `max_words = 5`: caben 3 + 2 palabras; el tercer párrafo llevaría a 9: chunk nuevo → `[\"Guide\\none two three four five\", \"Guide\\nsix seven eight nine\"]`.\n\n**Reglas:**\n- Un título (`#` repetido `L` veces, un espacio, el texto) fija el nivel `L` de la ruta, descarta los más profundos y cierra el chunk.\n- Las demás líneas no vacías son párrafos. Un chunk es su ruta unida con `\" > \"`, un salto de línea y luego sus párrafos unidos con espacios.\n- Junta párrafos mientras las palabras del chunk (sin contar la ruta) sean ≤ `max_words`; uno que no cabe empieza un chunk nuevo. Un párrafo nunca se parte, aunque solo ya sea más largo.\n- El texto antes de cualquier título va sin línea de ruta; un título sin texto no produce chunk."
+  },
+  "fn": "chunk_with_headings",
+  "starter": "def chunk_with_headings(lines: list[str], max_words: int) -> list[str]:\n    # Keep a stack of headings by level; flush the current chunk on a heading or when the budget is full.\n    return []\n",
+  "tests": [
+    { "args": [["# Guide", "one two three", "four five", "six seven eight nine"], 5], "expected": ["Guide\none two three four five", "Guide\nsix seven eight nine"], "visible": true },
+    { "args": [["# Compensation", "## On-call", "### Mexico", "On-call pay is 10% of base.", "### Chile", "Fixed weekly amount."], 50], "expected": ["Compensation > On-call > Mexico\nOn-call pay is 10% of base.", "Compensation > On-call > Chile\nFixed weekly amount."], "visible": true },
+    { "args": [["# A", "## B", "### C", "deep", "## D", "shallow"], 10], "expected": ["A > B > C\ndeep", "A > D\nshallow"], "visible": true },
+    { "args": [["# Pay", "Base pay is set yearly.", "# Leave", "Twenty days off."], 50], "expected": ["Pay\nBase pay is set yearly.", "Leave\nTwenty days off."] },
+    { "args": [["Intro line with no heading.", "# A", "text a"], 10], "expected": ["Intro line with no heading.", "A\ntext a"] },
+    { "args": [[], 10], "expected": [] },
+    { "args": [["# Empty", "## Also empty", "# Real", "words here"], 10], "expected": ["Real\nwords here"] },
+    { "args": [["# A", "## B", "b text", "# C", "c text"], 10], "expected": ["A > B\nb text", "C\nc text"] },
+    { "args": [["# Big", "this paragraph has seven words total", "ok"], 3], "expected": ["Big\nthis paragraph has seven words total", "Big\nok"] },
+    { "args": [["# A", "", "x y", "", "z"], 10], "expected": ["A\nx y z"] },
+    { "args": [["# A", "### Skipped", "t"], 10], "expected": ["A > Skipped\nt"] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Keep the path as a list: a heading of level `L` replaces everything from index `L - 1` on, so `path[L - 1:] = [title]`.", "es": "Guarda la ruta como una lista: un título de nivel `L` reemplaza todo desde el índice `L - 1`, así que `path[L - 1:] = [title]`." },
+    { "en": "Write a small `flush()` that turns the pending paragraphs into a chunk (if any) and empties them. Call it on every heading, before a paragraph that would exceed the budget, and at the end.", "es": "Escribe un `flush()` chico que convierta los párrafos pendientes en un chunk (si hay) y los vacíe. Llámalo en cada título, antes de un párrafo que pasaría el presupuesto y al final." }
+  ],
+  "solution": "def chunk_with_headings(lines: list[str], max_words: int) -> list[str]:\n    chunks, path, current, words = [], [], [], 0\n\n    def flush():\n        if current:\n            body = \" \".join(current)\n            chunks.append(\" > \".join(path) + \"\\n\" + body if path else body)\n            current.clear()\n\n    for line in lines:\n        if line.startswith(\"#\"):\n            flush()\n            words = 0\n            level = len(line) - len(line.lstrip(\"#\"))\n            path[level - 1:] = [line[level:].strip()]\n        elif line.strip():\n            n = len(line.split())\n            if current and words + n > max_words:\n                flush()\n                words = 0\n            current.append(line.strip())\n            words += n\n    flush()\n    return chunks\n",
+  "complexity": { "time": "O(total characters)", "space": "O(total characters)" },
+  "explain": {
+    "en": "Each chunk gets one vector, so it should hold one topic: closing the chunk at every heading keeps sections apart, and the word budget keeps one section from becoming a blurry 2,000-token block. The heading path restores the context a short piece loses: \"On-call pay is 10%\" alone doesn't say which country. Traps: keeping stale deeper headings after a shallower one (`## D` must drop `### C`), emitting empty chunks for bare headings, and counting the path toward the budget.",
+    "es": "Cada chunk recibe un solo vector, así que debe tratar un solo tema: cerrar el chunk en cada título mantiene separadas las secciones, y el presupuesto de palabras evita que una sección se vuelva un bloque borroso de 2.000 tokens. La ruta de títulos devuelve el contexto que pierde un pedazo corto: \"On-call pay is 10%\" solo no dice de qué país. Trampas: conservar títulos más profundos viejos tras uno menos profundo (`## D` debe sacar `### C`), emitir chunks vacíos para títulos sin texto y contar la ruta en el presupuesto."
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "id": "backoff-schedule-with-full-jitter",
+  "concept": "retries-backoff",
+  "difficulty": "easy",
+  "title": { "en": "Backoff schedule with full jitter", "es": "Calendario de backoff con full jitter" },
+  "prompt": {
+    "en": "A gateway retries failed LLM calls, but only errors that may pass (429, any 5xx); a permanent one (400, 401) fails every time. Before retry `n` (from 0) it waits a random time from 0 to `min(cap, base × 2^n)`: backoff with **full jitter**, so clients that failed together don't return in waves.\n\nWrite `retry_plan(statuses, base, cap, max_attempts, jitter)`: `statuses[i]` is attempt `i`'s HTTP status, `base` and `cap` are in ms, `max_attempts` includes the first call, and `jitter[n]` is retry `n`'s random draw as a percent. Return `[final_status, waits]`: the last status and the waits.\n\n**Example:** `retry_plan([503, 503, 200], 100, 10000, 4, [50, 100, 25])`. Attempt 0: 503, wait 50% of 100 = 50. Attempt 1: 503, wait 100% of 200 = 200. Attempt 2: 200, stop → `[200, [50, 200]]`.\n\n**Rules:**\n- Stop at the first non-retryable status (success or permanent error) or after `max_attempts` attempts; never wait after the last.\n- A wait is `min(cap, base * 2 ** n) * jitter[n] // 100` (whole ms).\n- Inputs are always long enough.",
+    "es": "Un gateway reintenta las llamadas fallidas a un LLM, pero solo los errores que pueden pasar (429, cualquier 5xx); uno permanente (400, 401) falla siempre. Antes del reintento `n` (desde 0) espera un tiempo al azar entre 0 y `min(cap, base × 2^n)`: backoff con **full jitter**, así los clientes que fallaron juntos no reintentan en oleadas.\n\nEscribe `retry_plan(statuses, base, cap, max_attempts, jitter)`: `statuses[i]` es el status HTTP del intento `i`, `base` y `cap` están en ms, `max_attempts` incluye la primera llamada y `jitter[n]` es el sorteo al azar del reintento `n` como porcentaje. Devuelve `[final_status, waits]`: el último status y las esperas.\n\n**Ejemplo:** `retry_plan([503, 503, 200], 100, 10000, 4, [50, 100, 25])`. Intento 0: 503, espera el 50% de 100 = 50. Intento 1: 503, espera el 100% de 200 = 200. Intento 2: 200, se detiene → `[200, [50, 200]]`.\n\n**Reglas:**\n- Detente en el primer status que no se reintenta (éxito o error permanente) o tras `max_attempts` intentos; nunca esperes tras el último.\n- Una espera es `min(cap, base * 2 ** n) * jitter[n] // 100` (ms enteros).\n- Las listas siempre alcanzan."
+  },
+  "fn": "retry_plan",
+  "starter": "def retry_plan(statuses: list[int], base: int, cap: int, max_attempts: int, jitter: list[int]) -> list:\n    # Loop over attempts: stop on a non-retryable status or the last attempt, else wait and go on.\n    return [statuses[0], []]\n",
+  "tests": [
+    { "args": [[503, 503, 200], 100, 10000, 4, [50, 100, 25]], "expected": [200, [50, 200]], "visible": true },
+    { "args": [[400], 100, 10000, 4, []], "expected": [400, []], "visible": true },
+    { "args": [[429, 429, 429, 429, 200], 100, 10000, 4, [100, 100, 100]], "expected": [429, [100, 200, 400]], "visible": true },
+    { "args": [[500, 200], 100, 10000, 1, []], "expected": [500, []] },
+    { "args": [[200], 100, 10000, 3, []], "expected": [200, []] },
+    { "args": [[529, 529, 529, 529, 529, 529], 100, 1000, 6, [100, 100, 100, 100, 100]], "expected": [529, [100, 200, 400, 800, 1000]] },
+    { "args": [[503, 401], 250, 8000, 5, [40]], "expected": [401, [100]] },
+    { "args": [[502, 504, 529, 200], 100, 300, 4, [0, 50, 100]], "expected": [200, [0, 100, 300]] },
+    { "args": [[429, 403, 200], 10, 100, 3, [99]], "expected": [403, [9]] },
+    { "args": [[500, 500, 500], 1000, 20000, 3, [33, 67]], "expected": [500, [330, 1340]] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Loop `attempt` from 0 to `max_attempts - 1`. A status is retryable when it is 429 or at least 500.", "es": "Recorre `attempt` de 0 a `max_attempts - 1`. Un status se reintenta cuando es 429 o mayor o igual a 500." },
+    { "en": "Return as soon as the status is not retryable **or** this is the last attempt; only otherwise append a wait, using `attempt` as `n`.", "es": "Devuelve apenas el status no se reintenta **o** es el último intento; solo si no, agrega una espera, usando `attempt` como `n`." }
+  ],
+  "solution": "def retry_plan(statuses: list[int], base: int, cap: int, max_attempts: int, jitter: list[int]) -> list:\n    waits = []\n    for attempt in range(max_attempts):\n        status = statuses[attempt]\n        retryable = status == 429 or status >= 500\n        if not retryable or attempt == max_attempts - 1:\n            return [status, waits]\n        ceiling = min(cap, base * 2 ** attempt)\n        waits.append(ceiling * jitter[attempt] // 100)\n",
+  "complexity": { "time": "O(max_attempts)", "space": "O(max_attempts)" },
+  "explain": {
+    "en": "The ceiling doubles per retry, so a struggling service gets more room each time, and the cap stops it from growing past a sane wait. Full jitter picks anywhere from 0 to that ceiling, which spreads clients that failed at the same moment instead of sending them back in a synchronized wave. Classifying first saves calls: a 400 or 401 will fail again. Traps: retrying permanent errors, sleeping after the final attempt, and forgetting the cap (2^n grows fast).",
+    "es": "El techo se duplica en cada reintento, así un servicio que sufre recibe más aire cada vez, y el tope evita que crezca más allá de una espera razonable. El full jitter elige cualquier valor entre 0 y ese techo, lo que dispersa a los clientes que fallaron en el mismo momento en vez de devolverlos en una oleada sincronizada. Clasificar primero ahorra llamadas: un 400 o un 401 va a volver a fallar. Trampas: reintentar errores permanentes, esperar después del último intento y olvidar el tope (2^n crece rápido)."
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "id": "token-bucket-for-llm-requests",
+  "concept": "rate-limiting",
+  "difficulty": "easy",
+  "title": { "en": "Token bucket for LLM requests", "es": "Token bucket para requests a un LLM" },
+  "prompt": {
+    "en": "An LLM gateway limits each tenant (customer company) with a **token bucket**: it holds up to `capacity` units, refills at `rate` units per second, and each request spends its cost, the LLM tokens it will use. Capacity allows bursts; the rate sets the average.\n\nWrite `admit(capacity, rate, requests)`: it gets the bucket's size, its refill rate and requests `[t, cost]` (arrival second, LLM tokens), and returns one boolean per request: `True` if admitted, `False` if it gets a 429.\n\n**Example:** `capacity = 10`, `rate = 2`, requests `[[0, 8], [1, 5], [2, 5], [5, 10]]`. Second 0: full (10), admit, 2 left. Second 1: refilled to 4, deny. Second 2: 6, admit, 1 left. Second 5: 7, deny → `[True, False, True, False]`.\n\n**Rules:**\n- The bucket is full at second 0. Times are integers ≥ 0 and never decrease.\n- Before each request, add `(t - previous t) × rate`, but never go above `capacity`.\n- Admit only if the bucket holds at least `cost`; then subtract it. A denied request spends nothing.\n- A request that costs more than `capacity` can never pass.",
+    "es": "Un gateway de LLM limita a cada tenant (empresa cliente) con un **token bucket**: guarda hasta `capacity` unidades, se recarga a `rate` unidades por segundo y cada request gasta su costo, los tokens del LLM que va a usar. La capacidad permite ráfagas; la recarga fija el promedio.\n\nEscribe `admit(capacity, rate, requests)`: recibe el tamaño del balde, su tasa de recarga y requests `[t, cost]` (segundo de llegada, tokens del LLM), y devuelve un booleano por request: `True` si se admite, `False` si recibe un 429.\n\n**Ejemplo:** `capacity = 10`, `rate = 2`, requests `[[0, 8], [1, 5], [2, 5], [5, 10]]`. Segundo 0: lleno (10), se admite y quedan 2. Segundo 1: se recargó a 4, se rechaza. Segundo 2: 6, se admite y queda 1. Segundo 5: 7, se rechaza → `[True, False, True, False]`.\n\n**Reglas:**\n- El balde está lleno en el segundo 0. Los tiempos son enteros ≥ 0 y nunca bajan.\n- Antes de cada request, suma `(t - t anterior) × rate`, pero nunca pases de `capacity`.\n- Admite solo si el balde tiene al menos `cost`; en ese caso, réstalo. Un request rechazado no gasta nada.\n- Un request que cuesta más que `capacity` nunca puede pasar."
+  },
+  "fn": "admit",
+  "starter": "def admit(capacity: int, rate: int, requests: list[list[int]]) -> list[bool]:\n    # Refill by elapsed time (capped at capacity), then admit if the cost fits.\n    return [True] * len(requests)\n",
+  "tests": [
+    { "args": [10, 2, [[0, 8], [1, 5], [2, 5], [5, 10]]], "expected": [true, false, true, false], "visible": true },
+    { "args": [3, 1, [[0, 1], [0, 1], [0, 1], [0, 1]]], "expected": [true, true, true, false], "visible": true },
+    { "args": [5, 1, [[0, 6], [0, 5]]], "expected": [false, true], "visible": true },
+    { "args": [4, 1, [[0, 4], [10, 4], [10, 1]]], "expected": [true, true, false] },
+    { "args": [2, 1, []], "expected": [] },
+    { "args": [6, 3, [[0, 6], [0, 1], [1, 3], [1, 1], [2, 4]]], "expected": [true, false, true, false, false] },
+    { "args": [1, 1, [[0, 1], [0, 1], [1, 1], [1, 1], [3, 1]]], "expected": [true, false, true, false, true] },
+    { "args": [100, 10, [[0, 60], [0, 50], [3, 50], [3, 30], [4, 10]]], "expected": [true, false, true, false, true] },
+    { "args": [5, 0, [[0, 3], [100, 3], [100, 2]]], "expected": [true, false, true] },
+    { "args": [3, 1, [[2, 3], [2, 1], [5, 3]]], "expected": [true, false, true] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "You don't need a timer: keep the current level and the time of the last request, and refill lazily when the next one arrives.", "es": "No necesitas un timer: guarda el nivel actual y el tiempo del último request, y recarga de forma perezosa cuando llega el siguiente." },
+    { "en": "Refill with `min(capacity, tokens + (t - last) * rate)`. Update `last` on every request, admitted or not, so elapsed time is never counted twice.", "es": "Recarga con `min(capacity, tokens + (t - last) * rate)`. Actualiza `last` en cada request, admitido o no, para no contar dos veces el tiempo transcurrido." }
+  ],
+  "solution": "def admit(capacity: int, rate: int, requests: list[list[int]]) -> list[bool]:\n    tokens, last, out = capacity, 0, []\n    for t, cost in requests:\n        tokens = min(capacity, tokens + (t - last) * rate)\n        last = t\n        if cost <= tokens:\n            tokens -= cost\n            out.append(True)\n        else:\n            out.append(False)\n    return out\n",
+  "complexity": { "time": "O(n)", "space": "O(n) for the output" },
+  "explain": {
+    "en": "A bucket only needs two numbers, its level and when it was last touched, so it refills lazily on each request: `min(capacity, tokens + elapsed × rate)`. The cap is what bounds bursts; without it a tenant idle all night could fire a huge burst at dawn. Charging the cost, not 1 per request, is what makes it fit LLMs: one 50k-token call weighs more than ten small ones. Traps: forgetting the cap, and charging denied requests, which locks out a client that keeps retrying.",
+    "es": "Un balde solo necesita dos números, su nivel y cuándo se tocó por última vez, así que se recarga de forma perezosa en cada request: `min(capacity, tokens + transcurrido × rate)`. El tope es lo que acota las ráfagas; sin él, un tenant inactivo toda la noche podría disparar una ráfaga enorme al amanecer. Cobrar el costo, y no 1 por request, es lo que lo adapta a los LLM: una llamada de 50k tokens pesa más que diez chicas. Trampas: olvidar el tope y cobrar los rechazados, lo que bloquea a un cliente que sigue reintentando."
+  }
+}
