@@ -1,0 +1,33 @@
+{
+  "id": "grow-a-paged-kv-cache",
+  "concept": "paged-attention",
+  "difficulty": "medium",
+  "title": { "en": "Grow a paged KV cache", "es": "Hacer crecer un KV cache paginado" },
+  "prompt": {
+    "en": "A paged KV cache splits GPU memory into fixed-size **blocks** of `block_size` tokens. A sequence gets a new block only when its last one is full, and returns all its blocks when it finishes.\n\nWrite `free_blocks_after(block_size, total_blocks, ops)`: it gets the block size, the pool size and a list of operations, and returns the number of free blocks after each operation.\n\n**Example:** `block_size = 16`, `total_blocks = 10`, ops `[\"append\", \"a\", 20]`, `[\"append\", \"a\", 12]`, `[\"append\", \"b\", 1]`, `[\"free\", \"a\"]` → `[8, 8, 7, 9]`. 20 tokens need 2 blocks; 12 more make 32, which still fit in those 2; `b` takes 1; freeing `a` returns 2.\n\n**Rules:**\n- `[\"append\", seq, n]` adds `n` tokens to `seq` (a new `seq` starts empty). A sequence with `t` tokens holds `ceil(t / block_size)` blocks.\n- If the append needs more blocks than are free, reject it: nothing changes and that step reports `-1`.\n- `[\"free\", seq]` returns all of `seq`'s blocks; freeing an unknown sequence does nothing.",
+    "es": "Un KV cache paginado divide la memoria de la GPU en **bloques** de tamaño fijo de `block_size` tokens. Una secuencia recibe un bloque nuevo solo cuando el último está lleno, y devuelve todos sus bloques cuando termina.\n\nEscribe `free_blocks_after(block_size, total_blocks, ops)`: recibe el tamaño de bloque, el tamaño del pool y una lista de operaciones, y devuelve la cantidad de bloques libres después de cada operación.\n\n**Ejemplo:** `block_size = 16`, `total_blocks = 10`, ops `[\"append\", \"a\", 20]`, `[\"append\", \"a\", 12]`, `[\"append\", \"b\", 1]`, `[\"free\", \"a\"]` → `[8, 8, 7, 9]`. 20 tokens necesitan 2 bloques; 12 más suman 32, que todavía caben en esos 2; `b` toma 1; liberar `a` devuelve 2.\n\n**Reglas:**\n- `[\"append\", seq, n]` agrega `n` tokens a `seq` (una `seq` nueva empieza vacía). Una secuencia con `t` tokens ocupa `ceil(t / block_size)` bloques.\n- Si el append necesita más bloques de los que hay libres, recházalo: nada cambia y ese paso informa `-1`.\n- `[\"free\", seq]` devuelve todos los bloques de `seq`; liberar una secuencia desconocida no hace nada."
+  },
+  "fn": "free_blocks_after",
+  "starter": "def free_blocks_after(block_size: int, total_blocks: int, ops: list[list]) -> list[int]:\n    # Track tokens per sequence; an append costs blocks(new total) - blocks(old total).\n    return [total_blocks] * len(ops)\n",
+  "tests": [
+    { "args": [16, 10, [["append", "a", 20], ["append", "a", 12], ["append", "b", 1], ["free", "a"]]], "expected": [8, 8, 7, 9], "visible": true },
+    { "args": [16, 4, [["append", "a", 40], ["append", "b", 30], ["append", "b", 10], ["free", "a"], ["append", "b", 10]]], "expected": [1, -1, 0, 3, 2], "visible": true },
+    { "args": [4, 3, [["append", "a", 4], ["append", "a", 4], ["append", "a", 4], ["append", "a", 1]]], "expected": [2, 1, 0, -1], "visible": true },
+    { "args": [16, 8, []], "expected": [] },
+    { "args": [16, 5, [["append", "a", 16], ["append", "a", 0], ["append", "b", 17], ["free", "b"], ["free", "a"]]], "expected": [4, 4, 2, 4, 5] },
+    { "args": [8, 6, [["append", "x", 9], ["append", "y", 9], ["append", "z", 9], ["append", "x", 7], ["append", "x", 1], ["free", "y"], ["append", "z", 30]]], "expected": [4, 2, 0, 0, -1, 2, -1] },
+    { "args": [16, 2, [["append", "a", 100], ["append", "a", 32], ["free", "a"]]], "expected": [-1, 0, 2] },
+    { "args": [2, 5, [["append", "a", 1], ["append", "b", 1], ["append", "a", 1], ["append", "b", 1], ["append", "a", 1], ["free", "a"], ["free", "a"]]], "expected": [4, 3, 3, 3, 2, 4, 4] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "You don't need real block ids to count: keep tokens per sequence in a dict and a single `free` counter.", "es": "Para contar no necesitas ids reales de bloques: guarda los tokens por secuencia en un dict y un solo contador `free`." },
+    { "en": "An append needs `ceil((t + n) / block_size) - ceil(t / block_size)` new blocks: often 0, because the last block still has room. Check it against `free` before changing anything.", "es": "Un append necesita `ceil((t + n) / block_size) - ceil(t / block_size)` bloques nuevos: muchas veces 0, porque el último bloque aún tiene espacio. Compáralo con `free` antes de cambiar nada." }
+  ],
+  "solution": "def free_blocks_after(block_size: int, total_blocks: int, ops: list[list]) -> list[int]:\n    def blocks(t: int) -> int:\n        return -(-t // block_size)\n\n    tokens = {}\n    free = total_blocks\n    out = []\n    for op in ops:\n        if op[0] == \"append\":\n            _, seq, n = op\n            have = tokens.get(seq, 0)\n            need = blocks(have + n) - blocks(have)\n            if need > free:\n                out.append(-1)\n                continue\n            free -= need\n            tokens[seq] = have + n\n        else:\n            free += blocks(tokens.pop(op[1], 0))\n        out.append(free)\n    return out\n",
+  "complexity": { "time": "O(len(ops))", "space": "O(sequences)" },
+  "explain": {
+    "en": "Memory grows one block at a time as tokens arrive, so a sequence only ever wastes the unused tail of its last block; an old server would have reserved its maximum length up front. The new-block count is the difference of two ceilings, which is 0 while the last block has room. Traps: charging `ceil(n / block_size)` per append (it ignores the half-full last block) and changing state before checking the rejection. A real server preempts instead of rejecting, and keeps a block table.",
+    "es": "La memoria crece de a un bloque a medida que llegan tokens, así que una secuencia solo desperdicia el final sin usar de su último bloque; un servidor antiguo habría reservado de entrada su largo máximo. Los bloques nuevos son la diferencia de dos techos, que vale 0 mientras el último bloque tenga espacio. Trampas: cobrar `ceil(n / block_size)` por append (ignora el último bloque a medio llenar) y cambiar el estado antes de revisar el rechazo. Un servidor real expulsa en vez de rechazar, y lleva una tabla de bloques."
+  }
+}

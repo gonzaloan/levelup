@@ -1,0 +1,40 @@
+{
+  "id": "bounded-queue-that-sheds-load",
+  "concept": "backpressure-load-shedding",
+  "difficulty": "medium",
+  "title": { "en": "Bounded queue that sheds load", "es": "Cola acotada que descarta carga" },
+  "prompt": {
+    "en": "When more requests arrive than a server can handle, an unbounded queue just grows: requests wait so long that their callers have given up before a worker reaches them. A bounded queue rejects the excess at the door instead (**load shedding**, an instant 503).\n\nWrite `run_bounded_queue(arrivals, rate, max_depth, timeout)`: `arrivals[t]` requests arrive at tick `t`; the server finishes `rate` per tick. Return `[ok, late, shed]`.\n\n**Example:** `arrivals = [6, 6, 6, 6]`, `rate = 2`, `timeout = 1`. With no bound (`max_depth = None`) the backlog grows; requests from tick 0 are still being served at tick 2 and later: `[4, 4, 0]`. With `max_depth = 4`: `[8, 0, 14]`.\n\n**Rules:**\n- Each tick, first the arrivals join the back of the queue, one by one; one that finds `max_depth` already waiting is shed.\n- Then the server takes up to `rate` from the front (FIFO). Served at tick `s` after arriving at `a`: `ok` if `s - a <= timeout`, else `late` (wasted work).\n- Requests still waiting after the last tick aren't counted. `max_depth` may be 0.",
+    "es": "Cuando llegan más solicitudes de las que un servidor puede atender, una cola sin límite solo crece: las solicitudes esperan tanto que quien llamó ya se rindió antes de que un worker las tome. Una cola acotada, en cambio, rechaza el exceso en la puerta (**load shedding**, un 503 inmediato).\n\nEscribe `run_bounded_queue(arrivals, rate, max_depth, timeout)`: en el tick `t` llegan `arrivals[t]` solicitudes; el servidor termina `rate` por tick. Devuelve `[ok, late, shed]`.\n\n**Ejemplo:** `arrivals = [6, 6, 6, 6]`, `rate = 2`, `timeout = 1`. Sin límite (`max_depth = None`) la cola crece; las solicitudes del tick 0 se siguen atendiendo en el tick 2 y después: `[4, 4, 0]`. Con `max_depth = 4`: `[8, 0, 14]`.\n\n**Reglas:**\n- En cada tick, primero las llegadas se suman al final de la cola, una por una; la que encuentra `max_depth` esperando se descarta (shed).\n- Luego el servidor toma hasta `rate` del frente (FIFO). Atendida en el tick `s` tras llegar en `a`: `ok` si `s - a <= timeout`, si no `late` (trabajo perdido).\n- Las que siguen esperando después del último tick no se cuentan. `max_depth` puede ser 0."
+  },
+  "fn": "run_bounded_queue",
+  "starter": "def run_bounded_queue(arrivals: list[int], rate: int, max_depth: int | None, timeout: int) -> list[int]:\n    # Keep each waiting request's arrival tick in a FIFO queue; shed at the door when it's full.\n    return [sum(arrivals), 0, 0]\n",
+  "tests": [
+    { "args": [[6, 6, 6, 6], 2, null, 1], "expected": [4, 4, 0], "visible": true },
+    { "args": [[6, 6, 6, 6], 2, 4, 1], "expected": [8, 0, 14], "visible": true },
+    { "args": [[20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20], 10, null, 3], "expected": [70, 50, 0], "visible": true },
+    { "args": [[20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20], 10, 30, 3], "expected": [120, 0, 100] },
+    { "args": [[20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20], 10, 60, 3], "expected": [70, 50, 70] },
+    { "args": [[20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20], 10, 20, 3], "expected": [120, 0, 110] },
+    { "args": [[], 4, 2, 1], "expected": [0, 0, 0] },
+    { "args": [[5, 5, 5], 10, 3, 0], "expected": [9, 0, 6] },
+    { "args": [[0, 0, 7], 2, null, 1], "expected": [2, 0, 0] },
+    { "args": [[10, 0, 0, 0], 3, null, 1], "expected": [6, 4, 0] },
+    { "args": [[4, 4, 4], 3, 0, 5], "expected": [0, 0, 12] },
+    { "args": [[8, 0, 0, 0, 0], 2, null, 2], "expected": [6, 2, 0] },
+    { "args": [[8, 0, 0, 0, 0], 2, 6, 2], "expected": [6, 0, 2] },
+    { "args": [[20, 20, 20], 10, null, 3], "expected": [30, 0, 0] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Store the arrival tick of every waiting request in a `deque`. Its length is the queue depth.", "es": "Guarda el tick de llegada de cada solicitud en espera en un `deque`. Su largo es la profundidad de la cola." },
+    { "en": "Per tick: admit arrivals one at a time (shed when `len(queue) >= max_depth`), then pop up to `rate` from the left and compare `t - arrived` with `timeout`.", "es": "Por tick: admite las llegadas de a una (descarta si `len(queue) >= max_depth`), luego saca hasta `rate` por la izquierda y compara `t - arrived` con `timeout`." },
+    { "en": "`None` means no bound: check `max_depth is not None` before comparing, since `max_depth = 0` is a real bound.", "es": "`None` significa sin límite: revisa `max_depth is not None` antes de comparar, porque `max_depth = 0` es un límite real." }
+  ],
+  "solution": "from collections import deque\n\n\ndef run_bounded_queue(arrivals: list[int], rate: int, max_depth: int | None, timeout: int) -> list[int]:\n    queue = deque()          # arrival tick of each waiting request\n    ok = late = shed = 0\n    for t, count in enumerate(arrivals):\n        for _ in range(count):\n            if max_depth is not None and len(queue) >= max_depth:\n                shed += 1\n            else:\n                queue.append(t)\n        for _ in range(min(rate, len(queue))):\n            if t - queue.popleft() <= timeout:\n                ok += 1\n            else:\n                late += 1\n    return [ok, late, shed]\n",
+  "complexity": { "time": "O(total arrivals)", "space": "O(max queue depth)" },
+  "explain": {
+    "en": "A request at the back waits about depth ÷ rate ticks, so the bound decides the worst wait. Unbounded, the server stays busy but more and more of its work is late: goodput falls while the CPUs look fine. Bounded at rate × timeout (30 here), every accepted request finishes in time and the excess gets a cheap rejection. Too big a bound (60) gets both shedding and late work. The trap: `if max_depth:` treats 0 like `None`.",
+    "es": "Una solicitud al final espera unos profundidad ÷ rate ticks, así que el límite decide la peor espera. Sin límite, el servidor sigue ocupado pero cada vez más trabajo llega tarde: el goodput cae mientras las CPUs se ven bien. Con un límite de rate × timeout (30 aquí), toda solicitud aceptada termina a tiempo y el exceso recibe un rechazo barato. Un límite demasiado grande (60) trae descartes y trabajo tardío a la vez. La trampa: `if max_depth:` trata 0 como `None`."
+  }
+}

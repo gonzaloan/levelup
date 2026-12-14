@@ -1,0 +1,34 @@
+{
+  "id": "lsm-compaction-newest-wins",
+  "concept": "indexes",
+  "difficulty": "easy",
+  "title": { "en": "LSM compaction: newest wins", "es": "Compactación LSM: gana la más nueva" },
+  "prompt": {
+    "en": "An LSM tree never updates a file in place: each flush writes a new sorted file (an **SSTable**), so one key can live in several files. A delete writes a **tombstone**, a marker that says \"this key is gone\". Compaction merges the files into one.\n\nWrite `compact(runs)`: `runs` is a list of SSTables, **newest first**; each is a list of `[key, value]` sorted by key, where a `null` value is a tombstone. Return the single merged SSTable, sorted by key.\n\n**Example:** `[[[\"a\", null], [\"c\", 9]], [[\"a\", 5], [\"b\", 1], [\"c\", 8]]]` → `[[\"b\", 1], [\"c\", 9]]`. `a` was deleted after it was written, and the newer `c` wins.\n\n**Rules:**\n- For each key, only the value in the newest run that holds it counts.\n- This merges **every** run, so no older copy is left for a tombstone to hide: drop tombstoned keys from the output.\n- Keys appear at most once per run.",
+    "es": "Un LSM tree nunca actualiza un archivo en su lugar: cada flush escribe un archivo ordenado nuevo (un **SSTable**), así que una misma key puede vivir en varios archivos. Un borrado escribe un **tombstone**, una marca que dice \"esta key ya no existe\". La compactación fusiona los archivos en uno.\n\nEscribe `compact(runs)`: `runs` es una lista de SSTables, **del más nuevo al más viejo**; cada uno es una lista de `[key, value]` ordenada por key, donde un valor `null` es un tombstone. Devuelve el SSTable fusionado, ordenado por key.\n\n**Ejemplo:** `[[[\"a\", null], [\"c\", 9]], [[\"a\", 5], [\"b\", 1], [\"c\", 8]]]` → `[[\"b\", 1], [\"c\", 9]]`. `a` se borró después de escribirse, y la `c` más nueva gana.\n\n**Reglas:**\n- Para cada key, solo cuenta el valor del run más nuevo que la contiene.\n- Esto fusiona **todos** los runs, así que no queda ninguna copia vieja que el tombstone deba tapar: descarta las keys con tombstone.\n- Una key aparece a lo sumo una vez por run."
+  },
+  "fn": "compact",
+  "starter": "def compact(runs: list) -> list:\n    # Walk runs newest first; the first value you meet for a key is the one that counts.\n    return sorted(pair for run in runs for pair in run if pair[1] is not None)\n",
+  "tests": [
+    { "args": [[[["b", 2], ["d", 4]], [["a", 1], ["b", 1], ["c", 1]]]], "expected": [["a", 1], ["b", 2], ["c", 1], ["d", 4]], "visible": true },
+    { "args": [[[["a", null], ["c", 9]], [["a", 5], ["b", 1], ["c", 8]]]], "expected": [["b", 1], ["c", 9]], "visible": true },
+    { "args": [[]], "expected": [] },
+    { "args": [[[], []]], "expected": [] },
+    { "args": [[[["k", null]]]], "expected": [] },
+    { "args": [[[["a", 3]], [["a", null]], [["a", 1]]]], "expected": [["a", 3]] },
+    { "args": [[[["b", null], ["c", 9]], [["a", 5], ["c", 8]], [["b", 7], ["d", 1]]]], "expected": [["a", 5], ["c", 9], ["d", 1]] },
+    { "args": [[[["x", 0]], [["x", null]]]], "expected": [["x", 0]] },
+    { "args": [[[["apple", "red"], ["kiwi", "green"]], [["banana", "yellow"], ["kiwi", "brown"]], [["cherry", null], ["kiwi", null]]]], "expected": [["apple", "red"], ["banana", "yellow"], ["kiwi", "green"]] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Because runs come newest first, the first time you see a key is its latest version. Ignore it in every later (older) run.", "es": "Como los runs vienen del más nuevo al más viejo, la primera vez que ves una key es su versión más reciente. Ignórala en todos los runs siguientes (más viejos)." },
+    { "en": "Remember tombstones too: a `null` must still block the older value. Drop them only when you build the output.", "es": "Recuerda también los tombstones: un `null` igual debe tapar el valor más viejo. Descártalos solo al armar la salida." }
+  ],
+  "solution": "def compact(runs: list) -> list:\n    latest = {}\n    for run in runs:\n        for key, value in run:\n            if key not in latest:\n                latest[key] = value\n    return [[key, latest[key]] for key in sorted(latest) if latest[key] is not None]\n",
+  "complexity": { "time": "O(N log N), N = total entries", "space": "O(N)" },
+  "explain": {
+    "en": "Recency decides, not the value: the newest run that mentions a key owns it, so a first-seen dict over runs newest first resolves every conflict. The trap is dropping tombstones too early: skip `null` while reading and the older value behind it comes back to life (test 2). Real engines merge the sorted runs with a k-way merge and drop tombstones only when no older file can still hold the key.",
+    "es": "Decide la antigüedad, no el valor: el run más nuevo que menciona una key es su dueño, así que un dict de \"primera vez vista\" sobre los runs del más nuevo al más viejo resuelve todo conflicto. La trampa es descartar tombstones demasiado pronto: si saltas el `null` al leer, el valor más viejo que tapaba revive (test 2). Los motores reales fusionan los runs ordenados con un k-way merge y descartan tombstones solo cuando ningún archivo más viejo puede tener la key."
+  }
+}

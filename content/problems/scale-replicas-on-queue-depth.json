@@ -1,0 +1,36 @@
+{
+  "id": "scale-replicas-on-queue-depth",
+  "concept": "serving-stack",
+  "difficulty": "easy",
+  "title": { "en": "Scale model replicas on queue depth", "es": "Escalar réplicas del modelo según la cola" },
+  "prompt": {
+    "en": "A model server autoscales on **queue depth** (requests waiting), not GPU usage, which reads ~100% even when idle. A new replica takes minutes to load: its **cold start**. A **warm floor** of always-on replicas hides it.\n\nWrite `ready_replicas(waiting, target, min_replicas, max_replicas, cold_start)`: it gets the queue depth sampled once per minute and the scaler's settings, and returns how many replicas can serve at each minute.\n\n**Example:** `waiting = [4, 30, 30, 30, 5]`, `target = 8`, floor 2, cap 8, `cold_start = 2`. Minute 0: 4 waiting needs 1, the floor keeps 2. Minute 1: ⌈30 / 8⌉ = 4, so 2 replicas launch, ready at minute 3 → `[2, 2, 2, 4, 4]`.\n\n**Rules:**\n- At minute 0, `min_replicas` replicas are already ready.\n- Each minute, desired = ⌈`waiting` / `target`⌉, clamped between `min_replicas` and `max_replicas`.\n- If desired is more than the replicas you have (ready or starting), launch the difference; one launched at minute `t` is ready from `t + cold_start`.\n- Never shut a replica down here (scale-down waits for a cooldown). Count ready replicas after launching.",
+    "es": "Un servidor de modelos autoescala según la **profundidad de la cola** (requests en espera), no según el uso de GPU, que marca ~100% incluso sin carga. Una réplica nueva tarda minutos en cargar: su **cold start**. Un **piso de réplicas calientes**, siempre encendidas, lo esconde.\n\nEscribe `ready_replicas(waiting, target, min_replicas, max_replicas, cold_start)`: recibe la cola medida una vez por minuto y la configuración del escalador, y devuelve cuántas réplicas pueden atender en cada minuto.\n\n**Ejemplo:** `waiting = [4, 30, 30, 30, 5]`, `target = 8`, piso 2, tope 8, `cold_start = 2`. Minuto 0: 4 en espera piden 1, el piso deja 2. Minuto 1: ⌈30 / 8⌉ = 4, así que arrancan 2 réplicas, listas en el minuto 3 → `[2, 2, 2, 4, 4]`.\n\n**Reglas:**\n- En el minuto 0 ya hay `min_replicas` réplicas listas.\n- Cada minuto, deseadas = ⌈`waiting` / `target`⌉, acotado entre `min_replicas` y `max_replicas`.\n- Si las deseadas superan las que tienes (listas o arrancando), lanza la diferencia; una lanzada en el minuto `t` está lista desde `t + cold_start`.\n- No apagues réplicas aquí (bajar espera un cooldown). Cuenta las réplicas listas después de lanzar."
+  },
+  "fn": "ready_replicas",
+  "starter": "def ready_replicas(waiting: list[int], target: int, min_replicas: int,\n                   max_replicas: int, cold_start: int) -> list[int]:\n    # Keep the minute each replica becomes ready; launch when the clamped ceil(waiting / target) grows.\n    return [min_replicas for _ in waiting]\n",
+  "tests": [
+    { "args": [[4, 30, 30, 30, 5], 8, 2, 8, 2], "expected": [2, 2, 2, 4, 4], "visible": true },
+    { "args": [[0, 0, 0], 8, 2, 8, 5], "expected": [2, 2, 2], "visible": true },
+    { "args": [[10, 50, 50, 50], 8, 4, 8, 0], "expected": [4, 7, 7, 7], "visible": true },
+    { "args": [[], 8, 2, 8, 3], "expected": [] },
+    { "args": [[100, 100, 100, 100], 8, 1, 4, 3], "expected": [1, 1, 1, 4] },
+    { "args": [[9, 9, 17, 17, 33, 33, 33], 8, 1, 10, 1], "expected": [1, 2, 2, 3, 3, 5, 5] },
+    { "args": [[64, 0, 0, 0, 0], 8, 2, 8, 2], "expected": [2, 2, 8, 8, 8] },
+    { "args": [[8, 16, 24, 32, 40, 48], 8, 2, 8, 2], "expected": [2, 2, 2, 2, 3, 4] },
+    { "args": [[1, 1, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200], 8, 2, 8, 12], "expected": [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2] },
+    { "args": [[40, 40, 40], 10, 3, 6, 1], "expected": [3, 4, 4] },
+    { "args": [[7], 8, 0, 8, 0], "expected": [1] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Keep one list: the minute each replica becomes ready. Replicas still starting count toward what you have, or you would launch them again every minute.", "es": "Lleva una sola lista: el minuto en que cada réplica queda lista. Las que siguen arrancando cuentan como que ya las tienes, o las lanzarías de nuevo cada minuto." },
+    { "en": "Integer ceil without floats: `-(-a // b)`. Clamp with `min(max_r, max(min_r, wanted))`, then count entries `≤ t`.", "es": "Techo entero sin floats: `-(-a // b)`. Acota con `min(max_r, max(min_r, wanted))` y luego cuenta las entradas `≤ t`." }
+  ],
+  "solution": "def ready_replicas(waiting: list[int], target: int, min_replicas: int,\n                   max_replicas: int, cold_start: int) -> list[int]:\n    ready_at = [0] * min_replicas  # minute each replica can take traffic\n    out = []\n    for t, queued in enumerate(waiting):\n        wanted = -(-queued // target)  # ceil\n        desired = min(max_replicas, max(min_replicas, wanted))\n        if desired > len(ready_at):\n            ready_at += [t + cold_start] * (desired - len(ready_at))\n        out.append(sum(1 for r in ready_at if r <= t))\n    return out\n",
+  "complexity": { "time": "O(m · r), m = minutes, r = max replicas", "space": "O(r)" },
+  "explain": {
+    "en": "Queue depth tracks the real backlog, so the scaler asks for ⌈waiting / target⌉ replicas; the floor and the cap bound it. The trap is double counting: a replica that is still loading weights is already launched, so compare desired with ready plus starting, not ready alone. The output shows why cold starts hurt: a spike waits `cold_start` minutes at the old capacity, and only the warm floor serves it meanwhile.",
+    "es": "La cola refleja el atraso real, así que el escalador pide ⌈waiting / target⌉ réplicas; el piso y el tope lo acotan. La trampa es contar doble: una réplica que sigue cargando pesos ya fue lanzada, así que compara las deseadas con las listas más las que arrancan, no solo con las listas. La salida muestra por qué duelen los cold starts: un pico espera `cold_start` minutos con la capacidad anterior, y mientras tanto solo lo atiende el piso caliente."
+  }
+}

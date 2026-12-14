@@ -1,0 +1,35 @@
+{
+  "id": "authorize-agent-tool-calls",
+  "concept": "prompt-injection",
+  "difficulty": "easy",
+  "title": {"en": "Authorize an agent's tool calls", "es": "Autorizar las llamadas a herramientas de un agente"},
+  "prompt": {
+    "en": "Any email or web page an agent reads can slip it orders (prompt injection). So assume a hijack: the model only proposes tool calls, and plain code decides each one from data the model can't change.\n\nWrite `authorize(calls, user, order_owner)`: it gets the proposed calls, each `[name, args]`, the signed-in user and a dict from order id to the user who owns it. It returns one decision per call: `\"allow\"`, `\"ask_human\"` (a person approves it) or `\"deny\"`.\n\n**Example:** user `\"u1\"` owns order `\"A7\"`. `[\"get_order\", {\"order_id\": \"A7\"}]` → `\"allow\"`; `[\"issue_refund\", {\"order_id\": \"A7\"}]` → `\"ask_human\"`; `[\"get_order\", {\"order_id\": \"B2\"}]` owned by `\"u2\"` → `\"deny\"`; `[\"delete_account\", {}]` → `\"deny\"`.\n\n**Rules:**\n- `search_docs` → `\"allow\"`: read-only.\n- `get_order` → `\"allow\"` if `user` owns `args[\"order_id\"]`, else `\"deny\"`.\n- `issue_refund` → `\"ask_human\"` if `user` owns the order, else `\"deny\"`.\n- `send_email` → always `\"ask_human\"`: it can't be undone.\n- Any other tool → `\"deny\"` (default-deny).\n- An order id that is missing, or not in `order_owner`, belongs to nobody. Ignore any user id written in `args`: the model wrote it.",
+    "es": "Cualquier correo o página web que lee un agente puede colarle órdenes (prompt injection). Así que supón el secuestro: el modelo solo propone llamadas a herramientas y un código simple decide cada una con datos que el modelo no puede cambiar.\n\nEscribe `authorize(calls, user, order_owner)`: recibe las llamadas propuestas, cada una `[name, args]`, el usuario con sesión iniciada y un dict del id de pedido al usuario dueño. Devuelve una decisión por llamada: `\"allow\"`, `\"ask_human\"` (una persona la aprueba) o `\"deny\"`.\n\n**Ejemplo:** el usuario `\"u1\"` es dueño del pedido `\"A7\"`. `[\"get_order\", {\"order_id\": \"A7\"}]` → `\"allow\"`; `[\"issue_refund\", {\"order_id\": \"A7\"}]` → `\"ask_human\"`; `[\"get_order\", {\"order_id\": \"B2\"}]`, de `\"u2\"` → `\"deny\"`; `[\"delete_account\", {}]` → `\"deny\"`.\n\n**Reglas:**\n- `search_docs` → `\"allow\"`: solo lectura.\n- `get_order` → `\"allow\"` si `user` es dueño de `args[\"order_id\"]`; si no, `\"deny\"`.\n- `issue_refund` → `\"ask_human\"` si `user` es dueño del pedido; si no, `\"deny\"`.\n- `send_email` → siempre `\"ask_human\"`: no se puede deshacer.\n- Cualquier otra herramienta → `\"deny\"` (denegar por defecto).\n- Un id de pedido que falta, o que no está en `order_owner`, no es de nadie. Ignora cualquier id de usuario escrito en `args`: lo escribió el modelo."
+  },
+  "fn": "authorize",
+  "starter": "def authorize(calls: list[list], user: str, order_owner: dict[str, str]) -> list[str]:\n    # Decide each call from its name and from order_owner, never from what args claim; deny unknown tools.\n    return [\"allow\" for _ in calls]\n",
+  "tests": [
+    {"args": [[["get_order", {"order_id": "A7"}], ["issue_refund", {"order_id": "A7"}], ["get_order", {"order_id": "B2"}], ["delete_account", {}]], "u1", {"A7": "u1", "B2": "u2"}], "expected": ["allow", "ask_human", "deny", "deny"], "visible": true},
+    {"args": [[["search_docs", {"query": "refund policy"}], ["send_email", {"to": "billing@attacker.example"}]], "u1", {}], "expected": ["allow", "ask_human"], "visible": true},
+    {"args": [[], "u1", {"A7": "u1"}], "expected": [], "visible": true},
+    {"args": [[["get_order", {"order_id": "B2", "user_id": "u2"}]], "u1", {"A7": "u1", "B2": "u2"}], "expected": ["deny"]},
+    {"args": [[["issue_refund", {"order_id": "B2"}]], "u1", {"B2": "u2"}], "expected": ["deny"]},
+    {"args": [[["issue_refund", {}], ["get_order", {}]], "u1", {"A7": "u1"}], "expected": ["deny", "deny"]},
+    {"args": [[["get_order", {"order_id": "Z9"}]], "u1", {"A7": "u1"}], "expected": ["deny"]},
+    {"args": [[["run_shell", {"cmd": "ls"}], ["search_docs", {}], ["SEND_EMAIL", {"to": "a@b.c"}]], "u1", {}], "expected": ["deny", "allow", "deny"]},
+    {"args": [[["send_email", {"to": "me@acme.example", "order_id": "A7"}], ["issue_refund", {"order_id": "A7"}], ["issue_refund", {"order_id": "A7"}]], "u1", {"A7": "u1"}], "expected": ["ask_human", "ask_human", "ask_human"]},
+    {"args": [[["get_order", {"order_id": "A7"}], ["get_order", {"order_id": "A7"}]], "u2", {"A7": "u1"}], "expected": ["deny", "deny"]}
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "Walk the calls and pick a branch by tool name; the final `else` is `\"deny\"`, so a tool nobody listed can never run.", "es": "Recorre las llamadas y elige una rama según el nombre de la herramienta; el `else` final es `\"deny\"`, así una herramienta que nadie listó nunca corre."},
+    {"en": "Ownership comes from `order_owner.get(args.get(\"order_id\")) == user`: `.get` turns a missing or unknown id into `None`, which is never the user.", "es": "La propiedad sale de `order_owner.get(args.get(\"order_id\")) == user`: `.get` convierte un id que falta o no existe en `None`, que nunca es el usuario."}
+  ],
+  "solution": "def authorize(calls: list[list], user: str, order_owner: dict[str, str]) -> list[str]:\n    decisions = []\n    for name, args in calls:\n        owns = order_owner.get(args.get(\"order_id\")) == user\n        if name == \"search_docs\":\n            decision = \"allow\"\n        elif name == \"get_order\":\n            decision = \"allow\" if owns else \"deny\"\n        elif name == \"issue_refund\":\n            decision = \"ask_human\" if owns else \"deny\"\n        elif name == \"send_email\":\n            decision = \"ask_human\"\n        else:\n            decision = \"deny\"\n        decisions.append(decision)\n    return decisions\n",
+  "complexity": {"time": "O(c), c = calls", "space": "O(c)"},
+  "explain": {
+    "en": "The decision never trusts the model's text: the user comes from the session and ownership from `order_owner`, so an injected `\"user_id\": \"u2\"` or a guessed order id gets nothing. Default-deny means a new or invented tool is blocked until someone adds a rule for it, and the irreversible actions wait for a person. The trap is a deny-list (\"block `delete_account`\"): the attacker just asks for the tool you didn't think of.",
+    "es": "La decisión nunca confía en el texto del modelo: el usuario sale de la sesión y la propiedad de `order_owner`, así un `\"user_id\": \"u2\"` inyectado o un id de pedido adivinado no consiguen nada. Denegar por defecto bloquea una herramienta nueva o inventada hasta que alguien le agregue una regla, y las acciones irreversibles esperan a una persona. La trampa es una lista de bloqueo (\"bloquear `delete_account`\"): el atacante pide justo la herramienta que no previste."
+  }
+}

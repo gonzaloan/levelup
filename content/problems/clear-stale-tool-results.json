@@ -1,0 +1,38 @@
+{
+  "id": "clear-stale-tool-results",
+  "concept": "context-engineering",
+  "difficulty": "easy",
+  "title": { "en": "Clear stale tool results", "es": "Borra resultados viejos de herramientas" },
+  "prompt": {
+    "en": "An agent's context grows with every tool call: a search result can be thousands of tokens, and once used it mostly takes space. Before each turn, the agent clears old tool results until the context fits its token budget.\n\nWrite `results_to_clear(messages, budget, keep_recent)`: it gets the context as `[role, tokens]` pairs, oldest first, the budget and how many latest messages are protected. It returns the indexes to clear, in increasing order, or `null` if clearing every allowed one still doesn't fit.\n\n**Example:** `[[\"system\", 500], [\"user\", 50], [\"tool\", 3000], [\"assistant\", 200], [\"tool\", 2000], [\"user\", 40]]`, `budget = 3000`, `keep_recent = 2`. The total is 5,790. Clearing index 2 leaves 2,790 ≤ 3,000 → `[2]`.\n\n**Rules:**\n- Only messages with role `\"tool\"` can be cleared, and never one of the last `keep_recent` messages.\n- Clear the oldest allowed first, one at a time, until the total fits (≤ `budget`). A cleared message counts 0 tokens.\n- If the context already fits, return `[]`.\n- If it still doesn't fit after clearing every allowed result, return `null`: the agent must compact (summarize its history) instead.",
+    "es": "El contexto de un agente crece con cada llamada a una herramienta: un resultado de búsqueda o la lectura de un archivo puede ocupar miles de tokens, y una vez que el agente lo usó, más que nada ocupa espacio. Antes de cada turno, el agente borra resultados viejos de herramientas hasta que el contexto entra en su presupuesto de tokens.\n\nEscribe `results_to_clear(messages, budget, keep_recent)`: recibe el contexto como pares `[role, tokens]`, del más viejo al más nuevo, el presupuesto de tokens y cuántos de los últimos mensajes están protegidos. Devuelve los índices de los mensajes a borrar, en orden creciente, o `null` si borrar todos los permitidos aún no alcanza.\n\n**Ejemplo:** `[[\"system\", 500], [\"user\", 50], [\"tool\", 3000], [\"assistant\", 200], [\"tool\", 2000], [\"user\", 40]]`, `budget = 3000`, `keep_recent = 2`. El total es 5.790. Borrar el índice 2 deja 2.790 ≤ 3.000 → `[2]`.\n\n**Reglas:**\n- Solo se pueden borrar mensajes con role `\"tool\"`, y nunca uno de los últimos `keep_recent` mensajes.\n- Borra primero los resultados permitidos más viejos, de a uno, y detente apenas el total entre (total ≤ `budget`). Un mensaje borrado cuenta como 0 tokens.\n- Si el contexto ya entra, devuelve `[]`.\n- Si sigue sin entrar tras borrar todos los resultados permitidos, devuelve `null`: el agente debe compactar (resumir su historial) en su lugar."
+  },
+  "fn": "results_to_clear",
+  "starter": "def results_to_clear(messages: list[list], budget: int, keep_recent: int) -> list[int] | None:\n    # Walk from the oldest message; clear tool results outside the protected tail until it fits.\n    return []\n",
+  "tests": [
+    { "args": [[["system", 500], ["user", 50], ["tool", 3000], ["assistant", 200], ["tool", 2000], ["user", 40]], 3000, 2], "expected": [2], "visible": true },
+    { "args": [[["system", 500], ["user", 50], ["assistant", 100]], 1000, 1], "expected": [], "visible": true },
+    { "args": [[["system", 500], ["tool", 800], ["user", 40], ["tool", 5000]], 1000, 1], "expected": null, "visible": true },
+    { "args": [[], 100, 0], "expected": [] },
+    { "args": [[["system", 100], ["tool", 400], ["tool", 300], ["tool", 200]], 600, 0], "expected": [1] },
+    { "args": [[["system", 100], ["tool", 400], ["tool", 300], ["tool", 200]], 100, 0], "expected": [1, 2, 3] },
+    { "args": [[["system", 100], ["tool", 400], ["tool", 300], ["tool", 200]], 99, 0], "expected": null },
+    { "args": [[["system", 100], ["tool", 400], ["tool", 300], ["tool", 200]], 300, 2], "expected": null },
+    { "args": [[["system", 100], ["tool", 400], ["tool", 300]], 100, 5], "expected": null },
+    { "args": [[["system", 2000], ["user", 10], ["tool", 50]], 1000, 0], "expected": null },
+    { "args": [[["system", 300], ["tool", 100], ["user", 20], ["tool", 900], ["assistant", 80], ["tool", 700], ["user", 30]], 2030, 1], "expected": [1] },
+    { "args": [[["system", 300], ["tool", 100], ["user", 20], ["tool", 900], ["assistant", 80], ["tool", 700], ["user", 30]], 1130, 1], "expected": [1, 3] },
+    { "args": [[["tool", 10], ["tool", 10]], 20, 0], "expected": [] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Compute the total once, then walk from the oldest message, subtracting each tool result you clear, and stop as soon as the total fits.", "es": "Calcula el total una vez, luego recorre desde el mensaje más viejo restando cada resultado de herramienta que borras, y detente apenas el total entre." },
+    { "en": "Only indexes before `len(messages) - keep_recent` can be cleared; watch out when `keep_recent` is larger than the list. If the walk ends over budget, return `null`.", "es": "Solo se pueden borrar los índices antes de `len(messages) - keep_recent`; ojo cuando `keep_recent` es mayor que la lista. Si el recorrido termina sobre el presupuesto, devuelve `null`." }
+  ],
+  "solution": "def results_to_clear(messages: list[list], budget: int, keep_recent: int) -> list[int] | None:\n    total = sum(tokens for _, tokens in messages)\n    cleared = []\n    last_allowed = len(messages) - keep_recent\n    for i, (role, tokens) in enumerate(messages[:max(last_allowed, 0)]):\n        if total <= budget:\n            break\n        if role == \"tool\":\n            total -= tokens\n            cleared.append(i)\n    return cleared if total <= budget else None\n",
+  "complexity": { "time": "O(n)", "space": "O(n) for the result" },
+  "explain": {
+    "en": "Old tool results are the cheapest tokens to drop: the agent already acted on them and can fetch them again, while system, user and assistant turns carry instructions and decisions. Oldest first keeps what the model is working with now, and stopping as soon as it fits clears no more than needed. The traps: clearing a result in the protected tail the model is about to read, a negative slice when `keep_recent` exceeds the list, and returning a partial list when clearing can't fit: that needs compaction.",
+    "es": "Los resultados viejos de herramientas son los tokens más baratos de soltar: el agente ya actuó sobre ellos y puede volver a pedirlos con una herramienta, mientras que los turnos de system, user y assistant llevan las instrucciones y las decisiones. Empezar por los más viejos conserva lo que el modelo usa ahora, y parar apenas entra no borra más de lo necesario. Las trampas: borrar un resultado de la cola protegida que el modelo está por leer, un slice negativo cuando `keep_recent` supera la lista, y devolver una lista parcial cuando borrar no alcanza: ese caso pide compactar."
+  }
+}

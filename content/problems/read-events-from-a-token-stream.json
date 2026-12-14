@@ -1,0 +1,39 @@
+{
+  "id": "read-events-from-a-token-stream",
+  "concept": "streaming",
+  "difficulty": "medium",
+  "title": { "en": "Read events from a token stream", "es": "Leer eventos de un stream de tokens" },
+  "prompt": {
+    "en": "A chat app streams the answer as **server-sent events** (SSE): text lines like `event: delta` and `data: {...}`, with a blank line closing each event. The network cuts the text into **chunks** anywhere, even mid-line, so the client must buffer.\n\nWrite `read_events(chunks)`: it gets the chunks in arrival order and returns the complete events as `[name, data]` pairs.\n\n**Example:** chunks `\"event: delta\\ndata: {\\\"te\"`, `\"xt\\\":\\\"Hi\\\"}\\n\\n: ping\\n\\nda\"`, `\"ta: done\\n\\n\"` → `[[\"delta\", \"{\\\"text\\\":\\\"Hi\\\"}\"], [\"message\", \"done\"]]`. The first event spans two chunks; `: ping` is a heartbeat; the last event has no name.\n\n**Rules:**\n- Lines end with `\\n`; read a line only once its `\\n` arrived.\n- In `field: value`, drop one space after the colon if present. `event` sets the name (default `\"message\"`); each `data` line adds a line to the data, joined with `\\n`. Ignore other fields (`id`, `retry`).\n- A line starting with `:` is a comment (a heartbeat that keeps proxies from closing the connection): skip it.\n- A blank line ends the event: emit it only if it has data, then reset. An unfinished last event is not emitted.",
+    "es": "Una app de chat envía la respuesta como **server-sent events** (SSE): líneas de texto como `event: delta` y `data: {...}`, con una línea en blanco que cierra cada evento. La red corta el texto en **chunks** en cualquier punto, incluso a mitad de línea, así que el cliente tiene que acumular.\n\nEscribe `read_events(chunks)`: recibe los chunks en orden de llegada y devuelve los eventos completos como pares `[name, data]`.\n\n**Ejemplo:** chunks `\"event: delta\\ndata: {\\\"te\"`, `\"xt\\\":\\\"Hi\\\"}\\n\\n: ping\\n\\nda\"`, `\"ta: done\\n\\n\"` → `[[\"delta\", \"{\\\"text\\\":\\\"Hi\\\"}\"], [\"message\", \"done\"]]`. El primer evento ocupa dos chunks; `: ping` es un heartbeat; el último evento no tiene nombre.\n\n**Reglas:**\n- Las líneas terminan en `\\n`; lee una línea solo cuando llegó su `\\n`.\n- En `campo: valor`, quita un espacio después de los dos puntos si lo hay. `event` define el nombre (por defecto `\"message\"`); cada línea `data` agrega una línea a los datos, unidas con `\\n`. Ignora otros campos (`id`, `retry`).\n- Una línea que empieza con `:` es un comentario (un heartbeat que evita que los proxies cierren la conexión): sáltala.\n- Una línea en blanco termina el evento: emítelo solo si tiene datos y luego reinicia. Un último evento sin terminar no se emite."
+  },
+  "fn": "read_events",
+  "starter": "def read_events(chunks: list[str]) -> list[list[str]]:\n    # Append each chunk to a buffer; only handle lines whose \"\\n\" has arrived.\n    return []\n",
+  "tests": [
+    { "args": [["event: delta\ndata: {\"te", "xt\":\"Hi\"}\n\n: ping\n\nda", "ta: done\n\n"]], "expected": [["delta", "{\"text\":\"Hi\"}"], ["message", "done"]], "visible": true },
+    { "args": [["data: Hel", "lo\n", "\n", "data: wor", "ld\n\n"]], "expected": [["message", "Hello"], ["message", "world"]], "visible": true },
+    { "args": [["data: complete\n\ndata: cut off"]], "expected": [["message", "complete"]], "visible": true },
+    { "args": [[]], "expected": [] },
+    { "args": [["", ""]], "expected": [] },
+    { "args": [[": keep-alive\n\n: keep-alive\n\n"]], "expected": [] },
+    { "args": [["data: line one\ndata: line two\n\n"]], "expected": [["message", "line one\nline two"]] },
+    { "args": [["event: tool_call\n", "data: {\"name\": \"get_weather\", ", "\"args\": {\"city\": \"Lima\"}}\n\n", "event: done\ndata: {}\n\n"]], "expected": [["tool_call", "{\"name\": \"get_weather\", \"args\": {\"city\": \"Lima\"}}"], ["done", "{}"]] },
+    { "args": [["data:no space\n\ndata:  two spaces\n\n"]], "expected": [["message", "no space"], ["message", " two spaces"]] },
+    { "args": [["id: 7\nretry: 3000\ndata: x\n\n"]], "expected": [["message", "x"]] },
+    { "args": [["event: error\n\ndata: after\n\n"]], "expected": [["message", "after"]] },
+    { "args": [["data: a\n\ndata: b\n\n"]], "expected": [["message", "a"], ["message", "b"]] },
+    { "args": [["e", "v", "e", "n", "t", ":", " ", "e", "\n", "d", "a", "t", "a", ":", " ", "s", "p", "l", "i", "t", " ", "e", "v", "e", "r", "y", "w", "h", "e", "r", "e", "\n", "\n"]], "expected": [["e", "split everywhere"]] },
+    { "args": [["data: a: b: c\n\n"]], "expected": [["message", "a: b: c"]] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Never parse a chunk on its own: append it to a buffer, then cut complete lines off the front while the buffer contains `\\n`. The rest waits for the next chunk.", "es": "Nunca parsees un chunk por sí solo: agrégalo a un buffer y corta líneas completas del inicio mientras el buffer tenga `\\n`. El resto espera al siguiente chunk." },
+    { "en": "Split each line once with `partition(\":\")`: the value may contain more colons. Keep name and data lines as state between lines, and emit on a blank line.", "es": "Separa cada línea una sola vez con `partition(\":\")`: el valor puede tener más dos puntos. Guarda el nombre y las líneas de datos como estado entre líneas, y emite en la línea en blanco." }
+  ],
+  "solution": "def read_events(chunks: list[str]) -> list[list[str]]:\n    buf, events = \"\", []\n    name, data = \"message\", []\n    for chunk in chunks:\n        buf += chunk\n        while \"\\n\" in buf:\n            line, buf = buf.split(\"\\n\", 1)\n            if line == \"\":  # blank line: the event is complete\n                if data:\n                    events.append([name, \"\\n\".join(data)])\n                name, data = \"message\", []\n            elif not line.startswith(\":\"):  # \":\" starts a comment (heartbeat)\n                field, _, value = line.partition(\":\")\n                if value.startswith(\" \"):\n                    value = value[1:]\n                if field == \"event\":\n                    name = value\n                elif field == \"data\":\n                    data.append(value)\n    return events\n",
+  "complexity": { "time": "O(L) lines handled, L = total characters", "space": "O(L)" },
+  "explain": {
+    "en": "Chunk boundaries carry no meaning: TCP and proxies cut wherever they like, so a parser that splits each chunk alone breaks a JSON delta in two. Buffering until `\\n`, then until the blank line, is the only safe unit, which is also why tool-call arguments are parsed only when their block ends. Heartbeat comments must be skipped, not emitted, and a block with no data is not an event. Splitting on the first colon only keeps values like `a: b` intact.",
+    "es": "Los bordes de los chunks no significan nada: TCP y los proxies cortan donde quieren, así que un parser que separa cada chunk por su cuenta parte un delta JSON en dos. Acumular hasta el `\\n`, y luego hasta la línea en blanco, es la única unidad segura, y por eso los argumentos de un tool call se parsean solo cuando termina su bloque. Los comentarios de heartbeat se saltan, no se emiten, y un bloque sin datos no es un evento. Separar solo en los primeros dos puntos mantiene intactos valores como `a: b`."
+  }
+}

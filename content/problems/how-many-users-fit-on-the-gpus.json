@@ -1,0 +1,37 @@
+{
+  "id": "how-many-users-fit-on-the-gpus",
+  "concept": "gpu-memory-math",
+  "difficulty": "easy",
+  "title": { "en": "How many users fit on the GPUs", "es": "Cuántos usuarios caben en las GPUs" },
+  "prompt": {
+    "en": "GPUs serving an LLM hold the model's **weights**, and what is left holds the **KV cache**: the keys and values each running sequence (user) keeps per context token. It decides how many users fit.\n\nWrite `max_sequences(model, gpu, ctx)`: it gets the model's sizes, the GPU setup and the context length in tokens, and returns how many full-length sequences fit at once.\n\n**Example:** Llama-3-70B in FP16 (70B params, 2 bytes each, 80 layers, 8 KV heads, `head_dim` 128, KV in 2 bytes) on 4 GPUs of 80 GB at 90%, 4 GB overhead each, `ctx = 8192`. Usable: 4 × (72 − 4) = 272 GB; weights 140 GB; KV pool 132 GB. KV per token: 2 × 80 × 8 × 128 × 2 = 327,680 bytes, ≈ 2.68 GB per sequence → 132 ÷ 2.68 ≈ 49.2 → `49`.\n\n**Rules:**\n- 1 GB = 10⁹ bytes. Usable = `count × (gb × util_pct / 100 − overhead_gb)`.\n- Weights = `params_b` × 10⁹ × `w_bytes` (`0.5` for INT4).\n- KV per token = 2 × `layers` × `kv_heads` × `head_dim` × `kv_bytes`. Not `heads`: **GQA** models share KV heads.\n- Round down; 0 if nothing is left for KV.",
+    "es": "Las GPUs que sirven un LLM guardan los **pesos** del modelo, y lo que queda guarda el **KV cache**: las keys y values que cada secuencia en curso (usuario) mantiene por token de contexto. Decide cuántos usuarios caben.\n\nEscribe `max_sequences(model, gpu, ctx)`: recibe los tamaños del modelo, la configuración de GPUs y el largo de contexto en tokens, y devuelve cuántas secuencias de largo completo caben a la vez.\n\n**Ejemplo:** Llama-3-70B en FP16 (70B parámetros, 2 bytes cada uno, 80 capas, 8 KV heads, `head_dim` 128, KV en 2 bytes) en 4 GPUs de 80 GB al 90%, 4 GB de overhead cada una, `ctx = 8192`. Usable: 4 × (72 − 4) = 272 GB; pesos 140 GB; pool de KV 132 GB. KV por token: 2 × 80 × 8 × 128 × 2 = 327.680 bytes, ≈ 2,68 GB por secuencia → 132 ÷ 2,68 ≈ 49,2 → `49`.\n\n**Reglas:**\n- 1 GB = 10⁹ bytes. Usable = `count × (gb × util_pct / 100 − overhead_gb)`.\n- Pesos = `params_b` × 10⁹ × `w_bytes` (`0.5` para INT4).\n- KV por token = 2 × `layers` × `kv_heads` × `head_dim` × `kv_bytes`. No `heads`: los modelos con **GQA** comparten KV heads.\n- Redondea hacia abajo; 0 si no queda nada para KV."
+  },
+  "fn": "max_sequences",
+  "starter": "def max_sequences(model: dict, gpu: dict, ctx: int) -> int:\n    # KV pool = usable memory - weights; divide it by the KV bytes one full-length sequence needs.\n    return 0\n",
+  "tests": [
+    { "args": [{"params_b": 70, "w_bytes": 2, "layers": 80, "heads": 64, "kv_heads": 8, "head_dim": 128, "kv_bytes": 2}, {"count": 4, "gb": 80, "util_pct": 90, "overhead_gb": 4}, 8192], "expected": 49, "visible": true },
+    { "args": [{"params_b": 70, "w_bytes": 2, "layers": 80, "heads": 64, "kv_heads": 8, "head_dim": 128, "kv_bytes": 2}, {"count": 1, "gb": 80, "util_pct": 90, "overhead_gb": 4}, 8192], "expected": 0, "visible": true },
+    { "args": [{"params_b": 70, "w_bytes": 0.5, "layers": 80, "heads": 64, "kv_heads": 8, "head_dim": 128, "kv_bytes": 2}, {"count": 1, "gb": 80, "util_pct": 90, "overhead_gb": 4}, 8192], "expected": 12, "visible": true },
+    { "args": [{"params_b": 70, "w_bytes": 1, "layers": 80, "heads": 64, "kv_heads": 8, "head_dim": 128, "kv_bytes": 1}, {"count": 2, "gb": 80, "util_pct": 90, "overhead_gb": 4}, 8192], "expected": 49 },
+    { "args": [{"params_b": 70, "w_bytes": 2, "layers": 80, "heads": 64, "kv_heads": 8, "head_dim": 128, "kv_bytes": 2}, {"count": 2, "gb": 80, "util_pct": 90, "overhead_gb": 4}, 8192], "expected": 0 },
+    { "args": [{"params_b": 8, "w_bytes": 2, "layers": 32, "heads": 32, "kv_heads": 8, "head_dim": 128, "kv_bytes": 2}, {"count": 1, "gb": 80, "util_pct": 90, "overhead_gb": 4}, 8192], "expected": 48 },
+    { "args": [{"params_b": 8, "w_bytes": 2, "layers": 32, "heads": 32, "kv_heads": 8, "head_dim": 128, "kv_bytes": 2}, {"count": 1, "gb": 80, "util_pct": 90, "overhead_gb": 4}, 32768], "expected": 12 },
+    { "args": [{"params_b": 7, "w_bytes": 2, "layers": 32, "heads": 32, "kv_heads": 32, "head_dim": 128, "kv_bytes": 2}, {"count": 1, "gb": 80, "util_pct": 90, "overhead_gb": 4}, 4096], "expected": 25 },
+    { "args": [{"params_b": 8, "w_bytes": 2, "layers": 32, "heads": 32, "kv_heads": 8, "head_dim": 128, "kv_bytes": 2}, {"count": 1, "gb": 24, "util_pct": 90, "overhead_gb": 2}, 8192], "expected": 3 },
+    { "args": [{"params_b": 8, "w_bytes": 2, "layers": 32, "heads": 32, "kv_heads": 8, "head_dim": 128, "kv_bytes": 2}, {"count": 1, "gb": 16, "util_pct": 100, "overhead_gb": 0}, 4096], "expected": 0 },
+    { "args": [{"params_b": 8, "w_bytes": 2, "layers": 32, "heads": 32, "kv_heads": 8, "head_dim": 128, "kv_bytes": 2}, {"count": 1, "gb": 141, "util_pct": 90, "overhead_gb": 4}, 131072], "expected": 6 },
+    { "args": [{"params_b": 70, "w_bytes": 0.5, "layers": 80, "heads": 64, "kv_heads": 8, "head_dim": 128, "kv_bytes": 2}, {"count": 1, "gb": 40, "util_pct": 90, "overhead_gb": 1}, 4096], "expected": 0 }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Work in bytes: usable memory and weights first, then the KV pool is their difference. If it is ≤ 0, the answer is 0.", "es": "Trabaja en bytes: primero la memoria usable y los pesos; el pool de KV es su diferencia. Si es ≤ 0, la respuesta es 0." },
+    { "en": "One sequence needs `ctx` tokens × (2 × layers × kv_heads × head_dim × kv_bytes) bytes. Floor-divide the pool by it.", "es": "Una secuencia necesita `ctx` tokens × (2 × capas × kv_heads × head_dim × kv_bytes) bytes. Divide el pool por eso, redondeando hacia abajo." }
+  ],
+  "solution": "def max_sequences(model: dict, gpu: dict, ctx: int) -> int:\n    GB = 10**9\n    usable = gpu[\"count\"] * (gpu[\"gb\"] * gpu[\"util_pct\"] / 100 - gpu[\"overhead_gb\"]) * GB\n    weights = model[\"params_b\"] * GB * model[\"w_bytes\"]\n    pool = usable - weights\n    if pool <= 0:\n        return 0\n    kv_per_token = 2 * model[\"layers\"] * model[\"kv_heads\"] * model[\"head_dim\"] * model[\"kv_bytes\"]\n    return int(pool // (kv_per_token * ctx))\n",
+  "complexity": { "time": "O(1)", "space": "O(1)" },
+  "explain": {
+    "en": "Weights are a fixed cost paid once per replica; the KV cache is paid per sequence and grows with context, so capacity is the leftover pool divided by one sequence's KV. That is why INT4 weights on one GPU \"fit\" yet hold only ~12 users at 8k. The traps: sizing by weights alone, and using `heads` instead of `kv_heads`, which overestimates the KV 4–8× on GQA models and makes you buy GPUs you don't need.",
+    "es": "Los pesos son un costo fijo que se paga una vez por réplica; el KV cache se paga por secuencia y crece con el contexto, así que la capacidad es el pool que sobra dividido por el KV de una secuencia. Por eso los pesos en INT4 \"caben\" en una GPU pero solo alojan ~12 usuarios con 8k. Las trampas: dimensionar solo por los pesos y usar `heads` en vez de `kv_heads`, lo que sobreestima el KV 4–8× en modelos con GQA y te hace comprar GPUs que no necesitas."
+  }
+}

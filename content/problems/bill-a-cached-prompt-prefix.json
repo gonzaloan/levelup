@@ -1,0 +1,38 @@
+{
+  "id": "bill-a-cached-prompt-prefix",
+  "concept": "prompt-caching",
+  "difficulty": "medium",
+  "title": { "en": "Bill a cached prompt prefix", "es": "Cobrar un prefijo de prompt cacheado" },
+  "prompt": {
+    "en": "Prompt caching reuses the work on a prompt's start (the **prefix**) when a later call starts with the identical text. On Anthropic (late 2026) a write costs 1.25× normal input, a read 0.1× and entries live 5 minutes.\n\nWrite `cache_bill(calls, min_tokens)`: calls in time order, each `[t, blocks]` (`t` in seconds, `blocks` a list of `[text, tokens]`), and the smallest cacheable prefix. Return the input billed in full-price tokens.\n\n**Example:** calls at `t = 0` and `t = 60`, both `[\"system\", 500], [\"handbook\", 5000]`, then 20- and 30-token questions; `min_tokens = 1024`. Call 1 writes: 5,500 × 1.25 + 20 = 6,895. Call 2 reads it: 5,500 × 0.1 + 30 = 580. Total `7475.0`.\n\n**Rules:**\n- The prefix is all blocks but the last (the new message, always 1×).\n- Match on the same block texts in the same order.\n- An empty prefix, or one under `min_tokens`, bills 1× and is not cached.\n- A hit needs an entry used under 300 s ago (`t - last_used < 300`) and bills 0.1×; else it writes at 1.25×.\n- Each hit or write sets its last use to `t`.",
+    "es": "El prompt caching reutiliza el trabajo sobre el inicio de un prompt (el **prefijo**) cuando una llamada posterior empieza con el texto idéntico. En Anthropic (fines de 2026) escribir en la caché cuesta 1,25× el input normal, leerla 0,1× y las entradas duran 5 minutos.\n\nEscribe `cache_bill(calls, min_tokens)`: las llamadas en orden de tiempo, cada una `[t, blocks]` (`t` en segundos, `blocks` una lista de `[text, tokens]`), y el prefijo cacheable más chico. Devuelve el input cobrado, en tokens a precio completo.\n\n**Ejemplo:** llamadas en `t = 0` y `t = 60`, ambas con `[\"system\", 500], [\"handbook\", 5000]`, luego preguntas de 20 y 30 tokens; `min_tokens = 1024`. La llamada 1 escribe: 5.500 × 1,25 + 20 = 6.895. La 2 lo lee: 5.500 × 0,1 + 30 = 580. Total `7475.0`.\n\n**Reglas:**\n- El prefijo son todos los bloques menos el último (el mensaje nuevo, siempre a 1×).\n- Los prefijos coinciden solo con los mismos textos de bloque en el mismo orden.\n- Un prefijo vacío, o menor que `min_tokens`, se cobra a 1× y no se cachea.\n- Un acierto necesita una entrada usada hace menos de 300 s (`t - last_used < 300`) y se cobra a 0,1×; si no, escribe a 1,25×.\n- Cada acierto o escritura deja su último uso en `t`."
+  },
+  "fn": "cache_bill",
+  "starter": "def cache_bill(calls: list, min_tokens: int) -> float:\n    # Key each prefix by its block texts; remember when it was last used to tell a hit from a write.\n    return float(sum(tokens for _, blocks in calls for _, tokens in blocks))\n",
+  "tests": [
+    { "args": [[[0, [["system", 500], ["handbook", 5000], ["q1", 20]]], [60, [["system", 500], ["handbook", 5000], ["q2", 30]]]], 1024], "expected": 7475.0, "visible": true },
+    { "args": [[[0, [["system", 500], ["handbook", 5000], ["q1", 20]]], [60, [["system", 500], ["handbook", 5000], ["q2", 30]]], [400, [["system", 500], ["handbook", 5000], ["q3", 10]]]], 1024], "expected": 14360.0, "visible": true },
+    { "args": [[[0, [["Today is 10:00", 10], ["handbook", 5000], ["q1", 20]]], [60, [["Today is 10:01", 10], ["handbook", 5000], ["q2", 20]]]], 1024], "expected": 12565.0, "visible": true },
+    { "args": [[[0, [["system", 300], ["q1", 20]]], [10, [["system", 300], ["q2", 20]]]], 1024], "expected": 640.0 },
+    { "args": [[[0, [["hello", 12]]], [5, [["hello", 12]]]], 1024], "expected": 24.0 },
+    { "args": [[], 1024], "expected": 0.0 },
+    { "args": [[[0, [["sys", 2000], ["q1", 10]]], [299, [["sys", 2000], ["q2", 10]]], [598, [["sys", 2000], ["q3", 10]]]], 1024], "expected": 2930.0 },
+    { "args": [[[0, [["sys", 2000], ["q1", 10]]], [300, [["sys", 2000], ["q2", 10]]]], 1024], "expected": 5020.0 },
+    { "args": [[[0, [["sys", 1024], ["q", 5]]], [1, [["sys", 1024], ["q", 5]]]], 1024], "expected": 1392.4 },
+    { "args": [[[0, [["sys", 1000], ["docA", 3000], ["q1", 10]]], [30, [["sys", 1000], ["q2", 10]]], [60, [["sys", 1000], ["docA", 3000], ["q3", 10]]]], 1024], "expected": 6430.0 },
+    { "args": [[[0, [["tools", 800], ["sys", 700], ["q1", 15]]], [20, [["sys", 700], ["tools", 800], ["q2", 15]]], [40, [["tools", 800], ["sys", 700], ["q3", 15]]]], 1024], "expected": 3945.0 },
+    { "args": [[[0, [["A", 4000], ["q", 10]]], [100, [["B", 4000], ["q", 10]]], [200, [["A", 4000], ["q", 10]]], [250, [["B", 4000], ["q", 10]]]], 2048], "expected": 10840.0 }
+  ],
+  "compare": "float",
+  "hints": [
+    { "en": "Split each call with `*prefix, last = blocks`. The cache key is the tuple of the prefix's texts; a dict maps it to the time it was last used.", "es": "Separa cada llamada con `*prefix, last = blocks`. La clave de la caché es la tupla de los textos del prefijo; un dict la asocia con la última vez que se usó." },
+    { "en": "Three cases per call: too small (1×), a live entry (0.1×, refresh its time), or anything else (1.25×, store the time). Add the last block at 1× in every case.", "es": "Tres casos por llamada: muy chico (1×), una entrada viva (0,1×, renueva su tiempo) o cualquier otro (1,25×, guarda el tiempo). Suma el último bloque a 1× en todos los casos." },
+    { "en": "A timestamp block at the start makes every key different, so every call writes: that is the real-world bug the tests check.", "es": "Un bloque con la hora al inicio hace que cada clave sea distinta, así que cada llamada escribe: ese es el bug real que revisan los tests." }
+  ],
+  "solution": "def cache_bill(calls: list, min_tokens: int) -> float:\n    last_used = {}   # prefix (tuple of block texts) -> time it was last written or read\n    total = 0.0\n    for t, blocks in calls:\n        *prefix, last = blocks\n        key = tuple(text for text, _ in prefix)\n        size = sum(tokens for _, tokens in prefix)\n        total += last[1]\n        if not prefix or size < min_tokens:\n            total += size\n        elif key in last_used and t - last_used[key] < 300:\n            total += size * 0.1\n            last_used[key] = t\n        else:\n            total += size * 1.25\n            last_used[key] = t\n    return total\n",
+  "complexity": { "time": "O(total blocks)", "space": "O(distinct prefixes)" },
+  "explain": {
+    "en": "The cache is a map from an exact prefix to its last use, so a hit is an exact key match on a live entry. With a 1.25× write and a 0.1× read, two calls cost 1.35× the prefix instead of 2×: the first reuse already pays. The traps are the real ones: a timestamp or a reordered tool list at the start changes the key, so every call pays the write premium, and forgetting that a hit refreshes the 5 minutes.",
+    "es": "La caché es un mapa de un prefijo exacto a su último uso, así que un acierto es una coincidencia exacta de clave sobre una entrada viva. Con escritura a 1,25× y lectura a 0,1×, dos llamadas cuestan 1,35× el prefijo en vez de 2×: la primera reutilización ya se paga. Las trampas son las reales: una hora o una lista de tools en otro orden al inicio cambia la clave, así que cada llamada paga el recargo de escritura, y olvidar que un acierto renueva los 5 minutos."
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "id": "resume-a-workflow-from-its-history",
+  "concept": "durable-agents",
+  "difficulty": "easy",
+  "title": { "en": "Resume a workflow from its history", "es": "Reanudar un workflow desde su historial" },
+  "prompt": {
+    "en": "A durable agent records every finished step in an **event history**. After a crash, the engine runs the workflow code again from the top but **replays** recorded steps: it hands back the saved result instead of calling the LLM or the refund API again.\n\nWrite `replay(steps, history, live)`: it gets the steps the code schedules, in order; the history `[name, result]`; and `live`, what each step would return if run now. It returns `{\"results\": [...], \"executed\": [...]}`: every step's result, and the names of the steps that really ran.\n\n**Example:** steps `plan, search, refund, email`, history `[[\"plan\", \"P1\"], [\"search\", \"S1\"]]`, live `plan → P2, search → S2, refund → R, email → E` → results `[\"P1\", \"S1\", \"R\", \"E\"]`, executed `[\"refund\", \"email\"]`. Replay keeps `P1`, not the LLM's new plan.\n\n**Rules:**\n- History entry `i` belongs to step `i`; later steps run and take their result from `live`.\n- If entry `i` names a different step than `steps[i]`, or the history is longer than `steps`, return `{\"error\": i}` with the first failing index, running nothing.\n- A step name can repeat.",
+    "es": "Un agente durable registra cada paso terminado en un **historial de eventos**. Tras una caída, el motor vuelve a correr el código del workflow desde el principio, pero hace **replay** de los pasos registrados: devuelve el resultado guardado en vez de llamar otra vez al LLM o a la API de reembolsos.\n\nEscribe `replay(steps, history, live)`: recibe los pasos que agenda el código, en orden; el historial `[name, result]`; y `live`, lo que devolvería cada paso si corriera ahora. Devuelve `{\"results\": [...], \"executed\": [...]}`: el resultado de cada paso y los nombres de los que de verdad corrieron.\n\n**Ejemplo:** pasos `plan, search, refund, email`, historial `[[\"plan\", \"P1\"], [\"search\", \"S1\"]]`, live `plan → P2, search → S2, refund → R, email → E` → results `[\"P1\", \"S1\", \"R\", \"E\"]`, executed `[\"refund\", \"email\"]`. El replay conserva `P1`, no el plan nuevo del LLM.\n\n**Reglas:**\n- La entrada `i` del historial corresponde al paso `i`; los pasos siguientes corren y toman su resultado de `live`.\n- Si la entrada `i` nombra un paso distinto de `steps[i]`, o el historial es más largo que `steps`, devuelve `{\"error\": i}` con el primer índice que falla, sin correr nada.\n- Un nombre de paso puede repetirse."
+  },
+  "fn": "replay",
+  "starter": "def replay(steps: list[str], history: list[list[str]], live: dict[str, str]) -> dict:\n    # Check the history against the code first; reuse recorded results, run only what comes after.\n    return {\"results\": [live[s] for s in steps], \"executed\": list(steps)}\n",
+  "tests": [
+    { "args": [["plan", "search", "refund", "email"], [["plan", "P1"], ["search", "S1"]], {"plan": "P2", "search": "S2", "refund": "R", "email": "E"}], "expected": {"results": ["P1", "S1", "R", "E"], "executed": ["refund", "email"]}, "visible": true },
+    { "args": [["plan", "refund"], [["plan", "P1"], ["email", "E"]], {"plan": "P2", "refund": "R", "email": "E2"}], "expected": {"error": 1}, "visible": true },
+    { "args": [["llm", "tool", "llm"], [], {"llm": "L", "tool": "T"}], "expected": {"results": ["L", "T", "L"], "executed": ["llm", "tool", "llm"]}, "visible": true },
+    { "args": [["llm", "tool", "llm"], [["llm", "L1"], ["tool", "T1"], ["llm", "L2"]], {"llm": "L9", "tool": "T9"}], "expected": {"results": ["L1", "T1", "L2"], "executed": []} },
+    { "args": [["a", "b"], [["a", "1"], ["b", "2"], ["c", "3"]], {"a": "x", "b": "y", "c": "z"}], "expected": {"error": 2} },
+    { "args": [[], [], {}], "expected": {"results": [], "executed": []} },
+    { "args": [[], [["a", "1"]], {"a": "x"}], "expected": {"error": 0} },
+    { "args": [["fetch", "summarize", "approve", "refund", "notify"], [["fetch", "F"], ["summarize", "S"], ["approve", "yes"]], {"fetch": "F2", "summarize": "S2", "approve": "no", "refund": "R", "notify": "N"}], "expected": {"results": ["F", "S", "yes", "R", "N"], "executed": ["refund", "notify"]} },
+    { "args": [["search", "search", "answer"], [["search", "A"], ["answer", "B"]], {"search": "Z", "answer": "W"}], "expected": {"error": 1} },
+    { "args": [["search", "search", "answer"], [["search", "A"]], {"search": "Z", "answer": "W"}], "expected": {"results": ["A", "Z", "W"], "executed": ["search", "answer"]} },
+    { "args": [["charge"], [["charge", "ok"]], {"charge": "ok-again"}], "expected": {"results": ["ok"], "executed": []} }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Do it in two passes: first prove the history still matches the code, entry by entry, before running anything; then build the results.", "es": "Hazlo en dos pasadas: primero comprueba que el historial sigue coincidiendo con el código, entrada por entrada, antes de correr nada; después arma los resultados." },
+    { "en": "The recorded results are the first `len(history)` results, as they are. Only `steps[len(history):]` look into `live` and count as executed.", "es": "Los resultados registrados son los primeros `len(history)` resultados, tal cual. Solo `steps[len(history):]` consultan `live` y cuentan como ejecutados." }
+  ],
+  "solution": "def replay(steps: list[str], history: list[list[str]], live: dict[str, str]) -> dict:\n    for i, (name, _) in enumerate(history):\n        if i >= len(steps) or steps[i] != name:\n            return {\"error\": i}\n    results = [result for _, result in history]\n    executed = []\n    for name in steps[len(history):]:\n        results.append(live[name])\n        executed.append(name)\n    return {\"results\": results, \"executed\": executed}\n",
+  "complexity": { "time": "O(s + h)", "space": "O(s)" },
+  "explain": {
+    "en": "Replay is cheap and safe because a finished step is never run again: its recorded result stands in for the LLM call or the refund, so a crash does not double-charge or change an earlier answer. That only works while the code schedules the same steps in the same order; when it doesn't, the history is meaningless and the honest answer is an error, before any side effect. The trap is re-running everything with `live`: it repeats side effects and can take a different path.",
+    "es": "El replay es barato y seguro porque un paso terminado nunca vuelve a correr: su resultado registrado reemplaza la llamada al LLM o el reembolso, así que una caída no cobra dos veces ni cambia una respuesta anterior. Eso solo funciona mientras el código agenda los mismos pasos en el mismo orden; si no, el historial no significa nada y lo honesto es un error, antes de cualquier efecto secundario. La trampa es volver a correr todo con `live`: repite efectos secundarios y puede tomar otro camino."
+  }
+}

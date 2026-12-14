@@ -1,0 +1,34 @@
+{
+  "id": "route-tokens-to-experts",
+  "concept": "moe",
+  "difficulty": "medium",
+  "title": { "en": "Route tokens to experts", "es": "Rutear tokens a expertos" },
+  "prompt": {
+    "en": "In a **Mixture of Experts** (MoE) layer, a router scores every expert (a small feed-forward network) for each token and sends it to its **top-k** experts. Each expert takes at most `capacity` tokens per batch; beyond that, the token is **dropped** for that expert.\n\nWrite `route_tokens(scores, k, capacity)`: `scores[t][e]` is the router's score of expert `e` for token `t`. It returns `{\"load\": [...], \"dropped\": n}`: tokens processed per expert, and assignments dropped.\n\n**Example:** 3 tokens, 4 experts, `k = 2`, `capacity = 2`, scores `[[0.1, 0.5, 0.3, 0.1], [0.2, 0.6, 0.1, 0.4], [0.1, 0.7, 0.6, 0.0]]`. Token 0 goes to experts 1 and 2, token 1 to 1 and 3, token 2 to 1 and 2, but expert 1 is already full: `{\"load\": [0, 2, 2, 1], \"dropped\": 1}`.\n\n**Rules:**\n- Process tokens in order; a token's top-k are its k highest scores, and on equal scores the lower expert index wins.\n- No fallback: a dropped assignment does not move to another expert.\n- At least one token; `1 ≤ k ≤` experts; `capacity ≥ 0`.",
+    "es": "En una capa **Mixture of Experts** (MoE), un router puntúa a cada experto (una red feed-forward pequeña) para cada token y lo manda a sus **top-k** expertos. Cada experto acepta como máximo `capacity` tokens por batch; pasado eso, el token se **descarta** para ese experto.\n\nEscribe `route_tokens(scores, k, capacity)`: `scores[t][e]` es el puntaje que el router le da al experto `e` para el token `t`. Devuelve `{\"load\": [...], \"dropped\": n}`: tokens procesados por experto y asignaciones descartadas.\n\n**Ejemplo:** 3 tokens, 4 expertos, `k = 2`, `capacity = 2`, puntajes `[[0.1, 0.5, 0.3, 0.1], [0.2, 0.6, 0.1, 0.4], [0.1, 0.7, 0.6, 0.0]]`. El token 0 va a los expertos 1 y 2, el token 1 a 1 y 3, el token 2 a 1 y 2, pero el experto 1 ya está lleno: `{\"load\": [0, 2, 2, 1], \"dropped\": 1}`.\n\n**Reglas:**\n- Procesa los tokens en orden; los top-k de un token son sus k puntajes más altos, y con puntajes iguales gana el experto de índice menor.\n- Sin plan B: una asignación descartada no pasa a otro experto.\n- Al menos un token; `1 ≤ k ≤` expertos; `capacity ≥ 0`."
+  },
+  "fn": "route_tokens",
+  "starter": "def route_tokens(scores: list[list[float]], k: int, capacity: int) -> dict:\n    # For each token pick its k best experts; count a slot if the expert has room, else count a drop.\n    return {\"load\": [0] * len(scores[0]), \"dropped\": 0}\n",
+  "tests": [
+    { "args": [[[0.1, 0.5, 0.3, 0.1], [0.2, 0.6, 0.1, 0.4], [0.1, 0.7, 0.6, 0.0]], 2, 2], "expected": { "load": [0, 2, 2, 1], "dropped": 1 }, "visible": true },
+    { "args": [[[1, 9], [2, 8], [3, 7]], 1, 2], "expected": { "load": [0, 2], "dropped": 1 }, "visible": true },
+    { "args": [[[5, 5, 5]], 2, 1], "expected": { "load": [1, 1, 0], "dropped": 0 }, "visible": true },
+    { "args": [[[1, 9], [2, 8], [3, 7]], 1, 5], "expected": { "load": [0, 3], "dropped": 0 } },
+    { "args": [[[3, 1, 2], [1, 3, 2]], 3, 1], "expected": { "load": [1, 1, 1], "dropped": 3 } },
+    { "args": [[[3, 1, 2], [1, 3, 2]], 3, 0], "expected": { "load": [0, 0, 0], "dropped": 6 } },
+    { "args": [[[0.9, 0.1, 0.0, 0.0], [0.8, 0.2, 0.0, 0.0], [0.7, 0.0, 0.3, 0.0], [0.6, 0.0, 0.0, 0.4]], 1, 4], "expected": { "load": [4, 0, 0, 0], "dropped": 0 } },
+    { "args": [[[0.9, 0.1, 0.0, 0.0], [0.8, 0.2, 0.0, 0.0], [0.7, 0.0, 0.3, 0.0], [0.6, 0.0, 0.0, 0.4]], 2, 1], "expected": { "load": [1, 1, 1, 1], "dropped": 4 } },
+    { "args": [[[-1, -2, -3]], 1, 1], "expected": { "load": [1, 0, 0], "dropped": 0 } }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Keep one counter per expert. For each token, sort the expert indexes by score, highest first, and take the first k.", "es": "Lleva un contador por experto. Para cada token, ordena los índices de expertos por puntaje, de mayor a menor, y toma los primeros k." },
+    { "en": "Sort with the key `(-score, index)` so equal scores fall back to the lower index. For each chosen expert: room left → load + 1, full → dropped + 1.", "es": "Ordena con la clave `(-puntaje, índice)` para que los puntajes iguales se resuelvan por el índice menor. Para cada experto elegido: si tiene espacio → load + 1, si está lleno → dropped + 1." }
+  ],
+  "solution": "def route_tokens(scores: list[list[float]], k: int, capacity: int) -> dict:\n    load = [0] * len(scores[0])\n    dropped = 0\n    for row in scores:\n        chosen = sorted(range(len(row)), key=lambda e: (-row[e], e))[:k]\n        for e in chosen:\n            if load[e] < capacity:\n                load[e] += 1\n            else:\n                dropped += 1\n    return {\"load\": load, \"dropped\": dropped}\n",
+  "complexity": { "time": "O(T · E log E), T tokens, E experts", "space": "O(E)" },
+  "explain": {
+    "en": "Each token only touches k experts, which is why an MoE computes like its active parameters while storing all of them. The tests show the bill: when the router favours one expert, it fills up and tokens are dropped while other experts sit idle, which is why training adds a load-balancing loss. The trap is ties: sorting by score alone leaves the order of equal scores to chance in many languages; the key `(-score, index)` makes routing deterministic.",
+    "es": "Cada token toca solo k expertos; por eso un MoE calcula como sus parámetros activos aunque almacena todos. Los tests muestran la cuenta: cuando el router prefiere un experto, este se llena y se descartan tokens mientras otros expertos quedan ociosos; por eso el entrenamiento agrega una pérdida de balanceo de carga. La trampa son los empates: ordenar solo por puntaje deja al azar el orden de los iguales en muchos lenguajes; la clave `(-puntaje, índice)` vuelve determinista el ruteo."
+  }
+}

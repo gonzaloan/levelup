@@ -1,0 +1,35 @@
+{
+  "id": "resubmit-what-the-batch-missed",
+  "concept": "batch-inference",
+  "difficulty": "easy",
+  "title": {"en": "Resubmit what the batch missed", "es": "Reenviar lo que el batch no hizo"},
+  "prompt": {
+    "en": "A batch API runs a big job in the background for ~50% less, but it is not all-or-nothing: some requests error, and an expired batch returns only part of its output. Each request carries a stable `custom_id`, so you compare what you sent with what came back and resend only the missing ones.\n\nWrite `resubmit_shards(input_ids, results, shard_size)`: it gets the ids you sent, the result lines `[custom_id, status]` and the most requests per new batch. Return the ids still to do, in input order, cut into shards of at most `shard_size`.\n\n**Example:** `input_ids = [\"t1\", \"t2\", \"t3\", \"t4\", \"t5\"]`, `results = [[\"t1\", \"succeeded\"], [\"t3\", \"errored\"], [\"t4\", \"succeeded\"]]`, `shard_size = 2`. t2 and t5 never came back and t3 errored → `[[\"t2\", \"t3\"], [\"t5\"]]`.\n\n**Rules:**\n- An id is done if **any** of its result lines says `\"succeeded\"` (lines from earlier retries may repeat it). Every other status means it is still to do.\n- Ignore result lines whose id you didn't send. `input_ids` has no repeats.\n- Nothing to do → `[]`.",
+    "es": "Una API batch corre un trabajo grande en segundo plano por ~50% menos, pero no es todo o nada: algunas peticiones fallan, y un batch expirado devuelve solo parte de su salida. Cada petición lleva un `custom_id` estable, así que comparas lo que enviaste con lo que volvió y reenvías solo lo que falta.\n\nEscribe `resubmit_shards(input_ids, results, shard_size)`: recibe los ids que enviaste, las líneas de resultado `[custom_id, status]` y el máximo de peticiones por batch nuevo. Devuelve los ids pendientes, en el orden de entrada, cortados en shards de a lo más `shard_size`.\n\n**Ejemplo:** `input_ids = [\"t1\", \"t2\", \"t3\", \"t4\", \"t5\"]`, `results = [[\"t1\", \"succeeded\"], [\"t3\", \"errored\"], [\"t4\", \"succeeded\"]]`, `shard_size = 2`. t2 y t5 nunca volvieron y t3 falló → `[[\"t2\", \"t3\"], [\"t5\"]]`.\n\n**Reglas:**\n- Un id está listo si **alguna** de sus líneas dice `\"succeeded\"` (las líneas de reintentos anteriores pueden repetirlo). Cualquier otro status significa que sigue pendiente.\n- Ignora las líneas cuyo id no enviaste. `input_ids` no tiene repetidos.\n- Si no queda nada → `[]`."
+  },
+  "fn": "resubmit_shards",
+  "starter": "def resubmit_shards(input_ids: list[str], results: list[list[str]], shard_size: int) -> list[list[str]]:\n    # Collect the ids that succeeded; walk the INPUT ids, keep the rest, cut them into shards.\n    return []\n",
+  "tests": [
+    {"args": [["t1", "t2", "t3", "t4", "t5"], [["t1", "succeeded"], ["t3", "errored"], ["t4", "succeeded"]], 2], "expected": [["t2", "t3"], ["t5"]], "visible": true},
+    {"args": [["a", "b"], [["a", "succeeded"], ["b", "succeeded"]], 10], "expected": [], "visible": true},
+    {"args": [["a", "b", "c"], [], 1], "expected": [["a"], ["b"], ["c"]], "visible": true},
+    {"args": [[], [["x", "errored"]], 3], "expected": []},
+    {"args": [["a", "b", "c"], [["b", "errored"], ["b", "succeeded"], ["c", "expired"]], 5], "expected": [["a", "c"]]},
+    {"args": [["a", "b", "c"], [["b", "succeeded"], ["b", "errored"]], 5], "expected": [["a", "c"]]},
+    {"args": [["a", "b"], [["zzz", "succeeded"], ["a", "canceled"]], 2], "expected": [["a", "b"]]},
+    {"args": [["r1", "r2", "r3", "r4", "r5", "r6", "r7"], [["r7", "succeeded"], ["r2", "succeeded"]], 2], "expected": [["r1", "r3"], ["r4", "r5"], ["r6"]]},
+    {"args": [["r1", "r2", "r3", "r4"], [["r4", "expired"], ["r3", "errored"], ["r2", "errored"], ["r1", "errored"]], 4], "expected": [["r1", "r2", "r3", "r4"]]},
+    {"args": [["a", "b", "c", "d"], [["c", "succeeded"]], 1], "expected": [["a"], ["b"], ["d"]]}
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "Start from what you sent, not from what came back: an expired request may have no result line at all.", "es": "Parte de lo que enviaste, no de lo que volvió: una petición expirada puede no tener ninguna línea de resultado."},
+    {"en": "Put the succeeded ids in a set, keep the input ids not in it, then slice the list every `shard_size` items.", "es": "Pon los ids exitosos en un set, quédate con los ids de entrada que no están ahí y corta la lista cada `shard_size` ítems."}
+  ],
+  "solution": "def resubmit_shards(input_ids: list[str], results: list[list[str]], shard_size: int) -> list[list[str]]:\n    done = {custom_id for custom_id, status in results if status == \"succeeded\"}\n    todo = [i for i in input_ids if i not in done]\n    return [todo[k:k + shard_size] for k in range(0, len(todo), shard_size)]\n",
+  "complexity": {"time": "O(n + r)", "space": "O(n + r)"},
+  "explain": {
+    "en": "The `custom_id` is the join key between input and output, because a batch returns results in any order and only some of them. Walking the input, not the results, catches the requests that never came back, the most common miss after an expiry. A set makes each check O(1) and counts a success even when an earlier retry errored. The trap is resending only the error lines, which silently drops the expired ones, or resending everything, which pays twice and duplicates writes.",
+    "es": "El `custom_id` es la llave que une entrada y salida, porque un batch devuelve los resultados en cualquier orden y solo algunos. Recorrer la entrada, no los resultados, atrapa las peticiones que nunca volvieron, la falla más común tras una expiración. Un set deja cada chequeo en O(1) y cuenta un éxito aunque un reintento anterior haya fallado. La trampa es reenviar solo las líneas con error, que pierde en silencio las expiradas, o reenviar todo, que paga dos veces y duplica escrituras."
+  }
+}

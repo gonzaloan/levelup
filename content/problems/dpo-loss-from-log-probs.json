@@ -1,0 +1,36 @@
+{
+  "id": "dpo-loss-from-log-probs",
+  "concept": "dpo",
+  "difficulty": "easy",
+  "title": { "en": "DPO loss from log-probabilities", "es": "Loss de DPO a partir de log-probabilidades" },
+  "prompt": {
+    "en": "**DPO** tunes a model on preference pairs: for one prompt, a `chosen` answer and a `rejected` one. It needs four numbers per pair: the log-probability (summed over its tokens) of each answer under the model being trained (the **policy**) and under a frozen copy of it (the **reference**).\n\nWrite `dpo_loss(pairs, beta)`: `pairs` is a list of `[pi_chosen, pi_rejected, ref_chosen, ref_rejected]`, and `beta` how strongly the model is held near the reference. Return the mean DPO loss over the pairs.\n\n**Example:** `pairs = [[-10, -14, -12, -12]]`, `beta = 0.1`. The chosen answer gained `-10 - (-12) = 2` against the reference, the rejected one gained `-14 - (-12) = -2`. Margin = `0.1 × (2 - (-2)) = 0.4`. Loss = `-ln σ(0.4) = ln(1 + e^-0.4) ≈ 0.5130`, where σ(z) = 1 / (1 + e^-z).\n\n**Rules:**\n- For each pair: `z = beta × ((pi_chosen - ref_chosen) - (pi_rejected - ref_rejected))`, loss = `-ln σ(z)`.\n- Return the mean over the pairs (there is at least one).\n- `z` can be ±3000: compute `-ln σ(z)` without overflowing `exp`.",
+    "es": "**DPO** ajusta un modelo con pares de preferencia: para un prompt, una respuesta elegida (`chosen`) y una rechazada (`rejected`). Necesita cuatro números por par: la log-probabilidad (sumada sobre sus tokens) de cada respuesta según el modelo que se entrena (la **política**) y según una copia congelada de él (la **referencia**).\n\nEscribe `dpo_loss(pairs, beta)`: `pairs` es una lista de `[pi_chosen, pi_rejected, ref_chosen, ref_rejected]` y `beta` indica cuánto se sujeta el modelo cerca de la referencia. Devuelve la loss de DPO promedio sobre los pares.\n\n**Ejemplo:** `pairs = [[-10, -14, -12, -12]]`, `beta = 0.1`. La elegida ganó `-10 - (-12) = 2` respecto de la referencia y la rechazada ganó `-14 - (-12) = -2`. Margen = `0.1 × (2 - (-2)) = 0.4`. Loss = `-ln σ(0.4) = ln(1 + e^-0.4) ≈ 0.5130`, donde σ(z) = 1 / (1 + e^-z).\n\n**Reglas:**\n- Para cada par: `z = beta × ((pi_chosen - ref_chosen) - (pi_rejected - ref_rejected))`, loss = `-ln σ(z)`.\n- Devuelve el promedio sobre los pares (hay al menos uno).\n- `z` puede valer ±3000: calcula `-ln σ(z)` sin desbordar `exp`."
+  },
+  "fn": "dpo_loss",
+  "starter": "import math\n\n\ndef dpo_loss(pairs: list[list[float]], beta: float) -> float:\n    # Compare how much each answer moved against the reference, scale by beta, then -ln sigmoid.\n    return 0.0\n",
+  "tests": [
+    { "args": [[[-10, -14, -12, -12]], 0.1], "expected": 0.513015, "visible": true },
+    { "args": [[[-10, -14, -12, -12], [-20, -16, -21, -15]], 0.1], "expected": 0.555577, "visible": true },
+    { "args": [[[-8, -9, -10, -11]], 0.5], "expected": 0.693147, "visible": true },
+    { "args": [[[-5, -9, -5, -9]], 0.1], "expected": 0.693147 },
+    { "args": [[[-30, -40, -31, -35]], 0.01], "expected": 0.663597 },
+    { "args": [[[-1, -2000, -1000, -1]], 1.0], "expected": 0.0 },
+    { "args": [[[-1000, -1, -1, -2000]], 1.0], "expected": 2998.0 },
+    { "args": [[[-12.5, -20.25, -13.0, -19.0], [-7, -7, -7, -7], [-15, -11, -16, -14]], 0.2], "expected": 0.713182 },
+    { "args": [[[-10, -14, -12, -12]], 0.5], "expected": 0.126928 },
+    { "args": [[[-14, -10, -12, -12]], 0.1], "expected": 0.913015 }
+  ],
+  "compare": "float",
+  "hints": [
+    { "en": "Each answer's 'implicit reward' is how much the policy raised its log-prob over the reference: `pi - ref`. The loss only cares about chosen minus rejected.", "es": "La 'recompensa implícita' de cada respuesta es cuánto subió la política su log-prob respecto de la referencia: `pi - ref`. La loss solo mira elegida menos rechazada." },
+    { "en": "Multiply that difference by `beta` to get `z`, then add `-ln σ(z)` per pair and divide by the number of pairs.", "es": "Multiplica esa diferencia por `beta` para obtener `z`, luego suma `-ln σ(z)` por par y divide por la cantidad de pares." },
+    { "en": "`math.exp(3000)` overflows. `max(-z, 0) + math.log1p(math.exp(-abs(z)))` gives the same value for any `z`.", "es": "`math.exp(3000)` se desborda. `max(-z, 0) + math.log1p(math.exp(-abs(z)))` da el mismo valor para cualquier `z`." }
+  ],
+  "solution": "import math\n\n\ndef dpo_loss(pairs: list[list[float]], beta: float) -> float:\n    total = 0.0\n    for pi_c, pi_r, ref_c, ref_r in pairs:\n        z = beta * ((pi_c - ref_c) - (pi_r - ref_r))\n        total += max(-z, 0.0) + math.log1p(math.exp(-abs(z)))\n    return total / len(pairs)\n",
+  "complexity": { "time": "O(n)", "space": "O(1)" },
+  "explain": {
+    "en": "DPO's reward is implicit: how far the policy moved each answer's log-prob away from the frozen reference. The loss pushes the chosen answer's gain above the rejected one's, and `beta` sets how hard. The trap is using the raw policy log-probs: in `[-8, -9, -10, -11]` the policy already prefers the chosen answer, but only because the reference did too, so nothing was learned and the loss is ln 2. The stable `-ln σ` form avoids overflow for big margins.",
+    "es": "La recompensa de DPO es implícita: cuánto movió la política la log-prob de cada respuesta respecto de la referencia congelada. La loss empuja la ganancia de la elegida por encima de la de la rechazada, y `beta` fija con qué fuerza. La trampa es usar las log-probs crudas de la política: en `[-8, -9, -10, -11]` la política ya prefiere la elegida, pero solo porque la referencia también, así que no aprendió nada y la loss es ln 2. La forma estable de `-ln σ` evita el desborde con márgenes grandes."
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "id": "diff-two-tracked-runs",
+  "concept": "experiment-tracking",
+  "difficulty": "easy",
+  "title": { "en": "Diff two tracked runs", "es": "Comparar dos corridas registradas" },
+  "prompt": {
+    "en": "Two runs of \"the same\" model score differently. A tracking server stores what went into each run (code commit, data version, settings), so finding what changed should take a minute: compare the two records.\n\nWrite `diff_runs(a, b)`: it gets two run records (dicts, possibly nested) and returns the sorted list of keys whose values differ. A nested key is written as a path joined with dots: `params.seed`.\n\n**Example:** `a = {\"commit\": \"9f2c\", \"data_version\": \"v7\", \"params\": {\"lr\": 0.05, \"seed\": 42}}` and `b` is the same with `\"data_version\": \"v8\"` and `\"seed\": 7`. Flattened, `a` has `commit`, `data_version`, `params.lr`, `params.seed`; two of them differ → `[\"data_version\", \"params.seed\"]`.\n\n**Rules:**\n- Flatten each record first: a dict value is not a value of its own, its keys continue the path (`{\"x\": {\"y\": 1}}` has only `x.y`).\n- A key present in only one record differs, even if its value is `null`.\n- Any other value (number, string, list, `null`) is compared whole: `[\"x\", \"y\"]` and `[\"y\", \"x\"]` differ.\n- Keys are strings without dots; a nested dict has at least one key.",
+    "es": "Dos corridas del \"mismo\" modelo dan puntajes distintos. Un servidor de tracking guarda lo que entró en cada corrida (commit, versión de datos, configuración), así que encontrar qué cambió debería tomar un minuto: compara los dos registros.\n\nEscribe `diff_runs(a, b)`: recibe dos registros de corrida (dicts, posiblemente anidados) y devuelve la lista ordenada de claves cuyos valores difieren. Una clave anidada se escribe como un camino unido con puntos: `params.seed`.\n\n**Ejemplo:** `a = {\"commit\": \"9f2c\", \"data_version\": \"v7\", \"params\": {\"lr\": 0.05, \"seed\": 42}}` y `b` es igual pero con `\"data_version\": \"v8\"` y `\"seed\": 7`. Aplanado, `a` tiene `commit`, `data_version`, `params.lr`, `params.seed`; dos difieren → `[\"data_version\", \"params.seed\"]`.\n\n**Reglas:**\n- Aplana cada registro primero: un valor que es dict no cuenta como valor propio, sus claves continúan el camino (`{\"x\": {\"y\": 1}}` tiene solo `x.y`).\n- Una clave que está en un solo registro difiere, aunque su valor sea `null`.\n- Cualquier otro valor (número, string, lista, `null`) se compara entero: `[\"x\", \"y\"]` y `[\"y\", \"x\"]` difieren.\n- Las claves son strings sin puntos; un dict anidado tiene al menos una clave."
+  },
+  "fn": "diff_runs",
+  "starter": "def diff_runs(a: dict, b: dict) -> list[str]:\n    # Flatten both records into {\"dotted.path\": value}, then compare the union of their keys.\n    return []\n",
+  "tests": [
+    { "args": [{ "commit": "9f2c", "data_version": "v7", "params": { "lr": 0.05, "seed": 42 } }, { "commit": "9f2c", "data_version": "v8", "params": { "lr": 0.05, "seed": 7 } }], "expected": ["data_version", "params.seed"], "visible": true },
+    { "args": [{ "b": 2, "a": 1 }, { "a": 1, "b": 2 }], "expected": [], "visible": true },
+    { "args": [{ "a": 1 }, {}], "expected": ["a"], "visible": true },
+    { "args": [{}, {}], "expected": [] },
+    { "args": [{ "x": 1 }, { "x": { "y": 1 } }], "expected": ["x", "x.y"] },
+    { "args": [{ "p": { "q": { "r": 1, "s": 2 } } }, { "p": { "q": { "r": 1, "s": 3 } } }], "expected": ["p.q.s"] },
+    { "args": [{ "a": null }, {}], "expected": ["a"] },
+    { "args": [{ "tags": ["x", "y"] }, { "tags": ["y", "x"] }], "expected": ["tags"] },
+    { "args": [{ "image": "sha256:9f2c", "eval_set": "v3", "params": { "depth": 6 } }, { "image": "sha256:9f2c", "eval_set": "v4", "params": { "depth": 6, "seed": 1 }, "notes": "rerun" }], "expected": ["eval_set", "notes", "params.seed"] },
+    { "args": [{ "metrics": { "auc": 0.87 } }, { "metrics": { "auc": 0.84 } }], "expected": ["metrics.auc"] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Write a small recursive helper that turns a nested dict into a flat dict: when a value is a dict, recurse with the key plus a dot as the prefix.", "es": "Escribe un helper recursivo que convierta un dict anidado en uno plano: si un valor es dict, recursa con la clave más un punto como prefijo." },
+    { "en": "Walk the union of both flat key sets. A key differs if it is missing on one side or the values are not equal; don't use `.get()` alone, or `null` vs missing looks equal.", "es": "Recorre la unión de ambos conjuntos de claves planas. Una clave difiere si falta en un lado o los valores no son iguales; no uses solo `.get()`, o `null` vs ausente parecen iguales." }
+  ],
+  "solution": "def flatten(record: dict, prefix: str = \"\") -> dict:\n    flat = {}\n    for key, value in record.items():\n        path = prefix + key\n        if isinstance(value, dict):\n            flat.update(flatten(value, path + \".\"))\n        else:\n            flat[path] = value\n    return flat\n\n\ndef diff_runs(a: dict, b: dict) -> list[str]:\n    fa, fb = flatten(a), flatten(b)\n    changed = []\n    for key in fa.keys() | fb.keys():\n        if key not in fa or key not in fb or fa[key] != fb[key]:\n            changed.append(key)\n    return sorted(changed)\n",
+  "complexity": { "time": "O(k log k), k = flattened keys", "space": "O(k)" },
+  "explain": {
+    "en": "Flattening turns two trees into two maps with comparable keys, so one pass over the union of keys finds every change, including fields added or dropped between runs. Checking presence before values is the trap: with `.get()`, a key set to `null` on one side and missing on the other looks unchanged. This is what a tracking server does when it diffs runs: same commit and params, different `data_version`, found in a minute.",
+    "es": "Aplanar convierte dos árboles en dos mapas con claves comparables, así que una pasada sobre la unión de claves encuentra cada cambio, incluso campos agregados o quitados entre corridas. La trampa es revisar presencia antes que valores: con `.get()`, una clave en `null` en un lado y ausente en el otro parece igual. Es lo que hace un servidor de tracking al comparar corridas: mismo commit y params, distinto `data_version`, encontrado en un minuto."
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "id": "rerank-nightly-candidates-live",
+  "concept": "batch-vs-realtime",
+  "difficulty": "easy",
+  "title": {"en": "Rerank nightly candidates live", "es": "Re-rankear en vivo los candidatos nocturnos"},
+  "prompt": {
+    "en": "A store precomputes each user's recommendation **candidates** in a nightly batch job (cheap, up to a day old). On each request a live ranker re-scores them with fresh session data. If it runs out of time, the page must still show something.\n\nWrite `serve(candidates, live_scores, popular, k)`: `candidates` is the batch list, best first; `live_scores` maps item → fresh score, or is `None` if the ranker timed out; `popular` is a site-wide fallback. Return the `k` items to show.\n\n**Example:** `candidates = [\"tent\", \"stove\", \"lamp\", \"boots\"]`, `live_scores = {\"tent\": 0.1, \"stove\": 0.7, \"lamp\": 0.9}`, `k = 3`. By score: lamp, stove, tent; boots has none, so it goes last. Answer: `[\"lamp\", \"stove\", \"tent\"]`.\n\n**Rules:**\n- Empty `candidates` (a user the nightly job never saw): use `popular` instead, same rules.\n- `live_scores` is `None`: return the first `k` in batch order.\n- Otherwise sort by live score, highest first; ties keep batch order. Unscored items go after the scored ones, in batch order. Ignore scores for items not in the list.\n- Return fewer than `k` if there aren't enough.",
+    "es": "Una tienda precalcula los **candidatos** de recomendación de cada usuario en un job batch nocturno (barato, de hasta un día de antigüedad). En cada request, un ranker en vivo los vuelve a puntuar con datos frescos de la sesión. Si se le acaba el tiempo, la página igual debe mostrar algo.\n\nEscribe `serve(candidates, live_scores, popular, k)`: `candidates` es la lista batch, la mejor primero; `live_scores` asocia ítem → puntaje fresco, o es `None` si el ranker excedió su tiempo; `popular` es un respaldo de todo el sitio. Devuelve los `k` ítems a mostrar.\n\n**Ejemplo:** `candidates = [\"tent\", \"stove\", \"lamp\", \"boots\"]`, `live_scores = {\"tent\": 0.1, \"stove\": 0.7, \"lamp\": 0.9}`, `k = 3`. Por puntaje: lamp, stove, tent; boots no tiene, así que va al final. Respuesta: `[\"lamp\", \"stove\", \"tent\"]`.\n\n**Reglas:**\n- `candidates` vacía (un usuario que el job nocturno nunca vio): usa `popular` en su lugar, con las mismas reglas.\n- `live_scores` es `None`: devuelve los primeros `k` en orden batch.\n- Si no, ordena por puntaje en vivo, el más alto primero; los empates mantienen el orden batch. Los ítems sin puntaje van después de los puntuados, en orden batch. Ignora puntajes de ítems que no están en la lista.\n- Devuelve menos de `k` si no alcanzan."
+  },
+  "fn": "serve",
+  "starter": "def serve(candidates: list[str], live_scores: dict | None, popular: list[str], k: int) -> list[str]:\n    # Pick the pool (candidates or popular), then rank it live, or fall back to batch order.\n    return candidates[:k]\n",
+  "tests": [
+    {"args": [["tent", "stove", "lamp", "boots"], {"tent": 0.1, "stove": 0.7, "lamp": 0.9}, ["mug"], 3], "expected": ["lamp", "stove", "tent"], "visible": true},
+    {"args": [["tent", "stove", "lamp"], null, ["mug", "cap"], 2], "expected": ["tent", "stove"], "visible": true},
+    {"args": [[], {"cap": 0.2, "mug": 0.8}, ["mug", "cap", "sock"], 2], "expected": ["mug", "cap"], "visible": true},
+    {"args": [[], null, ["mug", "cap", "sock"], 5], "expected": ["mug", "cap", "sock"]},
+    {"args": [["a", "b", "c", "d"], {"a": 0.5, "b": 0.5, "c": 0.9, "d": 0.5}, [], 4], "expected": ["c", "a", "b", "d"]},
+    {"args": [["a", "b"], {}, ["z"], 2], "expected": ["a", "b"]},
+    {"args": [["a", "b", "c"], {"x": 1.0, "c": 0.3}, ["z"], 3], "expected": ["c", "a", "b"]},
+    {"args": [["a", "b", "c"], {"a": -1, "b": 0, "c": -0.5}, [], 3], "expected": ["b", "c", "a"]},
+    {"args": [["a", "b", "c", "d", "e"], {"e": 0.9, "b": 0.8}, [], 3], "expected": ["e", "b", "a"]},
+    {"args": [[], {}, [], 3], "expected": []},
+    {"args": [["a", "b", "c"], {"a": 0.1, "b": 0.2, "c": 0.3}, [], 0], "expected": []}
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "Handle the two fallbacks first: an empty candidate list becomes `popular`, and `None` scores mean \"return the batch order as it is\".", "es": "Resuelve primero los dos respaldos: una lista de candidatos vacía pasa a ser `popular`, y puntajes `None` significan \"devuelve el orden batch tal cual\"."},
+    {"en": "Split the pool into scored and unscored items, keeping batch order in both. Python's `sorted` is stable, so sorting the scored ones by `-score` keeps ties in batch order.", "es": "Divide el pool en ítems con y sin puntaje, manteniendo el orden batch en ambos. `sorted` de Python es estable, así que ordenar los puntuados por `-score` deja los empates en orden batch."}
+  ],
+  "solution": "def serve(candidates: list[str], live_scores: dict | None, popular: list[str], k: int) -> list[str]:\n    pool = candidates or popular            # a user the nightly job missed gets the popular list\n    if live_scores is None:                 # the ranker timed out: degrade to batch order\n        return pool[:k]\n    # sorted() is stable: ties and unscored items keep their batch order\n    scored = sorted((c for c in pool if c in live_scores), key=lambda c: -live_scores[c])\n    unscored = [c for c in pool if c not in live_scores]\n    return (scored + unscored)[:k]\n",
+  "complexity": {"time": "O(n log n), n = candidates", "space": "O(n)"},
+  "explain": {
+    "en": "This is the usual hybrid: batch does the expensive part (choosing a few hundred candidates for every user) and the live ranker only reorders that short list inside the latency budget. Each layer degrades to the one below it: no live scores → batch order; no batch list → popular items. The trap is letting the live step drop or reject items: an unscored candidate is still a good batch pick, so it goes after the scored ones, not out of the page.",
+    "es": "Es el híbrido de siempre: el batch hace la parte cara (elegir unos cientos de candidatos para cada usuario) y el ranker en vivo solo reordena esa lista corta dentro del presupuesto de latencia. Cada capa se degrada a la de abajo: sin puntajes en vivo → orden batch; sin lista batch → ítems populares. La trampa es que el paso en vivo descarte ítems: un candidato sin puntaje sigue siendo una buena elección batch, así que va después de los puntuados, no fuera de la página."
+  }
+}

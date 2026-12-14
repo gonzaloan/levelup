@@ -1,0 +1,36 @@
+{
+  "id": "split-work-across-agents",
+  "concept": "multi-agent",
+  "difficulty": "medium",
+  "title": { "en": "Split work across agents", "es": "Repartir el trabajo entre agentes" },
+  "prompt": {
+    "en": "A subagent knows only its brief, so two agents editing coupled files make conflicting decisions. A safe rule: tasks that share a file **someone writes** must stay with one agent; tasks that only read the same files can run in separate agents in parallel.\n\nWrite `split_work(tasks)`: it gets tasks, each `[name, reads, writes]` with two lists of file names. It returns the groups, one per agent: each group a list of task names in input order, and the groups ordered by their first task's position.\n\n**Example:** `[[\"api\", [\"spec.md\"], [\"api.py\"]], [\"docs\", [\"spec.md\"], [\"README\"]], [\"tests\", [\"api.py\"], [\"test_api.py\"]]]` → `[[\"api\", \"tests\"], [\"docs\"]]`. `tests` reads `api.py`, which `api` writes, so they're coupled. `docs` shares only `spec.md`, which nobody writes, so it gets its own agent.\n\n**Rules:**\n- Two tasks are coupled if a file is in both tasks' reads or writes and at least one task writes it.\n- Coupling is transitive: if A is coupled to B and B to C, all three go in one group.\n- No tasks → `[]`. Names are unique.",
+    "es": "Un subagente solo conoce su brief, así que dos agentes que editan archivos acoplados toman decisiones contradictorias. Una regla segura: las tareas que comparten un archivo **que alguien escribe** deben quedar en un mismo agente; las tareas que solo leen los mismos archivos pueden ir a agentes distintos, en paralelo.\n\nEscribe `split_work(tasks)`: recibe tareas, cada una `[name, reads, writes]` con dos listas de nombres de archivo. Devuelve los grupos, uno por agente: cada grupo, una lista de nombres de tareas en el orden de entrada, y los grupos ordenados por la posición de su primera tarea.\n\n**Ejemplo:** `[[\"api\", [\"spec.md\"], [\"api.py\"]], [\"docs\", [\"spec.md\"], [\"README\"]], [\"tests\", [\"api.py\"], [\"test_api.py\"]]]` → `[[\"api\", \"tests\"], [\"docs\"]]`. `tests` lee `api.py`, que `api` escribe, así que están acopladas. `docs` solo comparte `spec.md`, que nadie escribe, así que va en su propio agente.\n\n**Reglas:**\n- Dos tareas están acopladas si un archivo aparece en las lecturas o escrituras de ambas y al menos una de ellas lo escribe.\n- El acoplamiento es transitivo: si A está acoplada con B y B con C, las tres van en un grupo.\n- Sin tareas → `[]`. Los nombres no se repiten."
+  },
+  "fn": "split_work",
+  "starter": "def split_work(tasks: list) -> list[list[str]]:\n    # Union tasks that share a written file (union-find), then group by root.\n    return [[name] for name, _, _ in tasks]\n",
+  "tests": [
+    {"args": [[["api", ["spec.md"], ["api.py"]], ["docs", ["spec.md"], ["README"]], ["tests", ["api.py"], ["test_api.py"]]]], "expected": [["api", "tests"], ["docs"]], "visible": true},
+    {"args": [[["scout_a", ["src/a.py", "src/b.py"], []], ["scout_b", ["src/b.py"], []], ["scout_c", ["src/a.py"], []]]], "expected": [["scout_a"], ["scout_b"], ["scout_c"]], "visible": true},
+    {"args": [[["x", [], ["shared.py"]], ["y", [], ["shared.py"]]]], "expected": [["x", "y"]], "visible": true},
+    {"args": [[]], "expected": []},
+    {"args": [[["only", ["a"], ["b"]]]], "expected": [["only"]]},
+    {"args": [[["a", [], ["f1"]], ["b", ["f2"], []], ["c", ["f1"], ["f2"]], ["d", ["f3"], []]]], "expected": [["a", "b", "c"], ["d"]]},
+    {"args": [[["t1", ["cfg"], []], ["t2", [], ["log"]], ["t3", ["log"], []], ["t4", ["cfg"], []], ["t5", [], ["cfg"]]]], "expected": [["t1", "t4", "t5"], ["t2", "t3"]]},
+    {"args": [[["p", ["m"], []], ["q", ["n"], []], ["r", [], ["m", "n"]], ["s", ["o"], []]]], "expected": [["p", "q", "r"], ["s"]]},
+    {"args": [[["one", ["x"], ["x"]], ["two", ["y"], []]]], "expected": [["one"], ["two"]]},
+    {"args": [[["a", [], ["1"]], ["b", ["1"], ["2"]], ["c", ["2"], ["3"]], ["d", ["3"], []], ["e", ["4"], ["5"]], ["f", ["5"], []]]], "expected": [["a", "b", "c", "d"], ["e", "f"]]}
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "This is connected components: union-find over task indexes. For each file, list every task that touches it and the set of files anyone writes.", "es": "Son componentes conexas: union-find sobre los índices de las tareas. Para cada archivo, lista cada tarea que lo toca, y arma el set de archivos que alguien escribe."},
+    {"en": "For every written file, union all the tasks that touch it. Read-only files never cause a union.", "es": "Para cada archivo escrito, une todas las tareas que lo tocan. Los archivos de solo lectura nunca causan una unión."},
+    {"en": "To keep the output order, walk tasks in input order and append each name to its root's list in an insertion-ordered dict.", "es": "Para mantener el orden de salida, recorre las tareas en orden de entrada y agrega cada nombre a la lista de su raíz en un dict, que conserva el orden de inserción."}
+  ],
+  "solution": "def split_work(tasks: list) -> list[list[str]]:\n    parent = list(range(len(tasks)))\n\n    def find(i):\n        while parent[i] != i:\n            parent[i] = parent[parent[i]]\n            i = parent[i]\n        return i\n\n    touched, written = {}, set()\n    for i, (_, reads, writes) in enumerate(tasks):\n        for f in set(reads) | set(writes):\n            touched.setdefault(f, []).append(i)\n        written.update(writes)\n    for f in written:\n        first, *rest = touched[f]\n        for j in rest:\n            parent[find(j)] = find(first)\n    groups = {}\n    for i, (name, _, _) in enumerate(tasks):\n        groups.setdefault(find(i), []).append(name)\n    return list(groups.values())\n",
+  "complexity": {"time": "O(F · α(n)), F = file mentions", "space": "O(n + files)" },
+  "explain": {
+    "en": "Coupling is a graph and the agents are its connected components, which union-find builds in near-linear time. Indexing by file avoids comparing every pair of tasks. The traps: treating shared reads as coupling (that serializes read-only scouts, the work multi-agent is good at), only checking write-write overlaps (a task reading a file another rewrites builds on a stale version), and forgetting transitivity, which pairwise checks miss.",
+    "es": "El acoplamiento es un grafo y los agentes son sus componentes conexas, que union-find arma en tiempo casi lineal. Indexar por archivo evita comparar cada par de tareas. Las trampas: tratar las lecturas compartidas como acoplamiento (eso serializa a los exploradores de solo lectura, justo el trabajo en el que el multiagente rinde), revisar solo choques de escritura con escritura (una tarea que lee un archivo que otra reescribe trabaja sobre una versión vieja) y olvidar la transitividad, que los chequeos de a pares no ven."
+  }
+}

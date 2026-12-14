@@ -1,0 +1,36 @@
+{
+  "id": "swap-personal-data-for-placeholders",
+  "concept": "pii-privacy",
+  "difficulty": "easy",
+  "title": {"en": "Swap personal data for placeholders", "es": "Cambiar datos personales por marcadores"},
+  "prompt": {
+    "en": "Before a support message goes to an LLM, a detector has already found the personal data in it: each finding is a span `[start, end, type]` of the text. The model must see placeholders like `[PERSON_0]`; a vault keeps the real values for later.\n\nWrite `pseudonymize(text, spans)`: it gets the text and the spans, and returns `[masked_text, vault]`, where `vault` maps each placeholder to the value it hides.\n\n**Example:** `\"Ana paid; call Ana at 555-0101\"` with spans `[0, 3, \"PERSON\"]`, `[15, 18, \"PERSON\"]` and `[22, 30, \"PHONE\"]` → `\"[PERSON_0] paid; call [PERSON_0] at [PHONE_1]\"` and the vault `{\"[PERSON_0]\": \"Ana\", \"[PHONE_1]\": \"555-0101\"}`.\n\n**Rules:**\n- A placeholder is `[TYPE_n]`. `n` counts distinct values in the order they first appear, reading left to right, with one counter shared by all types, starting at 0.\n- The same value with the same type always gets the same placeholder.\n- `start` is included and `end` is not, as in `text[start:end]`. Spans never overlap, but they may come in any order.\n- The rest of the text stays as it is.",
+    "es": "Antes de que un mensaje de soporte llegue a un LLM, un detector ya encontró los datos personales que tiene: cada hallazgo es un tramo `[start, end, type]` del texto. El modelo debe ver marcadores como `[PERSON_0]`; un vault guarda los valores reales para después.\n\nEscribe `pseudonymize(text, spans)`: recibe el texto y los tramos, y devuelve `[masked_text, vault]`, donde `vault` relaciona cada marcador con el valor que esconde.\n\n**Ejemplo:** `\"Ana paid; call Ana at 555-0101\"` con los tramos `[0, 3, \"PERSON\"]`, `[15, 18, \"PERSON\"]` y `[22, 30, \"PHONE\"]` → `\"[PERSON_0] paid; call [PERSON_0] at [PHONE_1]\"` y el vault `{\"[PERSON_0]\": \"Ana\", \"[PHONE_1]\": \"555-0101\"}`.\n\n**Reglas:**\n- Un marcador es `[TYPE_n]`. `n` cuenta los valores distintos en el orden en que aparecen por primera vez, leyendo de izquierda a derecha, con un solo contador para todos los tipos, desde 0.\n- El mismo valor con el mismo tipo siempre recibe el mismo marcador.\n- `start` se incluye y `end` no, como en `text[start:end]`. Los tramos nunca se superponen, pero pueden venir en cualquier orden.\n- El resto del texto queda tal cual."
+  },
+  "fn": "pseudonymize",
+  "starter": "def pseudonymize(text: str, spans: list[list]) -> list:\n    # Sort the spans by start, copy the text between them and swap each span for its placeholder.\n    return [text, {}]\n",
+  "tests": [
+    {"args": ["Ana paid; call Ana at 555-0101", [[0, 3, "PERSON"], [15, 18, "PERSON"], [22, 30, "PHONE"]]], "expected": ["[PERSON_0] paid; call [PERSON_0] at [PHONE_1]", {"[PERSON_0]": "Ana", "[PHONE_1]": "555-0101"}], "visible": true},
+    {"args": ["Mail bo@x.io or li@y.io", [[16, 23, "EMAIL"], [5, 12, "EMAIL"]]], "expected": ["Mail [EMAIL_0] or [EMAIL_1]", {"[EMAIL_0]": "bo@x.io", "[EMAIL_1]": "li@y.io"}], "visible": true},
+    {"args": ["Nothing to hide here", []], "expected": ["Nothing to hide here", {}], "visible": true},
+    {"args": ["", []], "expected": ["", {}]},
+    {"args": ["Ana", [[0, 3, "PERSON"]]], "expected": ["[PERSON_0]", {"[PERSON_0]": "Ana"}]},
+    {"args": ["AnaBob", [[3, 6, "PERSON"], [0, 3, "PERSON"]]], "expected": ["[PERSON_0][PERSON_1]", {"[PERSON_0]": "Ana", "[PERSON_1]": "Bob"}]},
+    {"args": ["PIN 1234, zip 1234", [[4, 8, "PIN"], [14, 18, "ZIP"]]], "expected": ["PIN [PIN_0], zip [ZIP_1]", {"[PIN_0]": "1234", "[ZIP_1]": "1234"}]},
+    {"args": ["Bob, Ana, Bob and Ana", [[18, 21, "PERSON"], [0, 3, "PERSON"], [10, 13, "PERSON"], [5, 8, "PERSON"]]], "expected": ["[PERSON_0], [PERSON_1], [PERSON_0] and [PERSON_1]", {"[PERSON_0]": "Bob", "[PERSON_1]": "Ana"}]},
+    {"args": ["Refund Li Wei, card 4111 1111 1111 1111, for Li Wei.", [[7, 13, "PERSON"], [20, 39, "CREDIT_CARD"], [45, 51, "PERSON"]]], "expected": ["Refund [PERSON_0], card [CREDIT_CARD_1], for [PERSON_0].", {"[PERSON_0]": "Li Wei", "[CREDIT_CARD_1]": "4111 1111 1111 1111"}]},
+    {"args": ["call 555-0101 then 555-0199 then 555-0101", [[5, 13, "PHONE"], [19, 27, "PHONE"], [33, 41, "PHONE"]]], "expected": ["call [PHONE_0] then [PHONE_1] then [PHONE_0]", {"[PHONE_0]": "555-0101", "[PHONE_1]": "555-0199"}]}
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "Sort the spans by `start` first: numbering goes left to right, and building the output in order keeps every offset valid.", "es": "Ordena primero los tramos por `start`: la numeración va de izquierda a derecha, y armar la salida en orden mantiene válidos todos los offsets."},
+    {"en": "Build the result in pieces: the text from the last span's end to this span's start, then the placeholder. Replacing inside the string shifts the later offsets.", "es": "Arma el resultado por partes: el texto desde el final del tramo anterior hasta el inicio de este, y luego el marcador. Reemplazar dentro del string corre los offsets siguientes."},
+    {"en": "Keep a dict from `(type, value)` to its placeholder; a new pair gets the number `len(dict)`.", "es": "Guarda un dict de `(type, value)` a su marcador; un par nuevo recibe el número `len(dict)`."}
+  ],
+  "solution": "def pseudonymize(text: str, spans: list[list]) -> list:\n    vault, token_of = {}, {}\n    parts, pos = [], 0\n    for start, end, kind in sorted(spans):\n        value = text[start:end]\n        if (kind, value) not in token_of:\n            token = f\"[{kind}_{len(token_of)}]\"\n            token_of[(kind, value)] = token\n            vault[token] = value\n        parts.append(text[pos:start])\n        parts.append(token_of[(kind, value)])\n        pos = end\n    parts.append(text[pos:])\n    return [\"\".join(parts), vault]\n",
+  "complexity": {"time": "O(n + k log k), k = spans", "space": "O(n)"},
+  "explain": {
+    "en": "Sorting the spans makes one left-to-right pass possible: copy the gap since the last span, then the placeholder, so no offset ever moves. A dict keyed by `(type, value)` reuses a placeholder for a repeated value, which keeps the text coherent for the model while it never sees the value. The trap is replacing spans in the string one by one from the left: each swap changes the length, so the next offsets point to the wrong characters (the concept's code goes right to left for that reason).",
+    "es": "Ordenar los tramos permite una sola pasada de izquierda a derecha: copias el hueco desde el tramo anterior y luego el marcador, así ningún offset se mueve. Un dict con clave `(type, value)` reutiliza el marcador de un valor repetido, y el texto sigue siendo coherente para el modelo sin que vea el valor. La trampa es reemplazar los tramos en el string uno a uno desde la izquierda: cada cambio altera el largo y los offsets siguientes apuntan a otros caracteres (por eso el código del concepto va de derecha a izquierda)."
+  }
+}

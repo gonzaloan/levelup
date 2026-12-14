@@ -1,0 +1,36 @@
+{
+  "id": "check-session-read-guarantees",
+  "concept": "consistency-models",
+  "difficulty": "easy",
+  "title": {"en": "Spot broken session guarantees", "es": "Detectar garantías de sesión rotas"},
+  "prompt": {
+    "en": "One user's session reads and writes a single replicated value. Every write creates a new, higher **version**; a read returns whatever version the replica it hit had. Two session guarantees: **read-your-writes** (you see your own latest write) and **monotonic reads** (you never see an older version than one you already read).\n\nWrite `session_violations(ops)`: it gets the session's operations in order, each `[\"write\", version]` or `[\"read\", version]`, and returns `[index, guarantee]` for every read that breaks one.\n\n**Example:** `[[\"write\", 3], [\"read\", 2]]` → `[[1, \"read-your-writes\"]]`: you wrote version 3, then read 2. `[[\"read\", 5], [\"read\", 4]]` → `[[1, \"monotonic-reads\"]]`.\n\n**Rules:**\n- If a read breaks both, report only `\"read-your-writes\"`.\n- Every read, violating or not, counts as already read.\n- Versions start at 0; reads at or above both bounds are fine.",
+    "es": "La sesión de un usuario lee y escribe un único valor replicado. Cada escritura crea una **versión** nueva y más alta; una lectura devuelve la versión que tenía la réplica que le tocó. Dos garantías de sesión: **read-your-writes** (ves tu última escritura) y **monotonic reads** (nunca ves una versión más vieja que una que ya leíste).\n\nEscribe `session_violations(ops)`: recibe las operaciones de la sesión en orden, cada una `[\"write\", version]` o `[\"read\", version]`, y devuelve `[index, guarantee]` por cada lectura que rompe una.\n\n**Ejemplo:** `[[\"write\", 3], [\"read\", 2]]` → `[[1, \"read-your-writes\"]]`: escribiste la versión 3 y leíste la 2. `[[\"read\", 5], [\"read\", 4]]` → `[[1, \"monotonic-reads\"]]`.\n\n**Reglas:**\n- Si una lectura rompe ambas, informa solo `\"read-your-writes\"`.\n- Toda lectura, rompa o no, cuenta como ya leída.\n- Las versiones empiezan en 0; leer en o sobre ambos límites está bien."
+  },
+  "fn": "session_violations",
+  "starter": "def session_violations(ops: list[list]) -> list[list]:\n    # Remember my latest write's version and the newest version I have read so far.\n    return []\n",
+  "tests": [
+    {"args": [[["write", 3], ["read", 2]]], "expected": [[1, "read-your-writes"]], "visible": true},
+    {"args": [[["read", 5], ["read", 4]]], "expected": [[1, "monotonic-reads"]], "visible": true},
+    {"args": [[["write", 1], ["read", 1], ["read", 2], ["write", 4], ["read", 4]]], "expected": [], "visible": true},
+    {"args": [[]], "expected": []},
+    {"args": [[["write", 7]]], "expected": []},
+    {"args": [[["read", 0], ["read", 0]]], "expected": []},
+    {"args": [[["read", 6], ["write", 8], ["read", 5]]], "expected": [[2, "read-your-writes"]]},
+    {"args": [[["read", 9], ["write", 10], ["read", 10], ["read", 9]]], "expected": [[3, "read-your-writes"]]},
+    {"args": [[["read", 3], ["read", 1], ["read", 2], ["read", 3]]], "expected": [[1, "monotonic-reads"], [2, "monotonic-reads"]]},
+    {"args": [[["write", 2], ["read", 1], ["read", 2], ["read", 1]]], "expected": [[1, "read-your-writes"], [3, "read-your-writes"]]},
+    {"args": [[["read", 4], ["write", 6], ["read", 6], ["read", 7], ["read", 6]]], "expected": [[4, "monotonic-reads"]]}
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "Two numbers are enough: the version of your latest write and the newest version you have read.", "es": "Bastan dos números: la versión de tu última escritura y la versión más nueva que leíste."},
+    {"en": "On a read, compare against the write first, then against the newest read; update the newest read either way.", "es": "En una lectura, compara primero con la escritura y luego con la lectura más nueva; actualiza la lectura más nueva en ambos casos."}
+  ],
+  "solution": "def session_violations(ops: list[list]) -> list[list]:\n    last_write = 0     # version of my own latest write\n    newest_read = 0    # newest version I have already read\n    found = []\n    for i, (kind, version) in enumerate(ops):\n        if kind == \"write\":\n            last_write = version\n            continue\n        if version < last_write:\n            found.append([i, \"read-your-writes\"])\n        elif version < newest_read:\n            found.append([i, \"monotonic-reads\"])\n        newest_read = max(newest_read, version)\n    return found\n",
+  "complexity": {"time": "O(n)", "space": "O(1) besides the result"},
+  "explain": {
+    "en": "Both guarantees are per session, so each needs one remembered number, not a global view: the version of your latest write and the newest version you read. A read below the first breaks read-your-writes; below the second, monotonic reads. This is what a replica router enforces with a causality token. The trap: only raising the read bound on good reads, so a stale read hides the next one, or letting your own write reset the read bound.",
+    "es": "Ambas garantías son por sesión, así que cada una necesita un número recordado, no una vista global: la versión de tu última escritura y la versión más nueva que leíste. Una lectura bajo la primera rompe read-your-writes; bajo la segunda, monotonic reads. Es lo que hace cumplir un router de réplicas con un token de causalidad. La trampa: subir el límite de lectura solo en lecturas buenas, o dejar que tu propia escritura reinicie ese límite."
+  }
+}

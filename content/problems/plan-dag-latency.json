@@ -1,0 +1,38 @@
+{
+  "id": "plan-dag-latency",
+  "concept": "planning",
+  "difficulty": "medium",
+  "title": { "en": "Latency of a plan run as a DAG", "es": "Latencia de un plan ejecutado como DAG" },
+  "prompt": {
+    "en": "A planner writes the whole plan up front: the steps, how long each takes and which steps it needs first. Run one step at a time and you wait for the sum; run each step as soon as its dependencies finish (like LLMCompiler running the plan's **DAG**, a dependency graph with no loops) and you wait only for the longest chain.\n\nWrite `plan_latency(steps)`: it gets steps, each `[id, duration, deps]`, and returns `[sequential, parallel]`: the total time one step at a time, and the time running each step as early as possible with unlimited workers. Invalid plan → `None`.\n\n**Example:** `[[\"search_a\", 3, []], [\"search_b\", 5, []], [\"compare\", 2, [\"search_a\", \"search_b\"]]]` → `[10, 7]`. One at a time: 3 + 5 + 2 = 10. In parallel, `compare` waits for the slower search (5) and ends at 7.\n\n**Rules:**\n- Invalid: a dependency that isn't in the plan, or a loop (A needs B, B needs A, even through other steps).\n- Steps come in any order; durations are integers ≥ 0; ids are unique.\n- Empty plan → `[0, 0]`.",
+    "es": "Un planificador escribe el plan completo de entrada: los pasos, cuánto tarda cada uno y qué pasos necesita antes. Si ejecutas uno a la vez, esperas la suma; si ejecutas cada paso apenas terminan sus dependencias (como LLMCompiler al ejecutar el **DAG** del plan, un grafo de dependencias sin ciclos), esperas solo la cadena más larga.\n\nEscribe `plan_latency(steps)`: recibe pasos, cada uno `[id, duration, deps]`, y devuelve `[sequential, parallel]`: el tiempo total de a un paso, y el tiempo ejecutando cada paso lo antes posible con workers ilimitados. Plan inválido → `None`.\n\n**Ejemplo:** `[[\"search_a\", 3, []], [\"search_b\", 5, []], [\"compare\", 2, [\"search_a\", \"search_b\"]]]` → `[10, 7]`. De a uno: 3 + 5 + 2 = 10. En paralelo, `compare` espera a la búsqueda más lenta (5) y termina en 7.\n\n**Reglas:**\n- Inválido: una dependencia que no está en el plan, o un ciclo (A necesita B y B necesita A, aunque sea a través de otros pasos).\n- Los pasos vienen en cualquier orden; las duraciones son enteros ≥ 0; los ids no se repiten.\n- Plan vacío → `[0, 0]`."
+  },
+  "fn": "plan_latency",
+  "starter": "def plan_latency(steps: list) -> list[int] | None:\n    # A step finishes at max(finish of its deps) + its duration; the plan ends at the latest finish.\n    return [sum(d for _, d, _ in steps), 0]\n",
+  "tests": [
+    {"args": [[["search_a", 3, []], ["search_b", 5, []], ["compare", 2, ["search_a", "search_b"]]]], "expected": [10, 7], "visible": true},
+    {"args": [[["a", 1, ["b"]], ["b", 1, ["a"]]]], "expected": null, "visible": true},
+    {"args": [[["write", 4, ["outline"]]]], "expected": null, "visible": true},
+    {"args": [[]], "expected": [0, 0]},
+    {"args": [[["solo", 6, []]]], "expected": [6, 6]},
+    {"args": [[["d", 1, ["c"]], ["c", 2, ["b"]], ["b", 3, ["a"]], ["a", 4, []]]], "expected": [10, 10]},
+    {"args": [[["a", 2, []], ["b", 3, []], ["c", 4, []]]], "expected": [9, 4]},
+    {"args": [[["root", 1, []], ["l", 5, ["root"]], ["r", 2, ["root"]], ["join", 1, ["l", "r"]], ["extra", 10, []]]], "expected": [19, 10]},
+    {"args": [[["a", 1, []], ["b", 1, ["a", "d"]], ["c", 1, ["b"]], ["d", 1, ["c"]]]], "expected": null},
+    {"args": [[["self", 2, ["self"]]]], "expected": null},
+    {"args": [[["fetch", 0, []], ["parse", 3, ["fetch"]], ["sum", 0, ["parse"]]]], "expected": [3, 3]},
+    {"args": [[["s1", 2, []], ["s2", 2, ["s1"]], ["s3", 2, ["s1"]], ["s4", 2, ["s1"]], ["s5", 1, ["s2", "s3", "s4"]], ["s6", 7, []]]], "expected": [16, 7]}
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "Sequential is just the sum of durations. For parallel, a step's finish time is `max(finish of its deps, default 0) + duration`; the answer is the largest finish.", "es": "El secuencial es solo la suma de duraciones. Para el paralelo, el fin de un paso es `max(fin de sus deps, por defecto 0) + duración`; la respuesta es el fin más grande."},
+    {"en": "Compute finish times with a memoized recursion (or a topological order), since steps come in any order.", "es": "Calcula los tiempos de fin con una recursión memoizada (o un orden topológico), porque los pasos vienen en cualquier orden."},
+    {"en": "To catch loops, keep a set of steps currently being computed: reaching one of them again means a cycle.", "es": "Para detectar ciclos, guarda un set de los pasos que estás calculando: volver a llegar a uno de ellos significa un ciclo."}
+  ],
+  "solution": "def plan_latency(steps: list) -> list[int] | None:\n    duration = {sid: d for sid, d, _ in steps}\n    deps = {sid: ds for sid, _, ds in steps}\n    if any(d not in duration for ds in deps.values() for d in ds):\n        return None\n    finish, visiting = {}, set()\n\n    def done_at(sid):\n        if sid in finish:\n            return finish[sid]\n        if sid in visiting:\n            raise ValueError(\"cycle\")\n        visiting.add(sid)\n        start = max((done_at(d) for d in deps[sid]), default=0)\n        visiting.discard(sid)\n        finish[sid] = start + duration[sid]\n        return finish[sid]\n\n    try:\n        parallel = max((done_at(s) for s in duration), default=0)\n    except ValueError:\n        return None\n    return [sum(duration.values()), parallel]\n",
+  "complexity": {"time": "O(V + E), V = steps, E = dependencies", "space": "O(V)" },
+  "explain": {
+    "en": "Running the plan as a DAG, the end time is the longest path weighted by duration (the critical path), not the sum: independent steps overlap. Memoizing each step's finish time makes it linear even when many steps share a dependency. The traps: assuming the list is already in order, taking the sum of the dependencies' times instead of their max, and missing cycles, which an executor would deadlock on; a visiting set finds them.",
+    "es": "Si el plan se ejecuta como DAG, el tiempo final es el camino más largo ponderado por duración (el camino crítico), no la suma: los pasos independientes se solapan. Memoizar el fin de cada paso lo hace lineal aunque muchos pasos compartan una dependencia. Las trampas: suponer que la lista ya viene en orden, sumar los tiempos de las dependencias en vez de tomar su máximo y no detectar ciclos, en los que un ejecutor se trabaría; un set de visitados los encuentra."
+  }
+}

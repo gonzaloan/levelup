@@ -1,0 +1,34 @@
+{
+  "id": "count-series-per-metric-label-set",
+  "concept": "observability",
+  "difficulty": "easy",
+  "title": {"en": "Count the series behind each metric", "es": "Contar las series detrás de cada métrica"},
+  "prompt": {
+    "en": "A metrics system stores one **time series** for every distinct combination of label values: `http_requests{route=\"/a\", status=\"200\"}` and `http_requests{route=\"/a\", status=\"500\"}` are two series. One label with many values (like `user_id`) multiplies them.\n\nWrite `count_series(samples)`: it gets a list of samples `[metric, labels]`, where `labels` is a list of `[key, value]` pairs, and returns one row per metric, `[metric, series, top_label]`: how many distinct series it has and which label key has the most distinct values.\n\n**Example:** `http_requests` with `(route /a, status 200)`, `(route /a, status 500)` and `(route /b, status 200)` is 3 series, and `route` wins the 2–2 tie with `status`. `queue_depth` with `(queue jobs)` is 1. Result: `[[\"http_requests\", 3, \"route\"], [\"queue_depth\", 1, \"queue\"]]`.\n\n**Rules:**\n- The order of the pairs doesn't matter: `[[\"a\",\"1\"],[\"b\",\"1\"]]` and `[[\"b\",\"1\"],[\"a\",\"1\"]]` are the same series. Samples may repeat.\n- `top_label`: the key with the most distinct values for that metric; ties go to the alphabetically first key; `null` if the metric never has labels.\n- Sort rows by `series`, highest first, then by `metric` alphabetically.",
+    "es": "Un sistema de métricas guarda una **serie de tiempo** por cada combinación distinta de valores de etiquetas: `http_requests{route=\"/a\", status=\"200\"}` y `http_requests{route=\"/a\", status=\"500\"}` son dos series. Una etiqueta con muchos valores (como `user_id`) las multiplica.\n\nEscribe `count_series(samples)`: recibe una lista de muestras `[metric, labels]`, donde `labels` es una lista de pares `[key, value]`, y devuelve una fila por métrica, `[metric, series, top_label]`: cuántas series distintas tiene y qué clave de etiqueta tiene más valores distintos.\n\n**Ejemplo:** `http_requests` con `(route /a, status 200)`, `(route /a, status 500)` y `(route /b, status 200)` son 3 series, y `route` gana el empate 2–2 con `status`. `queue_depth` con `(queue jobs)` es 1. Resultado: `[[\"http_requests\", 3, \"route\"], [\"queue_depth\", 1, \"queue\"]]`.\n\n**Reglas:**\n- El orden de los pares no importa: `[[\"a\",\"1\"],[\"b\",\"1\"]]` y `[[\"b\",\"1\"],[\"a\",\"1\"]]` son la misma serie. Las muestras pueden repetirse.\n- `top_label`: la clave con más valores distintos en esa métrica; los empates van a la primera en orden alfabético; `null` si la métrica nunca tiene etiquetas.\n- Ordena las filas por `series`, de mayor a menor, y luego por `metric` en orden alfabético."
+  },
+  "fn": "count_series",
+  "starter": "def count_series(samples: list) -> list:\n    # A series is a metric plus an unordered set of label pairs: collect them in sets.\n    return []\n",
+  "tests": [
+    {"args": [[["http_requests", [["route", "/a"], ["status", "200"]]], ["http_requests", [["route", "/a"], ["status", "500"]]], ["http_requests", [["route", "/b"], ["status", "200"]]], ["queue_depth", [["queue", "jobs"]]]]], "expected": [["http_requests", 3, "route"], ["queue_depth", 1, "queue"]], "visible": true},
+    {"args": [[["logins", [["region", "eu"], ["user_id", "u1"]]], ["logins", [["user_id", "u2"], ["region", "eu"]]], ["logins", [["region", "eu"], ["user_id", "u1"]]], ["logins", [["region", "us"], ["user_id", "u3"]]]]], "expected": [["logins", 3, "user_id"]], "visible": true},
+    {"args": [[]], "expected": [], "visible": true},
+    {"args": [[["up", []], ["up", []]]], "expected": [["up", 1, null]]},
+    {"args": [[["a", [["x", "1"]]], ["b", [["x", "1"]]], ["b", [["x", "2"]]], ["c", [["y", "1"]]], ["c", [["y", "2"]]]]], "expected": [["b", 2, "x"], ["c", 2, "y"], ["a", 1, "x"]]},
+    {"args": [[["lat", [["pod", "p1"], ["route", "/a"]]], ["lat", [["pod", "p2"], ["route", "/b"]]], ["lat", [["pod", "p1"], ["route", "/b"]]]]], "expected": [["lat", 3, "pod"]]},
+    {"args": [[["m", [["b", "1"], ["a", "1"]]], ["m", [["a", "1"], ["b", "1"]]]]], "expected": [["m", 1, "a"]]},
+    {"args": [[["errors", [["code", "500"]]], ["errors", [["code", "500"], ["route", "/a"]]], ["errors", []]]], "expected": [["errors", 3, "code"]]},
+    {"args": [[["z", [["k", "1"]]], ["y", [["k", "1"]]], ["x", [["k", "1"]]]]], "expected": [["x", 1, "k"], ["y", 1, "k"], ["z", 1, "k"]]}
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "Turn each sample's labels into a `frozenset` of `(key, value)` tuples: it ignores pair order and can go inside a set.", "es": "Convierte las etiquetas de cada muestra en un `frozenset` de tuplas `(key, value)`: ignora el orden de los pares y puede ir dentro de un set."},
+    {"en": "Per metric keep a set of label sets (its series) and, per key, a set of values. The top label is the key whose value set is largest.", "es": "Por métrica guarda un set de conjuntos de etiquetas (sus series) y, por clave, un set de valores. La etiqueta top es la clave con el set de valores más grande."}
+  ],
+  "solution": "def count_series(samples: list) -> list:\n    series = {}   # metric -> set of label sets\n    values = {}   # metric -> {label key -> set of values}\n    for metric, labels in samples:\n        key = frozenset((k, v) for k, v in labels)\n        series.setdefault(metric, set()).add(key)\n        per_key = values.setdefault(metric, {})\n        for k, v in labels:\n            per_key.setdefault(k, set()).add(v)\n    rows = []\n    for metric, sets in series.items():\n        per_key = values[metric]\n        top = min(per_key, key=lambda k: (-len(per_key[k]), k)) if per_key else None\n        rows.append([metric, len(sets), top])\n    rows.sort(key=lambda r: (-r[1], r[0]))\n    return rows\n",
+  "complexity": {"time": "O(n·l + M log M), l = labels per sample, M = metrics", "space": "O(n·l)"},
+  "explain": {
+    "en": "A series is identified by the metric plus the **set** of its label pairs, so a `frozenset` makes `[a,b]` and `[b,a]` one key and repeats collapse in the set. The label with the most distinct values is the multiplier to cut: series grow as the product of each label's values, which is why adding `user_id` turns thousands of series into billions. The trap is keying on the list as given: the same series written in another order counts twice.",
+    "es": "Una serie se identifica por la métrica más el **conjunto** de sus pares de etiquetas, así que un `frozenset` hace de `[a,b]` y `[b,a]` una sola clave y las repeticiones se juntan en el set. La etiqueta con más valores distintos es el multiplicador a recortar: las series crecen como el producto de los valores de cada etiqueta, por eso sumar `user_id` convierte miles de series en miles de millones. La trampa es usar la lista tal como viene: la misma serie escrita en otro orden cuenta dos veces."
+  }
+}

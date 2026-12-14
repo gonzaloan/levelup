@@ -1,0 +1,37 @@
+{
+  "id": "rank-tickets-with-bm25",
+  "concept": "bm25",
+  "difficulty": "medium",
+  "title": { "en": "Rank tickets with BM25", "es": "Ordenar tickets con BM25" },
+  "prompt": {
+    "en": "BM25 ranks documents by the search words they contain: rare words weigh more, repeats add less each time, and long documents count a little less.\n\nWrite `bm25_top(docs, query, k1, b, top_n)`: it gets the ticket texts, the search text, the knobs `k1` and `b`, and how many results to keep, and returns the indexes of the best tickets, best first.\n\n**Example:** `docs = [\"reset password\", \"payment failed\", \"error e1043 payment timeout\"]`, `query = \"e1043 payment\"`, `k1 = 1.2`, `b = 0.75`. Average length 8/3. IDF of `e1043` (1 doc) ≈ 0.98, of `payment` (2 docs) ≈ 0.47. Ticket 2 ≈ 0.98 · 0.83 + 0.47 · 0.83 ≈ 1.20, ticket 1 ≈ 0.47 · 1.11 ≈ 0.52 → `[2, 1]`.\n\n**Rules:**\n- Tokens: `re.findall(r\"[a-z0-9]+\", text.lower())`; length = token count.\n- Each **distinct** query token adds `IDF · tf · (k1 + 1) / (tf + k1 · (1 − b + b · len / avg_len))`; `tf` = its count in the document.\n- `IDF = ln(1 + (N − n + 0.5) / (n + 0.5))`: `n` of the `N` documents contain the token.\n- Keep scores above 0, at most `top_n`; ties go to the lower index. `docs` may be empty.",
+    "es": "BM25 ordena documentos según las palabras buscadas que contienen: las palabras raras pesan más, las repeticiones suman cada vez menos y los documentos largos cuentan un poco menos.\n\nEscribe `bm25_top(docs, query, k1, b, top_n)`: recibe los textos de los tickets, el texto buscado, las perillas `k1` y `b`, y cuántos resultados conservar, y devuelve los índices de los mejores tickets, el mejor primero.\n\n**Ejemplo:** `docs = [\"reset password\", \"payment failed\", \"error e1043 payment timeout\"]`, `query = \"e1043 payment\"`, `k1 = 1.2`, `b = 0.75`. Largo promedio 8/3. IDF de `e1043` (1 documento) ≈ 0,98, de `payment` (2 documentos) ≈ 0,47. Ticket 2 ≈ 0,98 · 0,83 + 0,47 · 0,83 ≈ 1,20, ticket 1 ≈ 0,47 · 1,11 ≈ 0,52 → `[2, 1]`.\n\n**Reglas:**\n- Tokens: `re.findall(r\"[a-z0-9]+\", text.lower())`; largo = cantidad de tokens.\n- Cada token **distinto** de la búsqueda suma `IDF · tf · (k1 + 1) / (tf + k1 · (1 − b + b · largo / largo_promedio))`; `tf` = cuántas veces aparece en el documento.\n- `IDF = ln(1 + (N − n + 0.5) / (n + 0.5))`: `n` de los `N` documentos contienen el token.\n- Conserva puntajes mayores que 0, como máximo `top_n`; los empates van al índice menor. `docs` puede venir vacío."
+  },
+  "fn": "bm25_top",
+  "starter": "import math\nimport re\n\n\ndef bm25_top(docs: list[str], query: str, k1: float, b: float, top_n: int) -> list[int]:\n    # Tokenize every doc, count in how many docs each query term appears, then score and sort.\n    return []\n",
+  "tests": [
+    { "args": [["reset password", "payment failed", "error e1043 payment timeout"], "e1043 payment", 1.2, 0.75, 3], "expected": [2, 1], "visible": true },
+    { "args": [["Error E1043: payment gateway timeout after 30 s", "How to reset your password", "Payment failed? Check your card details", "E1044 means the card was declined by the issuer"], "E1043 timeout", 1.2, 0.75, 3], "expected": [0], "visible": true },
+    { "args": [["timeout and many other words in this ticket", "timeout"], "timeout", 1.2, 0.75, 2], "expected": [1, 0], "visible": true },
+    { "args": [["Error E1043: payment gateway timeout after 30 s", "How to reset your password", "Payment failed? Check your card details", "E1044 means the card was declined by the issuer"], "payment card", 1.2, 0.75, 3], "expected": [2, 0, 3] },
+    { "args": [[], "anything", 1.2, 0.75, 3], "expected": [] },
+    { "args": [["alpha beta", "gamma delta"], "zeta", 1.2, 0.75, 5], "expected": [] },
+    { "args": [["timeout and many other words in this ticket", "timeout"], "timeout", 1.2, 0.0, 2], "expected": [0, 1] },
+    { "args": [["cache cache cache cache", "cache miss"], "cache", 1.2, 0.75, 2], "expected": [0, 1] },
+    { "args": [["vpn down", "vpn down", "vpn down"], "vpn", 1.2, 0.75, 2], "expected": [0, 1] },
+    { "args": [["Disk full on node-7", "disk full on node-3, disk alarm", "node-7 rebooted"], "node-7 disk", 1.2, 0.75, 3], "expected": [0, 2, 1] },
+    { "args": [["login fails with SSO", "sso login works", "password expired", "account locked after login attempts"], "SSO login SSO", 1.2, 0.75, 4], "expected": [1, 0, 3] },
+    { "args": [["a b", "c d", "e f", "a c"], "a c e", 1.2, 0.75, 2], "expected": [3, 2] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "First pass: tokenize every document, get the average length, and count for each distinct query term how many documents contain it (`n`).", "es": "Primera pasada: tokeniza cada documento, saca el largo promedio y cuenta, para cada término distinto de la búsqueda, cuántos documentos lo contienen (`n`)." },
+    { "en": "Second pass: for each document, add the formula for every query term with `tf > 0`. Keep `(-score, index)` pairs so one `sorted` gives best first with ties by index.", "es": "Segunda pasada: para cada documento, suma la fórmula de cada término con `tf > 0`. Guarda pares `(-score, index)` para que un solo `sorted` deje el mejor primero y desempate por índice." }
+  ],
+  "solution": "import math\nimport re\n\n\ndef bm25_top(docs: list[str], query: str, k1: float, b: float, top_n: int) -> list[int]:\n    toks = [re.findall(r\"[a-z0-9]+\", d.lower()) for d in docs]\n    n_docs = len(toks)\n    if n_docs == 0:\n        return []\n    avgdl = sum(len(t) for t in toks) / n_docs\n    terms = set(re.findall(r\"[a-z0-9]+\", query.lower()))\n    df = {t: sum(1 for d in toks if t in d) for t in terms}\n    scored = []\n    for i, d in enumerate(toks):\n        score = 0.0\n        for t in terms:\n            tf = d.count(t)\n            if tf:\n                idf = math.log(1 + (n_docs - df[t] + 0.5) / (df[t] + 0.5))\n                score += idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * len(d) / avgdl))\n        if score > 0:\n            scored.append((-score, i))\n    return [i for _, i in sorted(scored)[:top_n]]\n",
+  "complexity": { "time": "O(T · q), T = total tokens, q = query terms", "space": "O(T)" },
+  "explain": {
+    "en": "IDF makes a term found in few documents (an error code) worth far more than one found everywhere; the `tf · (k1 + 1) / (tf + …)` part saturates, so the fourth repeat adds little; `b` scales that by length relative to the average, so a short ticket with the term beats a long one. Traps: counting a repeated query word twice, keeping zero-score documents, and the old IDF `ln((N − n + 0.5)/(n + 0.5))`, which goes negative for a term in most documents.",
+    "es": "El IDF hace que un término presente en pocos documentos (un código de error) valga mucho más que uno presente en todos; la parte `tf · (k1 + 1) / (tf + …)` se satura, así que la cuarta repetición suma poco; `b` ajusta eso según el largo frente al promedio, y un ticket corto con el término le gana a uno largo. Trampas: contar dos veces una palabra repetida en la búsqueda, conservar documentos con puntaje 0 y el IDF antiguo `ln((N − n + 0.5)/(n + 0.5))`, que se vuelve negativo con un término presente en la mayoría."
+  }
+}

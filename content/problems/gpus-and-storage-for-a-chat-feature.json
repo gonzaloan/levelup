@@ -1,0 +1,35 @@
+{
+  "id": "gpus-and-storage-for-a-chat-feature",
+  "concept": "back-of-envelope",
+  "difficulty": "easy",
+  "title": { "en": "GPUs and storage for a chat feature", "es": "GPUs y almacenamiento para una función de chat" },
+  "prompt": {
+    "en": "Before building an AI chat feature, a team does two minutes of rough math: how many requests per second at peak, how many GPUs to serve them, and how much storage a year of chats takes.\n\nWrite `size_chat_feature(dau, req_per_user, out_tokens, tok_s_per_gpu, bytes_per_turn, days)`. It returns `[peak_qps, gpus, storage_gb]`.\n\n**Example:** 1,000,000 daily users × 10 messages = 10M requests/day ÷ 86,400 s ≈ 115.7 QPS; × 3 for the peak ≈ 347.2 → `347`. At 500 output tokens each that's ~173,611 tokens/s; one GPU does 2,500 tokens/s but runs at 70% → 1,750, so 99.2 → `100` GPUs. Storage: 10M × 2,000 bytes × 365 days × 3 replicas = 21.9 × 10¹² bytes → `21900` GB.\n\n**Rules:**\n- Peak = average QPS × 3; `peak_qps` is rounded to the nearest integer.\n- GPUs = peak tokens/s ÷ (`tok_s_per_gpu` × 0.7), rounded **up**, from the unrounded peak.\n- Storage keeps 3 replicas; 1 GB = 10⁹ bytes, rounded to the nearest integer.",
+    "es": "Antes de construir una función de chat con IA, un equipo hace dos minutos de cuentas a grandes rasgos: cuántas solicitudes por segundo en el pico, cuántas GPUs para atenderlas y cuánto almacenamiento ocupa un año de chats.\n\nEscribe `size_chat_feature(dau, req_per_user, out_tokens, tok_s_per_gpu, bytes_per_turn, days)`. Devuelve `[peak_qps, gpus, storage_gb]`.\n\n**Ejemplo:** 1.000.000 de usuarios diarios × 10 mensajes = 10M solicitudes/día ÷ 86.400 s ≈ 115,7 QPS; × 3 por el pico ≈ 347,2 → `347`. Con 500 tokens de salida cada una son ~173.611 tokens/s; una GPU hace 2.500 tokens/s pero trabaja al 70% → 1.750, así que 99,2 → `100` GPUs. Almacenamiento: 10M × 2.000 bytes × 365 días × 3 réplicas = 21,9 × 10¹² bytes → `21900` GB.\n\n**Reglas:**\n- Pico = QPS promedio × 3; `peak_qps` se redondea al entero más cercano.\n- GPUs = tokens/s del pico ÷ (`tok_s_per_gpu` × 0,7), redondeado **hacia arriba**, a partir del pico sin redondear.\n- El almacenamiento guarda 3 réplicas; 1 GB = 10⁹ bytes, redondeado al entero más cercano."
+  },
+  "fn": "size_chat_feature",
+  "starter": "def size_chat_feature(dau: int, req_per_user: int, out_tokens: int, tok_s_per_gpu: int,\n                      bytes_per_turn: int, days: int) -> list[int]:\n    # Requests per day / 86,400 s gives average QPS; everything else follows from it.\n    return [0, 0, 0]\n",
+  "tests": [
+    { "args": [1000000, 10, 500, 2500, 2000, 365], "expected": [347, 100, 21900], "visible": true },
+    { "args": [100000, 20, 400, 1000, 1500, 30], "expected": [69, 40, 270], "visible": true },
+    { "args": [1, 1, 1, 1000, 1, 1], "expected": [0, 1, 0] },
+    { "args": [50000, 4, 300, 1200, 1000, 90], "expected": [7, 3, 54] },
+    { "args": [10000000, 5, 800, 3000, 4000, 365], "expected": [1736, 662, 219000] },
+    { "args": [2000000, 3, 250, 2000, 500, 7], "expected": [208, 38, 63] },
+    { "args": [864, 100, 700, 2500, 3000, 10], "expected": [3, 2, 8] },
+    { "args": [500000, 6, 600, 1800, 2500, 180], "expected": [104, 50, 4050] },
+    { "args": [300000, 8, 500, 2000, 1000, 30], "expected": [83, 30, 216] },
+    { "args": [2592, 100, 1000, 500, 100, 1], "expected": [9, 26, 0] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Compute in the order you'd say it aloud: requests per day, average QPS, peak QPS, peak tokens per second, then GPUs.", "es": "Calcula en el orden en que lo dirías en voz alta: solicitudes por día, QPS promedio, QPS pico, tokens por segundo en el pico y luego GPUs." },
+    { "en": "A fraction of a GPU still needs a whole GPU: use `math.ceil`. Round `peak_qps` only for the answer, never before the GPU step.", "es": "Una fracción de GPU igual necesita una GPU entera: usa `math.ceil`. Redondea `peak_qps` solo para la respuesta, nunca antes del paso de GPUs." }
+  ],
+  "solution": "import math\n\nSECONDS_PER_DAY = 86_400\nPEAK_FACTOR = 3\nTARGET_UTIL = 0.7\nREPLICAS = 3\n\n\ndef size_chat_feature(dau: int, req_per_user: int, out_tokens: int, tok_s_per_gpu: int,\n                      bytes_per_turn: int, days: int) -> list[int]:\n    per_day = dau * req_per_user\n    peak_qps = per_day / SECONDS_PER_DAY * PEAK_FACTOR\n    gpus = math.ceil(peak_qps * out_tokens / (tok_s_per_gpu * TARGET_UTIL))\n    storage_gb = per_day * bytes_per_turn * days * REPLICAS / 1e9\n    return [round(peak_qps), gpus, round(storage_gb)]\n",
+  "complexity": { "time": "O(1)", "space": "O(1)" },
+  "explain": {
+    "en": "Each number is a chain of multiplications you could say aloud: requests/day → average QPS → peak → tokens/s → GPUs. The GPU count is a ceiling because 99.2 GPUs means 100 machines, and the 70% target leaves headroom for bursts. The trap is rounding too early: round the peak to 0 QPS and a tiny feature needs 0 GPUs. Keep full precision through the chain and round only what you report.",
+    "es": "Cada número es una cadena de multiplicaciones que podrías decir en voz alta: solicitudes/día → QPS promedio → pico → tokens/s → GPUs. Las GPUs se redondean hacia arriba porque 99,2 GPUs son 100 máquinas, y el 70% deja margen para ráfagas. La trampa es redondear antes de tiempo: redondea el pico a 0 QPS y una función chiquita necesita 0 GPUs. Mantén la precisión en toda la cadena y redondea solo lo que informas."
+  }
+}

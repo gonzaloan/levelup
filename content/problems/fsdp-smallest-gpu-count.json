@@ -1,0 +1,38 @@
+{
+  "id": "fsdp-smallest-gpu-count",
+  "concept": "distributed-training",
+  "difficulty": "easy",
+  "title": { "en": "Fewest GPUs for a sharded fine-tune", "es": "Menos GPUs para un fine-tune fragmentado" },
+  "prompt": {
+    "en": "Full fine-tuning with mixed-precision Adam needs about **16 bytes per parameter** of state before activations: 1 billion parameters → 16 GB. FSDP (ZeRO-3) shards that state evenly, so each of N GPUs holds `16 × params / N`, plus its own activations.\n\nWrite `fsdp_gpus(params_b, gpu_gb, activation_gb, gpus_per_node)`: it gets the model size in billions of parameters, each GPU's memory in GB, the activation memory each GPU needs in GB, and the GPUs in one node (one server). Return the smallest GPU count that fits.\n\n**Example:** `fsdp_gpus(70, 80, 30, 8)`: the state is 70 × 16 = 1,120 GB and each GPU has 80 − 30 = 50 GB left for it, so it needs 1,120 ÷ 50 = 22.4 → 23 GPUs. That is more than one node, so round up to whole nodes: **24**.\n\n**Rules:**\n- A count fits when `16 × params_b / N + activation_gb ≤ gpu_gb`.\n- Up to `gpus_per_node`, any count is allowed; beyond that, only whole nodes (multiples of `gpus_per_node`).\n- If the activations alone don't fit (`activation_gb ≥ gpu_gb`), return `-1`.",
+    "es": "El fine-tuning completo con Adam en precisión mixta necesita cerca de **16 bytes por parámetro** de estado antes de las activaciones: 1.000 millones de parámetros → 16 GB. FSDP (ZeRO-3) reparte ese estado en partes iguales, así que cada una de las N GPUs guarda `16 × params / N`, más sus propias activaciones.\n\nEscribe `fsdp_gpus(params_b, gpu_gb, activation_gb, gpus_per_node)`: recibe el tamaño del modelo en miles de millones de parámetros, la memoria de cada GPU en GB, la memoria de activaciones que necesita cada GPU en GB y las GPUs de un nodo (un servidor). Devuelve la menor cantidad de GPUs que alcanza.\n\n**Ejemplo:** `fsdp_gpus(70, 80, 30, 8)`: el estado es 70 × 16 = 1.120 GB y a cada GPU le quedan 80 − 30 = 50 GB para él, así que hacen falta 1.120 ÷ 50 = 22,4 → 23 GPUs. Eso es más de un nodo, así que redondeas a nodos completos: **24**.\n\n**Reglas:**\n- Una cantidad alcanza cuando `16 × params_b / N + activation_gb ≤ gpu_gb`.\n- Hasta `gpus_per_node`, vale cualquier cantidad; por encima, solo nodos completos (múltiplos de `gpus_per_node`).\n- Si las activaciones solas no caben (`activation_gb ≥ gpu_gb`), devuelve `-1`."
+  },
+  "fn": "fsdp_gpus",
+  "starter": "import math\n\n\ndef fsdp_gpus(params_b: float, gpu_gb: float, activation_gb: float, gpus_per_node: int) -> int:\n    # State = 16 GB per billion params; divide by the room left per GPU, then round to whole nodes.\n    return 1\n",
+  "tests": [
+    { "args": [70, 80, 30, 8], "expected": 24, "visible": true },
+    { "args": [8, 80, 30, 8], "expected": 3, "visible": true },
+    { "args": [1, 80, 20, 8], "expected": 1, "visible": true },
+    { "args": [7, 80, 20, 8], "expected": 2 },
+    { "args": [70, 80, 45, 8], "expected": 32 },
+    { "args": [8, 80, 80, 8], "expected": -1 },
+    { "args": [8, 80, 90, 8], "expected": -1 },
+    { "args": [405, 80, 20, 8], "expected": 112 },
+    { "args": [8, 80, 16, 8], "expected": 2 },
+    { "args": [65, 48, 8, 4], "expected": 28 },
+    { "args": [13, 40, 10, 8], "expected": 7 },
+    { "args": [2, 80, 40, 1], "expected": 1 },
+    { "args": [8, 80, 20, 1], "expected": 3 }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Room per GPU is `gpu_gb - activation_gb`; if it is 0 or less, nothing fits. Otherwise the raw need is `ceil(16 * params_b / room)`.", "es": "El espacio por GPU es `gpu_gb - activation_gb`; si es 0 o menos, nada alcanza. Si no, la necesidad cruda es `ceil(16 * params_b / room)`." },
+    { "en": "If that raw count fits in one node, return it. Otherwise round it up to the next multiple of `gpus_per_node`: `ceil(need / gpus_per_node) * gpus_per_node`.", "es": "Si esa cantidad cabe en un nodo, devuélvela. Si no, redondéala al siguiente múltiplo de `gpus_per_node`: `ceil(need / gpus_per_node) * gpus_per_node`." }
+  ],
+  "solution": "import math\n\n\ndef fsdp_gpus(params_b: float, gpu_gb: float, activation_gb: float, gpus_per_node: int) -> int:\n    room = gpu_gb - activation_gb\n    if room <= 0:\n        return -1\n    need = math.ceil(16 * params_b / room)\n    if need <= gpus_per_node:\n        return need\n    return math.ceil(need / gpus_per_node) * gpus_per_node\n",
+  "complexity": { "time": "O(1)", "space": "O(1)" },
+  "explain": {
+    "en": "Sharding divides only the state: activations stay per GPU, so you subtract them first and split 16 × params over what is left. That is why adding GPUs never rescues a run whose activations already fill a GPU (`-1`): shorten sequences or checkpoint activations instead. Traps: dividing 16 × params by the whole GPU (the plain-DDP view, which ignores activations), and forgetting that past one node you rent whole servers, so 23 GPUs become 24.",
+    "es": "Fragmentar divide solo el estado: las activaciones siguen por GPU, así que primero las restas y repartes 16 × params en lo que queda. Por eso sumar GPUs nunca salva una corrida cuyas activaciones ya llenan una GPU (`-1`): acorta las secuencias o usa activation checkpointing. Trampas: dividir 16 × params por la GPU entera (la mirada de DDP, que ignora las activaciones) y olvidar que pasado un nodo arriendas servidores completos, así que 23 GPUs pasan a ser 24."
+  }
+}

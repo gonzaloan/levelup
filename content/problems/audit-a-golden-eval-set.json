@@ -1,0 +1,33 @@
+{
+  "id": "audit-a-golden-eval-set",
+  "concept": "golden-datasets",
+  "difficulty": "easy",
+  "title": { "en": "Audit a golden eval set", "es": "Auditar un golden dataset" },
+  "prompt": {
+    "en": "A **golden dataset** is a fixed list of test inputs that every change is scored on. Two things ruin it: a case that is also one of the prompt's **few-shot examples** (the model sees the answer key), and a **slice** (a group, like one language) too small for its pass rate to mean anything.\n\nWrite `audit_golden(cases, few_shot, min_per_slice)`: `cases` is a list of `[id, input, slice]`, `few_shot` is the list of inputs used as examples in the prompt. Return `{\"leaked\": [...], \"thin\": [...]}`: the ids of leaked cases and the slices with fewer than `min_per_slice` cases, each list sorted.\n\n**Example:** cases `[[\"c1\", \"Refund my order\", \"es\"], [\"c2\", \"Where is my parcel?\", \"en\"], [\"c3\", \"Cancel plan\", \"en\"]]`, few_shot `[\"refund my   ORDER\"]`, min_per_slice `2` → `c1` matches a few-shot input once case and spaces are ignored, and `es` has 1 case → `{\"leaked\": [\"c1\"], \"thin\": [\"es\"]}`.\n\n**Rules:**\n- Two inputs match when they are equal after lowercasing and collapsing runs of whitespace into one space (ends trimmed).\n- Empty lists are allowed.",
+    "es": "Un **golden dataset** es una lista fija de entradas de prueba con la que se mide cada cambio. Dos cosas lo arruinan: un caso que también es uno de los **ejemplos few-shot** del prompt (el modelo ve la hoja de respuestas) y un **segmento** (un grupo, como un idioma) demasiado chico para que su tasa signifique algo.\n\nEscribe `audit_golden(cases, few_shot, min_per_slice)`: `cases` es una lista de `[id, input, slice]` y `few_shot` es la lista de entradas que el prompt usa como ejemplos. Devuelve `{\"leaked\": [...], \"thin\": [...]}`: los ids de los casos filtrados y los segmentos con menos de `min_per_slice` casos, ambas listas ordenadas.\n\n**Ejemplo:** cases `[[\"c1\", \"Refund my order\", \"es\"], [\"c2\", \"Where is my parcel?\", \"en\"], [\"c3\", \"Cancel plan\", \"en\"]]`, few_shot `[\"refund my   ORDER\"]`, min_per_slice `2` → `c1` coincide con una entrada few-shot si se ignoran mayúsculas y espacios, y `es` tiene 1 caso → `{\"leaked\": [\"c1\"], \"thin\": [\"es\"]}`.\n\n**Reglas:**\n- Dos entradas coinciden si son iguales tras pasarlas a minúsculas y reducir cada tramo de espacios a uno solo (sin espacios en los extremos).\n- Las listas pueden venir vacías."
+  },
+  "fn": "audit_golden",
+  "starter": "def audit_golden(cases: list[list[str]], few_shot: list[str], min_per_slice: int) -> dict[str, list[str]]:\n    # Normalize inputs into a set to find leaks; count cases per slice to find thin ones.\n    return {\"leaked\": [], \"thin\": []}\n",
+  "tests": [
+    { "args": [[["c1", "Refund my order", "es"], ["c2", "Where is my parcel?", "en"], ["c3", "Cancel plan", "en"]], ["refund my   ORDER"], 2], "expected": {"leaked": ["c1"], "thin": ["es"]}, "visible": true },
+    { "args": [[["a", "hi", "en"], ["b", "hola", "es"]], [], 1], "expected": {"leaked": [], "thin": []}, "visible": true },
+    { "args": [[["q2", "  Reset   password ", "en"], ["q1", "reset password", "en"], ["q3", "reset passwords", "en"]], ["Reset Password"], 1], "expected": {"leaked": ["q1", "q2"], "thin": []} },
+    { "args": [[], ["anything"], 3], "expected": {"leaked": [], "thin": []} },
+    { "args": [[["x", "one", "fr"], ["y", "two", "de"], ["z", "three", "de"]], [], 5], "expected": {"leaked": [], "thin": ["de", "fr"]} },
+    { "args": [[["k1", "Track\tmy\nparcel", "en"], ["k2", "track my parcel please", "en"]], ["track my parcel"], 2], "expected": {"leaked": ["k1"], "thin": []} },
+    { "args": [[["m", "A", "s1"], ["n", "B", "s1"], ["o", "C", "s2"], ["p", "D", "s2"], ["r", "E", "s3"]], ["b", "e", "zzz"], 2], "expected": {"leaked": ["n", "r"], "thin": ["s3"]} },
+    { "args": [[["only", "ping", "ops"]], ["ping"], 0], "expected": {"leaked": ["only"], "thin": []} }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Two independent checks: a set lookup for leaks and a counter per slice for coverage.", "es": "Son dos chequeos independientes: una búsqueda en un set para las fugas y un contador por segmento para la cobertura." },
+    { "en": "Normalize both sides the same way: `\" \".join(text.lower().split())` lowercases, trims and collapses whitespace in one go.", "es": "Normaliza ambos lados igual: `\" \".join(text.lower().split())` pasa a minúsculas, recorta y reduce los espacios de una vez." }
+  ],
+  "solution": "from collections import Counter\n\n\ndef audit_golden(cases: list[list[str]], few_shot: list[str], min_per_slice: int) -> dict[str, list[str]]:\n    def norm(text: str) -> str:\n        return \" \".join(text.lower().split())\n\n    shots = {norm(text) for text in few_shot}\n    leaked = sorted(case_id for case_id, text, _ in cases if norm(text) in shots)\n    counts = Counter(slice_ for _, _, slice_ in cases)\n    thin = sorted(slice_ for slice_, n in counts.items() if n < min_per_slice)\n    return {\"leaked\": leaked, \"thin\": thin}\n",
+  "complexity": { "time": "O(n + f + n log n)", "space": "O(n + f)" },
+  "explain": {
+    "en": "A set of normalized few-shot inputs makes each leak check O(1), and a counter per slice gives the coverage in one pass. Normalizing matters: a case copied into the prompt with different casing or spacing still hands the model the answer key, and an exact string comparison would miss it. Thin slices are flagged rather than scored because a pass rate over a handful of cases swings wildly between runs, so a change can look better or worse on that slice by chance alone.",
+    "es": "Un set con las entradas few-shot normalizadas hace que cada chequeo de fuga sea O(1), y un contador por segmento da la cobertura en una pasada. Normalizar importa: un caso copiado al prompt con otras mayúsculas o espacios igual le entrega al modelo la hoja de respuestas, y una comparación exacta no lo vería. Los segmentos delgados se marcan en vez de puntuarse porque una tasa sobre unos pocos casos varía muchísimo entre corridas, y un cambio puede parecer mejor o peor ahí solo por azar."
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "id": "count-tokens-per-verify-step",
+  "concept": "speculative-decoding",
+  "difficulty": "medium",
+  "title": { "en": "Count tokens per verify step", "es": "Contar tokens por paso de verificación" },
+  "prompt": {
+    "en": "In **speculative decoding**, a small *draft* model guesses the next `k` tokens (word pieces) and the big model checks them in one step. It keeps them up to the first wrong one, then adds its own token: the text matches what it writes alone.\n\nWrite `tokens_per_step(target, draft, start, k)`: it gets the big model's answer, the draft as a table, the token before it and `k`, and returns how many tokens each big-model step produced.\n\n**Example:** `target = [\"the\", \"cat\", \"sat\", \"on\", \"the\", \"mat\"]`, `draft = {\"the\": \"cat\", \"cat\": \"sat\", \"sat\": \"on\", \"on\": \"a\"}`, `start = \"<s>\"`, `k = 4`. Step 1: no guess after `<s>`, just `the` → 1. Step 2: `cat sat on a`, 3 match, plus `the` → 4. Step 3: `cat` misses, plus `mat` → 1. Total `[1, 4, 1]`: 3 steps, not 6.\n\n**Rules:**\n- From the last accepted token, the draft follows the table up to `k` times, chaining its guesses; a missing entry stops it.\n- Keep the guesses that match `target` up to the first miss, then add its next token.\n- Never go past the end of `target`.",
+    "es": "En el **speculative decoding**, un modelo chico (el *borrador*) adivina los siguientes `k` tokens (trozos de palabra) y el modelo grande los revisa en un solo paso. Las conserva hasta la primera equivocada y agrega un token propio: el texto es el mismo que escribiría solo.\n\nEscribe `tokens_per_step(target, draft, start, k)`: recibe la respuesta del modelo grande, el borrador como tabla, el token anterior y `k`, y devuelve cuántos tokens produjo cada paso del modelo grande.\n\n**Ejemplo:** `target = [\"the\", \"cat\", \"sat\", \"on\", \"the\", \"mat\"]`, `draft = {\"the\": \"cat\", \"cat\": \"sat\", \"sat\": \"on\", \"on\": \"a\"}`, `start = \"<s>\"`, `k = 4`. Paso 1: no hay adivinanza después de `<s>`, solo `the` → 1. Paso 2: `cat sat on a`, 3 coinciden, más `the` → 4. Paso 3: `cat` falla, más `mat` → 1. Total `[1, 4, 1]`: 3 pasos, no 6.\n\n**Reglas:**\n- Desde el último token aceptado, el borrador sigue la tabla hasta `k` veces, encadenando sus adivinanzas; una entrada que falta lo detiene.\n- Conserva las adivinanzas que coinciden con `target` hasta el primer error y luego agrega su siguiente token.\n- Nunca pases del final de `target`."
+  },
+  "fn": "tokens_per_step",
+  "starter": "def tokens_per_step(target: list[str], draft: dict, start: str, k: int) -> list[int]:\n    # Per step: chain up to k draft guesses, keep the matching prefix, add one big-model token.\n    return [1 for _ in target]\n",
+  "tests": [
+    { "args": [["the", "cat", "sat", "on", "the", "mat"], {"the": "cat", "cat": "sat", "sat": "on", "on": "a"}, "<s>", 4], "expected": [1, 4, 1], "visible": true },
+    { "args": [["a", "b", "c", "d", "e", "f", "g"], {"x": "a", "a": "b", "b": "c", "c": "d", "d": "e", "e": "f", "f": "g"}, "x", 3], "expected": [4, 3], "visible": true },
+    { "args": [["a", "b", "c"], {}, "x", 4], "expected": [1, 1, 1], "visible": true },
+    { "args": [[], {"x": "a"}, "x", 4], "expected": [] },
+    { "args": [["a", "b", "c", "d", "e", "f", "g"], {"x": "a", "a": "b", "b": "c", "c": "d", "d": "e", "e": "f", "f": "g"}, "x", 10], "expected": [7] },
+    { "args": [["a", "b"], {"x": "a", "a": "b", "b": "c", "c": "d"}, "x", 4], "expected": [2] },
+    { "args": [["a", "b", "c", "d"], {"x": "z", "a": "z", "b": "z", "c": "z"}, "x", 3], "expected": [1, 1, 1, 1] },
+    { "args": [["the", "cat", "sat", "on", "the", "mat"], {"the": "cat", "cat": "sat", "sat": "on", "on": "a"}, "<s>", 1], "expected": [1, 2, 2, 1] },
+    { "args": [["the", "cat", "sat", "on", "the", "mat"], {"the": "cat", "cat": "sat", "sat": "on", "on": "a"}, "<s>", 2], "expected": [1, 3, 1, 1] },
+    { "args": [["def", "f", "(", ")", ":", "return", "f", "(", ")"], {"def": "f", "f": "(", "(": ")", ")": ":", ":": "return", "return": "None"}, "<s>", 5], "expected": [1, 6, 2] },
+    { "args": [["x"], {"<s>": "x"}, "<s>", 3], "expected": [1] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Keep a position in `target` and the last accepted token. Each loop is one big-model step: build the guesses, compare, advance.", "es": "Lleva una posición en `target` y el último token aceptado. Cada vuelta es un paso del modelo grande: arma las adivinanzas, compara y avanza." },
+    { "en": "A step yields accepted + 1 tokens: the big model always writes the correction, or a bonus token when all `k` guesses were right. Cap it at what is left.", "es": "Un paso deja aceptadas + 1 tokens: el modelo grande siempre escribe la corrección, o un token extra si las `k` adivinanzas eran correctas. Limítalo a lo que queda." }
+  ],
+  "solution": "def tokens_per_step(target: list[str], draft: dict, start: str, k: int) -> list[int]:\n    out, pos, last = [], 0, start\n    while pos < len(target):\n        guess, prev = [], last\n        while len(guess) < k and prev in draft:  # the draft chains its own guesses\n            prev = draft[prev]\n            guess.append(prev)\n        kept = 0\n        while kept < len(guess) and pos + kept < len(target) and guess[kept] == target[pos + kept]:\n            kept += 1\n        made = min(kept + 1, len(target) - pos)  # + the big model's own token\n        pos += made\n        last = target[pos - 1]\n        out.append(made)\n    return out\n",
+  "complexity": { "time": "O(n · k)", "space": "O(k)" },
+  "explain": {
+    "en": "Each verify step costs about one big-model step, and it always emits at least one token (the correction), so the output is identical and never slower in steps. Guesses count only up to the first miss: a right guess after a wrong one is useless, because it was conditioned on wrong text. The traps: forgetting the bonus token when all `k` guesses match, chaining from the guess instead of the accepted token, and running past the end. A bigger `k` only pays while the draft keeps guessing right.",
+    "es": "Cada paso de verificación cuesta más o menos un paso del modelo grande y siempre emite al menos un token (la corrección), así que la salida es idéntica y nunca toma más pasos. Las adivinanzas cuentan solo hasta el primer error: un acierto después de un error no sirve, porque se generó a partir de texto equivocado. Las trampas: olvidar el token extra cuando las `k` coinciden, encadenar desde la adivinanza y no desde el token aceptado, y pasarse del final. Un `k` más grande solo paga mientras el borrador siga acertando."
+  }
+}

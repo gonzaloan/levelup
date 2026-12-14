@@ -1,0 +1,33 @@
+{
+  "id": "lora-forward-with-low-rank-update",
+  "concept": "lora",
+  "difficulty": "easy",
+  "title": { "en": "LoRA forward pass with a low-rank update", "es": "Forward de LoRA con una actualización de bajo rango" },
+  "prompt": {
+    "en": "**LoRA** fine-tunes a layer without touching its weight matrix `W`: it freezes `W` and learns two thin matrices, `A` (r × d_in) and `B` (d_out × r), where the **rank** r is small. The layer's output becomes `W·x + (alpha / r) · B·(A·x)`, where `alpha` scales the update.\n\nWrite `lora_forward(W, A, B, x, alpha)`: it gets `W` (d_out × d_in), `A`, `B`, the input vector `x` (length d_in) and `alpha`. Return the output vector (length d_out), each value rounded to 4 decimals.\n\n**Example:** `W = [[1, 0], [0, 1]]`, `A = [[1, 1]]` (r = 1), `B = [[2], [0]]`, `x = [3, 4]`, `alpha = 2`. `W·x = [3, 4]`. `A·x = [7]`, `B·[7] = [14, 0]`, scaled by 2 / 1 = 2 → `[28, 0]`. Output `[31.0, 4.0]`.\n\n**Rules:**\n- Matrices are lists of rows. r is the number of rows of `A`.\n- Compute `A·x` first (r numbers), then `B` times that: never build the full d_out × d_in matrix `B·A`.\n- `B` all zeros (how LoRA starts training) must give exactly `W·x`.",
+    "es": "**LoRA** ajusta una capa sin tocar su matriz de pesos `W`: congela `W` y aprende dos matrices delgadas, `A` (r × d_in) y `B` (d_out × r), donde el **rango** r es chico. La salida de la capa pasa a ser `W·x + (alpha / r) · B·(A·x)`, donde `alpha` escala la actualización.\n\nEscribe `lora_forward(W, A, B, x, alpha)`: recibe `W` (d_out × d_in), `A`, `B`, la entrada `x` (largo d_in) y `alpha`. Devuelve el vector de salida (largo d_out), con cada valor redondeado a 4 decimales.\n\n**Ejemplo:** `W = [[1, 0], [0, 1]]`, `A = [[1, 1]]` (r = 1), `B = [[2], [0]]`, `x = [3, 4]`, `alpha = 2`. `W·x = [3, 4]`. `A·x = [7]`, `B·[7] = [14, 0]`, escalado por 2 / 1 = 2 → `[28, 0]`. Salida `[31.0, 4.0]`.\n\n**Reglas:**\n- Las matrices son listas de filas. r es la cantidad de filas de `A`.\n- Calcula primero `A·x` (r números) y luego `B` por eso: nunca armes la matriz completa `B·A` de d_out × d_in.\n- Con `B` en ceros (así empieza el entrenamiento de LoRA) la salida debe ser exactamente `W·x`."
+  },
+  "fn": "lora_forward",
+  "starter": "def lora_forward(W: list[list[float]], A: list[list[float]], B: list[list[float]],\n                 x: list[float], alpha: float) -> list[float]:\n    # Frozen path W·x, plus the low-rank path B·(A·x) scaled by alpha / r.\n    return [round(sum(w * xi for w, xi in zip(row, x)), 4) for row in W]\n",
+  "tests": [
+    { "args": [[[1, 0], [0, 1]], [[1, 1]], [[2], [0]], [3, 4], 2], "expected": [31.0, 4.0], "visible": true },
+    { "args": [[[1, 2, 3], [0, 1, 0]], [[1, 0, 0], [0, 0, 1]], [[0, 0], [0, 0]], [1, 2, 3], 16], "expected": [14.0, 2.0], "visible": true },
+    { "args": [[[1, 0], [0, 1]], [[1, 1]], [[2], [0]], [3, 4], 1], "expected": [17.0, 4.0] },
+    { "args": [[[2, 0], [0, 2], [1, 1]], [[1, -1], [0, 1]], [[1, 0], [0, 1], [1, 1]], [5, 2], 4], "expected": [16.0, 8.0, 17.0] },
+    { "args": [[[0.5, -0.5]], [[1, 2], [3, 4], [-1, 0], [0, 1]], [[0.25, 0.5, 1, -1]], [2, -1], 4], "expected": [1.5] },
+    { "args": [[[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[1, 0, 0]], [[0], [0], [1]], [7, 0, 0], 1], "expected": [7.0, 0.0, 7.0] },
+    { "args": [[[0.1, 0.2], [0.3, 0.4]], [[0.5, -0.5]], [[0.2], [0.1]], [1, 3], 8], "expected": [-0.9, 0.7] },
+    { "args": [[[1, 1]], [[1, 0], [0, 1]], [[1, 1]], [0, 0], 32], "expected": [0.0] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Write a small helper that multiplies a matrix (list of rows) by a vector: each output is the dot product of one row with the vector.", "es": "Escribe un helper chico que multiplique una matriz (lista de filas) por un vector: cada salida es el producto punto de una fila con el vector." },
+    { "en": "Use it three times: `W·x`, `h = A·x`, `B·h`. Then add `W·x` and `(alpha / len(A)) · B·h` element by element.", "es": "Úsalo tres veces: `W·x`, `h = A·x`, `B·h`. Luego suma `W·x` y `(alpha / len(A)) · B·h` elemento a elemento." }
+  ],
+  "solution": "def matvec(M: list[list[float]], v: list[float]) -> list[float]:\n    return [sum(m * vi for m, vi in zip(row, v)) for row in M]\n\n\ndef lora_forward(W: list[list[float]], A: list[list[float]], B: list[list[float]],\n                 x: list[float], alpha: float) -> list[float]:\n    scale = alpha / len(A)\n    base = matvec(W, x)\n    update = matvec(B, matvec(A, x))\n    return [round(b + scale * u, 4) for b, u in zip(base, update)]\n",
+  "complexity": { "time": "O(d_out·d_in + r·(d_in + d_out))", "space": "O(r + d_out)" },
+  "explain": {
+    "en": "The frozen path is the plain layer; the learned path squeezes `x` through r numbers and expands it back, so it can only change the output along r directions: the low-rank bet. Computing `A·x` first costs r·(d_in + d_out) instead of the d_out·d_in of building `B·A`. Traps: forgetting the `alpha / r` scale (with rank 1 and alpha 1 it hides), and dividing by alpha instead of r. With `B` at zero the layer is untouched, which is why training starts stable.",
+    "es": "El camino congelado es la capa de siempre; el camino aprendido comprime `x` en r números y lo vuelve a expandir, así que solo puede cambiar la salida en r direcciones: la apuesta de bajo rango. Calcular `A·x` primero cuesta r·(d_in + d_out) en vez de los d_out·d_in de armar `B·A`. Trampas: olvidar la escala `alpha / r` (con rango 1 y alpha 1 no se nota) y dividir por alpha en vez de por r. Con `B` en cero la capa queda intacta; por eso el entrenamiento arranca estable."
+  }
+}

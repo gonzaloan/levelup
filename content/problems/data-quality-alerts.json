@@ -1,0 +1,35 @@
+{
+  "id": "data-quality-alerts",
+  "concept": "ml-monitoring",
+  "difficulty": "easy",
+  "title": { "en": "Data-quality alerts", "es": "Alertas de calidad de datos" },
+  "prompt": {
+    "en": "A model can return HTTP 200 with garbage when its inputs break: an upstream change sends a field as null, or in the wrong unit. Data quality is the first thing to watch: missing values and out-of-range values.\n\nWrite `quality_alerts(rows, schema)`: `rows` are the requests seen in a window, each a dict feature → value; `schema` maps each watched feature to `[low, high, max_null_rate]`. Return the alerts as `[feature, reason]`, features in alphabetical order, with `\"nulls\"` before `\"range\"` for the same feature.\n\n**Example:** 4 rows; `amount` is 20, 35, 9000, 12 and `country_code` is 1, null, null, 3. Schema: `amount` `[0, 5000, 0.1]`, `country_code` `[1, 250, 0.1]`. 9000 is above 5000 → `[\"amount\", \"range\"]`. `country_code` is null in 2 of 4 rows, 0.5 > 0.1 → `[\"country_code\", \"nulls\"]`.\n\n**Rules:**\n- A feature missing from a row counts as null.\n- `\"nulls\"` when the null share is **greater than** `max_null_rate`; `\"range\"` when any non-null value is outside `[low, high]`.\n- Features not in `schema` are ignored. With no rows, there are no alerts.",
+    "es": "Un modelo puede devolver HTTP 200 con basura cuando se rompen sus entradas: un cambio upstream manda un campo como null, o en la unidad equivocada. La calidad de datos es lo primero que hay que vigilar: valores ausentes y fuera de rango.\n\nEscribe `quality_alerts(rows, schema)`: `rows` son los requests vistos en una ventana, cada uno un dict feature → valor; `schema` asocia cada feature vigilado con `[low, high, max_null_rate]`. Devuelve las alertas como `[feature, reason]`, con los features en orden alfabético y `\"nulls\"` antes que `\"range\"` para el mismo feature.\n\n**Ejemplo:** 4 filas; `amount` vale 20, 35, 9000, 12 y `country_code` vale 1, null, null, 3. Schema: `amount` `[0, 5000, 0.1]`, `country_code` `[1, 250, 0.1]`. 9000 supera 5000 → `[\"amount\", \"range\"]`. `country_code` es null en 2 de 4 filas, 0,5 > 0,1 → `[\"country_code\", \"nulls\"]`.\n\n**Reglas:**\n- Un feature que falta en una fila cuenta como null.\n- `\"nulls\"` cuando la proporción de nulls es **mayor que** `max_null_rate`; `\"range\"` cuando algún valor no null queda fuera de `[low, high]`.\n- Los features que no están en `schema` se ignoran. Sin filas, no hay alertas."
+  },
+  "fn": "quality_alerts",
+  "starter": "def quality_alerts(rows: list[dict], schema: dict) -> list[list]:\n    # Per watched feature: count nulls (missing keys too) and look for non-null values out of range.\n    return []\n",
+  "tests": [
+    { "args": [[{ "amount": 20, "country_code": 1 }, { "amount": 35, "country_code": null }, { "amount": 9000, "country_code": null }, { "amount": 12, "country_code": 3 }], { "amount": [0, 5000, 0.1], "country_code": [1, 250, 0.1] }], "expected": [["amount", "range"], ["country_code", "nulls"]], "visible": true },
+    { "args": [[{ "a": 1 }, { "a": 2 }], { "a": [0, 10, 0.0] }], "expected": [], "visible": true },
+    { "args": [[], { "a": [0, 1, 0.0] }], "expected": [] },
+    { "args": [[{ "a": 1 }, {}], { "a": [0, 10, 0.5] }], "expected": [] },
+    { "args": [[{ "a": 1 }, {}, {}], { "a": [0, 10, 0.5] }], "expected": [["a", "nulls"]], "visible": true },
+    { "args": [[{ "a": null, "b": -1 }], { "b": [0, 1, 0], "a": [0, 1, 0] }], "expected": [["a", "nulls"], ["b", "range"]] },
+    { "args": [[{ "x": 0 }, { "x": 10 }, { "x": 10.5 }], { "x": [0, 10, 0.2] }], "expected": [["x", "range"]] },
+    { "args": [[{ "age": null }, { "age": 200 }, { "age": 30 }, { "age": 41 }, { "age": 25 }], { "age": [0, 120, 0.2] }], "expected": [["age", "range"]] },
+    { "args": [[{ "a": 5, "extra": 99 }], { "a": [0, 10, 0], "b": [0, 1, 1.0] }], "expected": [] },
+    { "args": [[{ "a": null }, { "a": 50 }], { "a": [0, 10, 0.4] }], "expected": [["a", "nulls"], ["a", "range"]] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Loop over `sorted(schema)`, not over the rows' keys: a feature that vanished from every row must still be checked, and the output must be alphabetical.", "es": "Recorre `sorted(schema)`, no las claves de las filas: un feature que desapareció de todas las filas igual debe revisarse, y la salida va en orden alfabético." },
+    { "en": "`row.get(name)` returns `None` for a missing key, so nulls and missing look the same. Skip `None` when checking the range.", "es": "`row.get(name)` devuelve `None` si falta la clave, así que null y ausente se ven igual. Salta los `None` al revisar el rango." }
+  ],
+  "solution": "def quality_alerts(rows: list[dict], schema: dict) -> list[list]:\n    alerts = []\n    if not rows:\n        return alerts\n    for name in sorted(schema):\n        low, high, max_null_rate = schema[name]\n        values = [row.get(name) for row in rows]\n        nulls = sum(value is None for value in values)\n        if nulls / len(rows) > max_null_rate:\n            alerts.append([name, \"nulls\"])\n        if any(value is not None and not low <= value <= high for value in values):\n            alerts.append([name, \"range\"])\n    return alerts\n",
+  "complexity": { "time": "O(f × n), f = watched features, n = rows", "space": "O(n)" },
+  "explain": {
+    "en": "Driving the loop from the schema, not from the data, is what catches a field that stopped arriving: a missing key reads as `None` through `.get()`, so it counts toward the null share. The null alert is a rate, not \"any null\", because some missing values are normal; the range check skips nulls so one problem doesn't raise two alerts by accident. Traps: looping over the rows' keys, treating 0 as missing (`if not value`), and dividing by zero on an empty window.",
+    "es": "Guiar el loop por el schema y no por los datos es lo que detecta un campo que dejó de llegar: una clave ausente se lee como `None` con `.get()`, así que cuenta en la proporción de nulls. La alerta de nulls es una tasa, no \"algún null\", porque algunos ausentes son normales; el rango salta los nulls para no levantar dos alertas por un solo problema. Trampas: recorrer las claves de las filas, tratar 0 como ausente (`if not value`) y dividir por cero con una ventana vacía."
+  }
+}

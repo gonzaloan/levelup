@@ -1,0 +1,36 @@
+{
+  "id": "judge-a-canary-step-by-step",
+  "concept": "deployment-strategies",
+  "difficulty": "easy",
+  "title": { "en": "Judge a canary step by step", "es": "Juzgar un canary paso a paso" },
+  "prompt": {
+    "en": "A canary release sends a small slice of traffic to the new version, compares its error rate with the old version (the **baseline**), then widens the slice or rolls back.\n\nWrite `judge_canary(steps, max_ratio, min_requests)`. Each step is `[percent, canary_errors, canary_requests, baseline_errors, baseline_requests]`, in rollout order. Return `[\"rollback\", percent]` or `[\"hold\", percent]` at the first step that doesn't pass, or `[\"promote\", 100]` if all pass.\n\n**Example:** `max_ratio = 2`, `min_requests = 500`, step `[5, 30, 1000, 10, 19000]`: the canary fails 30 / 1000 = 3% against a baseline of 10 / 19000 ≈ 0.05%, far more than 2× worse, so `[\"rollback\", 5]`.\n\n**Rules:**\n- First, `canary_requests < min_requests` is a `hold`: too little data to judge.\n- Otherwise roll back when canary error rate > `max_ratio` × baseline error rate. Exactly `max_ratio` times worse still passes.\n- A baseline with 0 errors makes any canary error a rollback.\n- `baseline_requests > 0` always; percents grow and stay below 100.",
+    "es": "Un release canary manda una porción pequeña del tráfico a la versión nueva, compara su tasa de errores con la versión vieja (la **línea base**) y luego amplía la porción o hace rollback.\n\nEscribe `judge_canary(steps, max_ratio, min_requests)`. Cada paso es `[percent, canary_errors, canary_requests, baseline_errors, baseline_requests]`, en el orden del rollout. Devuelve `[\"rollback\", percent]` o `[\"hold\", percent]` en el primer paso que no pase, o `[\"promote\", 100]` si todos pasan.\n\n**Ejemplo:** `max_ratio = 2`, `min_requests = 500`, paso `[5, 30, 1000, 10, 19000]`: el canary falla 30 / 1000 = 3% contra una base de 10 / 19000 ≈ 0,05%, mucho más de 2× peor, así que `[\"rollback\", 5]`.\n\n**Reglas:**\n- Primero, `canary_requests < min_requests` es un `hold`: muy pocos datos para juzgar.\n- Si no, haz rollback cuando la tasa de errores canary > `max_ratio` × la tasa base. Ser exactamente `max_ratio` veces peor todavía pasa.\n- Con 0 errores en la base, cualquier error del canary es rollback.\n- Siempre `baseline_requests > 0`; los porcentajes crecen y quedan bajo 100."
+  },
+  "fn": "judge_canary",
+  "starter": "def judge_canary(steps: list[list[int]], max_ratio: float, min_requests: int) -> list:\n    # Walk the steps: hold on too little traffic, roll back when the canary's error rate is too high.\n    return [\"promote\", 100]\n",
+  "tests": [
+    { "args": [[[5, 30, 1000, 10, 19000], [25, 0, 5000, 0, 15000]], 2, 500], "expected": ["rollback", 5], "visible": true },
+    { "args": [[[5, 2, 1000, 20, 19000], [25, 9, 5000, 30, 15000]], 2, 500], "expected": ["promote", 100], "visible": true },
+    { "args": [[[1, 0, 200, 10, 9900], [5, 1, 1000, 8, 19000]], 2, 500], "expected": ["hold", 1], "visible": true },
+    { "args": [[[5, 0, 1000, 0, 19000], [50, 1, 5000, 0, 5000]], 3, 100], "expected": ["rollback", 50] },
+    { "args": [[[5, 0, 1000, 0, 19000], [50, 0, 5000, 0, 5000]], 3, 100], "expected": ["promote", 100] },
+    { "args": [[[10, 4, 1000, 2, 1000]], 2, 1000], "expected": ["promote", 100] },
+    { "args": [[[10, 5, 1000, 2, 1000]], 2, 1000], "expected": ["rollback", 10] },
+    { "args": [[[10, 5, 999, 2, 1000]], 2, 1000], "expected": ["hold", 10] },
+    { "args": [[[2, 3, 1000, 10, 49000], [10, 15, 5000, 10, 45000]], 1.5, 1000], "expected": ["rollback", 2] },
+    { "args": [[[50, 6, 4000, 4, 4000]], 1.5, 1000], "expected": ["promote", 100] },
+    { "args": [[[1, 0, 600, 3, 59400], [10, 2, 6000, 20, 54000], [50, 900, 30000, 20, 30000]], 2, 500], "expected": ["rollback", 50] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Loop over the steps in order and return as soon as one is not a pass; only after the loop do you promote.", "es": "Recorre los pasos en orden y devuelve apenas uno no pase; recién después del loop promueves." },
+    { "en": "Compare rates without dividing: `canary_errors * baseline_requests > max_ratio * baseline_errors * canary_requests`. It also handles a baseline with 0 errors.", "es": "Compara tasas sin dividir: `canary_errors * baseline_requests > max_ratio * baseline_errors * canary_requests`. Así también cubres una línea base con 0 errores." }
+  ],
+  "solution": "def judge_canary(steps: list[list[int]], max_ratio: float, min_requests: int) -> list:\n    for percent, c_err, c_req, b_err, b_req in steps:\n        if c_req < min_requests:\n            return [\"hold\", percent]\n        if c_err * b_req > max_ratio * b_err * c_req:\n            return [\"rollback\", percent]\n    return [\"promote\", 100]\n",
+  "complexity": { "time": "O(n)", "space": "O(1)" },
+  "explain": {
+    "en": "The canary limits the blast radius: a bad change only hurts its slice, and the first failing step stops the rollout. Judging the canary against the baseline at the same moment cancels out noise both versions share. Cross-multiplying compares the two rates without dividing, so a baseline with 0 errors makes any canary error a rollback instead of a division by zero. The trap: judging on a handful of requests; 0 errors out of 200 proves nothing, so hold.",
+    "es": "El canary acota el radio de impacto: un cambio malo solo daña su porción, y el primer paso que falla detiene el rollout. Comparar el canary con la línea base en el mismo momento cancela el ruido que comparten ambas versiones. Multiplicar en cruz compara las dos tasas sin dividir, así que con 0 errores en la base cualquier error del canary es rollback y no una división por cero. La trampa: juzgar con un puñado de requests; 0 errores en 200 no prueba nada, así que espera (hold)."
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "id": "rerank-the-shortlist",
+  "concept": "reranking",
+  "difficulty": "easy",
+  "title": { "en": "Rerank the shortlist", "es": "Reordenar la preselección" },
+  "prompt": {
+    "en": "Retrieval often runs in two stages: a fast search returns a long ranked list, then a slower **cross-encoder** (a model that reads the question and one candidate together) scores only the first few, and the prompt keeps the best of those.\n\nWrite `rerank(first_stage, cross_scores, fetch, keep)`: it gets the first-stage ranking (best first), each id's cross-encoder score, how many candidates to rerank and how many to keep, and returns the `keep` ids with the highest cross-encoder score, best first.\n\n**Example:** `first_stage = [\"delete\", \"pricing\", \"export\", \"backup\"]`, scores `{\"delete\": 0.2, \"pricing\": 0.1, \"export\": 0.9, \"backup\": 0.95}`, `fetch = 3`, `keep = 2`. Only `delete`, `pricing`, `export` are reranked; `export` (0.9) beats `delete` (0.2) → `[\"export\", \"delete\"]`. `backup` scores higher, but the first stage never sent it.\n\n**Rules:**\n- Only the first `fetch` ids of `first_stage` are candidates (all of them if the list is shorter).\n- Sort the candidates by cross-encoder score, highest first; on a tie, the one ranked higher in the first stage wins.\n- Return at most `keep` ids. `cross_scores` has a score for every id in `first_stage`.",
+    "es": "La recuperación suele tener dos etapas: una búsqueda rápida devuelve una lista larga ordenada y luego un **cross-encoder** más lento (un modelo que lee la pregunta y un candidato juntos) puntúa solo los primeros, y el prompt se queda con los mejores de esos.\n\nEscribe `rerank(first_stage, cross_scores, fetch, keep)`: recibe el orden de la primera etapa (el mejor primero), el puntaje del cross-encoder de cada id, cuántos candidatos reordenar y cuántos conservar, y devuelve los `keep` ids con mayor puntaje del cross-encoder, del mejor al peor.\n\n**Ejemplo:** `first_stage = [\"delete\", \"pricing\", \"export\", \"backup\"]`, puntajes `{\"delete\": 0.2, \"pricing\": 0.1, \"export\": 0.9, \"backup\": 0.95}`, `fetch = 3`, `keep = 2`. Solo se reordenan `delete`, `pricing` y `export`; `export` (0.9) le gana a `delete` (0.2) → `[\"export\", \"delete\"]`. `backup` tiene más puntaje, pero la primera etapa nunca lo envió.\n\n**Reglas:**\n- Solo los primeros `fetch` ids de `first_stage` son candidatos (todos, si la lista es más corta).\n- Ordena los candidatos por puntaje del cross-encoder, de mayor a menor; en un empate, gana el mejor ubicado en la primera etapa.\n- Devuelve como mucho `keep` ids. `cross_scores` tiene un puntaje para cada id de `first_stage`."
+  },
+  "fn": "rerank",
+  "starter": "def rerank(first_stage: list[str], cross_scores: dict[str, float], fetch: int, keep: int) -> list[str]:\n    # Cut the shortlist first, then sort it by cross-encoder score.\n    return sorted(first_stage, key=lambda d: -cross_scores[d])[:keep]\n",
+  "tests": [
+    {"args": [["delete", "pricing", "export", "backup"], {"delete": 0.2, "pricing": 0.1, "export": 0.9, "backup": 0.95}, 3, 2], "expected": ["export", "delete"], "visible": true},
+    {"args": [["delete", "pricing", "export", "backup"], {"delete": 0.2, "pricing": 0.1, "export": 0.9, "backup": 0.95}, 4, 2], "expected": ["backup", "export"], "visible": true},
+    {"args": [["a", "b", "c"], {"a": 0.5, "b": 0.5, "c": 0.5}, 3, 3], "expected": ["a", "b", "c"], "visible": true},
+    {"args": [[], {}, 50, 5], "expected": []},
+    {"args": [["a", "b"], {"a": 0.1, "b": 0.9}, 10, 5], "expected": ["b", "a"]},
+    {"args": [["a", "b", "c"], {"a": 0.1, "b": 0.9, "c": 0.5}, 3, 0], "expected": []},
+    {"args": [["a", "b", "c", "d"], {"a": 0.3, "b": 0.7, "c": 0.7, "d": 0.99}, 3, 3], "expected": ["b", "c", "a"]},
+    {"args": [["d1", "d2", "d3", "d4", "d5", "d6"], {"d1": 0.4, "d2": -1.2, "d3": 2.5, "d4": 0.4, "d5": 3.1, "d6": 9.0}, 5, 3], "expected": ["d5", "d3", "d1"]},
+    {"args": [["only"], {"only": 0.0}, 1, 1], "expected": ["only"]},
+    {"args": [["x", "y", "z"], {"x": 0.9, "y": 0.8, "z": 0.7}, 1, 3], "expected": ["x"]}
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "The order of the two cuts matters: slice `first_stage[:fetch]` before sorting. Sorting the whole list would pretend the cross-encoder saw documents it never scored.", "es": "El orden de los dos cortes importa: corta `first_stage[:fetch]` antes de ordenar. Ordenar la lista completa haría como si el cross-encoder hubiera visto documentos que nunca puntuó."},
+    {"en": "Python's `sorted` is stable, so `key=lambda d: -cross_scores[d]` keeps first-stage order on ties. Then slice `[:keep]`.", "es": "El `sorted` de Python es estable, así que `key=lambda d: -cross_scores[d]` conserva el orden de la primera etapa en los empates. Luego corta `[:keep]`."}
+  ],
+  "solution": "def rerank(first_stage: list[str], cross_scores: dict[str, float], fetch: int, keep: int) -> list[str]:\n    candidates = first_stage[:fetch]\n    ranked = sorted(candidates, key=lambda doc: -cross_scores[doc])\n    return ranked[:keep]\n",
+  "complexity": {"time": "O(n + f log f), f = fetch", "space": "O(f)"},
+  "explain": {
+    "en": "A cross-encoder reads question and passage together, so it judges conditions like \"without\" far better, but it is too slow to run on the whole corpus; it only reorders a shortlist. That's why the cut comes first: a document outside the first `fetch` can't be rescued however relevant it is, so first-stage recall caps the result. A stable sort gives ties to the first-stage order, a sensible second opinion. Then `keep` trims to the few chunks the prompt needs.",
+    "es": "Un cross-encoder lee la pregunta y el pasaje juntos, así juzga mucho mejor condiciones como \"sin\", pero es demasiado lento para todo el corpus; solo reordena una preselección. Por eso el corte va primero: un documento fuera de los primeros `fetch` no se rescata por más relevante que sea, así que el recall de la primera etapa pone el techo. Un sort estable deja los empates al orden de la primera etapa, una segunda opinión sensata. Luego `keep` recorta a los pocos chunks que necesita el prompt."
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "id": "fuse-multi-query-results",
+  "concept": "query-transformation",
+  "difficulty": "medium",
+  "title": { "en": "Fuse multi-query results", "es": "Fusionar resultados de multi-query" },
+  "prompt": {
+    "en": "**Multi-query** retrieval searches with the user's question and a few paraphrases of it, then merges the lists with **Reciprocal Rank Fusion (RRF)**: a document at rank `r` in a list earns `1 / (60 + r)`, summed over all lists.\n\nWrite `fuse_queries(results, top_n)`: it gets the ranked lists (best first; `results[0]` is the original query's) and returns the `top_n` ids with the highest RRF score, best first.\n\n**Example:** `results = [[\"a\", \"b\"], [\"b\", \"c\"], [\"c\", \"b\"]]`, `top_n = 2`. `b` scores 1/62 + 1/61 + 1/62 ≈ 0.0487, `c` scores 1/62 + 1/61 ≈ 0.0325, `a` scores 1/61 ≈ 0.0164 → `[\"b\", \"c\"]`.\n\n**Rules:**\n- Ranks start at 1. A document missing from a list earns nothing from it.\n- A list may hold **chunk** ids like `\"doc7#2\"` (document `doc7`, chunk 2). Fuse **documents**: strip `#…`, and per list a document counts once, at its best rank. Return document ids.\n- Ties: the document ranked higher in the original query's list wins; documents absent from it come after, by id.\n- Any list may be empty.",
+    "es": "La recuperación **multi-query** busca con la pregunta del usuario y unas cuantas paráfrasis de ella, y fusiona las listas con **Reciprocal Rank Fusion (RRF)**: un documento en el puesto `r` de una lista suma `1 / (60 + r)`, sumado sobre todas las listas.\n\nEscribe `fuse_queries(results, top_n)`: recibe las listas ordenadas (el mejor primero; `results[0]` es la de la consulta original) y devuelve los `top_n` ids con mayor puntaje RRF, del mejor al peor.\n\n**Ejemplo:** `results = [[\"a\", \"b\"], [\"b\", \"c\"], [\"c\", \"b\"]]`, `top_n = 2`. `b` suma 1/62 + 1/61 + 1/62 ≈ 0.0487, `c` suma 1/62 + 1/61 ≈ 0.0325, `a` suma 1/61 ≈ 0.0164 → `[\"b\", \"c\"]`.\n\n**Reglas:**\n- Los puestos empiezan en 1. Un documento que no está en una lista no suma nada por ella.\n- Una lista puede traer ids de **chunks** como `\"doc7#2\"` (documento `doc7`, chunk 2). Fusiona **documentos**: quita el `#…`, y en cada lista un documento cuenta una sola vez, en su mejor puesto. Devuelve ids de documentos.\n- Empates: gana el documento mejor ubicado en la lista de la consulta original; los que no están en ella van después, por id.\n- Cualquier lista puede estar vacía."
+  },
+  "fn": "fuse_queries",
+  "starter": "def fuse_queries(results: list[list[str]], top_n: int) -> list[str]:\n    # Per list: map chunk -> document, keep its best rank, add 1 / (60 + rank).\n    return results[0][:top_n]\n",
+  "tests": [
+    {"args": [[["a", "b"], ["b", "c"], ["c", "b"]], 2], "expected": ["b", "c"], "visible": true},
+    {"args": [[["leave-mx#1", "office-mx#0", "leave-mx#3"], ["leave-mx#2", "leave-es#0"], ["leave-es#1", "leave-mx#0"]], 3], "expected": ["leave-mx", "leave-es", "office-mx"], "visible": true},
+    {"args": [[["x", "y"]], 5], "expected": ["x", "y"], "visible": true},
+    {"args": [[[], ["p", "q"], ["q", "p"]], 2], "expected": ["p", "q"]},
+    {"args": [[["a"], ["b"]], 2], "expected": ["a", "b"]},
+    {"args": [[["b"], ["a"]], 2], "expected": ["b", "a"]},
+    {"args": [[["d1#0", "d1#1", "d1#2", "d2#0"], ["d2#0", "d3#0"], ["d3#0", "d2#4"]], 3], "expected": ["d2", "d3", "d1"]},
+    {"args": [[[], [], []], 3], "expected": []},
+    {"args": [[["z", "m"], ["m", "z"]], 1], "expected": ["z"]},
+    {"args": [[["k1", "k2", "k3"], ["k3", "k2", "k1"], ["k2"]], 3], "expected": ["k2", "k1", "k3"]},
+    {"args": [[["a"], ["c"], ["b"]], 3], "expected": ["a", "b", "c"]}
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "Keep a dictionary `score[doc]`. For each list, walk it with `enumerate(lst, start=1)` and remember which documents this list already counted.", "es": "Lleva un diccionario `score[doc]`. Recorre cada lista con `enumerate(lst, start=1)` y recuerda qué documentos ya contó esa lista."},
+    {"en": "`cid.split(\"#\")[0]` gives the document. The first time a document shows up in a list is its best rank there; skip later chunks of it.", "es": "`cid.split(\"#\")[0]` da el documento. La primera vez que un documento aparece en una lista es su mejor puesto ahí; salta sus chunks siguientes."},
+    {"en": "For ties, record each document's rank in the original list (infinity if absent) and sort by `(-score, original_rank, doc)`.", "es": "Para los empates, guarda el puesto de cada documento en la lista original (infinito si no está) y ordena por `(-score, original_rank, doc)`."}
+  ],
+  "solution": "def fuse_queries(results: list[list[str]], top_n: int) -> list[str]:\n    score = {}\n    original_rank = {}\n    for i, ranked in enumerate(results):\n        seen = set()\n        for rank, cid in enumerate(ranked, start=1):\n            doc = cid.split(\"#\")[0]\n            if doc in seen:\n                continue\n            seen.add(doc)\n            score[doc] = score.get(doc, 0.0) + 1 / (60 + rank)\n            if i == 0:\n                original_rank[doc] = rank\n    order = sorted(score, key=lambda d: (-score[d], original_rank.get(d, float(\"inf\")), d))\n    return order[:top_n]\n",
+  "complexity": {"time": "O(T + D log D), T = ids in all lists, D = distinct documents", "space": "O(D)"},
+  "explain": {
+    "en": "RRF fuses by position, so it needs no comparable scores across queries, and a document found by several paraphrases rises because its small reciprocals add up. Counting a document once per list matters: three chunks of one page in a single list would otherwise outvote documents that several queries agree on. The constant 60 flattens the curve so one first place does not dominate. Ranking the original query's list first on ties keeps exact-term matches from being diluted by paraphrases.",
+    "es": "RRF fusiona por posición, así no necesita puntajes comparables entre consultas, y un documento que encuentran varias paráfrasis sube porque sus recíprocos pequeños se suman. Contar un documento una vez por lista importa: si no, tres chunks de una misma página en una sola lista le ganarían a documentos en los que coinciden varias consultas. La constante 60 aplana la curva para que un solo primer lugar no domine. Desempatar con la lista original evita que las paráfrasis diluyan las coincidencias de términos exactos."
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "id": "consumer-group-offsets-and-redelivery",
+  "concept": "case-message-queue",
+  "difficulty": "medium",
+  "title": {"en": "Consumer group offsets and redelivery", "es": "Offsets de grupos de consumidores y reentrega"},
+  "prompt": {
+    "en": "A message queue stores a partition as an append-only log: each message gets the next **offset** (0, 1, 2…). Each **consumer group** reads at its own pace, and the broker keeps only the group's last **committed** offset, not an ack per message.\n\nWrite `run_log(ops)`: it gets a list of operations on one partition and returns their results, in order.\n\n**Example:** producing `a`, `b`, `c` returns `0`, `1`, `2`. Group `g` polls 2 (`[\"a\", \"b\"]`), commits (returns `2`, the next offset to read) and crashes; its next poll gives `[\"c\"]`. Crashing before the commit would bring back `a` and `b`.\n\n**Rules:**\n- `[\"produce\", msg]` appends `msg` and returns its offset.\n- `[\"poll\", group, n]` returns up to `n` messages from the group's position and moves the position past them. A new group starts at 0.\n- `[\"commit\", group]` saves the position as the committed offset and returns it.\n- `[\"crash\", group]` forgets the position (returns `null`): the next poll restarts from the committed offset, or 0 if there is none.\n- Groups never move each other.",
+    "es": "Una cola de mensajes guarda cada partición como un log de solo agregar: cada mensaje recibe el siguiente **offset** (0, 1, 2…). Cada **grupo de consumidores** lee a su ritmo, y el broker guarda solo el último offset **confirmado** (commit) del grupo, no un ack por mensaje.\n\nEscribe `run_log(ops)`: recibe una lista de operaciones sobre una partición y devuelve sus resultados, en orden.\n\n**Ejemplo:** producir `a`, `b`, `c` devuelve `0`, `1`, `2`. El grupo `g` lee 2 (`[\"a\", \"b\"]`), hace commit (devuelve `2`, el próximo offset a leer) y se cae; su siguiente lectura da `[\"c\"]`. Si se cayera antes del commit, volverían `a` y `b`.\n\n**Reglas:**\n- `[\"produce\", msg]` agrega `msg` al final y devuelve su offset.\n- `[\"poll\", group, n]` devuelve hasta `n` mensajes desde la posición del grupo y la avanza tras ellos. Un grupo nuevo empieza en 0.\n- `[\"commit\", group]` guarda la posición como offset confirmado y lo devuelve.\n- `[\"crash\", group]` olvida la posición (devuelve `null`): la siguiente lectura retoma desde el offset confirmado, o desde 0 si no hay.\n- Un grupo nunca mueve a otro."
+  },
+  "fn": "run_log",
+  "starter": "def run_log(ops: list[list]) -> list:\n    # Keep the log, a position and a committed offset per group; a crash falls back to the commit.\n    return []\n",
+  "tests": [
+    { "args": [[["produce", "a"], ["produce", "b"], ["produce", "c"], ["poll", "g", 2], ["commit", "g"], ["crash", "g"], ["poll", "g", 5]]], "expected": [0, 1, 2, ["a", "b"], 2, null, ["c"]], "visible": true },
+    { "args": [[["produce", "a"], ["produce", "b"], ["poll", "g", 5], ["crash", "g"], ["poll", "g", 5]]], "expected": [0, 1, ["a", "b"], null, ["a", "b"]], "visible": true },
+    { "args": [[["produce", "x"], ["produce", "y"], ["poll", "g1", 1], ["poll", "g2", 5], ["commit", "g1"], ["commit", "g2"]]], "expected": [0, 1, ["x"], ["x", "y"], 1, 2], "visible": true },
+    { "args": [[["poll", "g", 3]]], "expected": [[]] },
+    { "args": [[["commit", "g"]]], "expected": [0] },
+    { "args": [[["produce", "a"], ["poll", "g", 1], ["poll", "g", 1]]], "expected": [0, ["a"], []] },
+    { "args": [[["produce", "a"], ["produce", "b"], ["poll", "g", 0], ["commit", "g"]]], "expected": [0, 1, [], 0] },
+    { "args": [[["produce", "a"], ["poll", "g", 1], ["produce", "b"], ["produce", "c"], ["poll", "g", 5]]], "expected": [0, ["a"], 1, 2, ["b", "c"]] },
+    { "args": [[["crash", "g"], ["produce", "a"], ["poll", "g", 2]]], "expected": [null, 0, ["a"]] },
+    { "args": [[["produce", "a"], ["produce", "b"], ["produce", "c"], ["poll", "g", 1], ["commit", "g"], ["poll", "g", 1], ["crash", "g"], ["poll", "g", 3], ["commit", "g"], ["commit", "g"]]], "expected": [0, 1, 2, ["a"], 1, ["b"], null, ["b", "c"], 3, 3] },
+    { "args": [[["produce", "m0"], ["produce", "m1"], ["produce", "m2"], ["produce", "m3"], ["poll", "a", 2], ["poll", "b", 3], ["commit", "a"], ["crash", "b"], ["poll", "b", 1], ["poll", "a", 9], ["crash", "a"], ["poll", "a", 9]]], "expected": [0, 1, 2, 3, ["m0", "m1"], ["m0", "m1", "m2"], 2, null, ["m0"], ["m2", "m3"], null, ["m2", "m3"]] },
+    { "args": [[["produce", "a"], ["poll", "g", 1], ["commit", "g"], ["crash", "g"], ["crash", "g"], ["poll", "g", 1], ["produce", "b"], ["poll", "g", 1]]], "expected": [0, ["a"], 1, null, null, [], 1, ["b"]] }
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "Keep three things: the log (a list), each group's current position and each group's committed offset (two dicts).", "es": "Guarda tres cosas: el log (una lista), la posición actual de cada grupo y su offset confirmado (dos diccionarios)."},
+    {"en": "A poll starts at the position if the group has one, else at its committed offset, else 0. A crash simply forgets the position.", "es": "Una lectura empieza en la posición si el grupo la tiene; si no, en su offset confirmado; si no, en 0. Una caída simplemente olvida la posición."}
+  ],
+  "solution": "def run_log(ops: list[list]) -> list:\n    log, position, committed, out = [], {}, {}, []\n    for op in ops:\n        kind = op[0]\n        if kind == \"produce\":\n            log.append(op[1])\n            out.append(len(log) - 1)\n        elif kind == \"poll\":\n            group, n = op[1], op[2]\n            start = position.get(group, committed.get(group, 0))\n            batch = log[start:start + n]\n            position[group] = start + len(batch)\n            out.append(batch)\n        elif kind == \"commit\":\n            group = op[1]\n            committed[group] = position.get(group, committed.get(group, 0))\n            out.append(committed[group])\n        else:  # crash: the in-memory position is gone\n            position.pop(op[1], None)\n            out.append(None)\n    return out\n",
+  "complexity": {"time": "O(total messages returned + number of ops)", "space": "O(messages + groups)"},
+  "explain": {
+    "en": "The broker stores one number per group, not a flag per message: that is why a log scales to many consumers. Reading moves only the in-memory position; commit makes it durable. A crash returns the group to its last commit, so everything read but not committed comes back: at-least-once delivery, and the consumer must handle duplicates. The trap is advancing the committed offset on poll: a crash then skips messages that were never processed.",
+    "es": "El broker guarda un número por grupo, no una marca por mensaje: por eso un log escala a muchos consumidores. Leer solo mueve la posición en memoria; el commit la vuelve durable. Una caída devuelve al grupo a su último commit, así que todo lo leído sin confirmar vuelve: entrega al menos una vez, y el consumidor debe tolerar duplicados. La trampa es avanzar el offset confirmado al leer: una caída se salta mensajes que nunca se procesaron."
+  }
+}

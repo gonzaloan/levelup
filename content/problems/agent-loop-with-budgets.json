@@ -1,0 +1,36 @@
+{
+  "id": "agent-loop-with-budgets",
+  "concept": "agent-reliability",
+  "difficulty": "easy",
+  "title": { "en": "Agent loop with budgets", "es": "Loop de agente con presupuestos" },
+  "prompt": {
+    "en": "An agent runs in a loop, calling one tool per step. The **harness** (the code that runs the loop) must stop it before it burns the budget or repeats itself forever.\n\nWrite `run_harness(calls, max_steps, max_cost)`: it gets the tool calls the model asks for, in order, as `[tool, args, cost]` (cost in cents), and returns `[status, steps, spent]`.\n\n**Example:** `[[\"pytest\", \"-x\", 5], [\"pytest\", \"-x\", 5], [\"pytest\", \"-x\", 5], [\"edit\", \"t.py\", 1]]` with 10 steps and 100 cents → `[\"loop\", 2, 10]`. Two identical `pytest` calls run; the third identical one stops the run.\n\n**Rules:**\n- Before running each call, check in this order and stop at the first that applies:\n  1. `max_steps` calls have already run → `\"step_budget\"`.\n  2. The same `tool` with the same `args` has already run twice, anywhere in the run → `\"loop\"`.\n  3. Running it would take `spent` past `max_cost` → `\"cost_budget\"`.\n- A stopped call does not run and costs nothing.\n- If every call runs → `\"done\"`.",
+    "es": "Un agente corre en un loop y llama a una herramienta por paso. El **harness** (el código que corre el loop) debe detenerlo antes de que queme el presupuesto o se repita para siempre.\n\nEscribe `run_harness(calls, max_steps, max_cost)`: recibe las llamadas que pide el modelo, en orden, como `[tool, args, cost]` (costo en centavos), y devuelve `[status, steps, spent]`.\n\n**Ejemplo:** `[[\"pytest\", \"-x\", 5], [\"pytest\", \"-x\", 5], [\"pytest\", \"-x\", 5], [\"edit\", \"t.py\", 1]]` con 10 pasos y 100 centavos → `[\"loop\", 2, 10]`. Se ejecutan dos `pytest` idénticos; el tercero idéntico detiene la corrida.\n\n**Reglas:**\n- Antes de ejecutar cada llamada, revisa en este orden y detente en la primera que aplique:\n  1. Ya se ejecutaron `max_steps` llamadas → `\"step_budget\"`.\n  2. La misma `tool` con los mismos `args` ya se ejecutó dos veces, en cualquier punto de la corrida → `\"loop\"`.\n  3. Ejecutarla llevaría `spent` por encima de `max_cost` → `\"cost_budget\"`.\n- Una llamada detenida no se ejecuta ni cuesta nada.\n- Si todas las llamadas se ejecutan → `\"done\"`."
+  },
+  "fn": "run_harness",
+  "starter": "def run_harness(calls: list[list], max_steps: int, max_cost: int) -> list:\n    # Count steps and cents, and how many times each (tool, args) pair has run; check the three limits before each call.\n    return [\"done\", 0, 0]\n",
+  "tests": [
+    { "args": [[["read", "a.py", 2], ["edit", "a.py", 3], ["pytest", "", 4]], 10, 50], "expected": ["done", 3, 9], "visible": true },
+    { "args": [[["pytest", "-x", 5], ["pytest", "-x", 5], ["pytest", "-x", 5], ["edit", "t.py", 1]], 10, 100], "expected": ["loop", 2, 10], "visible": true },
+    { "args": [[["plan", "", 30], ["code", "", 30], ["test", "", 30]], 10, 70], "expected": ["cost_budget", 2, 60], "visible": true },
+    { "args": [[["search", "q1", 10], ["search", "q2", 10], ["search", "q3", 10]], 2, 100], "expected": ["step_budget", 2, 20] },
+    { "args": [[], 5, 5], "expected": ["done", 0, 0] },
+    { "args": [[["a", "1", 1], ["b", "1", 1], ["a", "1", 1], ["b", "1", 1], ["a", "1", 1]], 10, 10], "expected": ["loop", 4, 4] },
+    { "args": [[["a", "1", 1], ["a", "2", 1], ["a", "3", 1]], 10, 10], "expected": ["done", 3, 3] },
+    { "args": [[["a", "1", 5], ["a", "1", 5]], 10, 10], "expected": ["done", 2, 10] },
+    { "args": [[["a", "1", 1], ["a", "1", 1], ["b", "", 1]], 2, 100], "expected": ["step_budget", 2, 2] },
+    { "args": [[["x", "", 0], ["x", "", 0], ["x", "", 0]], 10, 0], "expected": ["loop", 2, 0] },
+    { "args": [[["a", "", 4], ["b", "", 9], ["c", "", 1]], 10, 5], "expected": ["cost_budget", 1, 4] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Keep three counters: steps run, cents spent, and a dict from `(tool, args)` to how many times that exact call has run.", "es": "Lleva tres contadores: pasos ejecutados, centavos gastados y un dict de `(tool, args)` a cuántas veces se ejecutó esa llamada exacta." },
+    { "en": "Check all three limits **before** running a call, in the stated order, and return as soon as one applies. Only update the counters for a call that runs.", "es": "Revisa los tres límites **antes** de ejecutar una llamada, en el orden indicado, y devuelve apenas aplique uno. Actualiza los contadores solo si la llamada se ejecuta." }
+  ],
+  "solution": "def run_harness(calls: list[list], max_steps: int, max_cost: int) -> list:\n    seen = {}\n    steps = spent = 0\n    for tool, args, cost in calls:\n        if steps == max_steps:\n            return [\"step_budget\", steps, spent]\n        if seen.get((tool, args), 0) == 2:\n            return [\"loop\", steps, spent]\n        if spent + cost > max_cost:\n            return [\"cost_budget\", steps, spent]\n        seen[(tool, args)] = seen.get((tool, args), 0) + 1\n        steps += 1\n        spent += cost\n    return [\"done\", steps, spent]\n",
+  "complexity": { "time": "O(n)", "space": "O(n)" },
+  "explain": {
+    "en": "The limits live in code, checked before each call, so the worst case has a ceiling no matter what the model decides. Counting `(tool, args)` pairs across the whole run catches loops that alternate (`a, b, a, b, a`), which a check against only the previous call misses. The other trap is checking after the call: then the run has already paid for the step that broke the budget, and `spent` ends above `max_cost`.",
+    "es": "Los límites viven en el código y se revisan antes de cada llamada, así que el peor caso tiene techo decida lo que decida el modelo. Contar pares `(tool, args)` en toda la corrida atrapa loops que alternan (`a, b, a, b, a`), que se escapan si solo comparas con la llamada anterior. La otra trampa es revisar después de la llamada: la corrida ya pagó el paso que rompió el presupuesto y `spent` termina por encima de `max_cost`."
+  }
+}

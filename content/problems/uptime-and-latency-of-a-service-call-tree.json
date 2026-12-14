@@ -1,0 +1,32 @@
+{
+  "id": "uptime-and-latency-of-a-service-call-tree",
+  "concept": "microservices",
+  "difficulty": "medium",
+  "title": { "en": "Uptime and latency of a service call tree", "es": "Disponibilidad y latencia de un árbol de llamadas" },
+  "prompt": {
+    "en": "Splitting an app into services turns function calls into network calls: a request now works only if every service it touches is up, and it waits for each call in turn.\n\nWrite `call_tree_slo(services, entry)`: it gets a dict `name → [availability, ms, callees]` and the service the request enters at, and returns `[availability, latency_ms]` for one request.\n\n**Example:** `api → orders → stock → pay → ship`, each at `0.999`, taking 5, 10, 8, 20 and 7 ms → `[0.99501, 50]`: five services at 99.9% in a row give ~99.5% (0.999⁵), and the times add up.\n\n**Rules:**\n- A service calls its `callees` one after another and waits for each: a call's latency is its own `ms` plus each callee's full latency, every time it is called.\n- A service is up or down for the whole request, so one reached twice counts **once** in the availability. Services fail independently: multiply over every distinct service reached.\n- Services never reached don't count. There are no cycles.\n- Round the availability to 6 decimals.",
+    "es": "Separar una app en servicios convierte llamadas a funciones en llamadas de red: ahora un request funciona solo si cada servicio que toca está arriba, y espera cada llamada por turno.\n\nEscribe `call_tree_slo(services, entry)`: recibe un dict `nombre → [availability, ms, callees]` y el servicio por el que entra el request, y devuelve `[availability, latency_ms]` para un request.\n\n**Ejemplo:** `api → orders → stock → pay → ship`, cada uno a `0.999`, que tardan 5, 10, 8, 20 y 7 ms → `[0.99501, 50]`: cinco servicios al 99.9% en fila dan ~99.5% (0.999⁵), y los tiempos se suman.\n\n**Reglas:**\n- Un servicio llama a sus `callees` uno tras otro y espera a cada uno: la latencia de una llamada es su propio `ms` más la latencia completa de cada callee, cada vez que se lo llama.\n- Un servicio está arriba o abajo durante todo el request, así que si se lo alcanza dos veces cuenta **una** en la disponibilidad. Los servicios fallan de forma independiente: multiplica sobre cada servicio distinto alcanzado.\n- Los servicios no alcanzados no cuentan. No hay ciclos.\n- Redondea la disponibilidad a 6 decimales."
+  },
+  "fn": "call_tree_slo",
+  "starter": "def call_tree_slo(services: dict, entry: str) -> list:\n    # Walk the tree from entry: add up the ms of every call, and collect the distinct services reached.\n    availability, ms, callees = services[entry]\n    return [availability, ms]\n",
+  "tests": [
+    { "args": [{ "api": [0.999, 5, ["orders"]], "orders": [0.999, 10, ["stock"]], "stock": [0.999, 8, ["pay"]], "pay": [0.999, 20, ["ship"]], "ship": [0.999, 7, []] }, "api"], "expected": [0.99501, 50], "visible": true },
+    { "args": [{ "web": [0.9995, 4, ["auth", "cart"]], "auth": [0.999, 3, []], "cart": [0.998, 6, ["auth"]] }, "web"], "expected": [0.996503, 16], "visible": true },
+    { "args": [{ "mono": [0.9999, 12, []] }, "mono"], "expected": [0.9999, 12] },
+    { "args": [{ "a": [0.99, 1, ["b", "c"]], "b": [0.95, 10, []], "c": [1.0, 2, []], "d": [0.5, 100, []] }, "a"], "expected": [0.9405, 13] },
+    { "args": [{ "gw": [0.9999, 2, ["llm"]], "llm": [0.999, 800, []] }, "gw"], "expected": [0.9989, 802] },
+    { "args": [{ "a": [0.999, 1, ["b", "b", "b"]], "b": [0.99, 5, []] }, "a"], "expected": [0.98901, 16] },
+    { "args": [{ "a": [0.9, 1, ["b"]], "b": [0.9, 1, ["c"]], "c": [0.9, 1, ["d"]], "d": [0.9, 1, []] }, "b"], "expected": [0.729, 3] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "A recursive walk from `entry` does both jobs: it returns the latency of a call and records every service it visits in a set.", "es": "Un recorrido recursivo desde `entry` hace las dos cosas: devuelve la latencia de una llamada y anota en un set cada servicio que visita." },
+    { "en": "Latency counts every call (a service called three times costs three times); availability multiplies over the set, so a shared dependency counts once.", "es": "La latencia cuenta cada llamada (un servicio llamado tres veces cuesta tres veces); la disponibilidad multiplica sobre el set, así una dependencia compartida cuenta una vez." }
+  ],
+  "solution": "def call_tree_slo(services: dict, entry: str) -> list:\n    reached = set()\n\n    def latency(name: str) -> int:\n        reached.add(name)\n        _, ms, callees = services[name]\n        return ms + sum(latency(callee) for callee in callees)\n\n    total_ms = latency(entry)\n    availability = 1.0\n    for name in reached:\n        availability *= services[name][0]\n    return [round(availability, 6), total_ms]\n",
+  "complexity": { "time": "O(c), c calls in the tree", "space": "O(s + d), s services reached, d depth" },
+  "explain": {
+    "en": "Synchronous calls add their delays and multiply their failure odds: five services at 99.9% leave ~99.5%, before any network jitter. The two totals differ in what they count. Time is spent on every call, so a service called three times costs three times. Uptime is a property of each service for the request, so a shared dependency (`auth` called by `web` and `cart`) counts once; multiplying it twice understates availability. Services outside the tree don't count at all.",
+    "es": "Las llamadas síncronas suman sus demoras y multiplican su probabilidad de falla: cinco servicios al 99.9% dejan ~99.5%, antes de cualquier variación de red. Los dos totales difieren en qué cuentan. El tiempo se gasta en cada llamada, así que un servicio llamado tres veces cuesta tres veces. La disponibilidad es una propiedad de cada servicio durante el request, así que una dependencia compartida (`auth`, llamada por `web` y `cart`) cuenta una vez; multiplicarla dos veces subestima la disponibilidad. Los servicios fuera del árbol no cuentan."
+  }
+}

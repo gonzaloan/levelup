@@ -1,0 +1,34 @@
+{
+  "id": "embedding-pairs-round-trip-and-hard-negatives",
+  "concept": "embedding-finetuning",
+  "difficulty": "easy",
+  "title": { "en": "Training triplets: round-trip filter and hard negatives", "es": "Tripletas de entrenamiento: filtro round-trip y hard negatives" },
+  "prompt": {
+    "en": "To fine-tune an embedder, an LLM writes a question per chunk and the current model searches with it. You build **triplets** `[query, positive, negative]`: the chunk to find, and a **hard negative** that looks relevant but isn't.\n\nWrite `build_triplets(queries, top_k, range_min, range_max)`: each query is `{\"query\": text, \"positive\": chunk id, \"ranked\": [chunk ids the model returned, best first]}`. Return the list of triplets, in input order.\n\n**Example:** `top_k = 3`, `range_min = 3`, `range_max = 5`. `\"reset vpn\"` has positive `c7` and ranked `[c7, c2, c9, c4, c1, c3]`: `c7` is in the top 3, keep it; rank 3 is `c9` → `[\"reset vpn\", \"c7\", \"c9\"]`. `\"printer jam\"` has its positive at rank 6: dropped.\n\n**Rules:**\n- Ranks start at 1: rank 1 is `ranked[0]`.\n- **Round-trip filter:** keep a query only if its positive is among the first `top_k` results.\n- **Hard negative:** the first chunk with rank between `range_min` and `range_max` (inclusive) that is not the positive. The top ranks often hide unlabeled true answers.\n- If no chunk qualifies, drop the query.",
+    "es": "Para ajustar un embedder, un LLM escribe una pregunta por chunk y el modelo actual busca con ella. Armas **tripletas** `[query, positive, negative]`: el chunk a encontrar y un **hard negative** que parece relevante pero no lo es.\n\nEscribe `build_triplets(queries, top_k, range_min, range_max)`: cada consulta es `{\"query\": texto, \"positive\": id de chunk, \"ranked\": [ids de chunks que devolvió el modelo, el mejor primero]}`. Devuelve la lista de tripletas, en el orden de entrada.\n\n**Ejemplo:** `top_k = 3`, `range_min = 3`, `range_max = 5`. `\"reset vpn\"` tiene positivo `c7` y ranked `[c7, c2, c9, c4, c1, c3]`: `c7` está en el top 3, se queda; el puesto 3 es `c9` → `[\"reset vpn\", \"c7\", \"c9\"]`. `\"printer jam\"` tiene su positivo en el puesto 6: se descarta.\n\n**Reglas:**\n- Los puestos empiezan en 1: el puesto 1 es `ranked[0]`.\n- **Filtro round-trip:** conserva una consulta solo si su positivo está entre los primeros `top_k` resultados.\n- **Hard negative:** el primer chunk con puesto entre `range_min` y `range_max` (inclusive) que no sea el positivo. Los primeros puestos suelen esconder respuestas correctas sin etiquetar.\n- Si ningún chunk califica, descarta la consulta."
+  },
+  "fn": "build_triplets",
+  "starter": "def build_triplets(queries: list[dict], top_k: int, range_min: int, range_max: int) -> list[list[str]]:\n    # Filter on the positive's rank, then take the first non-positive chunk in the rank window.\n    return [[q[\"query\"], q[\"positive\"], q[\"ranked\"][1]] for q in queries if len(q[\"ranked\"]) > 1]\n",
+  "tests": [
+    { "args": [[{ "query": "reset vpn", "positive": "c7", "ranked": ["c7", "c2", "c9", "c4", "c1", "c3"] }, { "query": "printer jam", "positive": "c5", "ranked": ["c1", "c2", "c3", "c4", "c6", "c5"] }], 3, 3, 5], "expected": [["reset vpn", "c7", "c9"]], "visible": true },
+    { "args": [[{ "query": "a", "positive": "x", "ranked": ["y", "z", "x", "w", "v"] }], 3, 3, 5], "expected": [["a", "x", "w"]], "visible": true },
+    { "args": [[{ "query": "a", "positive": "x", "ranked": ["y", "x", "z", "w"] }], 2, 3, 4], "expected": [["a", "x", "z"]] },
+    { "args": [[{ "query": "a", "positive": "x", "ranked": ["y", "z", "w", "x"] }], 3, 3, 4], "expected": [] },
+    { "args": [[{ "query": "a", "positive": "x", "ranked": ["x", "y"] }], 1, 3, 5], "expected": [] },
+    { "args": [[{ "query": "a", "positive": "x", "ranked": ["x", "b", "c", "d"] }, { "query": "b", "positive": "y", "ranked": ["y"] }, { "query": "c", "positive": "z", "ranked": ["k", "z", "m", "n", "o"] }], 2, 2, 4], "expected": [["a", "x", "b"], ["c", "z", "m"]] },
+    { "args": [[], 5, 10, 50], "expected": [] },
+    { "args": [[{ "query": "a", "positive": "x", "ranked": ["x", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11"] }], 10, 10, 50], "expected": [["a", "x", "a9"]] },
+    { "args": [[{ "query": "a", "positive": "x", "ranked": ["x", "y", "z"] }], 3, 1, 1], "expected": [] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Rank r is `ranked[r - 1]`, so the first `top_k` results are `ranked[:top_k]` and the window is `ranked[range_min - 1 : range_max]`.", "es": "El puesto r es `ranked[r - 1]`, así que los primeros `top_k` resultados son `ranked[:top_k]` y la ventana es `ranked[range_min - 1 : range_max]`." },
+    { "en": "Check the round-trip filter first; then walk the window and stop at the first chunk that isn't the positive. No match means no triplet.", "es": "Revisa primero el filtro round-trip; luego recorre la ventana y detente en el primer chunk que no sea el positivo. Sin coincidencia, no hay tripleta." }
+  ],
+  "solution": "def build_triplets(queries: list[dict], top_k: int, range_min: int, range_max: int) -> list[list[str]]:\n    triplets = []\n    for q in queries:\n        ranked, positive = q[\"ranked\"], q[\"positive\"]\n        if positive not in ranked[:top_k]:\n            continue\n        for chunk in ranked[range_min - 1:range_max]:\n            if chunk != positive:\n                triplets.append([q[\"query\"], positive, chunk])\n                break\n    return triplets\n",
+  "complexity": { "time": "O(total ranked length)", "space": "O(number of triplets)" },
+  "explain": {
+    "en": "The round-trip filter keeps a synthetic question only if the model can already find its source chunk, which weeds out vague or wrong questions. The negative comes from a window below the top, ~10–50 in practice: close enough to be hard, far enough that it is unlikely to be an unlabeled correct answer. Traps: off-by-one ranks (rank 10 is index 9), picking rank 2 as the negative, and returning the positive as its own negative when it falls inside the window.",
+    "es": "El filtro round-trip conserva una pregunta sintética solo si el modelo ya encuentra su chunk de origen, lo que descarta preguntas vagas o erradas. El negativo sale de una ventana bajo el top, ~10–50 en la práctica: lo bastante cerca para ser difícil y lo bastante lejos para que probablemente no sea una respuesta correcta sin etiquetar. Trampas: puestos corridos en uno (el puesto 10 es el índice 9), tomar el puesto 2 como negativo y devolver el positivo como su propio negativo cuando cae dentro de la ventana."
+  }
+}

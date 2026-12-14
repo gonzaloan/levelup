@@ -1,0 +1,37 @@
+{
+  "id": "gated-prompt-chain",
+  "concept": "prompt-chaining",
+  "difficulty": "easy",
+  "title": { "en": "Gated prompt chain", "es": "Cadena de prompts con compuertas" },
+  "prompt": {
+    "en": "A prompt chain runs fixed model calls in order, each fed the previous output. Between steps, a **gate** (plain code) checks the result and asks for a retry if it fails. The model is faked here: each step lists its replies in order, and `{in}` in a reply stands for the step's input.\n\nWrite `run_chain(text, steps, retries)`: it gets the starting text, the steps (dicts with `attempts`, a list of replies, and `max_len`) and the retries allowed per step. It returns `[\"ok\", final_text, calls]`, or `[\"fail\", step_index, calls]` at the first step that can't pass; `calls` counts every reply used.\n\n**Example:** `text = \"cats\"`, `retries = 1`, one step with attempts `[\"\", \"Notes on {in}\"]` and `max_len = 20`. The empty reply fails the gate; the retry gives `\"Notes on cats\"` (13 characters), which passes → `[\"ok\", \"Notes on cats\", 2]`.\n\n**Rules:**\n- A reply passes if, with `{in}` replaced, it is not blank and has at most `max_len` characters.\n- A step tries at most `retries + 1` replies; it fails if they run out.\n- No steps → `[\"ok\", text, 0]`.",
+    "es": "Una cadena de prompts ejecuta llamadas fijas al modelo en orden, cada una con la salida anterior. Entre pasos, una **compuerta** (código simple) revisa el resultado y pide reintentar si falla. Aquí el modelo es simulado: cada paso lista sus respuestas en orden, y `{in}` dentro de una respuesta representa la entrada del paso.\n\nEscribe `run_chain(text, steps, retries)`: recibe el texto inicial, los pasos (dicts con `attempts`, una lista de respuestas, y `max_len`) y los reintentos permitidos por paso. Devuelve `[\"ok\", final_text, calls]`, o `[\"fail\", step_index, calls]` en el primer paso que no logra pasar; `calls` cuenta cada respuesta usada.\n\n**Ejemplo:** `text = \"cats\"`, `retries = 1`, un paso con attempts `[\"\", \"Notes on {in}\"]` y `max_len = 20`. La respuesta vacía no pasa la compuerta; el reintento da `\"Notes on cats\"` (13 caracteres), que pasa → `[\"ok\", \"Notes on cats\", 2]`.\n\n**Reglas:**\n- Una respuesta pasa si, con `{in}` reemplazado, no está en blanco y tiene como máximo `max_len` caracteres.\n- Un paso prueba como máximo `retries + 1` respuestas; falla si se le acaban.\n- Sin pasos → `[\"ok\", text, 0]`."
+  },
+  "fn": "run_chain",
+  "starter": "def run_chain(text: str, steps: list, retries: int) -> list:\n    # For each step, try replies until one passes the gate; feed it to the next step.\n    return [\"ok\", text, 0]\n",
+  "tests": [
+    {"args": ["cats", [{"attempts": ["", "Notes on {in}"], "max_len": 20}], 1], "expected": ["ok", "Notes on cats", 2], "visible": true},
+    {"args": ["report", [{"attempts": ["Draft: {in}"], "max_len": 30}, {"attempts": ["This sentence is far too long to pass", "Short: {in}"], "max_len": 25}], 2], "expected": ["ok", "Short: Draft: report", 3], "visible": true},
+    {"args": ["x", [{"attempts": ["   ", "", "ok {in}"], "max_len": 10}], 1], "expected": ["fail", 0, 2], "visible": true},
+    {"args": ["hello", [], 3], "expected": ["ok", "hello", 0]},
+    {"args": ["a", [{"attempts": ["{in}{in}"], "max_len": 5}, {"attempts": ["{in}{in}"], "max_len": 5}, {"attempts": ["{in}{in}"], "max_len": 5}], 0], "expected": ["fail", 2, 3]},
+    {"args": ["data", [{"attempts": ["ok"], "max_len": 5}, {"attempts": [], "max_len": 5}], 2], "expected": ["fail", 1, 1]},
+    {"args": ["abc", [{"attempts": ["12345"], "max_len": 5}], 0], "expected": ["ok", "12345", 1]},
+    {"args": ["abc", [{"attempts": ["123456", "1234"], "max_len": 5}], 0], "expected": ["fail", 0, 1]},
+    {"args": ["q", [{"attempts": ["A:{in}", "never used"], "max_len": 9}, {"attempts": ["", " ", "B:{in}"], "max_len": 9}, {"attempts": ["C:{in}"], "max_len": 9}], 2], "expected": ["ok", "C:B:A:q", 5]},
+    {"args": ["q", [{"attempts": ["A:{in}"], "max_len": 9}, {"attempts": ["", " ", "B:{in}"], "max_len": 9}, {"attempts": ["C:{in}"], "max_len": 9}], 1], "expected": ["fail", 1, 3]},
+    {"args": ["topic", [{"attempts": ["Outline of {in}"], "max_len": 40}, {"attempts": ["Draft from {in}"], "max_len": 40}], 0], "expected": ["ok", "Draft from Outline of topic", 2]}
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "Two loops: the outer one over steps, the inner one over at most `retries + 1` attempts of the current step. Count every attempt you look at.", "es": "Dos loops: el externo recorre los pasos y el interno, como máximo `retries + 1` intentos del paso actual. Cuenta cada intento que miras."},
+    {"en": "Replace `{in}` with the current text before checking the gate: the length limit applies to the real output, not the template.", "es": "Reemplaza `{in}` por el texto actual antes de revisar la compuerta: el límite de largo aplica a la salida real, no a la plantilla."},
+    {"en": "If no attempt passed, return the failure right away with the step index: later steps must not run.", "es": "Si ningún intento pasó, devuelve la falla de inmediato con el índice del paso: los pasos siguientes no deben correr."}
+  ],
+  "solution": "def run_chain(text: str, steps: list, retries: int) -> list:\n    calls = 0\n    for i, step in enumerate(steps):\n        passed = None\n        for attempt in step[\"attempts\"][: retries + 1]:\n            calls += 1\n            out = attempt.replace(\"{in}\", text)\n            if out.strip() and len(out) <= step[\"max_len\"]:\n                passed = out\n                break\n        if passed is None:\n            return [\"fail\", i, calls]\n        text = passed\n    return [\"ok\", text, calls]\n",
+  "complexity": {"time": "O(total attempts × text length)", "space": "O(text length)" },
+  "explain": {
+    "en": "The chain is a loop over fixed steps; each gate is a cheap check that turns a bad output into a retry instead of letting it flow downstream, which is how gates break the 0.95⁵ ≈ 77% math. Traps: checking the template instead of the filled-in text, letting a step use more than `retries + 1` replies, and continuing after a failed step. Stopping early also keeps `calls`, your cost, honest.",
+    "es": "La cadena es un loop sobre pasos fijos; cada compuerta es un chequeo barato que convierte una salida mala en un reintento en vez de dejarla fluir hacia adelante, y así las compuertas rompen la cuenta 0.95⁵ ≈ 77%. Trampas: revisar la plantilla en vez del texto ya completado, dejar que un paso use más de `retries + 1` respuestas y seguir tras un paso fallido. Cortar temprano también mantiene honesto `calls`, tu costo."
+  }
+}

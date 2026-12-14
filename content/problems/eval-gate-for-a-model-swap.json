@@ -1,0 +1,36 @@
+{
+  "id": "eval-gate-for-a-model-swap",
+  "concept": "model-migrations",
+  "difficulty": "easy",
+  "title": { "en": "Eval gate for a model swap", "es": "Compuerta de evals para cambiar de modelo" },
+  "prompt": {
+    "en": "Before moving a feature to a new model, a team runs the same golden set (fixed test cases) on the pinned old model and on the candidate. An **eval gate** then compares behavior, not just accuracy: valid JSON, refusals, verbosity.\n\nWrite `gate(base, cand, rules)`: it gets both models' metrics (dicts metric → number) and rules `[metric, better, tolerance, relative]`, and returns the metrics that regress more than allowed, in rule order. An empty list means the candidate may go on to shadow traffic.\n\n**Example:** base `{\"ok\": 89, \"json\": 99.7, \"tokens\": 400}`, cand `{\"ok\": 91, \"json\": 97.9, \"tokens\": 520}`, rules `[[\"ok\", \"higher\", 1, false], [\"json\", \"higher\", 0, false], [\"tokens\", \"lower\", 0.15, true]]`. ok rose: fine. json fell 1.8 > 0: fails. tokens grew 120 / 400 = 0.30 > 0.15: fails → `[\"json\", \"tokens\"]`.\n\n**Rules:**\n- `\"higher\"`: a drop is a regression; `\"lower\"`: a rise is. An improvement never fails.\n- If `relative` is true, divide the regression by the baseline value.\n- Fail only if the regression is **greater than** `tolerance`.\n- Every rule's metric is in both dicts; relative baselines are above 0.",
+    "es": "Antes de pasar una funcionalidad a un modelo nuevo, un equipo corre el mismo golden set (casos de prueba fijos) sobre el modelo viejo fijado y sobre el candidato. Luego una **compuerta de evals** compara comportamiento, no solo precisión: JSON válido, rechazos, verbosidad.\n\nEscribe `gate(base, cand, rules)`: recibe las métricas de ambos modelos (dicts métrica → número) y reglas `[metric, better, tolerance, relative]`, y devuelve las métricas que empeoran más de lo permitido, en el orden de las reglas. Una lista vacía significa que el candidato puede pasar a tráfico en sombra (shadow).\n\n**Ejemplo:** base `{\"ok\": 89, \"json\": 99.7, \"tokens\": 400}`, cand `{\"ok\": 91, \"json\": 97.9, \"tokens\": 520}`, reglas `[[\"ok\", \"higher\", 1, false], [\"json\", \"higher\", 0, false], [\"tokens\", \"lower\", 0.15, true]]`. ok subió: bien. json bajó 1,8 > 0: falla. tokens creció 120 / 400 = 0,30 > 0,15: falla → `[\"json\", \"tokens\"]`.\n\n**Reglas:**\n- `\"higher\"`: bajar es empeorar; `\"lower\"`: subir es empeorar. Una mejora nunca falla.\n- Si `relative` es verdadero, divide el empeoramiento por el valor de la línea base.\n- Falla solo si el empeoramiento es **mayor que** `tolerance`.\n- La métrica de cada regla está en ambos dicts; las líneas base relativas son mayores que 0."
+  },
+  "fn": "gate",
+  "starter": "def gate(base: dict, cand: dict, rules: list[list]) -> list[str]:\n    # For each rule: how far did the metric move in the bad direction? Compare with the tolerance.\n    return []\n",
+  "tests": [
+    { "args": [{"ok": 89, "json": 99.7, "tokens": 400}, {"ok": 91, "json": 97.9, "tokens": 520}, [["ok", "higher", 1, false], ["json", "higher", 0, false], ["tokens", "lower", 0.15, true]]], "expected": ["json", "tokens"], "visible": true },
+    { "args": [{"task_success": 89, "refusal_rate": 2}, {"task_success": 88, "refusal_rate": 1}, [["task_success", "higher", 1, false], ["refusal_rate", "lower", 0.5, false]]], "expected": [], "visible": true },
+    { "args": [{"task_success": 80, "refusal_rate": 1}, {"task_success": 80, "refusal_rate": 3}, [["task_success", "higher", 1, false], ["refusal_rate", "lower", 0.5, false]]], "expected": ["refusal_rate"], "visible": true },
+    { "args": [{"a": 1}, {"a": 0}, []], "expected": [] },
+    { "args": [{"p95_tokens": 400}, {"p95_tokens": 460}, [["p95_tokens", "lower", 0.15, true]]], "expected": [] },
+    { "args": [{"p95_tokens": 400}, {"p95_tokens": 461}, [["p95_tokens", "lower", 0.15, true]]], "expected": ["p95_tokens"] },
+    { "args": [{"p95_tokens": 400}, {"p95_tokens": 200}, [["p95_tokens", "lower", 0, true]]], "expected": [] },
+    { "args": [{"tool_call_errors": 0, "json_valid": 100}, {"tool_call_errors": 1, "json_valid": 100}, [["json_valid", "higher", 0, false], ["tool_call_errors", "lower", 0, false]]], "expected": ["tool_call_errors"] },
+    { "args": [{"cost": 10, "task_success": 90}, {"cost": 12, "task_success": 87}, [["task_success", "higher", 0.05, true], ["cost", "lower", 0.1, true]]], "expected": ["cost"] },
+    { "args": [{"x": 50, "y": 50, "z": 50}, {"x": 40, "y": 60, "z": 50}, [["z", "higher", 0, false], ["y", "higher", 0, false], ["x", "higher", 0, false]]], "expected": ["x"] },
+    { "args": [{"x": 50}, {"x": 40}, [["x", "lower", 0, false]]], "expected": [] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Turn every rule into one number, the regression: how far the metric moved in the bad direction. Negative means it improved.", "es": "Convierte cada regla en un número, el empeoramiento: cuánto se movió la métrica en la dirección mala. Si es negativo, mejoró." },
+    { "en": "`regression = base - cand` for \"higher\", `cand - base` for \"lower\"; divide by `base` when relative, then fail only if it is greater than the tolerance.", "es": "`regression = base - cand` para \"higher\", `cand - base` para \"lower\"; divide por `base` si es relativa, y falla solo si es mayor que la tolerancia." }
+  ],
+  "solution": "def gate(base: dict, cand: dict, rules: list[list]) -> list[str]:\n    fails = []\n    for metric, better, tolerance, relative in rules:\n        delta = cand[metric] - base[metric]\n        regression = -delta if better == \"higher\" else delta\n        if relative:\n            regression /= base[metric]\n        if regression > tolerance:\n            fails.append(metric)\n    return fails\n",
+  "complexity": { "time": "O(r), r = rules", "space": "O(r)" },
+  "explain": {
+    "en": "Flipping the sign by `better` puts every metric on one scale, so a single comparison with the tolerance decides it and improvements never fail. Relative rules fit metrics whose scale varies, like output length; absolute points fit rates. The trap is gating one average: a candidate can gain accuracy while breaking JSON or turning verbose, so each behavior gets its own rule, and a zero tolerance on format means any drop blocks the swap.",
+    "es": "Invertir el signo según `better` pone todas las métricas en la misma escala, así que una sola comparación con la tolerancia decide y una mejora nunca falla. Las reglas relativas sirven para métricas de escala variable, como el largo de la respuesta; los puntos absolutos, para tasas. La trampa es poner la compuerta sobre un solo promedio: un candidato puede ganar precisión y a la vez romper el JSON o volverse verboso, por eso cada comportamiento tiene su regla, y tolerancia cero en formato significa que cualquier caída bloquea el cambio."
+  }
+}

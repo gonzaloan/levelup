@@ -1,0 +1,36 @@
+{
+  "id": "quorum-reads-and-writes-in-a-partition",
+  "concept": "cap-pacelc",
+  "difficulty": "medium",
+  "title": { "en": "Quorum reads and writes in a partition", "es": "Lecturas y escrituras por quórum en una partición" },
+  "prompt": {
+    "en": "A key is copied on `n` replicas. When the network splits, a client reaches only some of them. With quorums, a write needs `w` replicas and a read needs `r`; when too few are reachable the request is refused (consistency) instead of guessing (availability).\n\nWrite `replicate(n, r, w, ops)`: `ops` is a list of `[\"write\", value, reachable]` or `[\"read\", reachable]`, where `reachable` lists replica indexes. Return one result per op.\n\n**Example:** `n = 3`, `r = 2`, `w = 2`. Write `\"v1\"` to `[0, 1, 2]` → `\"ok\"`. Write `\"v2\"` to `[0, 1]` → `\"ok\"`. Read `[1, 2]` → `\"v2\"`: replica 2 still holds v1, but replica 1 has the newer version. Read `[2]` → `\"unavailable\"`.\n\n**Rules:**\n- A write with fewer than `w` reachable is `\"unavailable\"` and changes nothing. Otherwise it gets the next version (1, 2, 3…) and is stored on every reachable replica: `\"ok\"`.\n- A read with fewer than `r` reachable is `\"unavailable\"`. Otherwise it returns the value with the highest version among them, or `None` if none was written.",
+    "es": "Una clave está copiada en `n` réplicas. Cuando la red se parte, un cliente llega solo a algunas. Con quórums, una escritura necesita `w` réplicas y una lectura `r`; si hay muy pocas alcanzables la solicitud se rechaza (consistencia) en vez de adivinar (disponibilidad).\n\nEscribe `replicate(n, r, w, ops)`: `ops` es una lista de `[\"write\", value, reachable]` o `[\"read\", reachable]`, donde `reachable` lista índices de réplicas. Devuelve un resultado por operación.\n\n**Ejemplo:** `n = 3`, `r = 2`, `w = 2`. Escribir `\"v1\"` en `[0, 1, 2]` → `\"ok\"`. Escribir `\"v2\"` en `[0, 1]` → `\"ok\"`. Leer `[1, 2]` → `\"v2\"`: la réplica 2 todavía tiene v1, pero la 1 tiene la versión más nueva. Leer `[2]` → `\"unavailable\"`.\n\n**Reglas:**\n- Una escritura con menos de `w` alcanzables es `\"unavailable\"` y no cambia nada. Si no, recibe la siguiente versión (1, 2, 3…) y se guarda en cada réplica alcanzable: `\"ok\"`.\n- Una lectura con menos de `r` alcanzables es `\"unavailable\"`. Si no, devuelve el valor con la versión más alta entre ellas, o `None` si nunca se escribió."
+  },
+  "fn": "replicate",
+  "starter": "def replicate(n: int, r: int, w: int, ops: list[list]) -> list:\n    # Each replica holds (version, value); count reachable replicas before acting.\n    return [\"ok\" if op[0] == \"write\" else None for op in ops]\n",
+  "tests": [
+    { "args": [3, 2, 2, [["write", "v1", [0, 1, 2]], ["write", "v2", [0, 1]], ["read", [1, 2]], ["read", [2]]]], "expected": ["ok", "ok", "v2", "unavailable"], "visible": true },
+    { "args": [3, 1, 1, [["write", "v1", [0, 1, 2]], ["write", "v2", [0]], ["read", [2]], ["read", [0, 2]]]], "expected": ["ok", "ok", "v1", "v2"], "visible": true },
+    { "args": [3, 2, 2, [["read", [0, 1]]]], "expected": [null] },
+    { "args": [3, 2, 2, [["write", "v1", [0]], ["read", [0, 1, 2]]]], "expected": ["unavailable", null] },
+    { "args": [3, 3, 1, [["write", "a", [0]], ["write", "b", [1]], ["read", [0, 1, 2]], ["read", [0, 2]]]], "expected": ["ok", "ok", "b", "unavailable"] },
+    { "args": [5, 3, 3, [["write", "x", [0, 1, 2]], ["write", "y", [2, 3, 4]], ["read", [0, 1, 3]], ["read", [0, 1, 4]], ["read", [0, 1]]]], "expected": ["ok", "ok", "y", "y", "unavailable"] },
+    { "args": [1, 1, 1, [["write", "solo", [0]], ["read", [0]], ["read", []]]], "expected": ["ok", "solo", "unavailable"] },
+    { "args": [3, 1, 3, [["write", "a", [0, 1, 2]], ["write", "b", [0, 1]], ["read", [2]]]], "expected": ["ok", "unavailable", "a"] },
+    { "args": [3, 2, 2, [["write", "a", [0, 1]], ["write", "b", [1, 2]], ["write", "c", [0, 2]], ["read", [0, 1]], ["read", [1, 2]]]], "expected": ["ok", "ok", "ok", "c", "c"] },
+    { "args": [3, 2, 2, [["write", "b", [1, 2]], ["write", "a", [0, 1]], ["read", [1, 2]]]], "expected": ["ok", "ok", "a"] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Keep a list of `(version, value)` pairs, one per replica, starting at `(0, None)`, and one global version counter.", "es": "Lleva una lista de pares `(version, value)`, uno por réplica, que empiezan en `(0, None)`, y un contador global de versión." },
+    { "en": "A read returns the value of the pair with the highest version, not the most common value and not the alphabetically largest one.", "es": "Una lectura devuelve el valor del par con la versión más alta, no el valor más repetido ni el mayor alfabéticamente." },
+    { "en": "A refused write must not bump the counter or touch any replica.", "es": "Una escritura rechazada no debe subir el contador ni tocar ninguna réplica." }
+  ],
+  "solution": "def replicate(n: int, r: int, w: int, ops: list[list]) -> list:\n    replicas = [(0, None)] * n          # (version, value) on each replica\n    version = 0\n    results = []\n    for op in ops:\n        reachable = op[-1]\n        if len(reachable) < (w if op[0] == \"write\" else r):\n            results.append(\"unavailable\")\n        elif op[0] == \"write\":\n            version += 1\n            for i in reachable:\n                replicas[i] = (version, op[1])\n            results.append(\"ok\")\n        else:\n            results.append(max((replicas[i] for i in reachable), key=lambda p: p[0])[1])\n    return results\n",
+  "complexity": { "time": "O(total reachable indexes across ops)", "space": "O(n)" },
+  "explain": {
+    "en": "When R + W > N, every read set shares at least one replica with the last successful write set, so the highest version it sees is the latest write: reads are never stale, and the price is refusing requests when a partition leaves too few replicas (PC). With R = 1, W = 1 everything stays available and fast, but a read can land on a replica the write never reached (PA/EL). The trap is comparing values instead of versions: \"a\" written after \"b\" is still the newest.",
+    "es": "Cuando R + W > N, todo conjunto de lectura comparte al menos una réplica con el de la última escritura exitosa, así que la versión más alta que ve es la última escritura: las lecturas nunca están viejas, y el precio es rechazar solicitudes cuando una partición deja muy pocas réplicas (PC). Con R = 1, W = 1 todo sigue disponible y rápido, pero una lectura puede caer en una réplica a la que la escritura nunca llegó (PA/EL). La trampa es comparar valores en vez de versiones: \"a\" escrito después de \"b\" sigue siendo el más nuevo."
+  }
+}

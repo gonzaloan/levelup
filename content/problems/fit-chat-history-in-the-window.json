@@ -1,0 +1,36 @@
+{
+  "id": "fit-chat-history-in-the-window",
+  "concept": "context-window",
+  "difficulty": "easy",
+  "title": { "en": "Fit chat history in the window", "es": "Ajustar el historial a la ventana" },
+  "prompt": {
+    "en": "A model only knows what fits in its **context window**: system prompt, chat history and its answer share one token budget. Before each call, a chat app keeps the latest messages that fit.\n\nWrite `fit_history(window, max_output, system, history)`: it gets the window size, tokens reserved for the answer, the system prompt's tokens and the history as `[id, tokens]` pairs, oldest first. It returns the ids to send, oldest first, or `None` if the call can't be made.\n\n**Example:** `window = 1000`, `max_output = 200`, `system = 300`, so 500 tokens are left for history. History `[[\"a\", 100], [\"b\", 250], [\"c\", 50], [\"d\", 150]]`. From the newest: d (150), c (200), b (450); a would make 550 > 500, so stop → `[\"b\", \"c\", \"d\"]`.\n\n**Rules:**\n- Budget for history = `window − max_output − system`.\n- Walk from the newest back and stop at the first message that doesn't fit. Never skip one to keep an older one: no gaps.\n- Return `None` if the budget is negative, or if not even the newest message fits.\n- An empty history with a budget ≥ 0 returns `[]`.",
+    "es": "Un modelo solo conoce lo que cabe en su **ventana de contexto**: el system prompt, el historial del chat y su respuesta comparten un único presupuesto de tokens. Antes de cada llamada, una app de chat conserva los mensajes más recientes que caben.\n\nEscribe `fit_history(window, max_output, system, history)`: recibe el tamaño de la ventana, los tokens reservados para la respuesta, los tokens del system prompt y el historial como pares `[id, tokens]`, del más viejo al más nuevo. Devuelve los ids a enviar, del más viejo al más nuevo, o `None` si la llamada no se puede hacer.\n\n**Ejemplo:** `window = 1000`, `max_output = 200`, `system = 300`, así que quedan 500 tokens para el historial. Historial `[[\"a\", 100], [\"b\", 250], [\"c\", 50], [\"d\", 150]]`. Desde el más nuevo: d (150), c (200), b (450); a llevaría a 550 > 500, así que te detienes → `[\"b\", \"c\", \"d\"]`.\n\n**Reglas:**\n- Presupuesto del historial = `window − max_output − system`.\n- Recorre desde el más nuevo hacia atrás y detente en el primer mensaje que no cabe. Nunca saltes uno para conservar otro más viejo: sin huecos.\n- Devuelve `None` si el presupuesto es negativo, o si ni siquiera el mensaje más nuevo cabe.\n- Un historial vacío con presupuesto ≥ 0 devuelve `[]`."
+  },
+  "fn": "fit_history",
+  "starter": "def fit_history(window: int, max_output: int, system: int, history: list[list]) -> list[str] | None:\n    # Reserve the answer and the system prompt first, then add messages from the newest back.\n    return [msg_id for msg_id, _ in history]\n",
+  "tests": [
+    { "args": [1000, 200, 300, [["a", 100], ["b", 250], ["c", 50], ["d", 150]]], "expected": ["b", "c", "d"], "visible": true },
+    { "args": [1000, 200, 300, [["a", 10], ["b", 400], ["c", 200]]], "expected": ["c"], "visible": true },
+    { "args": [1000, 200, 300, [["a", 100], ["b", 600]]], "expected": null, "visible": true },
+    { "args": [1000, 200, 300, []], "expected": [] },
+    { "args": [1000, 200, 900, [["a", 1]]], "expected": null },
+    { "args": [1000, 200, 900, []], "expected": null },
+    { "args": [1000, 200, 800, []], "expected": [] },
+    { "args": [1000, 200, 300, [["a", 500]]], "expected": ["a"] },
+    { "args": [128000, 4000, 3000, [["t1", 40000], ["t2", 40000], ["t3", 40000], ["t4", 1000]]], "expected": ["t1", "t2", "t3", "t4"] },
+    { "args": [500, 100, 100, [["a", 50], ["b", 50], ["c", 50], ["d", 50], ["e", 50], ["f", 50], ["g", 50], ["h", 50], ["i", 50]]], "expected": ["d", "e", "f", "g", "h", "i"] },
+    { "args": [1000, 0, 0, [["a", 1000]]], "expected": ["a"] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Compute the history budget first; if it's negative, nothing can be sent.", "es": "Calcula primero el presupuesto del historial; si es negativo, no se puede enviar nada." },
+    { "en": "Loop over `reversed(history)` with a running total and `break` at the first message that would go over. Reverse what you kept before returning it.", "es": "Recorre `reversed(history)` con un total acumulado y haz `break` en el primer mensaje que se pasaría. Invierte lo que conservaste antes de devolverlo." }
+  ],
+  "solution": "def fit_history(window: int, max_output: int, system: int, history: list[list]) -> list[str] | None:\n    budget = window - max_output - system\n    if budget < 0:\n        return None\n    kept, used = [], 0\n    for msg_id, tokens in reversed(history):\n        if used + tokens > budget:\n            break\n        kept.append(msg_id)\n        used += tokens\n    if history and not kept:\n        return None\n    return kept[::-1]\n",
+  "complexity": { "time": "O(n)", "space": "O(n)" },
+  "explain": {
+    "en": "The window is one budget, so the answer's room and the system prompt come off first; forgetting `max_output` lets the history crowd out the reply. Recent turns matter most, so the walk goes newest first and keeps an unbroken run of them. The trap is to skip a large message and keep a small older one: the model then sees a conversation with a hole in it. If even the latest message can't fit, sending a call without it is worse than refusing.",
+    "es": "La ventana es un solo presupuesto, así que primero se descuentan el espacio de la respuesta y el system prompt; olvidar `max_output` deja que el historial le quite lugar a la respuesta. Los turnos recientes importan más, así que el recorrido va del más nuevo hacia atrás y conserva una racha sin huecos. La trampa es saltar un mensaje grande y conservar uno más viejo y chico: el modelo vería una conversación con un hueco. Si ni el último mensaje cabe, llamar sin él es peor que rechazar."
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "id": "fair-queue-jobs-across-tenants-with-a-quota",
+  "concept": "multi-tenancy",
+  "difficulty": "easy",
+  "title": { "en": "Fair-queue jobs across tenants, with a quota", "es": "Cola justa de jobs entre tenants, con cuota" },
+  "prompt": {
+    "en": "In a pooled system many customers (**tenants**) share the same workers. Run jobs in arrival order and one tenant's batch of a thousand makes everyone wait: the **noisy neighbor**. Two fixes: a per-tenant quota, and fair queuing, which takes turns between tenants.\n\nWrite `fair_dispatch(jobs, quota)`: it gets the jobs in arrival order as `[tenant, job_id]` and the most jobs one tenant may submit, and returns `[dispatched, rejected]`: job ids in the order workers run them, and the ids turned away.\n\n**Example:** `[[\"big\", \"b1\"], [\"big\", \"b2\"], [\"big\", \"b3\"], [\"big\", \"b4\"], [\"small\", \"s1\"]]` with `quota = 3` → `[[\"b1\", \"s1\", \"b2\", \"b3\"], [\"b4\"]]`: `b4` is over quota, and `s1` runs second instead of last.\n\n**Rules:**\n- A tenant's first `quota` jobs are accepted; later ones are rejected (a real API answers HTTP 429 Too Many Requests), kept in arrival order.\n- Dispatch in rounds: each round, every tenant with accepted jobs left runs its oldest one. Tenants take turns in the order of their first job.\n- `quota >= 1`; `jobs` may be empty.",
+    "es": "En un sistema compartido (pool), muchos clientes (**tenants**) usan los mismos workers. Si los jobs corren en orden de llegada, el lote de mil de un tenant hace esperar a todos: el **noisy neighbor**. Dos arreglos: una cuota por tenant y una cola justa (fair queuing), que turna a los tenants.\n\nEscribe `fair_dispatch(jobs, quota)`: recibe los jobs en orden de llegada como `[tenant, job_id]` y la cantidad máxima de jobs que puede enviar un tenant, y devuelve `[dispatched, rejected]`: los ids en el orden en que corren y los ids rechazados.\n\n**Ejemplo:** `[[\"big\", \"b1\"], [\"big\", \"b2\"], [\"big\", \"b3\"], [\"big\", \"b4\"], [\"small\", \"s1\"]]` con `quota = 3` → `[[\"b1\", \"s1\", \"b2\", \"b3\"], [\"b4\"]]`: `b4` supera la cuota, y `s1` corre segundo en vez de último.\n\n**Reglas:**\n- Se aceptan los primeros `quota` jobs de un tenant; los siguientes se rechazan (una API real responde HTTP 429 Too Many Requests), en orden de llegada.\n- Despacha por rondas: en cada ronda, cada tenant con jobs aceptados pendientes corre el más antiguo. Los tenants se turnan en el orden de su primer job.\n- `quota >= 1`; `jobs` puede venir vacía."
+  },
+  "fn": "fair_dispatch",
+  "starter": "def fair_dispatch(jobs: list[list[str]], quota: int) -> list[list[str]]:\n    # One FIFO queue per tenant (capped at quota), then take one job from each tenant per round.\n    return [[job for _, job in jobs], []]\n",
+  "tests": [
+    { "args": [[["big", "b1"], ["big", "b2"], ["big", "b3"], ["big", "b4"], ["small", "s1"]], 3], "expected": [["b1", "s1", "b2", "b3"], ["b4"]], "visible": true },
+    { "args": [[["a", "a1"], ["b", "b1"], ["a", "a2"], ["c", "c1"], ["b", "b2"], ["a", "a3"]], 5], "expected": [["a1", "b1", "c1", "a2", "b2", "a3"], []], "visible": true },
+    { "args": [[], 2], "expected": [[], []] },
+    { "args": [[["t", "j1"], ["t", "j2"], ["t", "j3"]], 1], "expected": [["j1"], ["j2", "j3"]] },
+    { "args": [[["x", "x1"], ["y", "y1"], ["x", "x2"], ["y", "y2"], ["x", "x3"], ["y", "y3"]], 2], "expected": [["x1", "y1", "x2", "y2"], ["x3", "y3"]] },
+    { "args": [[["solo", "1"], ["solo", "2"]], 10], "expected": [["1", "2"], []] },
+    { "args": [[["late", "l1"], ["early", "e1"], ["early", "e2"], ["early", "e3"]], 3], "expected": [["l1", "e1", "e2", "e3"], []] },
+    { "args": [[["w", "w1"], ["w", "w2"], ["w", "w3"], ["w", "w4"], ["m", "m1"], ["m", "m2"], ["s", "s1"]], 3], "expected": [["w1", "m1", "s1", "w2", "m2", "w3"], ["w4"]] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "First pass: build one queue per tenant, in a dict (it keeps first-arrival order); a job joins its queue only while the queue has fewer than `quota` jobs.", "es": "Primera pasada: arma una cola por tenant en un dict (guarda el orden de primera llegada); un job entra a su cola solo mientras tenga menos de `quota` jobs." },
+    { "en": "Second pass: loop over the tenants again and again, popping one job from each non-empty queue, until every queue is empty.", "es": "Segunda pasada: recorre los tenants una y otra vez, sacando un job de cada cola no vacía, hasta vaciarlas todas." }
+  ],
+  "solution": "from collections import deque\n\n\ndef fair_dispatch(jobs: list[list[str]], quota: int) -> list[list[str]]:\n    queues = {}\n    rejected = []\n    for tenant, job in jobs:\n        queue = queues.setdefault(tenant, deque())\n        if len(queue) < quota:\n            queue.append(job)\n        else:\n            rejected.append(job)\n    dispatched = []\n    while queues:\n        for tenant in list(queues):\n            dispatched.append(queues[tenant].popleft())\n            if not queues[tenant]:\n                del queues[tenant]\n    return [dispatched, rejected]\n",
+  "complexity": { "time": "O(n)", "space": "O(n)" },
+  "explain": {
+    "en": "The quota bounds how much one tenant can ever put in the pool, and round-robin bounds how long anyone waits behind it: a small tenant's first job runs within one round, however big the neighbor's batch. A single FIFO queue is the trap, since arrival order lets whoever floods first take every worker. Per-tenant queues in a dict keep first-arrival order for free; deleting a queue once it empties keeps each round to the tenants that still have work.",
+    "es": "La cuota acota cuánto puede meter un tenant al pool, y el round robin acota cuánto espera cualquiera detrás de él: el primer job de un tenant chico corre dentro de una ronda, por grande que sea el lote del vecino. Una sola cola FIFO es la trampa, porque el orden de llegada deja que quien inunda primero se quede con todos los workers. Las colas por tenant en un dict guardan gratis el orden de primera llegada; borrar una cola al vaciarse deja en cada ronda solo a los tenants con trabajo."
+  }
+}

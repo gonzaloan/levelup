@@ -1,0 +1,36 @@
+{
+  "id": "use-checklist-from-vmstat-samples",
+  "concept": "linux-troubleshooting",
+  "difficulty": "easy",
+  "title": { "en": "USE checklist from vmstat samples", "es": "Checklist USE a partir de muestras de vmstat" },
+  "prompt": {
+    "en": "A host is slow. You ran `vmstat` and read `dmesg`; read them like the **USE method** (utilization, saturation, errors), errors first.\n\nWrite `use_triage(cpus, rows, dmesg)`: it gets the CPU count, the `vmstat` samples as `[r, b, si, so]` and the `dmesg` lines, and returns the findings (empty if all is well).\n\n**Example:** 4 CPUs, rows `[[6, 0, 0, 0], [7, 0, 0, 0], [5, 1, 0, 0]]` → `[\"cpu\"]`: `r` is above 4 in every sample. 2 CPUs, rows `[[1, 4, 0, 0], [0, 5, 0, 0], [1, 3, 0, 0]]` → `[\"disk-wait\"]`: the load average is high, but not from the CPU.\n\n**Rules:**\n- `\"oom-kill\"`: a `dmesg` line contains `Out of memory` (exact case).\n- `\"memory\"`: some sample has `si` or `so` (pages swapped in or out per second) above 0.\n- `\"cpu\"`: `r` (tasks running or waiting for a CPU) is greater than `cpus` in more than half the samples.\n- `\"disk-wait\"`: `b` (tasks blocked on I/O) is above 0 in more than half the samples.\n- Order: oom-kill, memory, cpu, disk-wait. `rows` may be empty.",
+    "es": "Un host anda lento. Corriste `vmstat` y leíste `dmesg`; léelos como el **método USE** (utilización, saturación, errores), los errores primero.\n\nEscribe `use_triage(cpus, rows, dmesg)`: recibe la cantidad de CPUs, las muestras de `vmstat` como `[r, b, si, so]` y las líneas de `dmesg`, y devuelve los hallazgos (vacía si todo anda bien).\n\n**Ejemplo:** 4 CPUs, filas `[[6, 0, 0, 0], [7, 0, 0, 0], [5, 1, 0, 0]]` → `[\"cpu\"]`: `r` supera 4 en cada muestra. 2 CPUs, filas `[[1, 4, 0, 0], [0, 5, 0, 0], [1, 3, 0, 0]]` → `[\"disk-wait\"]`: el load average sale alto, pero no por la CPU.\n\n**Reglas:**\n- `\"oom-kill\"`: una línea de `dmesg` contiene `Out of memory` (con esas mayúsculas).\n- `\"memory\"`: alguna muestra tiene `si` o `so` (páginas que entran o salen del swap por segundo) mayor que 0.\n- `\"cpu\"`: `r` (tareas corriendo o esperando una CPU) es mayor que `cpus` en más de la mitad de las muestras.\n- `\"disk-wait\"`: `b` (tareas bloqueadas en I/O) es mayor que 0 en más de la mitad de las muestras.\n- Orden: oom-kill, memory, cpu, disk-wait. `rows` puede venir vacía."
+  },
+  "fn": "use_triage",
+  "starter": "def use_triage(cpus: int, rows: list[list[int]], dmesg: list[str]) -> list[str]:\n    # Check each rule in order (errors, memory, CPU, disk) and append the ones that hold.\n    return []\n",
+  "tests": [
+    { "args": [4, [[6, 0, 0, 0], [7, 0, 0, 0], [5, 1, 0, 0]], []], "expected": ["cpu"], "visible": true },
+    { "args": [2, [[1, 4, 0, 0], [0, 5, 0, 0], [1, 3, 0, 0]], []], "expected": ["disk-wait"], "visible": true },
+    { "args": [8, [[2, 0, 0, 0], [3, 0, 120, 340], [2, 0, 0, 0]], ["[1234.5] Out of memory: Killed process 4211 (java)"]], "expected": ["oom-kill", "memory"], "visible": true },
+    { "args": [4, [[1, 0, 0, 0], [2, 0, 0, 0]], ["eth0: link up"]], "expected": [] },
+    { "args": [4, [[4, 0, 0, 0], [4, 0, 0, 0]], []], "expected": [] },
+    { "args": [4, [[5, 0, 0, 0], [1, 0, 0, 0]], []], "expected": [] },
+    { "args": [4, [], ["Out of memory: Killed process 1 (worker)"]], "expected": ["oom-kill"] },
+    { "args": [16, [[1, 0, 0, 0], [1, 0, 0, 8]], []], "expected": ["memory"] },
+    { "args": [1, [[3, 2, 5, 0], [2, 1, 0, 0], [4, 3, 0, 0]], ["Out of memory: Killed process 77 (python)"]], "expected": ["oom-kill", "memory", "cpu", "disk-wait"] },
+    { "args": [2, [[3, 1, 0, 0], [3, 0, 0, 0], [1, 0, 0, 0]], ["usb 1-1: new high-speed device", "EXT4-fs (sda1): mounted"]], "expected": ["cpu"] },
+    { "args": [4, [], []], "expected": [] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Four independent checks, appended in a fixed order. Start with the cheapest one: scan `dmesg` for the OOM killer's message.", "es": "Cuatro chequeos independientes, agregados en un orden fijo. Empieza por el más barato: busca el mensaje del OOM killer en `dmesg`." },
+    { "en": "Memory needs one sample with swapping; CPU and disk need a majority: count the samples that match and compare with `len(rows) / 2`.", "es": "Memoria necesita una sola muestra con swap; CPU y disco necesitan mayoría: cuenta las muestras que cumplen y compara con `len(rows) / 2`." }
+  ],
+  "solution": "def use_triage(cpus: int, rows: list[list[int]], dmesg: list[str]) -> list[str]:\n    findings = []\n    if any(\"Out of memory\" in line for line in dmesg):\n        findings.append(\"oom-kill\")\n    if any(si > 0 or so > 0 for _, _, si, so in rows):\n        findings.append(\"memory\")\n    half = len(rows) / 2\n    if sum(r > cpus for r, _, _, _ in rows) > half:\n        findings.append(\"cpu\")\n    if sum(b > 0 for _, b, _, _ in rows) > half:\n        findings.append(\"disk-wait\")\n    return findings\n",
+  "complexity": { "time": "O(n + m), n samples, m dmesg lines", "space": "O(1)" },
+  "explain": {
+    "en": "Each USE check is a plain scan, so the skill is reading the columns right. Errors come first because one `dmesg` line can explain everything. `r` counts runnable tasks, so it only means CPU saturation when it exceeds the CPU count; `b` counts tasks stuck on I/O, which Linux also adds to the load average. That is the trap: high load with low `r` and high `b` is disk, not CPU. Any swapping at all already means memory is short.",
+    "es": "Cada chequeo USE es un recorrido simple, así que la habilidad es leer bien las columnas. Los errores van primero porque una línea de `dmesg` puede explicarlo todo. `r` cuenta tareas listas para correr, así que solo indica saturación de CPU cuando supera la cantidad de CPUs; `b` cuenta tareas trabadas en I/O, que Linux también suma al load average. Esa es la trampa: carga alta con `r` bajo y `b` alto es disco, no CPU. Cualquier swap ya indica que falta memoria."
+  }
+}

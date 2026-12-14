@@ -1,0 +1,35 @@
+{
+  "id": "synthesize-worker-reports",
+  "concept": "orchestrator-workers",
+  "difficulty": "medium",
+  "title": { "en": "Synthesize worker reports", "es": "Sintetizar los reportes de los workers" },
+  "prompt": {
+    "en": "An orchestrator sent each subtask to a worker with a **brief** and now gets their findings back. **Synthesis**, merging partial, overlapping or conflicting results, is the hardest step, so you do it in code.\n\nWrite `synthesize(briefs, reports)`: it gets the subtask ids sent, in order, and the findings, each `[subtask, key, value]`. It returns a dict with:\n- `\"facts\"`: every key on which all findings agree, mapped to that value.\n- `\"conflicts\"`: the keys with two or more different values, sorted.\n- `\"missing\"`: the briefs nothing came back for, in brief order (to send again).\n\n**Example:** briefs `[\"prices\", \"reviews\", \"stock\"]`, reports `[[\"prices\", \"cost\", \"$5\"], [\"reviews\", \"cost\", \"$5\"], [\"reviews\", \"rating\", \"4.1\"], [\"prices\", \"rating\", \"3.9\"]]` → `{\"facts\": {\"cost\": \"$5\"}, \"conflicts\": [\"rating\"], \"missing\": [\"stock\"]}`. The cost overlaps (kept once), the rating conflicts, and the stock worker sent nothing.\n\n**Rules:**\n- Ignore findings whose subtask is not in `briefs`.\n- A key reported several times with the same value is a fact.\n- Values are strings; compare them exactly.",
+    "es": "Un orquestador mandó cada subtarea a un worker con un **brief** y ahora recibe sus hallazgos. La **síntesis**, que fusiona resultados parciales, solapados o contradictorios, es el paso más difícil, así que la haces en código.\n\nEscribe `synthesize(briefs, reports)`: recibe los ids de las subtareas enviadas, en orden, y los hallazgos, cada uno `[subtask, key, value]`. Devuelve un dict con:\n- `\"facts\"`: cada clave en la que todos los hallazgos coinciden, con ese valor.\n- `\"conflicts\"`: las claves con dos o más valores distintos, ordenadas.\n- `\"missing\"`: los briefs de los que no volvió nada, en el orden de los briefs (para reenviarlos).\n\n**Ejemplo:** briefs `[\"prices\", \"reviews\", \"stock\"]`, reports `[[\"prices\", \"cost\", \"$5\"], [\"reviews\", \"cost\", \"$5\"], [\"reviews\", \"rating\", \"4.1\"], [\"prices\", \"rating\", \"3.9\"]]` → `{\"facts\": {\"cost\": \"$5\"}, \"conflicts\": [\"rating\"], \"missing\": [\"stock\"]}`. El costo se solapa (se guarda una vez), el rating choca y el worker de stock no mandó nada.\n\n**Reglas:**\n- Ignora los hallazgos cuya subtarea no está en `briefs`.\n- Una clave reportada varias veces con el mismo valor es un hecho.\n- Los valores son strings; compáralos exactamente."
+  },
+  "fn": "synthesize",
+  "starter": "def synthesize(briefs: list[str], reports: list) -> dict:\n    # Collect the distinct values per key; one value is a fact, several are a conflict.\n    return {\"facts\": {}, \"conflicts\": [], \"missing\": []}\n",
+  "tests": [
+    {"args": [["prices", "reviews", "stock"], [["prices", "cost", "$5"], ["reviews", "cost", "$5"], ["reviews", "rating", "4.1"], ["prices", "rating", "3.9"]]], "expected": {"facts": {"cost": "$5"}, "conflicts": ["rating"], "missing": ["stock"]}, "visible": true},
+    {"args": [["a", "b"], []], "expected": {"facts": {}, "conflicts": [], "missing": ["a", "b"]}, "visible": true},
+    {"args": [["auth", "db"], [["auth", "lib", "jwt"], ["db", "engine", "postgres"]]], "expected": {"facts": {"lib": "jwt", "engine": "postgres"}, "conflicts": [], "missing": []}, "visible": true},
+    {"args": [[], [["x", "k", "v"]]], "expected": {"facts": {}, "conflicts": [], "missing": []}},
+    {"args": [["a"], [["a", "k", "1"], ["a", "k", "1"], ["a", "k", "1"]]], "expected": {"facts": {"k": "1"}, "conflicts": [], "missing": []}},
+    {"args": [["a", "b"], [["a", "k", "1"], ["zz", "k", "2"]]], "expected": {"facts": {"k": "1"}, "conflicts": [], "missing": ["b"]}},
+    {"args": [["a", "b", "c"], [["c", "k", "1"], ["zz", "j", "3"]]], "expected": {"facts": {"k": "1"}, "conflicts": [], "missing": ["a", "b"]}},
+    {"args": [["w1", "w2", "w3"], [["w1", "k", "x"], ["w2", "k", "y"], ["w3", "k", "x"], ["w3", "m", "z"]]], "expected": {"facts": {"m": "z"}, "conflicts": ["k"], "missing": []}},
+    {"args": [["q1", "q2", "q3", "q4"], [["q4", "year", "2023"], ["q2", "year", "2024"], ["q2", "venue", "NeurIPS"], ["q4", "venue", "NeurIPS"], ["q4", "authors", "3"], ["q2", "authors", "4"]]], "expected": {"facts": {"venue": "NeurIPS"}, "conflicts": ["authors", "year"], "missing": ["q1", "q3"]}},
+    {"args": [["s"], [["s", "Cost", "5"], ["s", "cost", "5"]]], "expected": {"facts": {"Cost": "5", "cost": "5"}, "conflicts": [], "missing": []}}
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "Keep a dict from key to the **set** of values seen, and a set of subtasks that answered. Skip a finding first if its subtask isn't a brief.", "es": "Guarda un dict de clave al **set** de valores vistos, y un set de subtareas que respondieron. Antes, salta el hallazgo si su subtarea no es un brief."},
+    {"en": "Afterwards: a set of size 1 is a fact, size 2 or more a conflict; `missing` walks `briefs` in order and keeps those not in the answered set.", "es": "Después: un set de tamaño 1 es un hecho, de 2 o más es un conflicto; `missing` recorre `briefs` en orden y deja los que no están en el set de respondidas."}
+  ],
+  "solution": "def synthesize(briefs: list[str], reports: list) -> dict:\n    values = {}\n    answered = set()\n    for subtask, key, value in reports:\n        if subtask not in briefs:\n            continue\n        answered.add(subtask)\n        values.setdefault(key, set()).add(value)\n    facts = {k: next(iter(v)) for k, v in values.items() if len(v) == 1}\n    conflicts = sorted(k for k, v in values.items() if len(v) > 1)\n    missing = [b for b in briefs if b not in answered]\n    return {\"facts\": facts, \"conflicts\": conflicts, \"missing\": missing}\n",
+  "complexity": {"time": "O(R + B + C log C), R = reports, B = briefs, C = conflicts", "space": "O(R + B)" },
+  "explain": {
+    "en": "Grouping values per key in a set separates the three cases synthesis has to handle: overlap (same value twice, kept once), conflict (different values, surfaced instead of silently picking one) and gaps (briefs nobody answered, to re-dispatch). The traps are counting a repeated identical value as a conflict, letting a finding from an unknown subtask in, and reporting a brief as answered when only an ignored finding mentioned it.",
+    "es": "Agrupar los valores por clave en un set separa los tres casos que la síntesis tiene que manejar: solapamiento (el mismo valor dos veces, que se guarda una vez), conflicto (valores distintos, que se muestran en vez de elegir uno en silencio) y huecos (briefs que nadie respondió, para reenviar). Las trampas son contar un valor idéntico repetido como conflicto, dejar entrar un hallazgo de una subtarea desconocida y dar por respondido un brief que solo mencionaba un hallazgo ignorado."
+  }
+}

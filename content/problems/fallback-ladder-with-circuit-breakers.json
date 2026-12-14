@@ -1,0 +1,37 @@
+{
+  "id": "fallback-ladder-with-circuit-breakers",
+  "concept": "llm-resilience",
+  "difficulty": "medium",
+  "title": { "en": "Fallback ladder with circuit breakers", "es": "Escalera de respaldo con circuit breakers" },
+  "prompt": {
+    "en": "An LLM gateway tries models in order, a **fallback ladder**. Each has a **circuit breaker**: after `threshold` failures in a row it **opens** and the model is skipped, sparing a provider that is down; after `cooldown` seconds a request **probes** it again.\n\nWrite `serve(rungs, requests, threshold, cooldown)`: it gets the model names in ladder order and requests `[t, failing]` (second, models failing then), and returns who answered each one, or `\"degraded\"`.\n\n**Example:** rungs `[\"p\", \"b\"]`, threshold 2, cooldown 10, requests `[[0, [\"p\"]], [1, [\"p\"]], [5, []], [12, []]]`. Seconds 0 and 1: p fails twice, so its breaker opens at 1; b answers both. Second 5: p is open, skipped; b answers. Second 12: 11 > 10, p is probed and answers → `[\"b\", \"b\", \"b\", \"p\"]`.\n\n**Rules:**\n- Breakers start closed. An open one skips its model while `t - opened_at <= cooldown`.\n- A success resets the count to 0 and closes the breaker.\n- A failure adds 1; once the count is `>= threshold`, the breaker opens at `t` (so a failed probe reopens it).\n- Skipped models keep their count. Stop at the first answer.",
+    "es": "Un gateway de LLM prueba modelos en orden, una **escalera de respaldo**. Cada uno tiene un **circuit breaker**: tras `threshold` fallas seguidas se **abre** y el modelo se salta, para no cargar a un proveedor caído; pasados `cooldown` segundos, un request lo **sondea** de nuevo.\n\nEscribe `serve(rungs, requests, threshold, cooldown)`: recibe los nombres de los modelos en el orden de la escalera y requests `[t, failing]` (segundo, modelos que fallan en ese momento), y devuelve quién respondió cada uno, o `\"degraded\"`.\n\n**Ejemplo:** rungs `[\"p\", \"b\"]`, threshold 2, cooldown 10, requests `[[0, [\"p\"]], [1, [\"p\"]], [5, []], [12, []]]`. Segundos 0 y 1: p falla dos veces, así que su breaker se abre en 1; b responde ambos. Segundo 5: p está abierto, se salta; responde b. Segundo 12: 11 > 10, se sondea p y responde → `[\"b\", \"b\", \"b\", \"p\"]`.\n\n**Reglas:**\n- Los breakers empiezan cerrados. Uno abierto salta su modelo mientras `t - opened_at <= cooldown`.\n- Un éxito deja el conteo en 0 y cierra el breaker.\n- Una falla suma 1; cuando el conteo es `>= threshold`, el breaker se abre en `t` (así, un sondeo fallido lo reabre).\n- Un modelo que se salta conserva su conteo. Detente en la primera respuesta."
+  },
+  "fn": "serve",
+  "starter": "def serve(rungs: list[str], requests: list[list], threshold: int, cooldown: int) -> list[str]:\n    # Per model keep (failures in a row, opened_at); skip open ones, try the rest in order.\n    return [rungs[0]] * len(requests)\n",
+  "tests": [
+    { "args": [["p", "b"], [[0, ["p"]], [1, ["p"]], [5, []], [12, []]], 2, 10], "expected": ["b", "b", "b", "p"], "visible": true },
+    { "args": [["a", "b", "small"], [[0, ["a", "b"]], [1, ["a", "b", "small"]], [2, []]], 3, 5], "expected": ["small", "degraded", "a"], "visible": true },
+    { "args": [["primary", "backup"], [[0, ["primary"]], [1, ["primary"]], [11, []]], 2, 10], "expected": ["backup", "backup", "backup"], "visible": true },
+    { "args": [["primary"], [], 1, 1], "expected": [] },
+    { "args": [["primary"], [[0, []], [1, []], [2, []]], 1, 5], "expected": ["primary", "primary", "primary"] },
+    { "args": [["primary", "backup"], [[0, ["primary"]], [3, ["primary"]], [4, ["primary"]], [10, []]], 1, 5], "expected": ["backup", "backup", "backup", "primary"] },
+    { "args": [["primary", "backup"], [[0, ["primary"]], [1, []], [2, ["primary"]], [3, []]], 2, 10], "expected": ["backup", "primary", "backup", "primary"] },
+    { "args": [["p", "b"], [[0, ["p", "b"]], [1, ["p", "b"]], [2, ["p"]], [3, []]], 2, 30], "expected": ["degraded", "degraded", "degraded", "degraded"] },
+    { "args": [["primary", "backup"], [[0, ["primary"]], [1, ["primary"]], [12, ["primary"]], [13, []], [23, []]], 2, 10], "expected": ["backup", "backup", "backup", "backup", "primary"] },
+    { "args": [["a", "b", "c"], [[0, ["a", "b", "c"]], [0, ["a", "b", "c"]], [1, ["c"]], [8, []]], 2, 6], "expected": ["degraded", "degraded", "degraded", "a"] },
+    { "args": [["primary", "backup"], [[5, ["primary", "backup"]], [5, ["primary", "backup"]], [6, []], [15, []], [16, []]], 2, 10], "expected": ["degraded", "degraded", "degraded", "degraded", "primary"] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Keep two dictionaries keyed by model name: failures in a row and the second its breaker opened (`None` while closed).", "es": "Guarda dos diccionarios por nombre de modelo: fallas seguidas y el segundo en que se abrió su breaker (`None` mientras está cerrado)." },
+    { "en": "For each request walk the ladder: `continue` past a model whose breaker opened less than or exactly `cooldown` seconds ago, otherwise call it and record the outcome.", "es": "En cada request recorre la escalera: haz `continue` con un modelo cuyo breaker se abrió hace `cooldown` segundos o menos; si no, llámalo y registra el resultado." },
+    { "en": "A failed probe after the cooldown must reopen the breaker at once: compare with `>=`, since the count is already past `threshold`.", "es": "Un sondeo fallido tras el cooldown debe reabrir el breaker de inmediato: compara con `>=`, porque el conteo ya pasó `threshold`." }
+  ],
+  "solution": "def serve(rungs: list[str], requests: list[list], threshold: int, cooldown: int) -> list[str]:\n    fails = {name: 0 for name in rungs}\n    opened = {name: None for name in rungs}\n    out = []\n    for t, failing in requests:\n        served = \"degraded\"\n        for name in rungs:\n            if opened[name] is not None and t - opened[name] <= cooldown:\n                continue                      # open: fail fast, don't call it\n            if name not in failing:\n                fails[name], opened[name] = 0, None\n                served = name\n                break\n            fails[name] += 1\n            if fails[name] >= threshold:\n                opened[name] = t\n        out.append(served)\n    return out\n",
+  "complexity": { "time": "O(n · m), n requests, m models", "space": "O(m)" },
+  "explain": {
+    "en": "The breaker is two numbers per model: failures in a row and when it opened. While open, the model is skipped without a call, which is the point: a down provider gets no extra load and the request moves to the next rung at once. After the cooldown one call probes it; success closes it, failure reopens it immediately (count already ≥ threshold). The trap is opening only on `== threshold`, which would let a failing model take full traffic again after every cooldown.",
+    "es": "El breaker son dos números por modelo: fallas seguidas y cuándo se abrió. Mientras está abierto, el modelo se salta sin llamarlo, y esa es la gracia: un proveedor caído no recibe carga extra y el request pasa al siguiente escalón al instante. Tras el cooldown, una llamada lo sondea; si funciona se cierra, si falla se reabre de inmediato (el conteo ya es ≥ threshold). La trampa es abrirlo solo con `== threshold`: un modelo que falla volvería a recibir todo el tráfico después de cada cooldown."
+  }
+}

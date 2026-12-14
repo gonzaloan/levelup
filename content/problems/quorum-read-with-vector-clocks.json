@@ -1,0 +1,39 @@
+{
+  "id": "quorum-read-with-vector-clocks",
+  "concept": "case-kv-store",
+  "difficulty": "medium",
+  "title": {"en": "Quorum read with vector clocks", "es": "Lectura por quórum con vector clocks"},
+  "prompt": {
+    "en": "In a Dynamo-style store, a read waits for **R** replica replies. Each reply carries a value and its **vector clock**: a map from node to a counter, like `{\"A\": 3, \"B\": 1}`. X **descends from** Y when every counter in X is ≥ the one in Y (missing counts as 0): X saw everything Y saw.\n\nWrite `quorum_read(replies, r)`: it gets the replies in arrival order, each `[value, clock]`, and the quorum size `r`. It returns `[values, context]`: the sorted values of the versions nobody descends from (the **siblings**), and the merged clock to write back with.\n\n**Example:** `r = 2`, replies `[\"book\", {\"A\": 3}]`, `[\"pen\", {\"A\": 2, \"B\": 1}]`. Neither descends from the other (3 > 2 but 0 < 1): both survive: `[[\"book\", \"pen\"], {\"A\": 3, \"B\": 1}]`. With `[\"mug\", {\"A\": 2}]` second instead, only `[\"book\"]` survives.\n\n**Rules:**\n- Use only the first `r` replies. Fewer than `r` → return `null` (`None`): the read fails.\n- Two replies with equal clocks are the same version: keep its value once.\n- The context is the per-node maximum over the replies used, without zero counters.",
+    "es": "En un store al estilo Dynamo, una lectura espera **R** respuestas de réplicas. Cada respuesta trae un valor y su **vector clock**: un mapa de nodo a contador, como `{\"A\": 3, \"B\": 1}`. X **desciende de** Y cuando cada contador de X es ≥ el de Y (ausente cuenta como 0): X vio todo lo que vio Y.\n\nEscribe `quorum_read(replies, r)`: recibe las respuestas en orden de llegada, cada una `[value, clock]`, y el tamaño del quórum `r`. Devuelve `[values, context]`: los valores ordenados de las versiones de las que nadie desciende (los **siblings**) y el reloj fusionado con el que se vuelve a escribir.\n\n**Ejemplo:** `r = 2`, respuestas `[\"book\", {\"A\": 3}]`, `[\"pen\", {\"A\": 2, \"B\": 1}]`. Ninguno desciende del otro (3 > 2 pero 0 < 1): ambos sobreviven: `[[\"book\", \"pen\"], {\"A\": 3, \"B\": 1}]`. Si la segunda fuera `[\"mug\", {\"A\": 2}]`, solo sobrevive `[\"book\"]`.\n\n**Reglas:**\n- Usa solo las primeras `r` respuestas. Menos de `r` → devuelve `null` (`None`): la lectura falla.\n- Dos respuestas con relojes iguales son la misma versión: conserva su valor una vez.\n- El contexto es el máximo por nodo entre las respuestas usadas, sin contadores en 0."
+  },
+  "fn": "quorum_read",
+  "starter": "def quorum_read(replies: list[list], r: int) -> list | None:\n    # Keep the first r replies, drop every version another one descends from, merge the clocks.\n    return [sorted(v for v, _ in replies), {}]\n",
+  "tests": [
+    {"args": [[["book", {"A": 3}], ["pen", {"A": 2, "B": 1}]], 2], "expected": [["book", "pen"], {"A": 3, "B": 1}], "visible": true},
+    {"args": [[["book", {"A": 3}], ["mug", {"A": 2}]], 2], "expected": [["book"], {"A": 3}], "visible": true},
+    {"args": [[["x", {"A": 1}]], 2], "expected": null},
+    {"args": [[["x", {"A": 1}], ["x", {"A": 1}]], 2], "expected": [["x"], {"A": 1}]},
+    {"args": [[["new", {"A": 2}], ["old", {"A": 1}], ["newer", {"A": 5}]], 2], "expected": [["new"], {"A": 2}]},
+    {"args": [[["a", {"A": 1}], ["b", {"B": 1}], ["c", {"C": 1}]], 3], "expected": [["a", "b", "c"], {"A": 1, "B": 1, "C": 1}]},
+    {"args": [[["a", {"A": 1}], ["b", {"B": 1}], ["ab", {"A": 1, "B": 1}]], 3], "expected": [["ab"], {"A": 1, "B": 1}]},
+    {"args": [[["v", {}], ["w", {"A": 1}]], 2], "expected": [["w"], {"A": 1}]},
+    {"args": [[["v", {}]], 1], "expected": [["v"], {}]},
+    {"args": [[["p", {"A": 2, "B": 0}], ["p", {"A": 2}]], 2], "expected": [["p"], {"A": 2}]},
+    {"args": [[], 1], "expected": null},
+    {"args": [[["s", {"A": 1, "B": 2}], ["t", {"A": 2, "B": 1}], ["u", {"A": 2, "B": 2}]], 2], "expected": [["s", "t"], {"A": 2, "B": 2}]},
+    {"args": [[["s", {"A": 1, "B": 2}], ["t", {"A": 2, "B": 1}], ["u", {"A": 2, "B": 2}]], 3], "expected": [["u"], {"A": 2, "B": 2}]}
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "Write `descends(x, y)`: every counter in `y` is ≤ the same node's counter in `x`, with `x.get(node, 0)` for a missing node.", "es": "Escribe `descends(x, y)`: cada contador de `y` es ≤ el contador del mismo nodo en `x`, con `x.get(node, 0)` para un nodo ausente."},
+    {"en": "A version survives unless some **other** version descends from it. Equal clocks descend from each other, so dedupe them first or they would erase each other.", "es": "Una versión sobrevive salvo que **otra** versión descienda de ella. Los relojes iguales descienden uno del otro, así que deduplícalos primero o se borrarían entre sí."},
+    {"en": "The context is the per-node maximum over the `r` replies used: writing back with it makes the new version descend from every sibling.", "es": "El contexto es el máximo por nodo entre las `r` respuestas usadas: escribir con él hace que la versión nueva descienda de todos los siblings."}
+  ],
+  "solution": "def descends(x: dict, y: dict) -> bool:\n    return all(x.get(node, 0) >= n for node, n in y.items())\n\n\ndef quorum_read(replies: list[list], r: int) -> list | None:\n    if len(replies) < r:\n        return None\n    used = replies[:r]\n    versions = {tuple(sorted((k, n) for k, n in c.items() if n)): (v, c) for v, c in used}\n    values = sorted({v for v, c in versions.values()\n                     if not any(o is not c and descends(o, c)\n                                for _, o in versions.values())})\n    context = {}\n    for _, clock in used:\n        for node, n in clock.items():\n            if n > context.get(node, 0):\n                context[node] = n\n    return [values, context]\n",
+  "complexity": {"time": "O(r² · m), m = nodes per clock", "space": "O(r · m)"},
+  "explain": {
+    "en": "A version is obsolete only when another clock dominates it; if neither dominates, the writes were concurrent and both must reach the client, which merges them (the cart's {book, pen}). The merged context is the per-node maximum, so the next write descends from every sibling and replaces them all. Traps: comparing clocks by their sum (which silently picks a winner, like last-write-wins), letting equal clocks erase each other, and reading past the first `r` replies.",
+    "es": "Una versión queda obsoleta solo cuando otro reloj la domina; si ninguno domina, las escrituras fueron concurrentes y ambas deben llegar al cliente, que las fusiona (el carrito {libro, lápiz}). El contexto fusionado es el máximo por nodo, así que la próxima escritura desciende de todos los siblings y los reemplaza. Trampas: comparar relojes por su suma (que elige un ganador en silencio, como last-write-wins), dejar que relojes iguales se borren entre sí y leer más allá de las primeras `r` respuestas."
+  }
+}

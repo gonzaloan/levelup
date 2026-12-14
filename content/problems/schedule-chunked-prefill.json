@@ -1,0 +1,35 @@
+{
+  "id": "schedule-chunked-prefill",
+  "concept": "prefill-decode",
+  "difficulty": "medium",
+  "title": { "en": "Schedule chunked prefill", "es": "Programar el prefill por chunks" },
+  "prompt": {
+    "en": "An inference server runs in steps, and each step can process at most `budget` tokens. **Prefill** reads a prompt, in chunks across steps; **decode** writes one token per step per request. Chunked prefill gives running decodes their token first and fills the rest of the step with prompt chunks.\n\nWrite `chunked_prefill(requests, budget)`: each request is `[arrival_step, prompt_tokens, output_tokens]`. Return `[first_token_step, finish_step]` for each request, in input order.\n\n**Example:** `[[1, 10, 3]]`, `budget = 4` → `[[3, 5]]`. Steps 1–3 read 4 + 4 + 2 prompt tokens, and step 3 also yields the first token; steps 4 and 5 write the other two.\n\n**Rules:**\n- Steps count from 1. In each step, first every request whose first token came in an earlier step and still has output left writes 1 token.\n- Then the leftover budget goes to waiting prompts (arrived at or before this step), in input order, as much as fits.\n- The step that reads a prompt's last token also writes its first output token.\n- `output_tokens ≥ 1` and `budget ≥` the number of requests.",
+    "es": "Un servidor de inferencia corre en pasos, y cada paso procesa como máximo `budget` tokens. El **prefill** lee un prompt, en chunks a lo largo de varios pasos; el **decode** escribe un token por paso por petición. El chunked prefill le da primero su token a cada decode en curso y llena el resto del paso con chunks de prompts.\n\nEscribe `chunked_prefill(requests, budget)`: cada petición es `[arrival_step, prompt_tokens, output_tokens]`. Devuelve `[first_token_step, finish_step]` para cada petición, en el orden de entrada.\n\n**Ejemplo:** `[[1, 10, 3]]`, `budget = 4` → `[[3, 5]]`. Los pasos 1–3 leen 4 + 4 + 2 tokens del prompt, y el paso 3 además produce el primer token; los pasos 4 y 5 escriben los otros dos.\n\n**Reglas:**\n- Los pasos se cuentan desde 1. En cada paso, primero cada petición cuyo primer token salió en un paso anterior y aún tiene salida pendiente escribe 1 token.\n- Luego el presupuesto que sobra va a los prompts en espera (llegados en este paso o antes), en orden de entrada, todo lo que quepa.\n- El paso que lee el último token de un prompt también escribe su primer token de salida.\n- `output_tokens ≥ 1` y `budget ≥` la cantidad de peticiones."
+  },
+  "fn": "chunked_prefill",
+  "starter": "def chunked_prefill(requests: list[list[int]], budget: int) -> list[list[int]]:\n    # Loop over steps: decodes take 1 token each, then the leftover budget feeds prompts in order.\n    return [[arrival, arrival] for arrival, _, _ in requests]\n",
+  "tests": [
+    { "args": [[[1, 10, 3]], 4], "expected": [[3, 5]], "visible": true },
+    { "args": [[[1, 6, 2], [1, 3, 1]], 4], "expected": [[2, 3], [3, 3]], "visible": true },
+    { "args": [[[1, 16, 1], [1, 1, 5]], 4], "expected": [[4, 4], [5, 9]], "visible": true },
+    { "args": [[[1, 1, 1]], 2], "expected": [[1, 1]] },
+    { "args": [[[1, 2, 1], [1, 2, 1], [1, 2, 1]], 4], "expected": [[1, 1], [1, 1], [2, 2]] },
+    { "args": [[[1, 20, 2], [3, 2, 3]], 8], "expected": [[3, 4], [3, 5]] },
+    { "args": [[[1, 5, 4], [1, 5, 4]], 5], "expected": [[1, 4], [3, 6]] },
+    { "args": [[[2, 3, 2]], 3], "expected": [[2, 3]] },
+    { "args": [[], 4], "expected": [] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Keep two counters per request: prompt tokens still to read and output tokens still to write. Loop step by step until every request has finished.", "es": "Lleva dos contadores por petición: tokens del prompt por leer y tokens de salida por escribir. Avanza paso a paso hasta que todas terminen." },
+    { "en": "Order inside a step matters: decodes first (only for requests whose first token came in an earlier step), then prompts take `min(room, left)` in input order.", "es": "El orden dentro del paso importa: primero los decodes (solo de peticiones cuyo primer token salió en un paso anterior), luego los prompts toman `min(room, left)` en orden de entrada." },
+    { "en": "When a prompt finishes, set its first-token step and count that token as output; if it was the only one, the request finishes in the same step.", "es": "Cuando un prompt termina, guarda el paso del primer token y cuenta ese token como salida; si era el único, la petición termina en el mismo paso." }
+  ],
+  "solution": "def chunked_prefill(requests: list[list[int]], budget: int) -> list[list[int]]:\n    n = len(requests)\n    prompt = [p for _, p, _ in requests]\n    output = [o for _, _, o in requests]\n    first, finish = [0] * n, [0] * n\n    step = 0\n    while not all(finish):\n        step += 1\n        room = budget\n        for i in range(n):\n            if 0 < first[i] < step and output[i] > 0:\n                room -= 1\n                output[i] -= 1\n                if output[i] == 0:\n                    finish[i] = step\n        for i, (arrival, _, _) in enumerate(requests):\n            if arrival <= step and prompt[i] > 0 and room > 0:\n                take = min(room, prompt[i])\n                prompt[i] -= take\n                room -= take\n                if prompt[i] == 0:\n                    first[i] = step\n                    output[i] -= 1\n                    if output[i] == 0:\n                        finish[i] = step\n    return [[f, e] for f, e in zip(first, finish)]\n",
+  "complexity": { "time": "O(steps × n)", "space": "O(n)" },
+  "explain": {
+    "en": "Serving decodes first keeps the gap between tokens steady: a long prompt can only take the leftover budget, so it never stalls running requests. The schedule also shows the cost on the other side: in the third test a 16-token prompt holds the prefill line, so a 1-token prompt gets its first token at step 5. TTFT depends on prompts queued ahead of you. Traps: letting a request decode in the same step its prefill ended, and forgetting that the prefill step already wrote the first output token.",
+    "es": "Atender primero los decodes mantiene estable la pausa entre tokens: un prompt largo solo usa el presupuesto que sobra, así que nunca frena a las peticiones en curso. El cronograma también muestra el costo del otro lado: en el tercer test, un prompt de 16 tokens ocupa la fila de prefill y uno de 1 token recibe su primer token en el paso 5. El TTFT depende de los prompts en cola delante tuyo. Trampas: dejar que una petición haga decode en el mismo paso en que terminó su prefill, y olvidar que ese paso ya escribió el primer token."
+  }
+}

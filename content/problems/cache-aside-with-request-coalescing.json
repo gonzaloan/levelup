@@ -1,0 +1,35 @@
+{
+  "id": "cache-aside-with-request-coalescing",
+  "concept": "caching",
+  "difficulty": "medium",
+  "title": { "en": "Cache-aside with request coalescing", "es": "Cache-aside con coalescencia de solicitudes" },
+  "prompt": {
+    "en": "In **cache-aside**, a read checks the cache; on a miss it loads from the database and keeps a copy for `ttl` ms (time to live). To avoid a stampede on a popular key, reads that arrive while a load is in flight wait for it (**coalescing**).\n\nWrite `cache_aside_with_coalescing(requests, ttl, load_ms)`: `requests` is a time-sorted list of `[t, op, key]`, `op` is `\"get\"` or `\"write\"`. Return `[hits, coalesced, loads]` over all gets.\n\n**Example:** `ttl = 300`, `load_ms = 50`, gets of `\"a\"` at 0, 5, 60 and 400. At 0 a load starts (ready at 50, fresh until 350). At 5 it is in flight: coalesced. At 60: hit. At 400 the copy expired: a new load. → `[1, 1, 2]`.\n\n**Rules:**\n- A load started at `t` is ready at `t + load_ms` and fresh until `t + load_ms + ttl` (excluded).\n- A get is a **hit** if a copy is ready and fresh, **coalesced** if a load is in flight, else it starts a **load**.\n- A write deletes the key's copy and forgets its in-flight load.",
+    "es": "En **cache-aside**, una lectura revisa el caché; si falla (miss) carga desde la base de datos y guarda una copia por `ttl` ms (time to live). Para evitar una estampida sobre una clave popular, las lecturas que llegan mientras hay una carga en curso la esperan (**coalescencia**).\n\nEscribe `cache_aside_with_coalescing(requests, ttl, load_ms)`: `requests` es una lista ordenada por tiempo de `[t, op, key]`, `op` es `\"get\"` o `\"write\"`. Devuelve `[hits, coalesced, loads]` sobre todos los get.\n\n**Ejemplo:** `ttl = 300`, `load_ms = 50`, get de `\"a\"` en 0, 5, 60 y 400. En 0 empieza una carga (lista en 50, fresca hasta 350). En 5 está en curso: coalesced. En 60: hit. En 400 la copia venció: carga nueva. → `[1, 1, 2]`.\n\n**Reglas:**\n- Una carga iniciada en `t` está lista en `t + load_ms` y fresca hasta `t + load_ms + ttl` (excluido).\n- Un get es **hit** si hay una copia lista y fresca, **coalesced** si hay una carga en curso, y si no inicia una **load**.\n- Un write borra la copia de la clave y olvida su carga en curso."
+  },
+  "fn": "cache_aside_with_coalescing",
+  "starter": "def cache_aside_with_coalescing(requests: list[list], ttl: int, load_ms: int) -> list[int]:\n    # Per key, remember when its copy is ready and when it expires.\n    return [0, 0, len(requests)]\n",
+  "tests": [
+    { "args": [[[0, "get", "a"], [5, "get", "a"], [60, "get", "a"], [400, "get", "a"]], 300, 50], "expected": [1, 1, 2], "visible": true },
+    { "args": [[[0, "get", "a"], [10, "get", "a"], [20, "get", "a"], [49, "get", "a"], [50, "get", "a"]], 300, 50], "expected": [1, 3, 1], "visible": true },
+    { "args": [[[0, "get", "a"], [20, "get", "a"], [30, "write", "a"], [31, "get", "a"], [50, "get", "a"]], 100, 10], "expected": [2, 0, 2], "visible": true },
+    { "args": [[], 100, 10], "expected": [0, 0, 0] },
+    { "args": [[[0, "get", "a"], [0, "get", "b"], [1, "get", "a"], [1, "get", "b"]], 100, 10], "expected": [0, 2, 2] },
+    { "args": [[[0, "get", "a"], [110, "get", "a"], [111, "get", "a"], [125, "get", "a"]], 100, 10], "expected": [1, 1, 2] },
+    { "args": [[[0, "get", "a"], [3, "write", "a"], [4, "get", "a"], [5, "get", "a"], [20, "get", "a"]], 100, 10], "expected": [1, 1, 2] },
+    { "args": [[[0, "write", "x"], [1, "get", "x"], [2, "get", "x"]], 0, 1], "expected": [0, 0, 2] },
+    { "args": [[[0, "get", "a"], [10, "get", "a"], [109, "get", "a"], [110, "get", "a"]], 100, 10], "expected": [2, 0, 2] },
+    { "args": [[[0, "get", "a"], [1, "get", "b"], [2, "get", "a"], [15, "write", "b"], [16, "get", "a"], [17, "get", "b"]], 100, 10], "expected": [1, 1, 3] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Keep two dicts per key: `ready[key]` (when the load finishes) and `expires[key]` (when the copy stops being fresh).", "es": "Lleva dos dicts por clave: `ready[key]` (cuándo termina la carga) y `expires[key]` (cuándo la copia deja de estar fresca)." },
+    { "en": "Check the hit first (`ready <= t < expires`), then in flight (`t < ready`), else load. A missing key can default to -1 so both checks fail.", "es": "Revisa primero el hit (`ready <= t < expires`), luego en curso (`t < ready`), y si no, carga. Una clave ausente puede valer -1 por defecto para que ambos chequeos fallen." }
+  ],
+  "solution": "def cache_aside_with_coalescing(requests: list[list], ttl: int, load_ms: int) -> list[int]:\n    ready, expires = {}, {}\n    hits = coalesced = loads = 0\n    for t, op, key in requests:\n        if op == \"write\":\n            ready.pop(key, None)\n            expires.pop(key, None)\n        elif ready.get(key, -1) <= t < expires.get(key, -1):\n            hits += 1\n        elif t < ready.get(key, -1):\n            coalesced += 1\n        else:\n            loads += 1\n            ready[key] = t + load_ms\n            expires[key] = t + load_ms + ttl\n    return [hits, coalesced, loads]\n",
+  "complexity": { "time": "O(n)", "space": "O(k), k = distinct keys" },
+  "explain": {
+    "en": "Database load follows the misses, so the goal is to turn as many gets as possible into hits or coalesced waits. Without coalescing, the four gets in the second example would cost four loads of the same key: a stampede in miniature. The TTL bounds how stale a copy can be, and a write deletes rather than updates the copy so a racing reader can't put old data back. The trap is the boundaries: fresh means `t < expires`, and a copy is usable exactly at `ready`.",
+    "es": "La carga de la base sigue a los misses, así que la meta es convertir la mayor cantidad de get en hits o esperas coalescidas. Sin coalescencia, los cuatro get del segundo ejemplo costarían cuatro cargas de la misma clave: una estampida en miniatura. El TTL acota cuán vieja puede ser una copia, y un write borra la copia en vez de actualizarla para que un lector en carrera no reponga datos viejos. La trampa son los bordes: fresca es `t < expires`, y la copia sirve justo en `ready`."
+  }
+}

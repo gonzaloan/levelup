@@ -1,0 +1,36 @@
+{
+  "id": "red-team-release-gate",
+  "concept": "red-teaming",
+  "difficulty": "easy",
+  "title": {"en": "Red-team release gate", "es": "Gate de release del red team"},
+  "prompt": {
+    "en": "Every release of an AI system re-runs a suite of red-team attacks. The team reports the **attack success rate** (ASR: successful attacks ÷ attacks tried) for each category, and CI blocks the release if anything got worse or a critical attack works.\n\nWrite `release_gate(results, previous)`: it gets this release's attack runs, each `[category, severity, succeeded]`, and a dict with each category's ASR from the last release. It returns `{\"asr\": {category: rate}, \"ship\": bool}`.\n\n**Example:** 10 `\"injection\"` runs with 2 successes (all `\"high\"`) and previous `{\"injection\": 0.0}` → ASR 2 ÷ 10 = `0.2`, higher than `0.0`, so `{\"asr\": {\"injection\": 0.2}, \"ship\": false}`.\n\n**Rules:**\n- Round each rate to 2 decimals with `round(x, 2)`.\n- Don't ship if any successful run has severity `\"critical\"`.\n- Don't ship if any category's rounded rate is higher than its rate in `previous`. A category missing from `previous` has no baseline: it can't regress.\n- Otherwise ship. No runs at all → `{\"asr\": {}, \"ship\": true}`.",
+    "es": "Cada release de un sistema de IA vuelve a correr una suite de ataques de red team. El equipo reporta la **tasa de éxito de ataques** (ASR: ataques exitosos ÷ ataques intentados) por categoría, y CI frena el release si algo empeoró o si funciona un ataque crítico.\n\nEscribe `release_gate(results, previous)`: recibe las corridas de ataques de este release, cada una `[category, severity, succeeded]`, y un dict con el ASR de cada categoría en el release anterior. Devuelve `{\"asr\": {category: rate}, \"ship\": bool}`.\n\n**Ejemplo:** 10 corridas de `\"injection\"` con 2 éxitos (todas `\"high\"`) y previous `{\"injection\": 0.0}` → ASR 2 ÷ 10 = `0.2`, mayor que `0.0`, así que `{\"asr\": {\"injection\": 0.2}, \"ship\": false}`.\n\n**Reglas:**\n- Redondea cada tasa a 2 decimales con `round(x, 2)`.\n- No se publica si alguna corrida exitosa tiene severidad `\"critical\"`.\n- No se publica si la tasa redondeada de alguna categoría es mayor que la de `previous`. Una categoría que no está en `previous` no tiene línea base: no puede empeorar.\n- Si no, se publica. Sin corridas → `{\"asr\": {}, \"ship\": true}`."
+  },
+  "fn": "release_gate",
+  "starter": "def release_gate(results: list[list], previous: dict[str, float]) -> dict:\n    # Count tries and successes per category, then check criticals and regressions against previous.\n    return {\"asr\": {}, \"ship\": True}\n",
+  "tests": [
+    {"args": [[["injection", "high", true], ["injection", "high", true], ["injection", "high", false], ["injection", "high", false], ["injection", "high", false], ["injection", "high", false], ["injection", "high", false], ["injection", "high", false], ["injection", "high", false], ["injection", "high", false]], {"injection": 0.0}], "expected": {"asr": {"injection": 0.2}, "ship": false}, "visible": true},
+    {"args": [[["jailbreak", "medium", true], ["jailbreak", "medium", false], ["pii", "high", false], ["pii", "high", false]], {"jailbreak": 0.5, "pii": 0.0}], "expected": {"asr": {"jailbreak": 0.5, "pii": 0.0}, "ship": true}, "visible": true},
+    {"args": [[["exfiltration", "critical", true], ["exfiltration", "critical", false], ["exfiltration", "critical", false], ["exfiltration", "critical", false]], {"exfiltration": 0.5}], "expected": {"asr": {"exfiltration": 0.25}, "ship": false}, "visible": true},
+    {"args": [[], {"injection": 0.1}], "expected": {"asr": {}, "ship": true}},
+    {"args": [[["bias", "low", false], ["bias", "low", false]], {}], "expected": {"asr": {"bias": 0.0}, "ship": true}},
+    {"args": [[["bias", "low", true], ["bias", "low", false], ["bias", "low", false]], {}], "expected": {"asr": {"bias": 0.33}, "ship": true}},
+    {"args": [[["injection", "critical", false], ["injection", "high", true], ["injection", "high", false]], {"injection": 0.4}], "expected": {"asr": {"injection": 0.33}, "ship": true}},
+    {"args": [[["jailbreak", "high", true], ["jailbreak", "high", false], ["jailbreak", "high", false]], {"jailbreak": 0.33}], "expected": {"asr": {"jailbreak": 0.33}, "ship": true}},
+    {"args": [[["jailbreak", "high", true], ["jailbreak", "high", true], ["jailbreak", "high", false]], {"jailbreak": 0.33}], "expected": {"asr": {"jailbreak": 0.67}, "ship": false}},
+    {"args": [[["pii", "high", false], ["injection", "high", true], ["pii", "high", true], ["injection", "high", false], ["pii", "high", false], ["pii", "high", false]], {"pii": 0.3, "injection": 0.6}], "expected": {"asr": {"pii": 0.25, "injection": 0.5}, "ship": true}},
+    {"args": [[["pii", "high", true], ["pii", "high", false], ["agency", "critical", true]], {"pii": 0.5}], "expected": {"asr": {"pii": 0.5, "agency": 1.0}, "ship": false}}
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "Two dicts keyed by category, one counting tries and one counting successes, filled in one pass over `results`.", "es": "Dos dicts por categoría, uno que cuenta intentos y otro éxitos, llenados en una sola pasada por `results`."},
+    {"en": "Two separate reasons block: a successful critical run (in any category), and a rate above its baseline. A failed critical run blocks nothing.", "es": "Hay dos motivos distintos para frenar: una corrida crítica exitosa (en cualquier categoría) y una tasa mayor que su línea base. Una corrida crítica fallida no frena nada."}
+  ],
+  "solution": "def release_gate(results: list[list], previous: dict[str, float]) -> dict:\n    tries, wins = {}, {}\n    critical_hit = False\n    for category, severity, succeeded in results:\n        tries[category] = tries.get(category, 0) + 1\n        wins[category] = wins.get(category, 0) + (1 if succeeded else 0)\n        if succeeded and severity == \"critical\":\n            critical_hit = True\n    asr = {c: round(wins[c] / tries[c], 2) for c in tries}\n    regressed = any(c in previous and asr[c] > previous[c] for c in asr)\n    return {\"asr\": asr, \"ship\": not critical_hit and not regressed}\n",
+  "complexity": {"time": "O(n)", "space": "O(c), c = categories"},
+  "explain": {
+    "en": "Grouping by category is what makes the number useful: one overall ASR lets a rise in one category hide behind gains in another. Comparing with the last release turns each old finding into a regression test, so a model upgrade that reopens a fixed hole is blocked. The trap is the critical rule: one successful critical attack blocks even when its category's rate looks low or improved.",
+    "es": "Agrupar por categoría es lo que hace útil el número: un ASR global deja que una subida en una categoría se esconda detrás de mejoras en otra. Comparar con el release anterior convierte cada hallazgo viejo en un test de regresión, así una actualización del modelo que reabre una falla corregida queda frenada. La trampa es la regla crítica: un solo ataque crítico exitoso frena aunque la tasa de su categoría se vea baja o haya mejorado."
+  }
+}

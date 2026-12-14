@@ -1,0 +1,36 @@
+{
+  "id": "serve-from-cdn-edge-and-origin-shield",
+  "concept": "cdn",
+  "difficulty": "medium",
+  "title": {"en": "Count origin trips behind a CDN shield", "es": "Contar viajes al origen detrás de un shield de CDN"},
+  "prompt": {
+    "en": "A CDN answers from the **edge** server (PoP) nearest each user. On a miss, the PoP asks the **origin shield**, a middle cache shared by every PoP; only a shield miss reaches your **origin** server. Both tiers keep a copy for `ttl` seconds.\n\nWrite `origin_load(requests, ttl)`: it gets the requests as `[time, pop, url]` in time order and returns `[edge_hits, origin_fetches]`.\n\n**Example:** `ttl = 60`, requests `[0, \"lima\", \"/a\"]`, `[10, \"lima\", \"/a\"]`, `[20, \"madrid\", \"/a\"]`, `[70, \"lima\", \"/a\"]` → `[1, 2]`. At 0 both tiers miss: origin fetch 1. At 10 Lima hits. At 20 Madrid misses but the shield's copy (stored at 0) is fresh. At 70 both copies are stale: origin fetch 2.\n\n**Rules:**\n- A copy stored at time `s` is fresh while `t < s + ttl`.\n- Each PoP caches per `url` (the cache key); the shield caches per `url` for all PoPs.\n- A miss stores a new copy, with time `t`, in every tier it passed through.",
+    "es": "Un CDN responde desde el servidor de **borde** (PoP) más cercano a cada usuario. Si falla, el PoP le pregunta al **origin shield**, una caché intermedia que comparten todos los PoPs; solo un fallo del shield llega a tu servidor de **origen**. Ambas capas guardan una copia por `ttl` segundos.\n\nEscribe `origin_load(requests, ttl)`: recibe las peticiones como `[time, pop, url]` en orden de tiempo y devuelve `[edge_hits, origin_fetches]`.\n\n**Ejemplo:** `ttl = 60`, peticiones `[0, \"lima\", \"/a\"]`, `[10, \"lima\", \"/a\"]`, `[20, \"madrid\", \"/a\"]`, `[70, \"lima\", \"/a\"]` → `[1, 2]`. En 0 fallan ambas capas: viaje al origen 1. En 10 Lima acierta. En 20 Madrid falla, pero la copia del shield (guardada en 0) sigue fresca. En 70 ambas copias vencieron: viaje al origen 2.\n\n**Reglas:**\n- Una copia guardada en el tiempo `s` está fresca mientras `t < s + ttl`.\n- Cada PoP guarda por `url` (la clave de caché); el shield guarda por `url` para todos los PoPs.\n- Un fallo guarda una copia nueva, con tiempo `t`, en cada capa por la que pasó."
+  },
+  "fn": "origin_load",
+  "starter": "def origin_load(requests: list[list], ttl: int) -> list[int]:\n    # Keep one dict of copies per tier: (pop, url) at the edge, url at the shield.\n    return [0, len(requests)]\n",
+  "tests": [
+    {"args": [[[0, "lima", "/a"], [10, "lima", "/a"], [20, "madrid", "/a"], [70, "lima", "/a"]], 60], "expected": [1, 2], "visible": true},
+    {"args": [[[0, "lima", "/a"], [1, "madrid", "/a"], [2, "tokyo", "/a"], [3, "paris", "/a"]], 60], "expected": [0, 1], "visible": true},
+    {"args": [[[0, "lima", "/a"], [5, "lima", "/a"]], 0], "expected": [0, 2], "visible": true},
+    {"args": [[], 60], "expected": [0, 0]},
+    {"args": [[[0, "lima", "/a"]], 60], "expected": [0, 1]},
+    {"args": [[[0, "lima", "/a"], [60, "lima", "/a"]], 60], "expected": [0, 2]},
+    {"args": [[[0, "lima", "/a"], [59, "lima", "/a"]], 60], "expected": [1, 1]},
+    {"args": [[[0, "lima", "/a"], [1, "lima", "/b"], [2, "lima", "/a"], [3, "lima", "/b"]], 60], "expected": [2, 2]},
+    {"args": [[[0, "lima", "/a"], [30, "madrid", "/a"], [65, "madrid", "/a"], [70, "lima", "/a"]], 60], "expected": [1, 2]},
+    {"args": [[[0, "a", "/x"], [1, "b", "/x"], [2, "c", "/x"], [3, "a", "/x"], [4, "b", "/x"], [5, "c", "/x"], [100, "a", "/x"], [101, "b", "/x"]], 10], "expected": [3, 2]},
+    {"args": [[[0, "lima", "/a?u=1"], [1, "lima", "/a?u=2"], [2, "lima", "/a?u=3"], [3, "lima", "/a?u=1"]], 60], "expected": [1, 3]}
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "Two dictionaries of stored times: one keyed by `(pop, url)` for the edges, one keyed by `url` for the shield.", "es": "Dos diccionarios de tiempos guardados: uno con clave `(pop, url)` para los bordes y otro con clave `url` para el shield."},
+    {"en": "Check the edge first; on an edge hit, stop. Otherwise check the shield, count an origin fetch only if it misses too, then refill what missed.", "es": "Revisa primero el borde; si acierta, listo. Si no, revisa el shield, cuenta un viaje al origen solo si también falla y luego rellena lo que falló."}
+  ],
+  "solution": "def origin_load(requests: list[list], ttl: int) -> list[int]:\n    edge = {}      # (pop, url) -> time the edge stored its copy\n    shield = {}    # url -> time the shield stored its copy\n    hits = origin = 0\n    for t, pop, url in requests:\n        if (pop, url) in edge and t < edge[(pop, url)] + ttl:\n            hits += 1\n            continue\n        if not (url in shield and t < shield[url] + ttl):\n            origin += 1\n            shield[url] = t\n        edge[(pop, url)] = t\n    return [hits, origin]\n",
+  "complexity": {"time": "O(n)", "space": "O(p · u), p = PoPs, u = URLs"},
+  "explain": {
+    "en": "Each tier is just a map from cache key to the time its copy was stored, so a request is two lookups at most. The shield is why many PoP misses cost one origin fetch: it is keyed by `url` alone, not by PoP. The trap is the cache key itself: the last test adds a per-user `?u=` parameter, and every request becomes a different object that misses all the way to the origin.",
+    "es": "Cada capa es solo un mapa de clave de caché al momento en que se guardó su copia, así que una petición hace como mucho dos búsquedas. El shield explica por qué muchos fallos de PoP cuestan un solo viaje al origen: su clave es solo la `url`, no el PoP. La trampa es la propia clave: el último test agrega un parámetro `?u=` por usuario y cada petición pasa a ser otro objeto que falla hasta el origen."
+  }
+}

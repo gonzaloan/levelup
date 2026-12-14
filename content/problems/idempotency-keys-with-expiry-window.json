@@ -1,0 +1,33 @@
+{
+  "id": "idempotency-keys-with-expiry-window",
+  "concept": "idempotency",
+  "difficulty": "medium",
+  "title": { "en": "Idempotency keys with an expiry window", "es": "Claves de idempotencia con ventana de expiración" },
+  "prompt": {
+    "en": "A payments API lets clients retry safely: each charge carries an **idempotency key**, and a repeat with the same key gets the stored answer instead of a second charge. Keys are kept only for a while.\n\nWrite `handle_charges(requests, ttl)`: `requests` is a list of `[t, key, amount]` in time order. Return the response to each request.\n\n**Example:** ttl 60, requests `[0, \"k1\", 40]`, `[3, \"k1\", 40]`, `[5, \"k2\", 15]` → `[\"#1 charged 40\", \"#1 charged 40\", \"#2 charged 15\"]`. The retry at t=3 charges nothing.\n\n**Rules:**\n- A new key charges: the response is `\"#n charged <amount>\"`, where `n` counts charges made so far, starting at 1. Store it with the key and the time `t`.\n- A key is remembered while `t - stored_t < ttl`. A repeat in that window with the same amount returns the stored response; with a different amount it returns `\"error: key reused\"` and stores nothing.\n- Once the window is over, the key is treated as new.",
+    "es": "Una API de pagos permite reintentar sin miedo: cada cobro lleva una **clave de idempotencia**, y una repetición con la misma clave recibe la respuesta guardada en vez de un segundo cobro. Las claves se guardan solo por un tiempo.\n\nEscribe `handle_charges(requests, ttl)`: `requests` es una lista de `[t, key, amount]` en orden de tiempo. Devuelve la respuesta a cada pedido.\n\n**Ejemplo:** ttl 60, pedidos `[0, \"k1\", 40]`, `[3, \"k1\", 40]`, `[5, \"k2\", 15]` → `[\"#1 charged 40\", \"#1 charged 40\", \"#2 charged 15\"]`. El reintento de t=3 no cobra nada.\n\n**Reglas:**\n- Una clave nueva cobra: la respuesta es `\"#n charged <amount>\"`, donde `n` cuenta los cobros hechos hasta ahora, empezando en 1. Guárdala con la clave y el instante `t`.\n- Una clave se recuerda mientras `t - stored_t < ttl`. Una repetición dentro de esa ventana con el mismo monto devuelve la respuesta guardada; con otro monto devuelve `\"error: key reused\"` y no guarda nada.\n- Pasada la ventana, la clave se trata como nueva."
+  },
+  "fn": "handle_charges",
+  "starter": "def handle_charges(requests: list, ttl: int) -> list[str]:\n    # Store key -> (time, amount, response); a repeat inside the window replays the response.\n    return [f\"#{i + 1} charged {amount}\" for i, (t, key, amount) in enumerate(requests)]\n",
+  "tests": [
+    { "args": [[[0, "k1", 40], [3, "k1", 40], [5, "k2", 15]], 60], "expected": ["#1 charged 40", "#1 charged 40", "#2 charged 15"], "visible": true },
+    { "args": [[[0, "k1", 40], [1, "k1", 50], [2, "k1", 40]], 60], "expected": ["#1 charged 40", "error: key reused", "#1 charged 40"], "visible": true },
+    { "args": [[[0, "k1", 40], [60, "k1", 40], [61, "k1", 40]], 60], "expected": ["#1 charged 40", "#2 charged 40", "#2 charged 40"], "visible": true },
+    { "args": [[[0, "k1", 40], [59, "k1", 40]], 60], "expected": ["#1 charged 40", "#1 charged 40"] },
+    { "args": [[], 60], "expected": [] },
+    { "args": [[[0, "a", 10], [0, "b", 10], [1, "a", 10], [1, "b", 10], [2, "c", 10]], 5], "expected": ["#1 charged 10", "#2 charged 10", "#1 charged 10", "#2 charged 10", "#3 charged 10"] },
+    { "args": [[[0, "k", 5], [10, "k", 7], [12, "k", 5], [12, "k", 7]], 10], "expected": ["#1 charged 5", "#2 charged 7", "error: key reused", "#2 charged 7"] },
+    { "args": [[[0, "x", 1], [0, "x", 1], [0, "x", 1]], 1], "expected": ["#1 charged 1", "#1 charged 1", "#1 charged 1"] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "One dict from key to `(first_t, amount, response)` and one counter of charges made.", "es": "Un dict de clave a `(first_t, amount, response)` y un contador de cobros hechos." },
+    { "en": "A key counts as known only if it is in the dict **and** `t - first_t < ttl`. Otherwise charge, bump the counter and overwrite the entry.", "es": "Una clave cuenta como conocida solo si está en el dict **y** `t - first_t < ttl`. Si no, cobra, sube el contador y sobrescribe la entrada." }
+  ],
+  "solution": "def handle_charges(requests: list, ttl: int) -> list[str]:\n    stored = {}\n    charges = 0\n    out = []\n    for t, key, amount in requests:\n        if key in stored and t - stored[key][0] < ttl:\n            _, first_amount, response = stored[key]\n            out.append(response if amount == first_amount else \"error: key reused\")\n            continue\n        charges += 1\n        response = f\"#{charges} charged {amount}\"\n        stored[key] = (t, amount, response)\n        out.append(response)\n    return out\n",
+  "complexity": { "time": "O(n)", "space": "O(k), k = distinct keys" },
+  "explain": {
+    "en": "Replaying the stored response, not just skipping the work, is what lets a client retry blindly: it gets the same answer as if the first reply had arrived. Comparing the amount catches a client bug that reuses a key for a different charge; replaying would hide it. The window is the honest limit: a retry after `ttl` (test 3) charges again, so clients must stop retrying long before keys expire.",
+    "es": "Repetir la respuesta guardada, no solo saltarse el trabajo, es lo que permite al cliente reintentar a ciegas: recibe la misma respuesta que si la primera hubiera llegado. Comparar el monto atrapa el bug de un cliente que reutiliza una clave para otro cobro; repetir la respuesta lo escondería. La ventana es el límite honesto: un reintento después de `ttl` (test 3) cobra de nuevo, así que los clientes deben dejar de reintentar mucho antes de que expiren las claves."
+  }
+}

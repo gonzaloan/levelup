@@ -1,0 +1,36 @@
+{
+  "id": "order-chunks-for-a-long-prompt",
+  "concept": "context-rot",
+  "difficulty": "easy",
+  "title": { "en": "Order chunks for a long prompt", "es": "Ordenar chunks para un prompt largo" },
+  "prompt": {
+    "en": "Models use facts at the start and end of a long prompt best, and those in the middle worst. So a RAG app sends a few chunks (retrieved passages): strongest at the edges, weakest in the middle.\n\nWrite `arrange_chunks(scored, keep)`: it gets a list of `[chunk_id, score]` pairs from a reranker (higher score = more relevant) and how many chunks to keep, and returns the kept ids in the order they go into the prompt.\n\n**Example:** six chunks ranked `a b c d e f` (best first) with `keep = 6` → `[\"a\", \"c\", \"e\", \"f\", \"d\", \"b\"]`. #1 opens the prompt, #2 closes it, #6 sits in the middle.\n\n**Rules:**\n- First rank by score, highest first; on equal scores, the smaller id (alphabetically) ranks higher.\n- Keep only the top `keep` (all of them if there are fewer).\n- Odd ranks (1st, 3rd, 5th…) go in order from the front; even ranks (2nd, 4th…) go in order from the back.\n- Scores can be negative. An empty list or `keep = 0` returns `[]`.",
+    "es": "Los modelos aprovechan mejor los datos al principio y al final de un prompt largo, y peor los del medio. Por eso una app de RAG manda pocos chunks (fragmentos recuperados): los más fuertes en los extremos, los más débiles en el medio.\n\nEscribe `arrange_chunks(scored, keep)`: recibe una lista de pares `[chunk_id, score]` de un reranker (más score = más relevante) y cuántos chunks conservar, y devuelve los ids conservados en el orden en que van en el prompt.\n\n**Ejemplo:** seis chunks rankeados `a b c d e f` (el mejor primero) con `keep = 6` → `[\"a\", \"c\", \"e\", \"f\", \"d\", \"b\"]`. El #1 abre el prompt, el #2 lo cierra y el #6 queda en el medio.\n\n**Reglas:**\n- Primero rankea por score, de mayor a menor; con scores iguales, el id menor (alfabéticamente) va antes.\n- Conserva solo los `keep` mejores (todos, si hay menos).\n- Los puestos impares (1.º, 3.º, 5.º…) van en orden desde el frente; los pares (2.º, 4.º…) van en orden desde el final.\n- Los scores pueden ser negativos. Una lista vacía o `keep = 0` devuelve `[]`."
+  },
+  "fn": "arrange_chunks",
+  "starter": "def arrange_chunks(scored: list, keep: int) -> list[str]:\n    # Rank by score, keep the top ones, then deal them alternately to the front and the back.\n    return [cid for cid, _ in scored][:keep]\n",
+  "tests": [
+    { "args": [[["a", 0.9], ["b", 0.8], ["c", 0.7], ["d", 0.6], ["e", 0.5], ["f", 0.4]], 6], "expected": ["a", "c", "e", "f", "d", "b"], "visible": true },
+    { "args": [[["d", 0.2], ["a", 0.95], ["c", 0.5], ["b", 0.7], ["e", 0.1]], 3], "expected": ["a", "c", "b"], "visible": true },
+    { "args": [[["x", 0.3]], 5], "expected": ["x"], "visible": true },
+    { "args": [[], 3], "expected": [] },
+    { "args": [[["a", 0.9], ["b", 0.8]], 0], "expected": [] },
+    { "args": [[["b", 0.5], ["a", 0.5], ["c", 0.9]], 3], "expected": ["c", "b", "a"] },
+    { "args": [[["p", 0.1], ["q", 0.2]], 2], "expected": ["q", "p"] },
+    { "args": [[["s1", 7], ["s2", 6], ["s3", 5], ["s4", 4], ["s5", 3], ["s6", 2], ["s7", 1]], 5], "expected": ["s1", "s3", "s5", "s4", "s2"] },
+    { "args": [[["w", 0.4], ["x", 0.3], ["y", 0.2], ["z", 0.1]], 4], "expected": ["w", "y", "z", "x"] },
+    { "args": [[["m", -1.2], ["n", 3.4], ["o", 0.0], ["p", -0.5]], 4], "expected": ["n", "p", "m", "o"] },
+    { "args": [[["c7", 0.61], ["c2", 0.88], ["c9", 0.12], ["c4", 0.88], ["c1", 0.47], ["c5", 0.93], ["c3", 0.3], ["c8", 0.55]], 7], "expected": ["c5", "c4", "c8", "c3", "c1", "c7", "c2"] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Sort once with a key of `(-score, id)`: that gives highest score first and breaks ties by id. Then slice the first `keep`.", "es": "Ordena una vez con la clave `(-score, id)`: así queda el mayor score primero y los empates se resuelven por id. Después corta los primeros `keep`." },
+    { "en": "Slices do the dealing: `ranked[0::2]` is ranks 1, 3, 5…; `ranked[1::2]` is ranks 2, 4, 6…, and reversed it ends with rank 2 at the very end.", "es": "Los slices reparten por ti: `ranked[0::2]` son los puestos 1, 3, 5…; `ranked[1::2]` son los 2, 4, 6…, y al invertirlo el puesto 2 queda justo al final." }
+  ],
+  "solution": "def arrange_chunks(scored: list, keep: int) -> list[str]:\n    ranked = [cid for cid, _ in sorted(scored, key=lambda p: (-p[1], p[0]))][:keep]\n    return ranked[0::2] + ranked[1::2][::-1]\n",
+  "complexity": { "time": "O(n log n)", "space": "O(n)" },
+  "explain": {
+    "en": "Long-context models use the edges of a prompt best (a U shape), so the two strongest chunks take the two edges, the next two the next positions inwards, and the weakest end up in the middle, where losing them costs least. Rank first, cut to `keep`, then deal: odd ranks forwards, even ranks backwards. The trap is cutting before ranking, or forgetting that `keep` also matters: fewer chunks means fewer distractors and a shorter middle.",
+    "es": "Los modelos de contexto largo aprovechan mejor los extremos del prompt (forma de U), así que los dos chunks más fuertes toman los dos bordes, los dos siguientes las posiciones de adentro, y los más débiles terminan en el medio, donde perderlos cuesta menos. Primero rankeas, luego cortas a `keep` y repartes: puestos impares hacia adelante, pares hacia atrás. La trampa es cortar antes de rankear, u olvidar que `keep` también importa: menos chunks son menos distractores y un medio más corto."
+  }
+}

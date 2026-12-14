@@ -1,0 +1,33 @@
+{
+  "id": "price-a-model-cascade",
+  "concept": "model-routing",
+  "difficulty": "easy",
+  "title": { "en": "Price a model cascade", "es": "Costear una cascada de modelos" },
+  "prompt": {
+    "en": "A **cascade** sends each request to a cheap small model first and keeps its answer if a check passes; if the check fails, the request **escalates** to the large model. A rule in front sends very long inputs straight to the large model.\n\nWrite `cascade_cost(requests, small_price, large_price, max_small_tokens)`: each request is `[tokens, small_ok]`, where `small_ok` says whether the small model's answer would pass the check. Return `[total_cost, small_only, escalated, direct_large]`: the total cost and the count per route.\n\n**Example:** `[[1000, true], [2000, false], [9000, true]]` with prices 1 and 20 per token and `max_small_tokens = 4000` → `[223000, 1, 1, 1]`. 1000 × 1, plus 2000 × (1 + 20) = 42000 for the escalated one (it pays both models), plus 9000 × 20 = 180000 for the long one.\n\n**Rules:**\n- A request costs `tokens × price` for each model it runs on.\n- `tokens > max_small_tokens` → large model only, whatever `small_ok` says.\n- Otherwise the small model runs; if `small_ok` is false, the large model runs too.\n- No requests → `[0, 0, 0, 0]`.",
+    "es": "Una **cascada** manda cada petición primero a un modelo chico y barato, y se queda con su respuesta si pasa una verificación; si falla, la petición **escala** al modelo grande. Una regla previa manda las entradas muy largas directo al modelo grande.\n\nEscribe `cascade_cost(requests, small_price, large_price, max_small_tokens)`: cada petición es `[tokens, small_ok]`, donde `small_ok` dice si la respuesta del modelo chico pasaría la verificación. Devuelve `[total_cost, small_only, escalated, direct_large]`: el costo total y el conteo por ruta.\n\n**Ejemplo:** `[[1000, true], [2000, false], [9000, true]]` con precios 1 y 20 por token y `max_small_tokens = 4000` → `[223000, 1, 1, 1]`. 1000 × 1, más 2000 × (1 + 20) = 42000 por la escalada (paga ambos modelos), más 9000 × 20 = 180000 por la larga.\n\n**Reglas:**\n- Una petición cuesta `tokens × precio` por cada modelo en el que corre.\n- `tokens > max_small_tokens` → solo el modelo grande, diga lo que diga `small_ok`.\n- Si no, corre el modelo chico; si `small_ok` es falso, corre también el grande.\n- Sin peticiones → `[0, 0, 0, 0]`."
+  },
+  "fn": "cascade_cost",
+  "starter": "def cascade_cost(requests: list[list], small_price: int, large_price: int, max_small_tokens: int) -> list[int]:\n    # Pick the route per request: too long -> large; else small, plus large if the check fails.\n    return [sum(tokens for tokens, _ in requests) * small_price, len(requests), 0, 0]\n",
+  "tests": [
+    { "args": [[[1000, true], [2000, false], [9000, true]], 1, 20, 4000], "expected": [223000, 1, 1, 1], "visible": true },
+    { "args": [[[500, true], [800, true], [300, true]], 1, 20, 4000], "expected": [1600, 3, 0, 0], "visible": true },
+    { "args": [[], 1, 20, 4000], "expected": [0, 0, 0, 0] },
+    { "args": [[[4000, false]], 2, 30, 4000], "expected": [128000, 0, 1, 0], "visible": true },
+    { "args": [[[4001, true]], 2, 30, 4000], "expected": [120030, 0, 0, 1] },
+    { "args": [[[100, false], [100, false], [100, false]], 1, 20, 1000], "expected": [6300, 0, 3, 0] },
+    { "args": [[[1200, true], [700, false], [5000, false], [300, true]], 3, 45, 2000], "expected": [263100, 2, 1, 1] },
+    { "args": [[[0, true], [10, false]], 1, 20, 0], "expected": [200, 1, 0, 1] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Three routes, checked in order: the length rule first, then the small model's check. Keep one counter per route and a running total.", "es": "Tres rutas, revisadas en orden: primero la regla de largo, luego la verificación del modelo chico. Lleva un contador por ruta y un total acumulado." },
+    { "en": "An escalated request is not priced at the large model alone: it already paid for the small attempt, so it costs `tokens × (small_price + large_price)`.", "es": "Una petición escalada no se cobra solo al precio del modelo grande: ya pagó el intento chico, así que cuesta `tokens × (small_price + large_price)`." }
+  ],
+  "solution": "def cascade_cost(requests: list[list], small_price: int, large_price: int, max_small_tokens: int) -> list[int]:\n    total = small_only = escalated = direct = 0\n    for tokens, small_ok in requests:\n        if tokens > max_small_tokens:\n            total += tokens * large_price\n            direct += 1\n        elif small_ok:\n            total += tokens * small_price\n            small_only += 1\n        else:\n            total += tokens * (small_price + large_price)\n            escalated += 1\n    return [total, small_only, escalated, direct]\n",
+  "complexity": { "time": "O(n)", "space": "O(1)" },
+  "explain": {
+    "en": "It is the cascade's cost formula played out request by request: small + P(escalate) × large. The trap is pricing an escalated request at the large price only; it already ran on the small model, so it pays twice (and waits twice). That is why a cascade only saves money while most requests pass the check, and why the length rule sends inputs the small model would likely fail straight to the large one. The route counts are what you log to watch the escalation rate.",
+    "es": "Es la fórmula de costo de la cascada aplicada petición por petición: chico + P(escalar) × grande. La trampa es cobrar una petición escalada solo al precio grande; ya corrió en el modelo chico, así que paga dos veces (y espera dos veces). Por eso una cascada solo ahorra mientras la mayoría pase la verificación, y por eso la regla de largo manda directo al grande lo que el chico probablemente fallaría. Los conteos por ruta son lo que registras para vigilar la tasa de escalamiento."
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "id": "spread-a-hot-partition-key",
+  "concept": "sql-vs-nosql",
+  "difficulty": "easy",
+  "title": {"en": "Spread a hot partition key", "es": "Repartir una partition key caliente"},
+  "prompt": {
+    "en": "In DynamoDB, the **partition key** picks an item's partition, and each partition takes only so many writes per second. If `tenant_id` is the key and one tenant sends most traffic, its partition is **throttled** (writes rejected). **Write sharding** adds a suffix to the hot key (`acme#0`, `acme#1`, …) to spread its writes.\n\nWrite `throttled_writes(writes, limit, shards)`: each write is `[second, tenant, request_id]`, and its partition key is `f\"{tenant}#{request_id % k}\"`, with `k = shards[tenant]` (1 for a tenant not in `shards`). Return a dict: how many writes of each tenant were throttled.\n\n**Example:** `limit = 3`; in second 0, `acme` writes requests 1, 2, 3, 4 and `beta` writes request 1. With `shards = {}`, all of acme's writes hit `acme#0` and the 4th is throttled → `{\"acme\": 1}`. With `shards = {\"acme\": 2}`, they split over `acme#0` and `acme#1` → `{}`.\n\n**Rules:**\n- Each partition key accepts its first `limit` writes in each second and throttles the rest.\n- Toy model: each key is its own partition; each write costs one unit.\n- Leave out tenants with nothing throttled.",
+    "es": "En DynamoDB, la **partition key** elige la partición de un ítem, y cada partición acepta pocas escrituras por segundo. Si `tenant_id` es la key y un tenant manda casi todo, su partición se **estrangula** (rechaza escrituras). El **write sharding** agrega un sufijo a la key caliente (`acme#0`, `acme#1`, …) para repartir sus escrituras.\n\nEscribe `throttled_writes(writes, limit, shards)`: cada escritura es `[second, tenant, request_id]` y su partition key es `f\"{tenant}#{request_id % k}\"`, con `k = shards[tenant]` (1 si el tenant no está en `shards`). Devuelve un dict con cuántas escrituras de cada tenant se estrangularon.\n\n**Ejemplo:** `limit = 3`; en el segundo 0, `acme` escribe los requests 1, 2, 3, 4 y `beta` el request 1. Con `shards = {}`, todas las de acme caen en `acme#0` y la 4.ª se estrangula → `{\"acme\": 1}`. Con `shards = {\"acme\": 2}`, se reparten entre `acme#0` y `acme#1` → `{}`.\n\n**Reglas:**\n- Cada partition key acepta sus primeras `limit` escrituras de cada segundo y estrangula el resto.\n- Juguete: cada key es su propia partición; cada escritura cuesta una unidad.\n- Omite los tenants sin escrituras estranguladas."
+  },
+  "fn": "throttled_writes",
+  "starter": "def throttled_writes(writes: list[list], limit: int, shards: dict[str, int]) -> dict[str, int]:\n    # Count writes per (second, partition key); each one past `limit` is throttled.\n    return {}\n",
+  "tests": [
+    { "args": [[[0, "acme", 1], [0, "acme", 2], [0, "acme", 3], [0, "acme", 4], [0, "beta", 1]], 3, {}], "expected": {"acme": 1}, "visible": true },
+    { "args": [[[0, "acme", 1], [0, "acme", 2], [0, "acme", 3], [0, "acme", 4], [0, "beta", 1]], 3, {"acme": 2}], "expected": {}, "visible": true },
+    { "args": [[[0, "a", 1], [0, "a", 2], [1, "a", 3], [1, "a", 4]], 2, {}], "expected": {} },
+    { "args": [[], 5, {}], "expected": {} },
+    { "args": [[[0, "a", 0], [0, "a", 2], [0, "a", 4], [0, "a", 6], [0, "a", 1]], 2, {"a": 2}], "expected": {"a": 2}, "visible": true },
+    { "args": [[[0, "a", 1], [0, "a", 2], [0, "a", 3], [0, "b", 1], [0, "b", 2], [0, "b", 3], [0, "b", 4]], 1, {"a": 3}], "expected": {"b": 3} },
+    { "args": [[[5, "t", 1], [5, "t", 2], [5, "t", 3], [5, "t", 4], [5, "t", 5], [5, "t", 6], [6, "t", 7]], 2, {"t": 3}], "expected": {} },
+    { "args": [[[0, "x", 1], [0, "y", 1], [0, "z", 1]], 1, {}], "expected": {} },
+    { "args": [[[0, "big", 0], [0, "big", 1], [0, "big", 2], [0, "big", 3], [0, "big", 4], [0, "big", 5], [0, "big", 6], [0, "big", 7], [0, "big", 8], [0, "big", 9]], 2, {"big": 4}], "expected": {"big": 2} },
+    { "args": [[[2, "a", 7], [2, "a", 7], [2, "a", 7]], 2, {"a": 4}], "expected": {"a": 1} }
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "The limit belongs to each pair (second, partition key), not to the tenant or the table: count writes per pair in a dict.", "es": "El límite es de cada par (segundo, partition key), no del tenant ni de la tabla: cuenta escrituras por par en un dict."},
+    {"en": "Build the key exactly as stated, with `request_id % shards.get(tenant, 1)`. A write is throttled when its pair's count goes past `limit`.", "es": "Arma la key tal como se indica, con `request_id % shards.get(tenant, 1)`. Una escritura se estrangula cuando el conteo de su par pasa de `limit`."}
+  ],
+  "solution": "def throttled_writes(writes: list[list], limit: int, shards: dict[str, int]) -> dict[str, int]:\n    used = {}  # (second, partition key) -> writes so far: the limit is per partition, per second\n    throttled = {}\n    for second, tenant, request_id in writes:\n        key = (second, f\"{tenant}#{request_id % shards.get(tenant, 1)}\")\n        used[key] = used.get(key, 0) + 1\n        if used[key] > limit:\n            throttled[tenant] = throttled.get(tenant, 0) + 1\n    return throttled\n",
+  "complexity": {"time": "O(n)", "space": "O(n)"},
+  "explain": {
+    "en": "The limit belongs to a partition, not to the table: total capacity can sit idle while one key is throttled. Counting per `(second, partition key)` resets the budget every second. Sharding multiplies a hot tenant's ceiling by `k`, but only if the suffix spreads evenly: in one test every request id is even, so `id % 2` sends everything to `a#0` and sharding buys nothing. The price is paid on reads: listing a tenant's items now means querying `k` keys and merging.",
+    "es": "El límite es de una partición, no de la tabla: la capacidad total puede estar ociosa mientras una key se estrangula. Contar por `(segundo, partition key)` reinicia el cupo cada segundo. El sharding multiplica por `k` el techo de un tenant caliente, pero solo si el sufijo reparte parejo: en un test todos los ids son pares, así que `id % 2` manda todo a `a#0` y el sharding no sirve. El costo se paga al leer: listar un tenant es consultar `k` keys y unirlas."
+  }
+}

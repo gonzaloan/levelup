@@ -1,0 +1,35 @@
+{
+  "id": "leak-free-recent-counts",
+  "concept": "feature-engineering",
+  "difficulty": "medium",
+  "title": { "en": "Leak-free recent counts", "es": "Conteos recientes sin fugas" },
+  "prompt": {
+    "en": "A fraud model's strongest input is often \"how many times was this card used recently\". It must be computed **as of each transaction's time**: counting the transaction itself, or a later one, leaks information the model won't have in production.\n\nWrite `recent_counts(events, window)`: `events` is a list of `[card, ts]` sorted by `ts` (minutes). Return, for each event, how many **earlier** events of the same card fall in the window before it.\n\n**Example:** `events = [[\"a\", 0], [\"a\", 10], [\"b\", 12], [\"a\", 24]]`, `window = 24`. Event 0: nothing before → 0. Event 1: a at 0 → 1. Event 2: b has no history → 0. Event 3: a at 0 and 10, both in [0, 24) → 2. Return `[0, 1, 0, 2]`.\n\n**Rules:**\n- For an event at `ts`, count the same card's events with `ts - window <= time < ts`.\n- Events at the **same** time don't count each other: at prediction time the other hasn't arrived.\n- The list may be empty; `window ≥ 0`.\n- Do better than rescanning the whole history per event.",
+    "es": "La señal más fuerte de un modelo de fraude suele ser \"cuántas veces se usó esta tarjeta hace poco\". Hay que calcularla **a la fecha de cada transacción**: contar la transacción misma, o una posterior, filtra información que el modelo no tendrá en producción.\n\nEscribe `recent_counts(events, window)`: `events` es una lista de `[card, ts]` ordenada por `ts` (minutos). Devuelve, para cada evento, cuántos eventos **anteriores** de la misma tarjeta caen en la ventana previa.\n\n**Ejemplo:** `events = [[\"a\", 0], [\"a\", 10], [\"b\", 12], [\"a\", 24]]`, `window = 24`. Evento 0: nada antes → 0. Evento 1: a en 0 → 1. Evento 2: b no tiene historia → 0. Evento 3: a en 0 y 10, ambos en [0, 24) → 2. Devuelve `[0, 1, 0, 2]`.\n\n**Reglas:**\n- Para un evento en `ts`, cuenta los eventos de la misma tarjeta con `ts - window <= time < ts`.\n- Eventos en el **mismo** tiempo no se cuentan entre sí: al predecir, el otro aún no llega.\n- La lista puede estar vacía; `window ≥ 0`.\n- Hazlo mejor que recorrer toda la historia en cada evento."
+  },
+  "fn": "recent_counts",
+  "starter": "from bisect import bisect_left\n\n\ndef recent_counts(events: list[list], window: int) -> list[int]:\n    # Keep each card's past times; per event, count those in [ts - window, ts) only.\n    counts, out = {}, []\n    for card, ts in events:\n        counts[card] = counts.get(card, 0) + 1\n        out.append(counts[card])\n    return out\n",
+  "tests": [
+    { "args": [[["a", 0], ["a", 10], ["b", 12], ["a", 24]], 24], "expected": [0, 1, 0, 2], "visible": true },
+    { "args": [[["a", 0], ["a", 10], ["b", 12], ["a", 24], ["a", 34], ["a", 34]], 24], "expected": [0, 1, 0, 2, 2, 2], "visible": true },
+    { "args": [[], 5], "expected": [] },
+    { "args": [[["x", 7]], 10], "expected": [0] },
+    { "args": [[["a", 1], ["a", 1], ["a", 1]], 5], "expected": [0, 0, 0], "visible": true },
+    { "args": [[["a", 0], ["a", 5]], 5], "expected": [0, 1] },
+    { "args": [[["a", 0], ["a", 6]], 5], "expected": [0, 0] },
+    { "args": [[["a", 0], ["b", 1], ["a", 2], ["b", 3], ["a", 4], ["b", 100]], 3], "expected": [0, 0, 1, 1, 1, 0] },
+    { "args": [[["c", 0], ["c", 1], ["c", 2], ["c", 3], ["c", 4]], 0], "expected": [0, 0, 0, 0, 0] },
+    { "args": [[["u", 10], ["v", 10], ["u", 15], ["u", 30], ["v", 31], ["u", 31]], 20], "expected": [0, 0, 1, 2, 0, 2] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Keep a list of past times per card. Because events arrive in time order, each list is sorted, and old times only ever fall out of the front.", "es": "Guarda una lista de tiempos pasados por tarjeta. Como los eventos llegan en orden, cada lista queda ordenada y los tiempos viejos solo salen por el frente." },
+    { "en": "Per card, move a start pointer past times `< ts - window`. Then `bisect_left(times, ts, start) - start` counts what is in the window but strictly before `ts`. Append `ts` only after counting.", "es": "Por tarjeta, avanza un puntero de inicio más allá de los tiempos `< ts - window`. Luego `bisect_left(times, ts, start) - start` cuenta lo que está en la ventana pero estrictamente antes de `ts`. Agrega `ts` solo después de contar." }
+  ],
+  "solution": "from bisect import bisect_left\n\n\ndef recent_counts(events: list[list], window: int) -> list[int]:\n    times, start = {}, {}\n    out = []\n    for card, ts in events:\n        past = times.setdefault(card, [])\n        s = start.get(card, 0)\n        while s < len(past) and past[s] < ts - window:\n            s += 1\n        start[card] = s\n        out.append(bisect_left(past, ts, s) - s)\n        past.append(ts)\n    return out\n",
+  "complexity": { "time": "O(n log n)", "space": "O(n)" },
+  "explain": {
+    "en": "This is a point-in-time feature: each count uses only what existed before the event, exactly what the model will see when it scores a live transaction. The start pointer only moves forward, so dropping old times is linear overall, and binary search skips same-time events. The traps are the leaks: appending the event before counting it (the row sees itself), or counting a simultaneous event that wasn't there yet. Offline, both look like a better model; in production they vanish.",
+    "es": "Es una feature point-in-time: cada conteo usa solo lo que existía antes del evento, justo lo que verá el modelo al puntuar una transacción en vivo. El puntero de inicio solo avanza, así que descartar tiempos viejos es lineal en total, y la búsqueda binaria salta los eventos del mismo instante. Las trampas son las fugas: agregar el evento antes de contarlo (la fila se ve a sí misma) o contar un evento simultáneo que aún no llegaba. Offline ambas parecen un mejor modelo; en producción desaparecen."
+  }
+}

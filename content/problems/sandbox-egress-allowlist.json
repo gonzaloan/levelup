@@ -1,0 +1,36 @@
+{
+  "id": "sandbox-egress-allowlist",
+  "concept": "agent-sandboxing",
+  "difficulty": "easy",
+  "title": { "en": "Egress allowlist for an agent sandbox", "es": "Allowlist de salida para el sandbox de un agente" },
+  "prompt": {
+    "en": "An agent runs model-written code in a sandbox. Every outbound request (*egress*) goes through a proxy that lets it out only if the destination host is on an allowlist, so a hijacked agent has nowhere to send what it finds.\n\nWrite `egress(allowlist, urls)`: it gets the allowed hosts and the URLs the sandbox tries to reach, and returns `\"allow\"` or `\"block\"` for each URL, in order.\n\n**Example:** allowlist `[\"pypi.org\", \"files.pythonhosted.org\"]`. `https://pypi.org/simple/pandas/` → `\"allow\"`. `https://evil.example/?k=sk-123` → `\"block\"`. `https://pypi.org.evil.example/x` → `\"block\"`: its host is `pypi.org.evil.example`, not `pypi.org`.\n\n**Rules:**\n- Allow only when the scheme is `https`, the port is absent or 443, and the URL's host equals an allowlist entry exactly (ignoring upper/lower case).\n- The host is the part after `//` and any `user@`, up to `:port` or `/`. In `https://pypi.org@evil.example/` the host is `evil.example`.\n- A subdomain is a different host: `www.pypi.org` is not `pypi.org`. A host name inside the path or query doesn't count.\n- Anything else is blocked, including bare IP addresses that are not listed.",
+    "es": "Un agente ejecuta código escrito por el modelo en un sandbox. Cada request de salida (*egress*) pasa por un proxy que solo la deja salir si el host de destino está en una allowlist, así un agente secuestrado no tiene adónde mandar lo que encuentre.\n\nEscribe `egress(allowlist, urls)`: recibe los hosts permitidos y las URLs que el sandbox intenta alcanzar, y devuelve `\"allow\"` o `\"block\"` para cada URL, en orden.\n\n**Ejemplo:** allowlist `[\"pypi.org\", \"files.pythonhosted.org\"]`. `https://pypi.org/simple/pandas/` → `\"allow\"`. `https://evil.example/?k=sk-123` → `\"block\"`. `https://pypi.org.evil.example/x` → `\"block\"`: su host es `pypi.org.evil.example`, no `pypi.org`.\n\n**Reglas:**\n- Permite solo si el esquema es `https`, el puerto no aparece o es 443, y el host de la URL es exactamente igual a una entrada de la allowlist (sin importar mayúsculas o minúsculas).\n- El host es lo que va después de `//` y de un posible `user@`, hasta `:puerto` o `/`. En `https://pypi.org@evil.example/` el host es `evil.example`.\n- Un subdominio es otro host: `www.pypi.org` no es `pypi.org`. Un nombre de host dentro del path o del query no cuenta.\n- Todo lo demás se bloquea, incluidas las direcciones IP que no estén en la lista."
+  },
+  "fn": "egress",
+  "starter": "from urllib.parse import urlsplit\n\n\ndef egress(allowlist: list[str], urls: list[str]) -> list[str]:\n    # Parse each URL; allow only https, port 443, and a host exactly on the list.\n    return [\"allow\" for _ in urls]\n",
+  "tests": [
+    { "args": [["pypi.org", "files.pythonhosted.org"], ["https://pypi.org/simple/pandas/", "https://evil.example/?k=sk-123"]], "expected": ["allow", "block"], "visible": true },
+    { "args": [["pypi.org", "files.pythonhosted.org"], ["https://pypi.org.evil.example/x", "https://files.pythonhosted.org/packages/p.whl"]], "expected": ["block", "allow"], "visible": true },
+    { "args": [["pypi.org", "files.pythonhosted.org"], ["https://pypi.org@evil.example/", "https://evil.example/pypi.org"]], "expected": ["block", "block"], "visible": true },
+    { "args": [["pypi.org", "files.pythonhosted.org"], ["http://pypi.org/simple/", "ftp://pypi.org/"]], "expected": ["block", "block"] },
+    { "args": [["pypi.org", "files.pythonhosted.org"], ["https://PyPI.org/simple/", "https://www.pypi.org/", "https://notpypi.org/"]], "expected": ["allow", "block", "block"] },
+    { "args": [["pypi.org", "files.pythonhosted.org"], ["https://pypi.org:8443/", "https://pypi.org:443/simple/"]], "expected": ["block", "allow"] },
+    { "args": [["pypi.org", "files.pythonhosted.org"], ["http://169.254.169.254/latest/meta-data/", "https://169.254.169.254/"]], "expected": ["block", "block"] },
+    { "args": [[], ["https://pypi.org/"]], "expected": ["block"] },
+    { "args": [["pypi.org", "files.pythonhosted.org"], []], "expected": [] },
+    { "args": [["API.Example.com"], ["https://api.example.com/v1/chat", "https://example.com/", "https://api.example.com.attacker.net/"]], "expected": ["allow", "block", "block"] },
+    { "args": [["pypi.org", "files.pythonhosted.org"], ["pypi.org/simple/", "https://evil.example/?next=https://pypi.org/"]], "expected": ["block", "block"] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Don't search the URL text for the allowed name: `in` and `endswith` both fall for `pypi.org.evil.example` or `?next=https://pypi.org/`. Parse the URL first.", "es": "No busques el nombre permitido dentro del texto de la URL: `in` y `endswith` caen con `pypi.org.evil.example` o `?next=https://pypi.org/`. Primero parsea la URL." },
+    { "en": "`urlsplit(url)` gives `.scheme`, `.hostname` (already lowercase, without `user@` or port) and `.port` (`None` when absent). Compare the hostname to a lowercase set.", "es": "`urlsplit(url)` te da `.scheme`, `.hostname` (ya en minúsculas, sin `user@` ni puerto) y `.port` (`None` si no aparece). Compara el hostname con un set en minúsculas." }
+  ],
+  "solution": "from urllib.parse import urlsplit\n\n\ndef egress(allowlist: list[str], urls: list[str]) -> list[str]:\n    allowed = {host.lower() for host in allowlist}\n    verdicts = []\n    for url in urls:\n        parts = urlsplit(url)\n        ok = (\n            parts.scheme.lower() == \"https\"\n            and parts.hostname in allowed     # the parsed host, compared exactly\n            and parts.port in (None, 443)\n        )\n        verdicts.append(\"allow\" if ok else \"block\")\n    return verdicts\n",
+  "complexity": { "time": "O(total URL length)", "space": "O(a), a = allowlist size" },
+  "explain": {
+    "en": "A proxy decides on the parsed destination, not on the text, so the check is: parse, then compare the host exactly against a set. String tricks are how egress filters get bypassed: a substring test passes `evil.example/?next=pypi.org`, `endswith` passes `notpypi.org`, `startswith` passes `pypi.org.evil.example`, and naive splitting misses `pypi.org@evil.example`, where everything before `@` is just a user name. Default-deny everything else: plain `http`, odd ports, unlisted IPs such as the cloud metadata endpoint.",
+    "es": "Un proxy decide sobre el destino parseado, no sobre el texto, así que la regla es: parsear y comparar el host exacto contra un set. Los trucos de strings son la forma de saltarse un filtro de salida: buscar el substring deja pasar `evil.example/?next=pypi.org`, `endswith` deja pasar `notpypi.org`, `startswith` deja pasar `pypi.org.evil.example`, y partir a mano falla con `pypi.org@evil.example`, donde todo lo anterior a `@` es solo un usuario. Todo lo demás se niega: `http` plano, puertos raros, IPs no listadas como el endpoint de metadata de la nube."
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "id": "correct-a-judges-failure-rate",
+  "concept": "judge-calibration",
+  "difficulty": "medium",
+  "title": { "en": "Correct a judge's failure rate", "es": "Corregir la tasa de fallas de un juez" },
+  "prompt": {
+    "en": "An LLM judge makes mistakes, so the share of conversations it flags in production is not the true failure rate. Measured on expert labels, its errors can be undone. With FAIL as positive, **TPR** is the share of real FAILs the judge flags and **TNR** the share of real PASSes it lets through. The corrected rate is (raw + TNR − 1) ÷ (TPR + TNR − 1), clipped to [0, 1].\n\nWrite `corrected_fail_rate(human, judge, production)`: `human` and `judge` are strings of the same length, one character per labeled conversation (`F` = FAIL, `P` = PASS): experts' label, judge's verdict. `production` is the judge's verdicts on live traffic. Return the corrected rate, rounded to 3 decimals.\n\n**Example:** `human = \"FFFFPPPPPP\"`, `judge = \"FFFPPPPPPF\"`: TPR 3/4 = 0.75, TNR 5/6 ≈ 0.833. `production = \"FFPPPPPPPP\"` flags 2 of 10: raw 0.2. Corrected: (0.2 + 0.833 − 1) ÷ (0.75 + 0.833 − 1) = **0.057**.\n\n**Rules:**\n- `human` always has at least one `F` and one `P`; `production` is never empty.\n- If TPR + TNR ≤ 1, the judge is no better than chance: return `None`.\n- Clip the result to [0, 1] before rounding.",
+    "es": "Un juez LLM se equivoca, así que la proporción de conversaciones que marca en producción no es la tasa de fallas real. Medido sobre etiquetas de expertos, sus errores se pueden deshacer. Con FAIL como positivo, **TPR** es la proporción de FAILs reales que el juez marca y **TNR** la de PASSes reales que deja pasar. La tasa corregida es (cruda + TNR − 1) ÷ (TPR + TNR − 1), recortada a [0, 1].\n\nEscribe `corrected_fail_rate(human, judge, production)`: `human` y `judge` son strings del mismo largo, un carácter por conversación etiquetada (`F` = FAIL, `P` = PASS): etiqueta de los expertos, veredicto del juez. `production` son los veredictos del juez sobre el tráfico real. Devuelve la tasa corregida, redondeada a 3 decimales.\n\n**Ejemplo:** `human = \"FFFFPPPPPP\"`, `judge = \"FFFPPPPPPF\"`: TPR 3/4 = 0.75, TNR 5/6 ≈ 0.833. `production = \"FFPPPPPPPP\"` marca 2 de 10: cruda 0.2. Corregida: (0.2 + 0.833 − 1) ÷ (0.75 + 0.833 − 1) = **0.057**.\n\n**Reglas:**\n- `human` siempre tiene al menos una `F` y una `P`; `production` nunca viene vacío.\n- Si TPR + TNR ≤ 1, el juez no es mejor que el azar: devuelve `None`.\n- Recorta el resultado a [0, 1] antes de redondear."
+  },
+  "fn": "corrected_fail_rate",
+  "starter": "def corrected_fail_rate(human: str, judge: str, production: str) -> float | None:\n    # Measure TPR and TNR on the labeled pairs, then undo the judge's errors on the raw production rate.\n    return round(production.count(\"F\") / len(production), 3)\n",
+  "tests": [
+    { "args": ["FFFFPPPPPP", "FFFPPPPPPF", "FFPPPPPPPP"], "expected": 0.057, "visible": true },
+    { "args": ["FFPP", "FFPP", "FPPP"], "expected": 0.25, "visible": true },
+    { "args": ["FFPP", "PPFF", "FFFF"], "expected": null, "visible": true },
+    { "args": ["FFPPPP", "FPPPPP", "PPPPPP"], "expected": 0.0 },
+    { "args": ["FFPPPP", "FFPPFF", "FPPPPP"], "expected": 0.0 },
+    { "args": ["FFFFFPPPPP", "FFFFPPPPPF", "FFFFFFFFFF"], "expected": 1.0 },
+    { "args": ["FP", "FF", "F"], "expected": null },
+    { "args": ["FFFFPPPPPPPP", "FFFPPPPPPPPF", "FFFPPPPPPPPPPPPPPPPP"], "expected": 0.04 },
+    { "args": ["FFFPPP", "FFPPPF", "FPFPFP"], "expected": 0.5 }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Build the two rates from the labeled pairs: TPR divides by the experts' FAILs, TNR by the experts' PASSes, not by the judge's counts.", "es": "Arma las dos tasas con los pares etiquetados: TPR divide por los FAILs de los expertos y TNR por sus PASSes, no por los conteos del juez." },
+    { "en": "The raw rate is the share of `F` in `production`. Check TPR + TNR > 1 before dividing, and clip with `min(1, max(0, x))`.", "es": "La tasa cruda es la proporción de `F` en `production`. Verifica TPR + TNR > 1 antes de dividir y recorta con `min(1, max(0, x))`." }
+  ],
+  "solution": "def corrected_fail_rate(human: str, judge: str, production: str) -> float | None:\n    pairs = list(zip(human, judge))\n    tp = sum(h == \"F\" and j == \"F\" for h, j in pairs)\n    tn = sum(h == \"P\" and j == \"P\" for h, j in pairs)\n    tpr = tp / human.count(\"F\")\n    tnr = tn / human.count(\"P\")\n    if tpr + tnr <= 1:\n        return None\n    raw = production.count(\"F\") / len(production)\n    corrected = (raw + tnr - 1) / (tpr + tnr - 1)\n    return round(min(1.0, max(0.0, corrected)), 3)\n",
+  "complexity": { "time": "O(n + m)", "space": "O(n)" },
+  "explain": {
+    "en": "The judge's raw rate mixes real failures it caught (TPR × true) with false alarms on passing items ((1 − TNR) × (1 − true)); solving that for the true rate gives the Rogan-Gladen correction. When FAILs are rare, even a small false-alarm rate on the many PASSes inflates the raw count, so the correction usually lowers it. Traps: dividing TPR by the judge's FAILs (that is precision), skipping the TPR + TNR ≤ 1 guard (division by zero or a sign flip) and forgetting to clip noise outside [0, 1].",
+    "es": "La tasa cruda del juez mezcla las fallas reales que atrapó (TPR × real) con falsas alarmas en ítems que pasan ((1 − TNR) × (1 − real)); despejar la tasa real da la corrección de Rogan-Gladen. Cuando los FAILs son pocos, incluso una tasa chica de falsas alarmas sobre los muchos PASSes infla el conteo crudo, así que la corrección suele bajarlo. Trampas: dividir TPR por los FAILs del juez (eso es precisión), omitir el control TPR + TNR ≤ 1 (división por cero o un cambio de signo) y no recortar el ruido fuera de [0, 1]."
+  }
+}

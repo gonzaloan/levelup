@@ -1,0 +1,34 @@
+{
+  "id": "population-stability-index",
+  "concept": "drift",
+  "difficulty": "medium",
+  "title": {"en": "Population stability index", "es": "Índice de estabilidad poblacional"},
+  "prompt": {
+    "en": "When the inputs a model sees in production change, it can quietly get worse: **data drift**. A common alarm is the **PSI** (population stability index): bin a feature using the training data, then compare each bin's share of values in training versus live.\n\nWrite `psi(reference, live, edges)`: `reference` and `live` hold the feature's training and recent values; `edges` are the sorted cut points between bins (usually reference deciles). Return the PSI.\n\n**Example:** `reference = [1, 2, 3, 4, 5, 6, 7, 8]`, `live = [2, 3, 4, 5, 6, 7, 8, 8]`, `edges = [3, 5, 7]`. Bin shares: reference `[0.25, 0.25, 0.25, 0.25]`, live `[0.125, 0.25, 0.25, 0.375]`. PSI = `−0.125·ln(0.5) + 0.125·ln(1.5)` ≈ 0.1373: a moderate shift (< 0.1 is stable, > 0.25 significant).\n\n**Rules:**\n- `k` edges make `k + 1` bins. A value equal to an edge goes to the bin above it.\n- Share = values in the bin / length of that list, floored at `1e-6` so an empty bin never takes `ln(0)`.\n- `PSI = Σ (live_share − ref_share) · ln(live_share / ref_share)`, natural log.\n- Both lists are non-empty.",
+    "es": "Cuando cambian las entradas que un modelo ve en producción, puede empeorar en silencio: **data drift**. Una alarma común es el **PSI** (population stability index, índice de estabilidad poblacional): arma bins de una feature con los datos de entrenamiento y compara la proporción de valores de cada bin en entrenamiento y en vivo.\n\nEscribe `psi(reference, live, edges)`: `reference` y `live` traen los valores de entrenamiento y recientes de la feature; `edges` son los cortes ordenados entre bins (normalmente los deciles de la referencia). Devuelve el PSI.\n\n**Ejemplo:** `reference = [1, 2, 3, 4, 5, 6, 7, 8]`, `live = [2, 3, 4, 5, 6, 7, 8, 8]`, `edges = [3, 5, 7]`. Proporciones por bin: referencia `[0.25, 0.25, 0.25, 0.25]`, en vivo `[0.125, 0.25, 0.25, 0.375]`. PSI = `−0.125·ln(0.5) + 0.125·ln(1.5)` ≈ 0.1373: un cambio moderado (< 0.1 es estable, > 0.25 significativo).\n\n**Reglas:**\n- `k` cortes forman `k + 1` bins. Un valor igual a un corte va al bin de arriba.\n- Proporción = valores en el bin / largo de esa lista, con un mínimo de `1e-6` para que un bin vacío nunca calcule `ln(0)`.\n- `PSI = Σ (prop_vivo − prop_ref) · ln(prop_vivo / prop_ref)`, logaritmo natural.\n- Ninguna lista está vacía."
+  },
+  "fn": "psi",
+  "starter": "def psi(reference: list[float], live: list[float], edges: list[float]) -> float:\n    # Count each list into the same bins, turn counts into shares, then sum (a - e) * ln(a / e).\n    return 0.0\n",
+  "tests": [
+    {"args": [[1, 2, 3, 4, 5, 6, 7, 8], [2, 3, 4, 5, 6, 7, 8, 8], [3, 5, 7]], "expected": 0.1373265360835137, "visible": true},
+    {"args": [[1, 2, 3, 4], [1, 2, 3, 4], [2, 3, 4]], "expected": 0.0, "visible": true},
+    {"args": [[1, 2, 3, 4, 5, 6, 7, 8], [7, 7, 8, 9, 10, 11, 12, 13], [3, 5, 7]], "expected": 10.361595630824615},
+    {"args": [[10, 20, 30, 40], [15, 35], [25]], "expected": 0.0},
+    {"args": [[1, 1, 1, 1], [5, 5], [3]], "expected": 27.63099348490743},
+    {"args": [[0.5, 1.5, 2.5, 3.5, 4.5], [1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 4.0, 4.0, 4.0, 5.0], [1.0, 2.0, 3.0, 4.0]], "expected": 2.6896929880121894},
+    {"args": [[3, 3, 3, 9, 9, 9], [3, 9, 9, 9, 9, 9], [5]], "expected": 0.5364793041447002},
+    {"args": [[1, 2, 3], [100, 200, 300, 400], []], "expected": 0.0},
+    {"args": [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 10], [2, 3, 4, 5, 6, 7, 8, 9, 10]], "expected": 0.16479184330021648}
+  ],
+  "compare": "float",
+  "hints": [
+    {"en": "Both lists must use the same bins, the ones `edges` defines. `bisect.bisect_right(edges, v)` gives the bin index of `v` directly, with values on an edge going up.", "es": "Ambas listas deben usar los mismos bins, los que define `edges`. `bisect.bisect_right(edges, v)` da directo el índice del bin de `v`, y los valores sobre un corte van hacia arriba."},
+    {"en": "Divide each list's counts by its own length (they differ), floor each share at `1e-6`, then add `(a − e) · ln(a / e)` bin by bin.", "es": "Divide los conteos de cada lista por su propio largo (son distintos), pon el mínimo de `1e-6` a cada proporción y suma `(a − e) · ln(a / e)` bin por bin."}
+  ],
+  "solution": "from bisect import bisect_right\nfrom math import log\n\n\ndef psi(reference: list[float], live: list[float], edges: list[float]) -> float:\n    def shares(values):\n        counts = [0] * (len(edges) + 1)\n        for v in values:\n            counts[bisect_right(edges, v)] += 1   # a value on an edge goes to the upper bin\n        return [max(c / len(values), 1e-6) for c in counts]  # floor: no log(0)\n    e, a = shares(reference), shares(live)\n    return sum((ai - ei) * log(ai / ei) for ei, ai in zip(e, a))\n",
+  "complexity": {"time": "O((n + m) log k)", "space": "O(k)"},
+  "explain": {
+    "en": "PSI compares two histograms over fixed bins; each term `(a − e)·ln(a/e)` is never negative, because both factors share a sign, so any shift in any direction adds up. The bins must come from the reference and be applied to both lists: re-binning live data on its own quantiles would make every bin hold 10% and hide the drift. Use shares, not counts, since the lists have different sizes. The floor matters: one empty live bin would otherwise make the PSI infinite.",
+    "es": "El PSI compara dos histogramas sobre bins fijos; cada término `(a − e)·ln(a/e)` nunca es negativo, porque ambos factores comparten signo, así que cualquier cambio en cualquier dirección suma. Los bins salen de la referencia y se aplican a ambas listas: rearmar los bins con los cuantiles de los datos en vivo haría que cada bin tenga 10% y escondería el drift. Usa proporciones, no conteos, porque las listas tienen distinto tamaño. El mínimo importa: un solo bin vacío en vivo haría infinito el PSI."
+  }
+}

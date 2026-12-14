@@ -1,0 +1,37 @@
+{
+  "id": "track-delegated-task-states",
+  "concept": "a2a",
+  "difficulty": "easy",
+  "title": { "en": "Track delegated task states", "es": "Seguir el estado de tareas delegadas" },
+  "prompt": {
+    "en": "Your agent delegates work to remote agents over A2A. Each piece of work is a **task** with a lifecycle, and status updates arrive as a stream of events. Streams resend and reorder, so some updates must be ignored.\n\nWrite `track_tasks(events)`: it gets a list of `[task_id, state]` updates in arrival order and returns the final state of every task as a list of `[task_id, state]`, sorted by `task_id`.\n\n**Example:** `[[\"a\", \"submitted\"], [\"a\", \"working\"], [\"a\", \"input-required\"], [\"a\", \"working\"], [\"a\", \"completed\"], [\"a\", \"failed\"]]` → `[[\"a\", \"completed\"]]`. The late `failed` comes after a final state, so it is ignored.\n\n**Rules:**\n- A task exists from its first `submitted` update; any update for a task not seen yet that is not `submitted` is ignored.\n- Allowed moves (a simplified lifecycle): `submitted` → `working`, `rejected` or `canceled`; `working` → `input-required`, `completed`, `failed` or `canceled`; `input-required` → `working` or `canceled`.\n- `completed`, `failed`, `canceled` and `rejected` are final: nothing moves a task out of them.\n- Any other update, including a repeat of the current state, is ignored.",
+    "es": "Tu agente delega trabajo a agentes remotos con A2A. Cada trabajo es una **task** con ciclo de vida, y las actualizaciones de estado llegan como un flujo de eventos. Los flujos reenvían y desordenan, así que algunas actualizaciones hay que ignorarlas.\n\nEscribe `track_tasks(events)`: recibe una lista de actualizaciones `[task_id, state]` en orden de llegada y devuelve el estado final de cada tarea como una lista de `[task_id, state]`, ordenada por `task_id`.\n\n**Ejemplo:** `[[\"a\", \"submitted\"], [\"a\", \"working\"], [\"a\", \"input-required\"], [\"a\", \"working\"], [\"a\", \"completed\"], [\"a\", \"failed\"]]` → `[[\"a\", \"completed\"]]`. El `failed` tardío llega después de un estado final, así que se ignora.\n\n**Reglas:**\n- Una tarea existe desde su primer `submitted`; cualquier actualización de una tarea aún no vista que no sea `submitted` se ignora.\n- Movimientos permitidos (un ciclo de vida simplificado): `submitted` → `working`, `rejected` o `canceled`; `working` → `input-required`, `completed`, `failed` o `canceled`; `input-required` → `working` o `canceled`.\n- `completed`, `failed`, `canceled` y `rejected` son finales: nada saca a una tarea de ellos.\n- Cualquier otra actualización, incluida una que repite el estado actual, se ignora."
+  },
+  "fn": "track_tasks",
+  "starter": "def track_tasks(events: list[list[str]]) -> list[list[str]]:\n    # Keep a dict task -> state and a table of allowed moves; apply an update only if the move is allowed.\n    return []\n",
+  "tests": [
+    { "args": [[["q1", "submitted"], ["q1", "working"], ["q1", "completed"]]], "expected": [["q1", "completed"]], "visible": true },
+    { "args": [[["a", "submitted"], ["b", "submitted"], ["a", "working"], ["b", "rejected"], ["a", "input-required"], ["a", "working"], ["a", "completed"]]], "expected": [["a", "completed"], ["b", "rejected"]], "visible": true },
+    { "args": [[["x", "submitted"], ["x", "working"], ["x", "completed"], ["x", "failed"], ["x", "working"]]], "expected": [["x", "completed"]], "visible": true },
+    { "args": [[]], "expected": [] },
+    { "args": [[["t", "working"], ["t", "submitted"], ["t", "completed"]]], "expected": [["t", "submitted"]] },
+    { "args": [[["x", "submitted"], ["x", "working"], ["x", "working"], ["x", "failed"]]], "expected": [["x", "failed"]] },
+    { "args": [[["x", "submitted"], ["x", "input-required"], ["x", "working"], ["x", "canceled"], ["x", "working"]]], "expected": [["x", "canceled"]] },
+    { "args": [[["x", "submitted"], ["x", "working"], ["x", "input-required"], ["x", "completed"], ["x", "canceled"]]], "expected": [["x", "canceled"]] },
+    { "args": [[["m", "submitted"], ["m", "canceled"], ["k", "submitted"], ["k", "working"], ["k", "failed"], ["k", "submitted"]]], "expected": [["k", "failed"], ["m", "canceled"]] },
+    { "args": [[["s3", "submitted"], ["s1", "submitted"], ["s2", "submitted"], ["s1", "working"], ["s2", "working"], ["s2", "input-required"]]], "expected": [["s1", "working"], ["s2", "input-required"], ["s3", "submitted"]] },
+    { "args": [[["z", "completed"], ["z", "working"]]], "expected": [] },
+    { "args": [[["p", "submitted"], ["p", "submitted"], ["p", "working"]]], "expected": [["p", "working"]] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "This is a state machine: write the allowed moves as a dict from each state to the set of states it may go to. Final states simply have no entry.", "es": "Es una máquina de estados: escribe los movimientos permitidos como un dict de cada estado al conjunto de estados a los que puede ir. Los estados finales simplemente no tienen entrada." },
+    { "en": "For each update: if the task is new, accept it only when the state is `submitted`; otherwise accept it only if the new state is in the allowed set of the current one.", "es": "Para cada actualización: si la tarea es nueva, acéptala solo si el estado es `submitted`; si no, acéptala solo si el estado nuevo está en el conjunto permitido del actual." }
+  ],
+  "solution": "NEXT = {\n    \"submitted\": {\"working\", \"rejected\", \"canceled\"},\n    \"working\": {\"input-required\", \"completed\", \"failed\", \"canceled\"},\n    \"input-required\": {\"working\", \"canceled\"},\n}\n\n\ndef track_tasks(events: list[list[str]]) -> list[list[str]]:\n    state = {}\n    for task, new in events:\n        if task not in state:\n            if new == \"submitted\":\n                state[task] = new\n        elif new in NEXT.get(state[task], ()):\n            state[task] = new\n    return [[task, state[task]] for task in sorted(state)]\n",
+  "complexity": { "time": "O(n + t log t), t = tasks", "space": "O(t)" },
+  "explain": {
+    "en": "A table of allowed moves turns every update into one lookup: accept it if the current state lists the new one, ignore it otherwise. Final states have no entry, so `NEXT.get(state, ())` rejects anything after `completed`, `failed`, `canceled` or `rejected` with no special case. The trap is \"last update wins\": a resent `working` or a late `failed` would then reopen a finished task, and your agent would act on a result that never existed.",
+    "es": "Una tabla de movimientos permitidos convierte cada actualización en una búsqueda: se acepta si el estado actual lista el nuevo y se ignora si no. Los estados finales no tienen entrada, así que `NEXT.get(state, ())` rechaza todo lo que llega después de `completed`, `failed`, `canceled` o `rejected` sin casos especiales. La trampa es \"gana la última actualización\": un `working` reenviado o un `failed` tardío reabriría una tarea terminada, y tu agente actuaría sobre un resultado que nunca existió."
+  }
+}

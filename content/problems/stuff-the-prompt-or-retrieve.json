@@ -1,0 +1,37 @@
+{
+  "id": "stuff-the-prompt-or-retrieve",
+  "concept": "long-context-vs-rag",
+  "difficulty": "easy",
+  "title": { "en": "Stuff the prompt or retrieve", "es": "Meter todo en el prompt o recuperar" },
+  "prompt": {
+    "en": "Over a knowledge base you can **stuff** the whole corpus into every prompt, stuff it with **prompt caching** (the repeated corpus billed at a fraction), or use **RAG**: send only a few retrieved chunks.\n\nWrite `pick_context(corpus, instructions, rag_tokens, window, cache_read, permissioned)`: token counts for the corpus, the instructions + question and the retrieved chunks; the context window; the cached-input price as a fraction of normal (`None`: no caching); whether access is per user. Return `\"stuff\"`, `\"cache\"` or `\"rag\"`: the cheapest option allowed.\n\n**Example:** `150000, 1000, 4000, 200000, 0.1, False`: stuff = 151,000, cache = 1,000 + 15,000 = 16,000, rag = 5,000 → `\"rag\"`. At $3/M input tokens: ~$0.45, ~$0.05, ~$0.015 per question.\n\n**Rules:**\n- Costs: stuff = `corpus + instructions`; cache = `instructions + corpus × cache_read`; rag = `instructions + rag_tokens`.\n- Stuff and cache need `corpus + instructions ≤ window` and no `permissioned` corpus: a stuffed prompt shows every document to every user. RAG is always allowed.\n- On a tie, prefer the one showing the model more: stuff, cache, rag.\n- Ignore output, cache writes and cache minimums.",
+    "es": "Sobre una base de conocimiento puedes **meter** el corpus entero en cada prompt, meterlo con **prompt caching** (el corpus repetido se cobra a una fracción) o usar **RAG**: mandar solo unos pocos chunks recuperados.\n\nEscribe `pick_context(corpus, instructions, rag_tokens, window, cache_read, permissioned)`: tokens del corpus, de las instrucciones + la pregunta y de los chunks recuperados; la ventana de contexto; el precio del input cacheado como fracción del normal (`None`: sin caché); si el acceso es por usuario. Devuelve `\"stuff\"`, `\"cache\"` o `\"rag\"`: la opción permitida más barata.\n\n**Ejemplo:** `150000, 1000, 4000, 200000, 0.1, False`: stuff = 151.000, cache = 1.000 + 15.000 = 16.000, rag = 5.000 → `\"rag\"`. A US$3/M tokens de input: ~US$0,45, ~US$0,05, ~US$0,015 por pregunta.\n\n**Reglas:**\n- Costos: stuff = `corpus + instructions`; cache = `instructions + corpus × cache_read`; rag = `instructions + rag_tokens`.\n- Stuff y cache necesitan `corpus + instructions ≤ window` y un corpus sin `permissioned`: un prompt con todo adentro le muestra cada documento a cada usuario. RAG siempre está permitido.\n- En un empate, prefiere la que le muestra más al modelo: stuff, cache, rag.\n- Ignora la salida, la escritura de caché y los mínimos de caché."
+  },
+  "fn": "pick_context",
+  "starter": "def pick_context(corpus: int, instructions: int, rag_tokens: int, window: int,\n                 cache_read: float | None, permissioned: bool) -> str:\n    # List the allowed options with their cost, then take the cheapest.\n    return \"stuff\"\n",
+  "tests": [
+    { "args": [150000, 1000, 4000, 200000, 0.1, false], "expected": "rag", "visible": true },
+    { "args": [150000, 1000, 20000, 200000, 0.1, false], "expected": "cache", "visible": true },
+    { "args": [150000, 1000, 20000, 200000, 0.1, true], "expected": "rag", "visible": true },
+    { "args": [900000, 2000, 30000, 200000, 0.1, false], "expected": "rag" },
+    { "args": [3000, 500, 4000, 128000, null, false], "expected": "stuff" },
+    { "args": [100000, 1000, 5000, 200000, null, false], "expected": "rag" },
+    { "args": [20000, 1000, 5000, 200000, 0.25, false], "expected": "cache" },
+    { "args": [199000, 1000, 12000, 200000, 0.05, false], "expected": "cache" },
+    { "args": [199001, 1000, 12000, 200000, 0.05, false], "expected": "rag" },
+    { "args": [800, 200, 1000, 8000, 0.1, false], "expected": "cache" },
+    { "args": [5000, 500, 6000, 10000, 1.0, false], "expected": "stuff" },
+    { "args": [800, 200, 1000, 8000, 0.1, true], "expected": "rag" }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Build a list of `(name, cost)` pairs with only the allowed options, in the tie-break order stuff, cache, rag.", "es": "Arma una lista de pares `(name, cost)` solo con las opciones permitidas, en el orden de desempate stuff, cache, rag." },
+    { "en": "`min(options, key=cost)` returns the first of equal minimums, so the list order already settles ties. Price per token cancels out: compare tokens.", "es": "`min(options, key=cost)` devuelve el primero de los mínimos iguales, así que el orden de la lista ya resuelve los empates. El precio por token se cancela: compara tokens." }
+  ],
+  "solution": "def pick_context(corpus: int, instructions: int, rag_tokens: int, window: int,\n                 cache_read: float | None, permissioned: bool) -> str:\n    options = [(\"rag\", instructions + rag_tokens)]\n    if corpus + instructions <= window and not permissioned:\n        options.insert(0, (\"stuff\", corpus + instructions))\n        if cache_read is not None:\n            options.insert(1, (\"cache\", instructions + corpus * cache_read))\n    return min(options, key=lambda o: o[1])[0]   # min keeps the first on a tie\n",
+  "complexity": { "time": "O(1)", "space": "O(1)" },
+  "explain": {
+    "en": "Each option is a price times a token count, so the price cancels and you compare tokens. Constraints come before cost: a corpus that does not fit the window, or one with per-user permissions, rules out both stuffing options whatever they cost, since RAG can filter what each user sees. Caching narrows the gap (here ~3× instead of ~30×) but RAG often still wins on volume. The trap is comparing naive stuffing with RAG and forgetting caching.",
+    "es": "Cada opción es un precio por una cantidad de tokens, así que el precio se cancela y comparas tokens. Las restricciones van antes que el costo: un corpus que no cabe en la ventana, o con permisos por usuario, descarta las dos opciones de meter todo cueste lo que cueste, porque RAG puede filtrar lo que ve cada usuario. La caché achica la diferencia (aquí ~3× en vez de ~30×), pero con volumen RAG suele seguir ganando. La trampa es comparar el prompt completo sin caché contra RAG y olvidarte de la caché."
+  }
+}

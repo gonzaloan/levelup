@@ -1,0 +1,37 @@
+{
+  "id": "stop-the-third-leg",
+  "concept": "lethal-trifecta",
+  "difficulty": "easy",
+  "title": { "en": "Stop the third leg", "es": "Frenar la tercera pata" },
+  "prompt": {
+    "en": "An AI agent that reads **private data**, reads **untrusted content** (text strangers wrote) and can **send things out** can be tricked into leaking that data: the **lethal trifecta**. The legs count across the whole session, whichever tools brought them.\n\nWrite `guard_session(tools, calls)`: it gets each tool's legs, `{name: [...]}` with any of `\"private\"`, `\"untrusted\"` and `\"external\"`, and one session's calls in order, and returns one decision per call: `\"allow\"` or `\"ask_human\"`.\n\n**Example:** `read_inbox: [\"private\"]`, `fetch_url: [\"untrusted\"]`, `send_email: [\"external\"]`; calls `send_email`, `read_inbox`, `send_email`, `fetch_url`, `send_email` → four `allow`, then `ask_human`: only the last send comes after both private data and untrusted text.\n\n**Rules:**\n- A tool with `\"external\"` gets `\"ask_human\"` if the session already saw `\"private\"` and `\"untrusted\"`; every other call gets `\"allow\"`.\n- An allowed call runs, and its `\"private\"` and `\"untrusted\"` legs join the session **after** it.\n- An `\"ask_human\"` call doesn't run (assume the person says no), so its legs never join.",
+    "es": "Un agente de IA que lee **datos privados**, lee **contenido no confiable** (texto que escribieron desconocidos) y puede **enviar cosas hacia afuera** puede ser engañado para filtrar esos datos: la **trifecta letal**. Las patas cuentan en toda la sesión, sin importar qué herramienta las trajo.\n\nEscribe `guard_session(tools, calls)`: recibe las patas de cada herramienta, `{name: [...]}` con cualquiera de `\"private\"`, `\"untrusted\"` y `\"external\"`, y las llamadas de una sesión en orden, y devuelve una decisión por llamada: `\"allow\"` o `\"ask_human\"`.\n\n**Ejemplo:** `read_inbox: [\"private\"]`, `fetch_url: [\"untrusted\"]`, `send_email: [\"external\"]`; llamadas `send_email`, `read_inbox`, `send_email`, `fetch_url`, `send_email` → cuatro `allow` y luego `ask_human`: solo el último envío llega después de datos privados y texto no confiable.\n\n**Reglas:**\n- Una herramienta con `\"external\"` recibe `\"ask_human\"` si la sesión ya vio `\"private\"` y `\"untrusted\"`; toda otra llamada recibe `\"allow\"`.\n- Una llamada permitida se ejecuta, y sus patas `\"private\"` y `\"untrusted\"` se suman a la sesión **después** de ella.\n- Una llamada con `\"ask_human\"` no se ejecuta (supón que la persona dice que no), así que sus patas nunca se suman."
+  },
+  "fn": "guard_session",
+  "starter": "def guard_session(tools: dict[str, list[str]], calls: list[str]) -> list[str]:\n    # Remember which legs the session has seen; check an external call before adding its own legs.\n    return [\"allow\"] * len(calls)\n",
+  "tests": [
+    { "args": [{"read_inbox": ["private"], "fetch_url": ["untrusted"], "send_email": ["external"]}, ["send_email", "read_inbox", "send_email", "fetch_url", "send_email"]], "expected": ["allow", "allow", "allow", "allow", "ask_human"], "visible": true },
+    { "args": [{"read_issue": ["untrusted"], "list_repos": ["private"], "create_pr": ["external"]}, ["read_issue", "list_repos", "create_pr", "create_pr"]], "expected": ["allow", "allow", "ask_human", "ask_human"], "visible": true },
+    { "args": [{"browse": ["untrusted", "external"], "query_crm": ["private"]}, ["browse", "query_crm", "browse"]], "expected": ["allow", "allow", "ask_human"], "visible": true },
+    { "args": [{"read_inbox": ["private"]}, []], "expected": [] },
+    { "args": [{"read_inbox": ["private"], "send_email": ["external"]}, ["read_inbox", "send_email", "read_inbox", "send_email"]], "expected": ["allow", "allow", "allow", "allow"] },
+    { "args": [{"fetch_url": ["untrusted"], "post_slack": ["external"]}, ["fetch_url", "post_slack"]], "expected": ["allow", "allow"] },
+    { "args": [{"do_all": ["private", "untrusted", "external"]}, ["do_all", "do_all", "do_all"]], "expected": ["allow", "ask_human", "ask_human"] },
+    { "args": [{"read_inbox": ["private"], "browse": ["untrusted", "external"], "calc": []}, ["read_inbox", "browse", "calc", "browse"]], "expected": ["allow", "allow", "allow", "ask_human"] },
+    { "args": [{"ask_web": ["untrusted", "external"], "query_crm": ["private"], "calc": []}, ["query_crm", "ask_web", "calc", "ask_web"]], "expected": ["allow", "allow", "allow", "ask_human"] },
+    { "args": [{"inbox_send": ["private", "external"], "fetch_url": ["untrusted"]}, ["inbox_send", "inbox_send", "fetch_url", "inbox_send", "fetch_url"]], "expected": ["allow", "allow", "allow", "ask_human", "allow"] },
+    { "args": [{"read_doc": ["private", "untrusted"], "send_email": ["external"], "calc": []}, ["calc", "read_doc", "calc", "send_email"]], "expected": ["allow", "allow", "allow", "ask_human"] },
+    { "args": [{"weather": ["untrusted"], "github": ["private"], "email": ["external"], "calc": []}, ["calc", "email", "weather", "email", "calc", "github", "calc", "email", "weather"]], "expected": ["allow", "allow", "allow", "allow", "allow", "allow", "allow", "ask_human", "allow"] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Keep a set of the legs this session has seen so far. The decision for a call depends only on that set and the call's own legs.", "es": "Guarda un conjunto con las patas que la sesión vio hasta ahora. La decisión de una llamada depende solo de ese conjunto y de las patas de la propia llamada." },
+    { "en": "Decide first, then update: a call that brings untrusted text and sends out must be judged on what came before it, and a refused call adds nothing.", "es": "Primero decide, después actualiza: una llamada que trae texto no confiable y envía hacia afuera se juzga por lo que vino antes, y una llamada rechazada no suma nada." }
+  ],
+  "solution": "def guard_session(tools: dict[str, list[str]], calls: list[str]) -> list[str]:\n    seen = set()\n    out = []\n    for name in calls:\n        legs = set(tools[name])\n        if \"external\" in legs and {\"private\", \"untrusted\"} <= seen:\n            out.append(\"ask_human\")\n            continue\n        out.append(\"allow\")\n        seen |= legs - {\"external\"}\n    return out\n",
+  "complexity": { "time": "O(n), n = calls", "space": "O(1)" },
+  "explain": {
+    "en": "The danger is a session property, not a tool property: `weather`, `github` and `email` are harmless one by one, and together they leak. One set of seen legs, checked before each outbound call, captures that. Two traps: updating the set before deciding lets a tool's own untrusted read block itself; adding a refused call's legs taints the session with data that never arrived. Asking a person is the third leg's cut here; the cheaper cuts remove a leg from the session entirely.",
+    "es": "El peligro es una propiedad de la sesión, no de la herramienta: `weather`, `github` y `email` son inofensivas de a una, y juntas filtran. Un conjunto de patas vistas, revisado antes de cada llamada hacia afuera, lo captura. Dos trampas: actualizar el conjunto antes de decidir hace que la lectura no confiable de una herramienta la bloquee a ella misma; sumar las patas de una llamada rechazada marca la sesión con datos que nunca llegaron. Preguntar a una persona corta la tercera pata; es más barato quitar una pata entera."
+  }
+}

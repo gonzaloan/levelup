@@ -1,0 +1,36 @@
+{
+  "id": "attention-in-tiles-with-online-softmax",
+  "concept": "flash-attention",
+  "difficulty": "medium",
+  "title": { "en": "Attention in tiles with an online softmax", "es": "Atención por tiles con softmax online" },
+  "prompt": {
+    "en": "In FlashAttention, keys and values arrive in **tiles** (small blocks), and an **online softmax** keeps three things: the largest score so far `m`, the sum of `exp(score − m)` and the weighted sum of values. When a tile brings a bigger score, the old sum and weighted sum are **rescaled** by `exp(old_m − new_m)`.\n\nWrite `tiled_attention(scores, values, tile)`: it gets one query's score per key, each key's value vector and the tile size, and returns, after each tile, the attention output over the keys seen so far.\n\n**Example:** `scores = [0, 0, 2]`, `values = [[2], [4], [9]]`, `tile = 2`. Tile 1: equal weights → `[3.0]`. Tile 2: `m` goes 0 → 2, so sum 2 and weighted sum 6 shrink by `e⁻²` to ≈ 0.271 and ≈ 0.812; key 2 adds 1 and 9 → `9.812 / 1.271` → `[[3.0], [7.7219]]`.\n\n**Rules:**\n- Output = `Σ wⱼ · values[j]`, `wⱼ = exp(scoresⱼ) / Σ exp(scores)`: exact, not approximate.\n- Never call `exp` on a positive number (scores reach 1,000).\n\n*The tests call `run_tiled(scores, values, tile)`, already written: it rounds yours to 4 decimals.*",
+    "es": "En FlashAttention, las keys y los values llegan en **tiles** (bloques chicos), y un **softmax online** guarda tres cosas: el score más grande hasta ahora `m`, la suma de `exp(score − m)` y la suma ponderada de values. Cuando un tile trae un score mayor, la suma y la suma ponderada viejas se **reescalan** por `exp(old_m − new_m)`.\n\nEscribe `tiled_attention(scores, values, tile)`: recibe el score de una query contra cada key, el vector value de cada key y el tamaño del tile, y devuelve, después de cada tile, la salida de atención sobre las keys vistas hasta ese momento.\n\n**Ejemplo:** `scores = [0, 0, 2]`, `values = [[2], [4], [9]]`, `tile = 2`. Tile 1: pesos iguales → `[3.0]`. Tile 2: `m` pasa de 0 a 2, así que la suma 2 y la suma ponderada 6 se achican por `e⁻²` a ≈ 0.271 y ≈ 0.812; la key 2 suma 1 y 9 → `9.812 / 1.271` → `[[3.0], [7.7219]]`.\n\n**Reglas:**\n- Salida = `Σ wⱼ · values[j]`, `wⱼ = exp(scoresⱼ) / Σ exp(scores)`: exacta, no aproximada.\n- Nunca llames a `exp` con un número positivo (los scores llegan a 1.000).\n\n*Los tests llaman a `run_tiled(scores, values, tile)`, ya incluida: redondea la tuya a 4 decimales.*"
+  },
+  "fn": "run_tiled",
+  "starter": "# --- your code ---\nimport math\n\n\ndef tiled_attention(scores: list[float], values: list[list[float]], tile: int) -> list[list[float]]:\n    # Keep a running max, a running sum of exp(score - max) and a running weighted sum; rescale both when the max grows.\n    return [values[0] for _ in range(0, len(scores), tile)]\n\n\n# --- provided: do not edit ---\ndef run_tiled(scores: list[float], values: list[list[float]], tile: int) -> list[list[float]]:\n    return [[round(x, 4) for x in row] for row in tiled_attention(scores, values, tile)]\n",
+  "tests": [
+    { "args": [[0, 0, 2], [[2], [4], [9]], 2], "expected": [[3.0], [7.7219]], "visible": true },
+    { "args": [[1, 2, 3], [[1, 0], [0, 1], [1, 1]], 1], "expected": [[1.0, 0.0], [0.2689, 0.7311], [0.7553, 0.91]], "visible": true },
+    { "args": [[1000, 1001, 999], [[10], [20], [30]], 2], "expected": [[17.3106], [18.453]], "visible": true },
+    { "args": [[5], [[7, -3]], 4], "expected": [[7.0, -3.0]] },
+    { "args": [[0, 0, 0, 0], [[1], [2], [3], [4]], 3], "expected": [[2.0], [2.5]] },
+    { "args": [[3, 1, -2, 4, 0], [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10]], 2], "expected": [[1.2384, 2.2384], [5.302, 6.302], [5.3491, 6.3491]] },
+    { "args": [[-500, -500, -499], [[0], [10], [5]], 1], "expected": [[0.0], [5.0], [5.0]] },
+    { "args": [[2, 2, 2, 2], [[1, -1], [1, -1], [1, -1], [1, -1]], 2], "expected": [[1.0, -1.0], [1.0, -1.0]] },
+    { "args": [[0.5, -1.5, 2.5, 1.0, 3.0, -0.5], [[1], [-2], [3], [0], [2], [4]], 4], "expected": [[2.2507], [2.1446]] },
+    { "args": [[4, 3, 2, 1], [[8], [6], [4], [2]], 4], "expected": [[6.9853]] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Start with `m = -inf`, `total = 0` and an accumulator of zeros. For each tile, first find `new_m = max(m, max of the tile's scores)`.", "es": "Empieza con `m = -inf`, `total = 0` y un acumulador de ceros. En cada tile, primero calcula `new_m = max(m, max de los scores del tile)`." },
+    { "en": "Multiply `total` and every accumulator entry by `exp(m - new_m)`, then add `exp(s - new_m)` and `exp(s - new_m) · value` for each key in the tile.", "es": "Multiplica `total` y cada entrada del acumulador por `exp(m - new_m)`, y luego suma `exp(s - new_m)` y `exp(s - new_m) · value` por cada key del tile." },
+    { "en": "The output after the tile is the accumulator divided by `total`. On the first tile `exp(-inf)` is 0, which is exactly right.", "es": "La salida después del tile es el acumulador dividido por `total`. En el primer tile `exp(-inf)` es 0, que es justo lo correcto." }
+  ],
+  "solution": "# --- your code ---\nimport math\n\n\ndef tiled_attention(scores: list[float], values: list[list[float]], tile: int) -> list[list[float]]:\n    m, total = -math.inf, 0.0\n    acc = [0.0] * len(values[0])\n    outputs = []\n    for start in range(0, len(scores), tile):\n        block = range(start, min(start + tile, len(scores)))\n        new_m = max(m, max(scores[j] for j in block))\n        scale = math.exp(m - new_m)          # shrink what was summed under the old max\n        total *= scale\n        acc = [a * scale for a in acc]\n        for j in block:\n            w = math.exp(scores[j] - new_m)\n            total += w\n            acc = [a + w * v for a, v in zip(acc, values[j])]\n        m = new_m\n        outputs.append([a / total for a in acc])\n    return outputs\n\n\n# --- provided: do not edit ---\ndef run_tiled(scores: list[float], values: list[list[float]], tile: int) -> list[list[float]]:\n    return [[round(x, 4) for x in row] for row in tiled_attention(scores, values, tile)]\n",
+  "complexity": { "time": "O(n · d)", "space": "O(d) besides the output" },
+  "explain": {
+    "en": "Softmax only needs the max to keep `exp` safe, and any max works as long as every term uses the same one. When a tile raises it, multiplying the old sum and accumulator by `exp(old_m - new_m)` re-expresses them under the new max, so the result stays exact while memory holds one row of state, not n scores. That is FlashAttention's trick, per query. The traps: forgetting to rescale the accumulator (only the sum), or computing `exp(score)` directly, which overflows at 1,000.",
+    "es": "El softmax solo necesita el máximo para que `exp` sea seguro, y sirve cualquier máximo mientras todos los términos usen el mismo. Cuando un tile lo sube, multiplicar la suma y el acumulador viejos por `exp(old_m - new_m)` los reexpresa con el nuevo máximo, así el resultado sigue siendo exacto mientras la memoria guarda una fila de estado, no n scores. Ese es el truco de FlashAttention, por query. Las trampas: olvidar reescalar el acumulador (solo la suma) o calcular `exp(score)` directo, que se desborda con 1.000."
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "id": "sft-loss-mask",
+  "concept": "llm-training-pipeline",
+  "difficulty": "easy",
+  "title": { "en": "Loss mask for a fine-tuning chat", "es": "Máscara de pérdida para un chat de fine-tuning" },
+  "prompt": {
+    "en": "Pretraining learns from every token of raw text. **SFT** (supervised fine-tuning) learns from conversations, but the loss (the error training shrinks) usually counts only the assistant's tokens: the model should learn to answer, not to write the user's questions. A **loss mask** marks which tokens count.\n\nWrite `build_sft_example(messages)`: it gets a conversation as a list of `{\"role\", \"content\"}` dicts and returns `[tokens, mask]`: the flat token list and a same-length list of 0/1.\n\n**Example:** `[{\"role\": \"user\", \"content\": \"Hi there\"}, {\"role\": \"assistant\", \"content\": \"Hello!\"}]` → tokens `[\"<user>\", \"Hi\", \"there\", \"<end>\", \"<assistant>\", \"Hello!\", \"<end>\"]`, mask `[0, 0, 0, 0, 0, 1, 1]`.\n\n**Rules:**\n- Each message becomes a role token `<role>` (like `<user>`), its content split on whitespace (one token per word), then `<end>`.\n- Mask 1 on an assistant message's words and its `<end>`, so the model learns when to stop.\n- Mask 0 on everything else: role tokens (the template adds them at chat time) and all `system` and `user` tokens.\n- Empty content gives just the role token and `<end>`.",
+    "es": "El pretraining aprende de cada token de texto crudo. El **SFT** (fine-tuning supervisado) aprende de conversaciones, pero la pérdida (el error que el entrenamiento achica) suele contar solo los tokens del asistente: el modelo debe aprender a responder, no a escribir las preguntas del usuario. Una **máscara de pérdida** marca qué tokens cuentan.\n\nEscribe `build_sft_example(messages)`: recibe una conversación como lista de dicts `{\"role\", \"content\"}` y devuelve `[tokens, mask]`: la lista plana de tokens y una lista de 0/1 del mismo largo.\n\n**Ejemplo:** `[{\"role\": \"user\", \"content\": \"Hi there\"}, {\"role\": \"assistant\", \"content\": \"Hello!\"}]` → tokens `[\"<user>\", \"Hi\", \"there\", \"<end>\", \"<assistant>\", \"Hello!\", \"<end>\"]`, máscara `[0, 0, 0, 0, 0, 1, 1]`.\n\n**Reglas:**\n- Cada mensaje se convierte en un token de rol `<role>` (como `<user>`), su contenido separado por espacios en blanco (un token por palabra) y luego `<end>`.\n- Máscara 1 en las palabras de un mensaje del asistente y en su `<end>`, para que aprenda cuándo parar.\n- Máscara 0 en todo lo demás: los tokens de rol (el template los agrega al chatear) y todos los tokens `system` y `user`.\n- Un contenido vacío da solo el token de rol y `<end>`."
+  },
+  "fn": "build_sft_example",
+  "starter": "def build_sft_example(messages: list[dict]) -> list[list]:\n    # Role token (mask 0), then each word and <end>: mask 1 only for the assistant.\n    return [[], []]\n",
+  "tests": [
+    { "args": [[{ "role": "user", "content": "Hi there" }, { "role": "assistant", "content": "Hello!" }]], "expected": [["<user>", "Hi", "there", "<end>", "<assistant>", "Hello!", "<end>"], [0, 0, 0, 0, 0, 1, 1]], "visible": true },
+    { "args": [[{ "role": "system", "content": "Be brief." }, { "role": "user", "content": "2+2?" }, { "role": "assistant", "content": "4" }]], "expected": [["<system>", "Be", "brief.", "<end>", "<user>", "2+2?", "<end>", "<assistant>", "4", "<end>"], [0, 0, 0, 0, 0, 0, 0, 0, 1, 1]], "visible": true },
+    { "args": [[]], "expected": [[], []] },
+    { "args": [[{ "role": "user", "content": "Only a question" }]], "expected": [["<user>", "Only", "a", "question", "<end>"], [0, 0, 0, 0, 0]] },
+    { "args": [[{ "role": "assistant", "content": "" }]], "expected": [["<assistant>", "<end>"], [0, 1]] },
+    { "args": [[{ "role": "assistant", "content": "  Sure,\n\tdone.  " }]], "expected": [["<assistant>", "Sure,", "done.", "<end>"], [0, 1, 1, 1]] },
+    { "args": [[{ "role": "user", "content": "Hi" }, { "role": "assistant", "content": "Hello" }, { "role": "user", "content": "Bye" }, { "role": "assistant", "content": "See you" }]], "expected": [["<user>", "Hi", "<end>", "<assistant>", "Hello", "<end>", "<user>", "Bye", "<end>", "<assistant>", "See", "you", "<end>"], [0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1]] },
+    { "args": [[{ "role": "user", "content": "" }, { "role": "assistant", "content": "ok" }]], "expected": [["<user>", "<end>", "<assistant>", "ok", "<end>"], [0, 0, 0, 1, 1]] },
+    { "args": [[{ "role": "user", "content": "Say <end>" }, { "role": "assistant", "content": "<end>" }]], "expected": [["<user>", "Say", "<end>", "<end>", "<assistant>", "<end>", "<end>"], [0, 0, 0, 0, 0, 1, 1]] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Build both lists side by side in one loop over the messages, so they can never get out of step.", "es": "Arma ambas listas lado a lado en un solo loop sobre los mensajes, así nunca se desalinean." },
+    { "en": "For each message: append the role token with 0, then every word of `content.split()` plus `<end>` with 1 if the role is `assistant`, else 0.", "es": "Para cada mensaje: agrega el token de rol con 0, luego cada palabra de `content.split()` más `<end>` con 1 si el rol es `assistant`, si no 0." }
+  ],
+  "solution": "def build_sft_example(messages: list[dict]) -> list[list]:\n    tokens, mask = [], []\n    for msg in messages:\n        learn = 1 if msg[\"role\"] == \"assistant\" else 0\n        tokens.append(f\"<{msg['role']}>\")\n        mask.append(0)\n        for word in msg[\"content\"].split() + [\"<end>\"]:\n            tokens.append(word)\n            mask.append(learn)\n    return [tokens, mask]\n",
+  "complexity": { "time": "O(total words)", "space": "O(total words)" },
+  "explain": {
+    "en": "Pretraining scores every next token; SFT keeps the same next-token loss and only changes which tokens count, so behaviour changes (answering, stopping) without teaching the model to imitate users. Building tokens and mask in one loop keeps them aligned, which is the whole contract. The traps: a mask of all ones (the model learns to write questions too), forgetting the assistant's `<end>` (it never learns to stop and rambles) and splitting on a single space, which turns extra whitespace into empty tokens.",
+    "es": "El pretraining puntúa cada siguiente token; el SFT mantiene esa misma pérdida y solo cambia qué tokens cuentan, así cambia el comportamiento (responder, parar) sin enseñarle al modelo a imitar al usuario. Armar tokens y máscara en un solo loop los mantiene alineados, que es todo el contrato. Las trampas: una máscara de puros unos (el modelo aprende a escribir preguntas también), olvidar el `<end>` del asistente (nunca aprende a parar y se extiende) y separar por un solo espacio, que convierte el espacio extra en tokens vacíos."
+  }
+}

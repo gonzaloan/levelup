@@ -1,0 +1,33 @@
+{
+  "id": "roll-up-spans-into-traces",
+  "concept": "llm-observability",
+  "difficulty": "easy",
+  "title": { "en": "Roll up spans into traces", "es": "Agrupar spans en trazas" },
+  "prompt": {
+    "en": "An LLM app records every request as a **trace**, and each step inside it (a search, a model call, a tool call) as a **span**: one timed record.\n\nWrite `summarize_traces(spans)`: it gets a list of spans `[trace_id, kind, start_ms, end_ms, input_tokens, output_tokens]` and returns one row per trace, `[trace_id, duration_ms, input_tokens, output_tokens, llm_calls]`, sorted by `trace_id`.\n\n**Example:** spans `[\"t1\", \"root\", 0, 900, 0, 0]`, `[\"t1\", \"retrieval\", 10, 120, 0, 0]` and `[\"t1\", \"llm\", 130, 880, 1200, 300]` → `[[\"t1\", 900, 1200, 300, 1]]`. It took 900 ms, not 900 + 110 + 750: the `root` span wraps the other two.\n\n**Rules:**\n- `duration_ms` is the latest `end_ms` minus the earliest `start_ms` of the trace. Spans nest and overlap, so never add their durations.\n- Tokens are the sums over all the trace's spans (spans that call no model carry 0).\n- `llm_calls` counts the spans whose `kind` is `\"llm\"`.\n- Spans of one trace can come in any order, interleaved with other traces. No spans → `[]`.",
+    "es": "Una app con LLM registra cada petición como una **traza**, y cada paso dentro de ella (una búsqueda, una llamada al modelo, una tool call) como un **span**: un registro con su tiempo.\n\nEscribe `summarize_traces(spans)`: recibe una lista de spans `[trace_id, kind, start_ms, end_ms, input_tokens, output_tokens]` y devuelve una fila por traza, `[trace_id, duration_ms, input_tokens, output_tokens, llm_calls]`, ordenada por `trace_id`.\n\n**Ejemplo:** los spans `[\"t1\", \"root\", 0, 900, 0, 0]`, `[\"t1\", \"retrieval\", 10, 120, 0, 0]` y `[\"t1\", \"llm\", 130, 880, 1200, 300]` → `[[\"t1\", 900, 1200, 300, 1]]`. Tardó 900 ms, no 900 + 110 + 750: el span `root` envuelve a los otros dos.\n\n**Reglas:**\n- `duration_ms` es el `end_ms` más tardío menos el `start_ms` más temprano de la traza. Los spans se anidan y se solapan, así que nunca sumes sus duraciones.\n- Los tokens son la suma sobre todos los spans de la traza (los spans que no llaman a un modelo traen 0).\n- `llm_calls` cuenta los spans cuyo `kind` es `\"llm\"`.\n- Los spans de una traza pueden llegar en cualquier orden, mezclados con otras trazas. Sin spans → `[]`."
+  },
+  "fn": "summarize_traces",
+  "starter": "def summarize_traces(spans: list[list]) -> list[list]:\n    # Group by trace_id in a dict: track the earliest start, latest end, token sums and llm count.\n    return []\n",
+  "tests": [
+    { "args": [[["t1", "root", 0, 900, 0, 0], ["t1", "retrieval", 10, 120, 0, 0], ["t1", "llm", 130, 880, 1200, 300]]], "expected": [["t1", 900, 1200, 300, 1]], "visible": true },
+    { "args": [[["b", "llm", 0, 400, 500, 50], ["a", "root", 100, 700, 0, 0], ["a", "tool", 150, 300, 0, 0], ["a", "llm", 310, 690, 800, 120], ["b", "llm", 400, 900, 700, 80]]], "expected": [["a", 600, 800, 120, 1], ["b", 900, 1200, 130, 2]], "visible": true },
+    { "args": [[]], "expected": [] },
+    { "args": [[["x", "llm", 50, 50, 10, 0]]], "expected": [["x", 0, 10, 0, 1]] },
+    { "args": [[["t", "root", 0, 1000, 0, 0], ["t", "llm", 0, 300, 400, 20], ["t", "tool", 300, 350, 0, 0], ["t", "tool", 350, 400, 0, 0], ["t", "tool", 400, 450, 0, 0], ["t", "llm", 450, 1000, 900, 150]]], "expected": [["t", 1000, 1300, 170, 2]], "visible": true },
+    { "args": [[["t", "llm", 500, 800, 100, 10], ["t", "llm", 200, 400, 100, 10]]], "expected": [["t", 600, 200, 20, 2]] },
+    { "args": [[["late", "tool", 300, 900, 0, 0], ["early", "llm", 0, 100, 5, 5], ["mid", "llm", 10, 20, 1, 1], ["late", "llm", 100, 250, 40, 4]]], "expected": [["early", 100, 5, 5, 1], ["late", 800, 40, 4, 1], ["mid", 10, 1, 1, 1]] },
+    { "args": [[["p", "llm", 0, 600, 300, 30], ["p", "llm", 100, 500, 200, 20]]], "expected": [["p", 600, 500, 50, 2]] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "One pass with a dict keyed by `trace_id`. Each entry holds five running values: earliest start, latest end, input tokens, output tokens, llm calls.", "es": "Una pasada con un dict indexado por `trace_id`. Cada entrada guarda cinco valores acumulados: inicio más temprano, fin más tardío, tokens de entrada, de salida y llamadas llm." },
+    { "en": "Duration comes from the extremes, `max(end) - min(start)`, not from summing spans: a root span already covers its children. Sort the dict's items at the end.", "es": "La duración sale de los extremos, `max(end) - min(start)`, no de sumar spans: un span raíz ya cubre a sus hijos. Ordena los items del dict al final." }
+  ],
+  "solution": "def summarize_traces(spans: list[list]) -> list[list]:\n    acc = {}\n    for trace_id, kind, start, end, tokens_in, tokens_out in spans:\n        t = acc.setdefault(trace_id, [start, end, 0, 0, 0])\n        t[0] = min(t[0], start)\n        t[1] = max(t[1], end)\n        t[2] += tokens_in\n        t[3] += tokens_out\n        if kind == \"llm\":\n            t[4] += 1\n    return [[tid, end - start, i, o, n] for tid, (start, end, i, o, n) in sorted(acc.items())]\n",
+  "complexity": { "time": "O(n + t log t), t = traces", "space": "O(t)" },
+  "explain": {
+    "en": "A dict keyed by trace id turns a mixed stream into per-request rows in one pass; each span only widens the time range and adds to the counters. The trap is the duration: spans nest (the root wraps everything) and can run in parallel, so summing them overstates latency. Wall time is last end minus first start. This roll-up is what an observability tool shows per request; the spans stay underneath for drilling in and replaying a bad answer.",
+    "es": "Un dict indexado por trace id convierte un flujo mezclado en filas por petición en una sola pasada; cada span solo amplía el rango de tiempo y suma a los contadores. La trampa es la duración: los spans se anidan (el raíz envuelve todo) y pueden correr en paralelo, así que sumarlos exagera la latencia. El tiempo real es el último fin menos el primer inicio. Este resumen es lo que muestra una herramienta de observabilidad por petición; los spans quedan debajo para investigar y reproducir una respuesta mala."
+  }
+}

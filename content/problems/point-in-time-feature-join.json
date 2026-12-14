@@ -1,0 +1,34 @@
+{
+  "id": "point-in-time-feature-join",
+  "concept": "feature-store",
+  "difficulty": "medium",
+  "title": { "en": "Point-in-time feature join", "es": "Join de features en el tiempo correcto" },
+  "prompt": {
+    "en": "To build a training set, each label row needs the feature value the model would have seen **at that moment**. A plain join on the entity id leaks the future; a **point-in-time join** doesn't, and a **TTL** (time to live) says how old a value may be.\n\nWrite `point_in_time_join(labels, features, ttl)`: `labels` is a list of `[entity, ts]`, `features` a list of `[entity, ts, value]` in any order. Return, for each label in order, the value of the latest feature row for that entity with `feature_ts <= label_ts`, or `None` if there is none or it is older than `ttl`.\n\n**Example:** features for driver 1 are `[1, 10, 0.5]` and `[1, 20, 0.7]`, `ttl = 8`. Label `[1, 15]` → 0.5 (20 is in its future). `[1, 25]` → 0.7. `[1, 5]` → `None` (nothing yet). `[1, 40]` → `None` (20 old > 8). Answer: `[0.5, 0.7, None, None]`.\n\n**Rules:**\n- A row stamped exactly at `label_ts` counts.\n- Expired means `label_ts - feature_ts > ttl`; exactly `ttl` old is still valid.\n- No two feature rows share entity and timestamp.",
+    "es": "Para armar un set de entrenamiento, cada fila con etiqueta necesita el valor del feature que el modelo habría visto **en ese momento**. Un join simple por id de entidad filtra el futuro; un **join point-in-time** no, y un **TTL** (tiempo de vida) dice qué tan viejo puede ser un valor.\n\nEscribe `point_in_time_join(labels, features, ttl)`: `labels` es una lista de `[entity, ts]`, `features` una lista de `[entity, ts, value]` en cualquier orden. Devuelve, para cada etiqueta en orden, el valor de la fila de feature más reciente de esa entidad con `feature_ts <= label_ts`, o `None` si no hay ninguna o es más vieja que `ttl`.\n\n**Ejemplo:** los features del conductor 1 son `[1, 10, 0.5]` y `[1, 20, 0.7]`, `ttl = 8`. La etiqueta `[1, 15]` → 0.5 (20 está en su futuro). `[1, 25]` → 0.7. `[1, 5]` → `None` (todavía nada). `[1, 40]` → `None` (20 de antigüedad > 8). Respuesta: `[0.5, 0.7, None, None]`.\n\n**Reglas:**\n- Una fila con timestamp exactamente `label_ts` cuenta.\n- Vencido significa `label_ts - feature_ts > ttl`; con exactamente `ttl` de antigüedad sigue siendo válido.\n- No hay dos filas de feature con la misma entidad y timestamp."
+  },
+  "fn": "point_in_time_join",
+  "starter": "def point_in_time_join(labels: list[list], features: list[list], ttl: int) -> list:\n    # Group feature rows by entity, sorted by time; per label, find the last row not after it.\n    latest = {entity: value for entity, ts, value in features}\n    return [latest.get(entity) for entity, ts in labels]\n",
+  "tests": [
+    { "args": [[[1, 15], [1, 25], [1, 5], [1, 40]], [[1, 20, 0.7], [1, 10, 0.5]], 8], "expected": [0.5, 0.7, null, null], "visible": true },
+    { "args": [[[1, 10], [2, 10]], [[1, 10, 3], [2, 11, 4]], 5], "expected": [3, null], "visible": true },
+    { "args": [[], [[1, 1, 1]], 3], "expected": [] },
+    { "args": [[[7, 5]], [], 3], "expected": [null] },
+    { "args": [[[1, 30], [2, 30], [1, 12]], [[1, 10, "a"], [2, 29, "b"], [1, 20, "c"], [2, 31, "d"], [1, 25, "e"]], 5], "expected": ["e", "b", "a"], "visible": true },
+    { "args": [[[1, 10]], [[1, 4, 9]], 6], "expected": [9] },
+    { "args": [[[1, 10]], [[1, 3, 9]], 6], "expected": [null] },
+    { "args": [[[1, 5], [1, 5]], [[1, 5, 0]], 0], "expected": [0, 0] },
+    { "args": [[[3, 100], [4, 100]], [[3, 90, 1.5], [3, 99, 2.5], [4, 101, 9.0], [4, 50, 7.0]], 60], "expected": [2.5, 7.0] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Group the feature rows by entity and sort each group by timestamp. Now \"latest row not after the label\" is a search in a sorted list.", "es": "Agrupa las filas de feature por entidad y ordena cada grupo por timestamp. Así, \"la última fila no posterior a la etiqueta\" es una búsqueda en una lista ordenada." },
+    { "en": "`bisect_right(times, label_ts) - 1` gives that row's index (−1: none yet). Then check the TTL against that one row only.", "es": "`bisect_right(times, label_ts) - 1` da el índice de esa fila (−1: ninguna aún). Después revisa el TTL solo contra esa fila." }
+  ],
+  "solution": "from bisect import bisect_right\n\n\ndef point_in_time_join(labels: list[list], features: list[list], ttl: int) -> list:\n    times, values = {}, {}\n    for entity, ts, value in sorted(features, key=lambda row: row[1]):\n        times.setdefault(entity, []).append(ts)\n        values.setdefault(entity, []).append(value)\n    out = []\n    for entity, label_ts in labels:\n        ts_list = times.get(entity, [])\n        i = bisect_right(ts_list, label_ts) - 1\n        if i >= 0 and label_ts - ts_list[i] <= ttl:\n            out.append(values[entity][i])\n        else:\n            out.append(None)\n    return out\n",
+  "complexity": { "time": "O((f + n) log f), f = feature rows, n = labels", "space": "O(f)" },
+  "explain": {
+    "en": "Sorting each entity's rows by time turns \"latest value as of the label\" into a binary search: `bisect_right` puts the cut just after rows stamped at the label time, so equal timestamps count. The TTL is checked on that row only: an older row is older still. The trap is the starter's plain join on entity, which hands every label the newest value, including ones from its future: offline metrics soar, production falls flat.",
+    "es": "Ordenar las filas de cada entidad por tiempo convierte \"el último valor a la fecha de la etiqueta\" en una búsqueda binaria: `bisect_right` corta justo después de las filas con el mismo timestamp, así que la igualdad cuenta. El TTL se revisa solo en esa fila: una anterior es aún más vieja. La trampa es el join simple por entidad del starter, que le da a cada etiqueta el valor más nuevo, incluso de su futuro: las métricas offline suben y en producción se caen."
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "id": "benchmark-contamination-ngrams",
+  "concept": "benchmarks",
+  "difficulty": "medium",
+  "title": { "en": "Flag leaked benchmark questions", "es": "Detectar preguntas de benchmark filtradas" },
+  "prompt": {
+    "en": "If benchmark questions leaked into training data, the score measures memory, not skill. A classic check (**contamination**) flags a question when it shares a run of `n` consecutive words (an **n-gram**) with any training document.\n\nWrite `contaminated(items, corpus, n)`: `items` are the benchmark questions, `corpus` the training documents, both lists of strings. Return, in increasing order, the indexes of items sharing an n-gram with some document.\n\n**Example:** with `n = 3`, item `\"What is the capital of France?\"` has the 3-grams `what is the`, `is the capital`, `the capital of`, `capital of france`. The document `\"Paris: the capital of France, since 987.\"` contains `the capital of`, so the item is flagged.\n\n**Rules:**\n- Compare words, not characters: lowercase the text and treat each run of letters `a-z` and digits `0-9` as a word; everything else separates words.\n- An n-gram must sit inside **one** document: words at the end of one document and the start of the next don't form a gram.\n- An item with fewer than `n` words has no n-grams, so it is never flagged.\n- Lists may be empty.",
+    "es": "Si las preguntas de un benchmark se filtraron a los datos de entrenamiento, el puntaje mide memoria, no habilidad. Un chequeo clásico (**contaminación**) marca una pregunta cuando comparte una secuencia de `n` palabras seguidas (un **n-grama**) con algún documento de entrenamiento.\n\nEscribe `contaminated(items, corpus, n)`: `items` son las preguntas del benchmark y `corpus` los documentos de entrenamiento, ambos listas de strings. Devuelve, en orden creciente, los índices de los ítems que comparten un n-grama con algún documento.\n\n**Ejemplo:** con `n = 3`, el ítem `\"What is the capital of France?\"` tiene los 3-gramas `what is the`, `is the capital`, `the capital of`, `capital of france`. El documento `\"Paris: the capital of France, since 987.\"` contiene `the capital of`, así que el ítem queda marcado.\n\n**Reglas:**\n- Compara palabras, no caracteres: pasa el texto a minúsculas y toma cada secuencia de letras `a-z` y dígitos `0-9` como una palabra; todo lo demás separa palabras.\n- Un n-grama debe estar dentro de **un solo** documento: las palabras del final de un documento y el inicio del siguiente no forman un grama.\n- Un ítem con menos de `n` palabras no tiene n-gramas, así que nunca se marca.\n- Las listas pueden estar vacías."
+  },
+  "fn": "contaminated",
+  "starter": "def contaminated(items: list[str], corpus: list[str], n: int) -> list[int]:\n    # Put every n-word sequence of the corpus in a set, then test each item's n-grams against it.\n    return []\n",
+  "tests": [
+    { "args": [["What is the capital of France?", "Name the largest planet."], ["Paris: the capital of France, since 987."], 3], "expected": [0], "visible": true },
+    { "args": [["Solve: 12 times 12 equals what?", "Who wrote Hamlet?"], ["A table: 12 TIMES 12 equals 144.", "Shakespeare's plays."], 4], "expected": [0], "visible": true },
+    { "args": [["alpha beta gamma delta"], ["the end alpha beta", "gamma delta begins"], 3], "expected": [] },
+    { "args": [[], ["anything at all here"], 2], "expected": [] },
+    { "args": [["one two three"], [], 2], "expected": [] },
+    { "args": [["short one"], ["short one here"], 3], "expected": [] },
+    { "args": [["red green blue", "blue green red", "green blue"], ["Colors: red, green; blue!"], 2], "expected": [0, 2] },
+    { "args": [["A B C D E F"], ["a-b-c-d-e-f"], 6], "expected": [0] },
+    { "args": [["dogs bark", "cats meow", "cows moo"], ["cats", "dogs bark loudly"], 1], "expected": [0, 1] },
+    { "args": [["x1 y2 z3 w4", "x1 y2 q z3 w4"], ["prefix x1 y2 z3 w4 suffix"], 4], "expected": [0] },
+    { "args": [["The quick brown fox jumps over the lazy dog near the river bank today"], ["Notes: the quick brown fox jumps over the lazy dog near the river bank, they said."], 13], "expected": [0] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Turn text into a list of words with one regex on the lowercased string, then an n-gram is a tuple of `n` consecutive words.", "es": "Convierte el texto en una lista de palabras con una regex sobre el string en minúsculas; un n-grama es entonces una tupla de `n` palabras seguidas." },
+    { "en": "Build one set with the n-grams of each document separately (never of the documents glued together), then an item is flagged if its own n-gram set intersects it.", "es": "Arma un set con los n-gramas de cada documento por separado (nunca de los documentos pegados) y marca un ítem si su propio set de n-gramas tiene intersección con ese set." }
+  ],
+  "solution": "import re\n\n\ndef ngrams(text: str, n: int) -> set[tuple[str, ...]]:\n    words = re.findall(r\"[a-z0-9]+\", text.lower())\n    return {tuple(words[i:i + n]) for i in range(len(words) - n + 1)}\n\n\ndef contaminated(items: list[str], corpus: list[str], n: int) -> list[int]:\n    seen = set()\n    for doc in corpus:\n        seen |= ngrams(doc, n)\n    return [i for i, item in enumerate(items) if ngrams(item, n) & seen]\n",
+  "complexity": { "time": "O(W · n), W = words in items and corpus", "space": "O(W · n)" },
+  "explain": {
+    "en": "Hashing every corpus n-gram into one set makes each item check a set intersection instead of a scan of the whole corpus. Normalizing first (lowercase, words only) matters: `12 TIMES 12` and `12 times 12` are the same leak. The trap is gluing documents into one string: grams that span two documents don't exist in training data and flag clean items. Real checks use long grams (GPT-3 used 13) so common phrases don't count as leaks.",
+    "es": "Guardar cada n-grama del corpus en un set convierte el chequeo de cada ítem en una intersección de sets en vez de recorrer todo el corpus. Normalizar primero (minúsculas, solo palabras) importa: `12 TIMES 12` y `12 times 12` son la misma filtración. La trampa es pegar los documentos en un solo string: los gramas que cruzan dos documentos no existen en los datos de entrenamiento y marcan ítems limpios. Los chequeos reales usan gramas largos (GPT-3 usó 13) para que las frases comunes no cuenten como filtración."
+  }
+}

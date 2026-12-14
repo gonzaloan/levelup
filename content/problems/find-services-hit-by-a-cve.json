@@ -1,0 +1,36 @@
+{
+  "id": "find-services-hit-by-a-cve",
+  "concept": "supply-chain",
+  "difficulty": "easy",
+  "title": {"en": "Find the services a CVE hits", "es": "Encontrar los servicios que toca un CVE"},
+  "prompt": {
+    "en": "An AI-BOM (AI bill of materials) lists every model, dataset and library version each service runs. When a CVE (a published vulnerability) hits a library, one query over it should list the services to patch.\n\nWrite `affected_services(bom, package, introduced, fixed)`: `bom` maps each service to its pins, written like `\"tokenizers==0.19.1\"`. The CVE affects `package` from version `introduced` up to, but not including, `fixed`. Return the affected services, sorted by name.\n\n**Example:** the CVE hits `tokenizers` from `\"0.15.0\"` to `\"0.19.2\"`. `\"search\"` pins `tokenizers==0.19.1` (inside the range), `\"chat\"` pins `0.20.0` (already fixed) and `\"batch\"` pins `0.9.4` (older than the bug) → `[\"search\"]`.\n\n**Rules:**\n- Versions are numbers separated by dots, compared part by part as numbers: `0.9.4` is older than `0.15.0`. A missing part counts as 0, so `4.2` equals `4.2.0`.\n- `fixed` can be `null` (no fix yet): then every version from `introduced` on is affected.\n- Package names match as pip matches them: ignore case and treat `-`, `_` and `.` as the same character (`Safe_Tensors` is `safe-tensors`).\n- A service appears once, however many of its pins match.",
+    "es": "Un AI-BOM (lista de materiales de IA) registra cada versión de modelo, dataset y librería que corre cada servicio. Cuando un CVE (una vulnerabilidad publicada) afecta a una librería, una sola consulta debería listar los servicios que hay que parchar.\n\nEscribe `affected_services(bom, package, introduced, fixed)`: `bom` relaciona cada servicio con sus versiones fijadas, escritas como `\"tokenizers==0.19.1\"`. El CVE afecta a `package` desde la versión `introduced` hasta `fixed`, sin incluirla. Devuelve los servicios afectados, ordenados por nombre.\n\n**Ejemplo:** el CVE afecta a `tokenizers` desde `\"0.15.0\"` hasta `\"0.19.2\"`. `\"search\"` fija `tokenizers==0.19.1` (dentro del rango), `\"chat\"` fija `0.20.0` (ya corregida) y `\"batch\"` fija `0.9.4` (anterior al bug) → `[\"search\"]`.\n\n**Reglas:**\n- Las versiones son números separados por puntos y se comparan parte por parte como números: `0.9.4` es anterior a `0.15.0`. Una parte que falta vale 0, así que `4.2` es igual a `4.2.0`.\n- `fixed` puede ser `null` (todavía no hay corrección): entonces toda versión desde `introduced` está afectada.\n- Los nombres de paquete coinciden como en pip: sin importar mayúsculas y con `-`, `_` y `.` como el mismo carácter (`Safe_Tensors` es `safe-tensors`).\n- Un servicio aparece una sola vez, aunque coincidan varias de sus versiones fijadas."
+  },
+  "fn": "affected_services",
+  "starter": "def affected_services(bom: dict[str, list[str]], package: str, introduced: str, fixed: str | None) -> list[str]:\n    # Normalize names, turn versions into tuples of ints, check introduced <= v < fixed.\n    return sorted(bom)\n",
+  "tests": [
+    {"args": [{"search": ["tokenizers==0.19.1", "torch==2.6.0"], "chat": ["tokenizers==0.20.0"], "batch": ["tokenizers==0.9.4"]}, "tokenizers", "0.15.0", "0.19.2"], "expected": ["search"], "visible": true},
+    {"args": [{"api": ["Safe_Tensors==0.4.2"], "worker": ["safe-tensors==0.4"], "ui": ["requests==2.31.0"]}, "safe.tensors", "0.4", "0.4.3"], "expected": ["api", "worker"], "visible": true},
+    {"args": [{"a": ["torch==2.5.1"], "b": ["torch==2.6.0"], "c": ["torch==1.13.1"]}, "torch", "2.0", null], "expected": ["a", "b"], "visible": true},
+    {"args": [{}, "torch", "1.0", "2.0"], "expected": []},
+    {"args": [{"a": ["numpy==1.26.4"]}, "torch", "1.0", "3.0"], "expected": []},
+    {"args": [{"edge": ["lib==1.0.0"], "fixed": ["lib==2.0"], "before": ["lib==0.99.99"]}, "lib", "1", "2.0.0"], "expected": ["edge"]},
+    {"args": [{"z": ["lib==4.10.0"], "y": ["lib==4.9.0"], "x": ["lib==4.2"]}, "lib", "4.2.0", "4.10"], "expected": ["x", "y"]},
+    {"args": [{"svc": ["tokenizers==0.19.0", "tokenizers==0.19.1"], "other": ["tokenizers-extra==0.19.0"]}, "tokenizers", "0.19.0", "0.20.0"], "expected": ["svc"]},
+    {"args": [{"m": ["LANGCHAIN_core==0.3.5"], "n": ["langchain-core==0.3.15"], "o": ["langchain==0.3.5"]}, "langchain-core", "0.3.0", "0.3.10"], "expected": ["m"]},
+    {"args": [{"b2": ["transformers==4.38.0"], "a1": ["transformers==4.37.2"], "c3": ["transformers==4.44.2"]}, "transformers", "4.38", null], "expected": ["b2", "c3"]}
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "Comparing version strings fails: `\"0.9.4\" > \"0.15.0\"` as text. Split on dots and compare tuples of ints instead.", "es": "Comparar versiones como strings falla: `\"0.9.4\" > \"0.15.0\"` como texto. Separa por los puntos y compara tuplas de enteros."},
+    {"en": "Drop trailing zeros from the tuple so `(4, 2)` and `(4, 2, 0)` are equal; Python compares tuples part by part.", "es": "Quita los ceros finales de la tupla para que `(4, 2)` y `(4, 2, 0)` sean iguales; Python compara tuplas parte por parte."},
+    {"en": "Normalize names with `re.sub(r\"[-_.]+\", \"-\", name).lower()` on both sides, and collect services in a set.", "es": "Normaliza los nombres con `re.sub(r\"[-_.]+\", \"-\", name).lower()` en ambos lados y junta los servicios en un set."}
+  ],
+  "solution": "import re\n\n\ndef normalize(name: str) -> str:\n    return re.sub(r\"[-_.]+\", \"-\", name).lower()\n\n\ndef version(text: str) -> tuple[int, ...]:\n    parts = [int(p) for p in text.split(\".\")]\n    while parts and parts[-1] == 0:\n        parts.pop()                      # 4.2 == 4.2.0\n    return tuple(parts)\n\n\ndef affected_services(bom: dict[str, list[str]], package: str, introduced: str, fixed: str | None) -> list[str]:\n    target, low = normalize(package), version(introduced)\n    high = version(fixed) if fixed is not None else None\n    hit = set()\n    for service, pins in bom.items():\n        for pin in pins:\n            name, ver = pin.split(\"==\")\n            v = version(ver)\n            if normalize(name) == target and low <= v and (high is None or v < high):\n                hit.add(service)\n    return sorted(hit)\n",
+  "complexity": {"time": "O(p), p = pins in the BOM", "space": "O(s), s = services"},
+  "explain": {
+    "en": "The AI-BOM is only useful if the query is exact: versions become integer tuples, so `0.9.4 < 0.15.0` as it should, and the range is half-open, so the fixed release itself is safe. Names are normalized the way pip does it, or a `Safe_Tensors` in one lockfile escapes a search for `safe-tensors`. The trap is comparing strings: it both misses vulnerable services and flags patched ones, and both look like a clean answer.",
+    "es": "El AI-BOM solo sirve si la consulta es exacta: las versiones se vuelven tuplas de enteros, así `0.9.4 < 0.15.0` como debe ser, y el rango es semiabierto, así la versión corregida queda a salvo. Los nombres se normalizan como en pip; si no, un `Safe_Tensors` en un lockfile se escapa de la búsqueda. La trampa es comparar strings: se pierden servicios vulnerables y se marcan otros ya parchados, y ambos errores parecen una respuesta limpia."
+  }
+}

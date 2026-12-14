@@ -1,0 +1,35 @@
+{
+  "id": "block-changes-that-break-a-failure-mode",
+  "concept": "eval-driven-development",
+  "difficulty": "easy",
+  "title": { "en": "Block changes that break a failure mode", "es": "Bloquear cambios que rompen un modo de falla" },
+  "prompt": {
+    "en": "Each case in your eval suite guards one **failure mode** (a kind of mistake, like `wrong_timezone`). Before a change ships, each mode's pass rate is compared with today's production score, the **baseline**.\n\nWrite `find_regressions(baseline, results, tolerance)`: `baseline` maps each mode to its pass rate today (0 to 1), `results` is the new run as a list of `[mode, passed]` pairs, and `tolerance` is how much a rate may drop because of noise. Return the modes that got worse, sorted alphabetically.\n\n**Example:** baseline `{\"refund\": 0.9, \"tone\": 0.5}`, tolerance `0.05`, results: 2 `refund` cases with 1 passing (rate 0.5) and 2 `tone` cases both passing (rate 1.0). The average rose (0.7 → 0.75), but `refund` dropped 0.4 → `[\"refund\"]`.\n\n**Rules:**\n- A mode regresses when its pass rate (passed ÷ its cases in this run) is **below** `baseline − tolerance`; a drop of exactly `tolerance` is noise.\n- A mode with no baseline is new: it can't regress. A baseline mode with no cases in this run is skipped.\n- One mode's gain never makes up for another's loss.",
+    "es": "Cada caso de tu suite de evals vigila un **modo de falla** (un tipo de error, como `wrong_timezone`). Antes de lanzar un cambio, la tasa de aprobación de cada modo se compara con su puntaje actual en producción, el **baseline**.\n\nEscribe `find_regressions(baseline, results, tolerance)`: `baseline` asocia cada modo con su tasa de aprobación actual (de 0 a 1), `results` es la corrida nueva como una lista de pares `[mode, passed]` y `tolerance` es cuánto puede bajar una tasa por ruido. Devuelve los modos que empeoraron, en orden alfabético.\n\n**Ejemplo:** baseline `{\"refund\": 0.9, \"tone\": 0.5}`, tolerance `0.05`, results: 2 casos de `refund` con 1 aprobado (tasa 0.5) y 2 de `tone`, ambos aprobados (tasa 1.0). El promedio subió (0.7 → 0.75), pero `refund` bajó 0.4 → `[\"refund\"]`.\n\n**Reglas:**\n- Un modo tiene regresión cuando su tasa (aprobados ÷ sus casos en esta corrida) queda **por debajo** de `baseline − tolerance`; una caída de exactamente `tolerance` es ruido.\n- Un modo sin baseline es nuevo: no puede tener regresión. Un modo del baseline sin casos en esta corrida se omite.\n- Lo que gana un modo nunca compensa lo que pierde otro."
+  },
+  "fn": "find_regressions",
+  "starter": "def find_regressions(baseline: dict[str, float], results: list[list], tolerance: float) -> list[str]:\n    # Count passed and total cases per mode, then compare each mode's rate with its own baseline.\n    return []\n",
+  "tests": [
+    { "args": [{"refund": 0.9, "tone": 0.5}, [["refund", true], ["refund", false], ["tone", true], ["tone", true]], 0.05], "expected": ["refund"], "visible": true },
+    { "args": [{"refund": 0.75}, [["refund", true], ["refund", true], ["refund", true], ["refund", false]], 0.05], "expected": [], "visible": true },
+    { "args": [{"date": 0.5, "tz": 1.0}, [["date", false], ["date", false], ["tz", true], ["new_mode", false]], 0.1], "expected": ["date"], "visible": true },
+    { "args": [{"a": 0.5}, [["a", false], ["a", false], ["a", true], ["a", false]], 0.25], "expected": [] },
+    { "args": [{"a": 0.5}, [["a", false], ["a", false], ["a", false], ["a", false]], 0.25], "expected": ["a"] },
+    { "args": [{"zeta": 1.0, "alpha": 1.0, "mid": 0.6}, [["zeta", false], ["alpha", false], ["mid", true]], 0.0], "expected": ["alpha", "zeta"] },
+    { "args": [{"tz": 0.8, "gone": 0.9}, [["tz", true]], 0.05], "expected": [] },
+    { "args": [{}, [["x", false]], 0.0], "expected": [] },
+    { "args": [{"a": 0.9}, [], 0.05], "expected": [] },
+    { "args": [{"a": 0.6, "b": 0.6}, [["a", true], ["a", true], ["a", true], ["b", false], ["b", true], ["b", false]], 0.1], "expected": ["b"] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Don't compute one average: keep two counters per mode, cases seen and cases passed.", "es": "No calcules un solo promedio: lleva dos contadores por modo, casos vistos y casos aprobados." },
+    { "en": "Then go through the modes you saw, skip those missing from `baseline`, and keep a mode when `passed / total < baseline[mode] - tolerance`.", "es": "Luego recorre los modos que viste, salta los que no están en `baseline` y quédate con un modo si `passed / total < baseline[mode] - tolerance`." }
+  ],
+  "solution": "from collections import defaultdict\n\n\ndef find_regressions(baseline: dict[str, float], results: list[list], tolerance: float) -> list[str]:\n    passed, total = defaultdict(int), defaultdict(int)\n    for mode, ok in results:\n        total[mode] += 1\n        passed[mode] += ok\n    return sorted(\n        mode for mode in total\n        if mode in baseline and passed[mode] / total[mode] < baseline[mode] - tolerance\n    )\n",
+  "complexity": { "time": "O(n + m log m), m = modes", "space": "O(m)" },
+  "explain": {
+    "en": "Counting per mode keeps every failure mode visible: a blended average lets a big gain on an easy mode hide a collapse on a rare one, which is exactly the silent breakage eval-driven development exists to catch. The tolerance absorbs run-to-run noise, so only a real drop blocks the change. Traps: comparing the overall average, using `<=` (a drop equal to the tolerance is noise) and treating a brand-new mode as a regression when it has no baseline yet.",
+    "es": "Contar por modo mantiene visible cada modo de falla: un promedio mezclado deja que una gran mejora en un modo fácil esconda un derrumbe en uno raro, justo la rotura silenciosa que el desarrollo guiado por evals busca atrapar. La tolerancia absorbe el ruido entre corridas, así que solo una caída real bloquea el cambio. Trampas: comparar el promedio general, usar `<=` (una caída igual a la tolerancia es ruido) y tratar un modo nuevo, sin baseline, como regresión."
+  }
+}

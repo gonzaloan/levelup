@@ -1,0 +1,38 @@
+{
+  "id": "reuse-an-answer-for-a-close-question",
+  "concept": "semantic-caching",
+  "difficulty": "medium",
+  "title": { "en": "Reuse an answer for a close-enough question", "es": "Reutilizar la respuesta de una pregunta parecida" },
+  "prompt": {
+    "en": "A help bot keeps a **semantic cache**: if an earlier question meant the same thing, it reuses that answer. Each question comes with its **embedding**, a vector that puts similar meanings close together.\n\nWrite `cache_lookups(calls, threshold)`: it gets the calls in arrival order and returns, per call, the index of the earlier call whose answer is reused, or `-1` on a miss.\n\n**Example:** threshold `0.93`. `[\"acme\", \"Reset my password\", [1, 0, 0]]` misses: `-1`. `\"reset my  PASSWORD\"` in `acme`, normalized, is the same text: `0`. `\"How do I reset my password?\"` with `[0.96, 0.28, 0]` has cosine 0.96 with call 0: `0`. The same text in `globex`, another tenant: `-1`.\n\n**Rules:**\n- A call is `[scope, text, vector]`. Reuse only within the exact same `scope` (tenant, locale…).\n- Exact layer first: same scope and same text (lowercased, trimmed, spaces collapsed) is a hit, whatever the vector.\n- Else take the stored call in that scope with the highest **cosine**, `dot(a, b) / (|a| × |b|)`: a hit if `≥ threshold`. Ties go to the earliest.\n- Only misses are stored.",
+    "es": "Un bot de soporte usa una **caché semántica**: si una pregunta anterior significaba lo mismo, reutiliza esa respuesta. Cada pregunta llega con su **embedding**, un vector que deja cerca los significados parecidos.\n\nEscribe `cache_lookups(calls, threshold)`: recibe las llamadas en orden de llegada y devuelve, por llamada, el índice de la llamada anterior cuya respuesta se reutiliza, o `-1` si es un miss.\n\n**Ejemplo:** umbral `0.93`. `[\"acme\", \"Reset my password\", [1, 0, 0]]` es miss: `-1`. `\"reset my  PASSWORD\"` en `acme` es el mismo texto una vez normalizado: `0`. `\"How do I reset my password?\"` con `[0.96, 0.28, 0]` tiene coseno 0.96 con la llamada 0: `0`. El mismo texto en `globex`, otro tenant: `-1`.\n\n**Reglas:**\n- Una llamada es `[scope, text, vector]`. Reutiliza solo dentro del mismo `scope` exacto (tenant, idioma…).\n- Primero la capa exacta: mismo scope y mismo texto (en minúsculas, sin espacios al borde ni repetidos) es hit, sea cual sea el vector.\n- Si no, toma la llamada guardada de ese scope con el mayor **coseno**, `dot(a, b) / (|a| × |b|)`: es hit si vale `≥ threshold`. El empate lo gana la más antigua.\n- Solo se guardan los misses."
+  },
+  "fn": "cache_lookups",
+  "starter": "def cache_lookups(calls: list[list], threshold: float) -> list[int]:\n    # Per scope: a dict for exact (normalized) text, then the best cosine among stored vectors.\n    return [-1 for _ in calls]\n",
+  "tests": [
+    { "args": [[["acme", "Reset my password", [1, 0, 0]], ["acme", "reset my  PASSWORD", [0, 1, 0]], ["acme", "How do I reset my password?", [0.96, 0.28, 0]], ["globex", "Reset my password", [1, 0, 0]]], 0.93], "expected": [-1, 0, 0, -1], "visible": true },
+    { "args": [[["en", "Cancel my order", [3, 4]], ["en", "Cancel my subscription", [4, 3]]], 0.97], "expected": [-1, -1], "visible": true },
+    { "args": [[["en", "Cancel my order", [3, 4]], ["en", "Cancel my subscription", [4, 3]]], 0.9], "expected": [-1, 0], "visible": true },
+    { "args": [[], 0.9], "expected": [] },
+    { "args": [[["t1", "hi", [2, 0]]], 0.9], "expected": [-1] },
+    { "args": [[["t1", "Pets in cabin?", [1, 0]], ["t1", "Pets as checked bags?", [0, 1]], ["t1", "Can my dog fly in the cabin?", [0.98, 0.2]], ["t1", "Dog as checked baggage", [0.1, 0.99]]], 0.93], "expected": [-1, -1, 0, 1] },
+    { "args": [[["a", "x", [1, 1]], ["a", "y", [2, 2]], ["a", "z", [5, 5]]], 0.99], "expected": [-1, 0, 0] },
+    { "args": [[["a", "x", [1, 0]], ["a", "y", [0.9, 0.5]], ["a", "z", [0.8, 0.6]]], 0.97], "expected": [-1, -1, 1] },
+    { "args": [[["a", "Refund policy", [1, 2, 2]], ["b", "refund policy", [1, 2, 2]], ["a", "  REFUND   policy ", [9, 9, 9]], ["b", "Refund policy?", [2, 4, 4]]], 0.93], "expected": [-1, -1, 0, 1] },
+    { "args": [[["a", "q1", [1, 0]], ["a", "q2", [0, 1]], ["a", "q3", [1, 1]]], 0.7], "expected": [-1, -1, 0] },
+    { "args": [[["a", "q1", [1, 0]], ["a", "q2", [-1, 0]], ["a", "q3", [-2, 0.1]]], 0.9], "expected": [-1, -1, 1] },
+    { "args": [[["a", "Hello", [1, 0]], ["a", "hello", [0, 1]], ["a", "Hi", [0, 1]]], 0.9], "expected": [-1, 0, -1] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Two lookups in order: a dict keyed by `(scope, normalized text)` first, then a scan of the vectors stored for that scope only.", "es": "Dos búsquedas en orden: primero un dict con llave `(scope, texto normalizado)`, después un recorrido de los vectores guardados solo para ese scope." },
+    { "en": "Cosine divides the dot product by both lengths, so `[1, 1]` and `[2, 2]` score 1.0. Keep the best score with a strict `>` so ties stay on the earliest.", "es": "El coseno divide el producto punto por ambos largos, así que `[1, 1]` y `[2, 2]` dan 1.0. Guarda el mejor puntaje con un `>` estricto para que el empate quede en el más antiguo." },
+    { "en": "Store a question (in both layers) only when it missed: a hit didn't call the model, so it has no new answer to keep.", "es": "Guarda una pregunta (en ambas capas) solo si fue miss: un hit no llamó al modelo, así que no hay respuesta nueva que guardar." }
+  ],
+  "solution": "import math\n\n\ndef cache_lookups(calls: list[list], threshold: float) -> list[int]:\n    exact = {}    # (scope, normalized text) -> index of the stored answer\n    vectors = {}  # scope -> [(vector, length, index)]\n    out = []\n    for i, (scope, text, vec) in enumerate(calls):\n        key = (scope, \" \".join(text.lower().split()))\n        if key in exact:\n            out.append(exact[key])\n            continue\n        length = math.sqrt(sum(x * x for x in vec))\n        best, best_i = -2.0, -1\n        for v, v_len, j in vectors.get(scope, []):\n            sim = sum(a * b for a, b in zip(vec, v)) / (length * v_len)\n            if sim > best:\n                best, best_i = sim, j\n        if best_i != -1 and best >= threshold:\n            out.append(best_i)\n            continue\n        exact[key] = i\n        vectors.setdefault(scope, []).append((vec, length, i))\n        out.append(-1)\n    return out\n",
+  "complexity": { "time": "O(n² · d), d = vector length", "space": "O(n · d)" },
+  "explain": {
+    "en": "The exact layer runs first because it can never be wrong, and the semantic layer only searches inside the caller's scope, so one tenant's answer never reaches another. Cosine compares direction, not size, which is why you divide by both lengths. The threshold is the whole risk: at 0.9, \"Cancel my order\" reuses \"Cancel my subscription\" (cosine 0.96), a confident wrong answer; at 0.97 that pair misses. Production swaps the linear scan for a vector index, but the rules stay the same.",
+    "es": "La capa exacta va primero porque nunca se equivoca, y la semántica solo busca dentro del scope de quien pregunta, así que la respuesta de un tenant nunca llega a otro. El coseno compara dirección, no tamaño: por eso divides por ambos largos. El umbral es todo el riesgo: con 0.9, \"Cancel my order\" reutiliza \"Cancel my subscription\" (coseno 0.96), una respuesta equivocada dicha con seguridad; con 0.97 ese par es miss. En producción el recorrido lineal se cambia por un índice vectorial, pero las reglas no cambian."
+  }
+}

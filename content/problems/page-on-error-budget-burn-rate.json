@@ -1,0 +1,38 @@
+{
+  "id": "page-on-error-budget-burn-rate",
+  "concept": "slos",
+  "difficulty": "medium",
+  "title": {"en": "Page on error-budget burn rate", "es": "Alertar por burn rate del presupuesto de errores"},
+  "prompt": {
+    "en": "An **SLO** is a reliability target, like 99% of requests good; the 1% left is the **error budget**. The **burn rate** is how fast you spend it: the error rate divided by the budget.\n\nWrite `burn_alerts(minutes, slo, long_window, short_window, threshold)`: `minutes` holds one `[total, bad]` pair of request counts per minute. Return the minutes (indexes) that page someone: where the burn rate of the last `long_window` minutes **and** of the last `short_window` minutes are both ≥ `threshold`.\n\n**Example:** `slo = 0.99`, windows 3 and 1, `threshold = 10`, 100 requests a minute with 0, 0, 0, 20, 20, 20, 0, 0 bad → `[4, 5]`. Minutes 4 and 5 burn 13.3× and 20× in the long window and 20× in the short one. Minute 6 still burns 13.3× long, but the short window is clean: no page.\n\n**Rules:**\n- Burn rate = (bad / total in the window) / (1 − `slo`). A window with no requests burns 0.\n- Windows end at the current minute, included. Skip minutes before the first full `long_window`.\n- `1 ≤ short_window ≤ long_window`; indexes in increasing order.",
+    "es": "Un **SLO** es una meta de confiabilidad, como 99% de requests buenos; el 1% restante es el **presupuesto de errores**. El **burn rate** es qué tan rápido lo gastas: la tasa de error dividida por el presupuesto.\n\nEscribe `burn_alerts(minutes, slo, long_window, short_window, threshold)`: `minutes` tiene un par `[total, bad]` por minuto. Devuelve los minutos (índices) que despiertan a alguien: donde el burn rate de los últimos `long_window` minutos **y** de los últimos `short_window` es ≥ `threshold`.\n\n**Ejemplo:** `slo = 0.99`, ventanas de 3 y 1, `threshold = 10`, 100 requests por minuto con 0, 0, 0, 20, 20, 20, 0, 0 malos → `[4, 5]`. Los minutos 4 y 5 queman 13.3× y 20× en la ventana larga y 20× en la corta. El minuto 6 sigue en 13.3× en la larga, pero la corta está limpia: no alerta.\n\n**Reglas:**\n- Burn rate = (malos / total en la ventana) / (1 − `slo`). Una ventana sin requests quema 0.\n- Las ventanas terminan en el minuto actual, incluido. Salta los minutos anteriores a la primera `long_window` completa.\n- `1 ≤ short_window ≤ long_window`; índices en orden creciente."
+  },
+  "fn": "burn_alerts",
+  "starter": "def burn_alerts(minutes: list[list[int]], slo: float, long_window: int, short_window: int, threshold: float) -> list[int]:\n    # Burn rate = error rate of a window / (1 - slo). Page when both windows reach the threshold.\n    return []\n",
+  "tests": [
+    { "args": [[[100, 0], [100, 0], [100, 0], [100, 20], [100, 20], [100, 20], [100, 0], [100, 0]], 0.99, 3, 1, 10], "expected": [4, 5], "visible": true },
+    { "args": [[[1000, 30], [1000, 30], [1000, 30], [1000, 30], [1000, 30]], 0.999, 4, 2, 14.4], "expected": [3, 4], "visible": true },
+    { "args": [[[400, 4], [400, 4], [400, 4], [100, 30]], 0.99, 4, 1, 14.4], "expected": [], "visible": true },
+    { "args": [[[1000, 1], [1000, 1], [1000, 1], [1000, 1], [1000, 1], [1000, 1]], 0.999, 4, 2, 14.4], "expected": [] },
+    { "args": [[[200, 0], [200, 0], [200, 0], [200, 0], [200, 60], [200, 0]], 0.99, 4, 1, 6], "expected": [4] },
+    { "args": [[[100, 50]], 0.99, 2, 1, 10], "expected": [] },
+    { "args": [[], 0.99, 2, 1, 10], "expected": [] },
+    { "args": [[[0, 0], [0, 0], [0, 0]], 0.9, 2, 1, 1], "expected": [] },
+    { "args": [[[50, 50], [0, 0], [0, 0], [50, 0]], 0.9, 2, 1, 1], "expected": [] },
+    { "args": [[[10, 0], [10, 5], [10, 5], [10, 5], [10, 0], [10, 5]], 0.5, 3, 2, 0.9], "expected": [3] },
+    { "args": [[[1000, 2], [1000, 3], [1000, 2], [1000, 40], [1000, 35], [1000, 1], [1000, 2]], 0.995, 3, 1, 5], "expected": [4] },
+    { "args": [[[300, 6], [300, 6], [300, 6], [300, 6]], 0.99, 2, 2, 2.5], "expected": [] }
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "Write a helper `burn(end, size)`: bad over total in that window, divided by `1 - slo`. Return 0 when the window has no requests.", "es": "Escribe un helper `burn(end, size)`: malos sobre total en esa ventana, dividido por `1 - slo`. Devuelve 0 si la ventana no tiene requests."},
+    {"en": "Re-adding each window costs O(window) per minute. Keep prefix sums of `total` and `bad`: any window is then one subtraction.", "es": "Volver a sumar cada ventana cuesta O(ventana) por minuto. Guarda sumas prefijas de `total` y `bad`: así cualquier ventana es una resta."},
+    {"en": "Start at minute `long_window - 1`, the first with a full long window, and require **both** windows to reach the threshold.", "es": "Empieza en el minuto `long_window - 1`, el primero con una ventana larga completa, y exige que **ambas** ventanas lleguen al umbral."}
+  ],
+  "solution": "def burn_alerts(minutes: list[list[int]], slo: float, long_window: int, short_window: int, threshold: float) -> list[int]:\n    budget = 1 - slo\n    total, bad = [0], [0]  # prefix sums: any window costs one subtraction\n    for t, b in minutes:\n        total.append(total[-1] + t)\n        bad.append(bad[-1] + b)\n\n    def burn(end: int, size: int) -> float:\n        t = total[end] - total[end - size]\n        return 0.0 if t == 0 else (bad[end] - bad[end - size]) / t / budget\n\n    return [i for i in range(long_window - 1, len(minutes))\n            if burn(i + 1, long_window) >= threshold and burn(i + 1, short_window) >= threshold]\n",
+  "complexity": {"time": "O(n)", "space": "O(n)"},
+  "explain": {
+    "en": "Dividing the error rate by the budget makes one threshold work for any SLO: 14.4× means a 30-day budget gone in ~2 days. The long window ignores a one-minute blip, because it barely moves the average; the short one stops the page as soon as the errors stop, even while the long average is still high. Prefix sums make each window O(1). The trap is a fixed error-rate alert: it pages for blips and misses slow drains.",
+    "es": "Dividir la tasa de error por el presupuesto hace que un mismo umbral sirva para cualquier SLO: 14.4× significa un presupuesto de 30 días agotado en ~2 días. La larga ignora un pico de un minuto, porque casi no mueve el promedio; la corta apaga la alerta apenas paran los errores, aunque el promedio largo siga alto. Las sumas prefijas hacen cada ventana O(1). La trampa es una alerta fija por tasa de error: despierta por picos breves y no ve las fugas lentas."
+  }
+}

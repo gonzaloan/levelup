@@ -1,0 +1,32 @@
+{
+  "id": "cost-per-request-between-releases",
+  "concept": "llmops",
+  "difficulty": "easy",
+  "title": { "en": "Cost per request between releases", "es": "Costo por request entre releases" },
+  "prompt": {
+    "en": "In an LLM app, a release that makes answers longer raises the bill with no code change. Teams watch **cost per request**, not the monthly total, which also grows with traffic.\n\nWrite `cost_change_pct(old, new, price_in, price_out)`: `old` and `new` are two releases' traces (logged calls), each a list of `[input_tokens, output_tokens, batch]`; `price_in` and `price_out` are USD per 1 million input and output tokens. Return the percent change of the average cost per request from `old` to `new`.\n\n**Example:** `price_in = 2`, `price_out = 10`. Each old call has 1,000 input and 200 output tokens: 1,000 × 2 / 1M + 200 × 10 / 1M = $0.004. The new release writes 400 output tokens: $0.006 per call, but one of its two calls is a batch job at half price, $0.003. New average $0.0045 vs $0.004 → `12.5`.\n\n**Rules:**\n- A call with `batch` true costs half.\n- Average over each release's own number of calls.\n- Both lists are non-empty and the old average is above 0. Return a float; a drop is negative.",
+    "es": "En una app con LLM, un release que alarga las respuestas sube la cuenta sin cambiar código. Los equipos miran el **costo por request**, no el total del mes, que también crece con el tráfico.\n\nEscribe `cost_change_pct(old, new, price_in, price_out)`: `old` y `new` son las trazas (llamadas registradas) de dos releases, cada una una lista de `[input_tokens, output_tokens, batch]`; `price_in` y `price_out` son USD por 1 millón de tokens de entrada y de salida. Devuelve el cambio porcentual del costo promedio por request de `old` a `new`.\n\n**Ejemplo:** `price_in = 2`, `price_out = 10`. Cada llamada vieja tiene 1.000 tokens de entrada y 200 de salida: 1.000 × 2 / 1M + 200 × 10 / 1M = $0,004. El release nuevo escribe 400 tokens de salida: $0,006 por llamada, pero una de sus dos llamadas es un job batch a mitad de precio, $0,003. Promedio nuevo $0,0045 vs $0,004 → `12.5`.\n\n**Reglas:**\n- Una llamada con `batch` en true cuesta la mitad.\n- Promedia sobre la cantidad de llamadas de cada release.\n- Ambas listas tienen elementos y el promedio viejo es mayor que 0. Devuelve un float; una baja es negativa."
+  },
+  "fn": "cost_change_pct",
+  "starter": "def cost_change_pct(old: list[list], new: list[list], price_in: float, price_out: float) -> float:\n    # Price each call (input and output separately, halve batch), average per release, compare.\n    total_old = sum(i + o for i, o, b in old)\n    total_new = sum(i + o for i, o, b in new)\n    return 100 * (total_new - total_old) / total_old\n",
+  "tests": [
+    { "args": [[[1000, 200, false], [1000, 200, false]], [[1000, 400, false], [1000, 400, true]], 2, 10], "expected": 12.5, "visible": true },
+    { "args": [[[2000, 500, false]], [[1000, 250, false], [1000, 250, false], [1000, 250, false]], 2.5, 10], "expected": -50.0, "visible": true },
+    { "args": [[[500, 100, false]], [[500, 100, false]], 2, 10], "expected": 0.0 },
+    { "args": [[[1000, 0, false]], [[1000, 0, true]], 3, 15], "expected": -50.0 },
+    { "args": [[[1000, 100, false], [3000, 300, false]], [[1000, 200, false]], 2, 10], "expected": -33.333333333333336 },
+    { "args": [[[100, 100, false]], [[100, 200, false]], 1, 5], "expected": 83.33333333333336, "visible": true },
+    { "args": [[[100, 100, true]], [[100, 100, false]], 1, 5], "expected": 100.0 }
+  ],
+  "compare": "float",
+  "hints": [
+    { "en": "One call costs `(input × price_in + output × price_out) / 1,000,000`, times 0.5 if it was batched. Output tokens are priced apart because they cost more.", "es": "Una llamada cuesta `(input × price_in + output × price_out) / 1.000.000`, por 0,5 si fue batch. Los tokens de salida se cobran aparte porque cuestan más." },
+    { "en": "Divide each release's total by its own number of calls before comparing: comparing totals mixes up price and traffic.", "es": "Divide el total de cada release por su propia cantidad de llamadas antes de comparar: comparar totales mezcla precio con tráfico." }
+  ],
+  "solution": "def cost_change_pct(old: list[list], new: list[list], price_in: float, price_out: float) -> float:\n    def per_request(traces: list[list]) -> float:\n        total = 0.0\n        for tokens_in, tokens_out, batch in traces:\n            cost = (tokens_in * price_in + tokens_out * price_out) / 1_000_000\n            total += cost / 2 if batch else cost\n        return total / len(traces)\n\n    before, after = per_request(old), per_request(new)\n    return 100 * (after - before) / before\n",
+  "complexity": { "time": "O(n + m)", "space": "O(1)" },
+  "explain": {
+    "en": "Each call is priced with separate input and output rates, because output tokens cost several times more: a release that only lengthens answers moves cost a lot while input barely changes. Averaging per release is the point: three cheap calls can cost more in total than one expensive call while each request got cheaper. The traps are counting tokens instead of dollars, and comparing totals, which hides a prompt change behind traffic growth.",
+    "es": "Cada llamada se cobra con tarifas separadas de entrada y salida, porque los tokens de salida cuestan varias veces más: un release que solo alarga las respuestas mueve mucho el costo aunque la entrada casi no cambie. Promediar por release es la clave: tres llamadas baratas pueden sumar más que una cara aunque cada request salga más barato. Las trampas son contar tokens en vez de dólares y comparar totales, que esconde un cambio de prompt detrás del crecimiento del tráfico."
+  }
+}

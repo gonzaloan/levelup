@@ -1,0 +1,33 @@
+{
+  "id": "idempotent-async-job-submission",
+  "concept": "api-design",
+  "difficulty": "medium",
+  "title": { "en": "Idempotent async job submission", "es": "Envío idempotente de jobs async" },
+  "prompt": {
+    "en": "A slow API answers `202` with a job id. Clients retry on timeouts, so each request carries an **idempotency key**: resending a key returns the job already created instead of paying for another. Keys are remembered for `ttl` seconds.\n\nWrite `submit_jobs(requests, ttl)`: each request is `[t, key, body]` (time in seconds, key string or `null`, request body string), in time order. Return one answer per request.\n\n**Example:** `ttl = 100`, requests `[0, \"k1\", \"pdf-a\"]`, `[30, \"k1\", \"pdf-a\"]`, `[40, \"k1\", \"pdf-b\"]`, `[100, \"k1\", \"pdf-b\"]` → `[\"job-1\", \"job-1\", \"conflict\", \"job-2\"]`. At 30 a retry gets the same job; at 40 the body differs; at 100 the key has expired.\n\n**Rules:**\n- New jobs are numbered `job-1`, `job-2`, … in the order they are created.\n- A key lives while `t - created < ttl` (`created`: when its job was made). Then the same body returns the stored id; another body returns `\"conflict\"`, changing nothing.\n- An unknown or expired key creates a new job, remembered from that time.\n- A request with key `null` is rejected with `\"missing key\"`: the API requires one.",
+    "es": "Una API lenta responde `202` con el id de un job. Los clientes reintentan si algo vence, así que cada petición trae una **clave de idempotencia**: reenviar una clave devuelve el job ya creado en vez de pagar otro. Las claves se recuerdan `ttl` segundos.\n\nEscribe `submit_jobs(requests, ttl)`: cada petición es `[t, key, body]` (tiempo en segundos, clave string o `null`, cuerpo de la petición como string), en orden de tiempo. Devuelve una respuesta por petición.\n\n**Ejemplo:** `ttl = 100`, peticiones `[0, \"k1\", \"pdf-a\"]`, `[30, \"k1\", \"pdf-a\"]`, `[40, \"k1\", \"pdf-b\"]`, `[100, \"k1\", \"pdf-b\"]` → `[\"job-1\", \"job-1\", \"conflict\", \"job-2\"]`. En 30 un reintento recibe el mismo job; en 40 cambia el cuerpo; en 100 la clave ya venció.\n\n**Reglas:**\n- Los jobs nuevos se numeran `job-1`, `job-2`, … en el orden en que se crean.\n- Una clave vive mientras `t - created < ttl` (`created`: cuándo se creó su job). Ahí, el mismo cuerpo devuelve el id guardado; otro cuerpo devuelve `\"conflict\"` sin cambiar nada.\n- Una clave desconocida o vencida crea un job nuevo, recordado desde ese momento.\n- Una petición con clave `null` se rechaza con `\"missing key\"`: la API exige una."
+  },
+  "fn": "submit_jobs",
+  "starter": "def submit_jobs(requests: list[list], ttl: int) -> list[str]:\n    # Remember key -> (body, job id, created time); reuse it while it is younger than ttl.\n    return [f\"job-{i + 1}\" for i in range(len(requests))]\n",
+  "tests": [
+    { "args": [[[0, "k1", "pdf-a"], [30, "k1", "pdf-a"], [40, "k1", "pdf-b"], [100, "k1", "pdf-b"]], 100], "expected": ["job-1", "job-1", "conflict", "job-2"], "visible": true },
+    { "args": [[[0, "a", "x"], [1, "b", "x"], [2, "a", "x"], [3, null, "x"], [4, "b", "y"]], 10], "expected": ["job-1", "job-2", "job-1", "missing key", "conflict"], "visible": true },
+    { "args": [[[0, "k", "x"], [9, "k", "x"], [10, "k", "x"], [15, "k", "x"], [19, "k", "x"], [20, "k", "y"]], 10], "expected": ["job-1", "job-1", "job-2", "job-2", "job-2", "job-3"], "visible": true },
+    { "args": [[], 86400], "expected": [] },
+    { "args": [[[5, null, "a"], [6, null, "a"]], 60], "expected": ["missing key", "missing key"] },
+    { "args": [[[0, "k", "a"], [50, "k", "b"], [60, "k", "a"], [61, "k", "b"]], 60], "expected": ["job-1", "conflict", "job-2", "conflict"] },
+    { "args": [[[0, "p", "1"], [0, "q", "1"], [0, "p", "1"], [0, "r", "2"], [1, "q", "2"]], 1], "expected": ["job-1", "job-2", "job-1", "job-3", "job-4"] },
+    { "args": [[[100, "k", "body"], [86499, "k", "body"], [86500, "k", "body"]], 86400], "expected": ["job-1", "job-1", "job-2"] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Keep a dict from key to `(body, job_id, created)` and a counter for job numbers that only grows when a job is really created.", "es": "Guarda un dict de clave a `(body, job_id, created)` y un contador de jobs que solo crece cuando de verdad se crea un job." },
+    { "en": "For each request: no key → `\"missing key\"`. Key stored and `t - created < ttl` → same body gives the stored id, another body gives `\"conflict\"`. Otherwise create a job and store it.", "es": "Para cada petición: sin clave → `\"missing key\"`. Clave guardada y `t - created < ttl` → el mismo cuerpo da el id guardado, otro cuerpo da `\"conflict\"`. Si no, crea un job y guárdalo." }
+  ],
+  "solution": "def submit_jobs(requests: list[list], ttl: int) -> list[str]:\n    store = {}\n    created_jobs = 0\n    answers = []\n    for t, key, body in requests:\n        if key is None:\n            answers.append(\"missing key\")\n            continue\n        entry = store.get(key)\n        if entry is not None and t - entry[2] < ttl:\n            answers.append(entry[1] if entry[0] == body else \"conflict\")\n            continue\n        created_jobs += 1\n        job_id = f\"job-{created_jobs}\"\n        store[key] = (body, job_id, t)\n        answers.append(job_id)\n    return answers\n",
+  "complexity": { "time": "O(n)", "space": "O(k), k distinct keys" },
+  "explain": {
+    "en": "POST is not idempotent, so the key makes it so: the first request creates the job and stores the key with its body and result; a retry inside the window gets the stored result, so a timeout followed by a retry costs one job, not two. Comparing the body catches a client reusing a key for a different request, which must fail loudly rather than silently return the wrong job. Traps: counting jobs per request instead of per creation, refreshing `created` on a replay, and `<=` at the expiry boundary.",
+    "es": "POST no es idempotente, y la clave lo vuelve idempotente: la primera petición crea el job y guarda la clave con su cuerpo y su resultado; un reintento dentro de la ventana recibe el resultado guardado, así que un timeout seguido de un reintento cuesta un job, no dos. Comparar el cuerpo detecta a un cliente que reusa una clave para otra petición, que debe fallar en voz alta y no devolver en silencio el job equivocado. Trampas: contar jobs por petición en vez de por creación, renovar `created` en un reenvío y usar `<=` en el borde del vencimiento."
+  }
+}

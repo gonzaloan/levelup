@@ -1,0 +1,37 @@
+{
+  "id": "multipart-upload-part-size-plan",
+  "concept": "object-storage",
+  "difficulty": "easy",
+  "title": { "en": "Multipart upload part-size plan", "es": "Plan de tamaño de partes para multipart upload" },
+  "prompt": {
+    "en": "Big files go to object storage as a **multipart upload**: cut into numbered parts sent separately, so a failure retries one part, not the whole file. S3's limits: each part is 5 MiB to 5 GiB (the last may be smaller), and at most 10,000 parts per upload.\n\nWrite `plan_multipart(size, wanted)`: it gets the file size and the part size you'd like, both in bytes, and returns `[part_size, part_count]`.\n\n**Example:** a 100 GiB file with `wanted` = 8 MiB would need 12,800 parts, too many. The smallest part that fits 10,000 parts is 10.24 MiB, rounded up to whole MiB: 11 MiB = `11534336` bytes → `[11534336, 9310]`.\n\n**Rules:**\n- 1 MiB = 1,048,576 bytes; 1 GiB = 1,024 MiB.\n- Start from `wanted`, raised to 5 MiB or lowered to 5 GiB if outside that range.\n- If that needs more than 10,000 parts, use the smallest whole number of MiB that fits the file in 10,000 parts.\n- `part_count` is size divided by part size, rounded up.\n- A file over 10,000 × 5 GiB can't be uploaded: return `[0, 0]`. `size >= 1`.",
+    "es": "Los archivos grandes se suben al object storage con un **multipart upload**: se cortan en partes numeradas que viajan por separado, así una falla reintenta una parte y no el archivo entero. Los límites de S3: cada parte mide de 5 MiB a 5 GiB (la última puede ser menor), y hay como máximo 10,000 partes por subida.\n\nEscribe `plan_multipart(size, wanted)`: recibe el tamaño del archivo y el tamaño de parte que te gustaría, ambos en bytes, y devuelve `[part_size, part_count]`.\n\n**Ejemplo:** un archivo de 100 GiB con `wanted` = 8 MiB necesitaría 12,800 partes, demasiadas. La parte más chica que entra en 10,000 partes es 10.24 MiB, redondeada hacia arriba a MiB enteros: 11 MiB = `11534336` bytes → `[11534336, 9310]`.\n\n**Reglas:**\n- 1 MiB = 1,048,576 bytes; 1 GiB = 1,024 MiB.\n- Parte de `wanted`, subido a 5 MiB o bajado a 5 GiB si queda fuera de ese rango.\n- Si así se necesitan más de 10,000 partes, usa la menor cantidad entera de MiB que haga entrar el archivo en 10,000 partes.\n- `part_count` es el tamaño dividido por el tamaño de parte, redondeado hacia arriba.\n- Un archivo de más de 10,000 × 5 GiB no se puede subir: devuelve `[0, 0]`. `size >= 1`."
+  },
+  "fn": "plan_multipart",
+  "starter": "def plan_multipart(size: int, wanted: int) -> list[int]:\n    # Clamp wanted to [5 MiB, 5 GiB]; if that needs over 10,000 parts, grow it in whole MiB.\n    return [wanted, size // wanted]\n",
+  "tests": [
+    { "args": [104857600, 8388608], "expected": [8388608, 13], "visible": true },
+    { "args": [107374182400, 8388608], "expected": [11534336, 9310], "visible": true },
+    { "args": [1000, 1048576], "expected": [5242880, 1], "visible": true },
+    { "args": [52428800000, 5242880], "expected": [5242880, 10000] },
+    { "args": [52428800001, 5242880], "expected": [6291456, 8334] },
+    { "args": [53687091200000, 5242880], "expected": [5368709120, 10000] },
+    { "args": [53687091200001, 5242880], "expected": [0, 0] },
+    { "args": [21474836480, 10737418240], "expected": [5368709120, 4] },
+    { "args": [1, 0], "expected": [5242880, 1] },
+    { "args": [12582912, 5242880], "expected": [5242880, 3] },
+    { "args": [1099511627776, 16777216], "expected": [110100480, 9987] },
+    { "args": [1099511627776, 134217728], "expected": [134217728, 8192] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Name the limits first: `MIB = 1024 * 1024`, a 5 MiB minimum, a 5 GiB maximum, 10,000 parts. Rounding up is `-(-a // b)`.", "es": "Primero nombra los límites: `MIB = 1024 * 1024`, un mínimo de 5 MiB, un máximo de 5 GiB, 10,000 partes. Redondear hacia arriba es `-(-a // b)`." },
+    { "en": "If the clamped part gives too many parts, the floor is `size / 10,000` rounded up, then rounded up again to a multiple of `MIB`. Both roundings must go up, or you end with 10,001 parts.", "es": "Si la parte acotada da demasiadas partes, el piso es `size / 10,000` redondeado hacia arriba y luego otra vez hacia arriba a un múltiplo de `MIB`. Ambos redondeos van hacia arriba, o terminas con 10,001 partes." }
+  ],
+  "solution": "MIB = 1024 * 1024\nMIN_PART = 5 * MIB\nMAX_PART = 5 * 1024 * MIB\nMAX_PARTS = 10_000\n\n\ndef ceil_div(a: int, b: int) -> int:\n    return -(-a // b)\n\n\ndef plan_multipart(size: int, wanted: int) -> list[int]:\n    if size > MAX_PARTS * MAX_PART:\n        return [0, 0]\n    part = min(max(wanted, MIN_PART), MAX_PART)\n    if ceil_div(size, part) > MAX_PARTS:\n        part = ceil_div(ceil_div(size, MAX_PARTS), MIB) * MIB\n    return [part, ceil_div(size, part)]\n",
+  "complexity": { "time": "O(1)", "space": "O(1)" },
+  "explain": {
+    "en": "Two limits squeeze the part size: at least 5 MiB, and few enough parts to stay within 10,000. Small parts make retries cheap, so start from what was asked and only grow when the count overflows; 10,000 × 5 GiB is the largest object, so beyond it nothing fits. The trap is rounding down: `size // 10000` or a floor to whole MiB leaves a remainder that becomes part 10,001, and the upload fails at the very end, after hours of sending.",
+    "es": "Dos límites aprietan el tamaño de parte: al menos 5 MiB, y pocas partes para no pasar de 10,000. Las partes chicas abaratan los reintentos, así que parte de lo pedido y crece solo si la cantidad se desborda; 10,000 × 5 GiB es el objeto más grande, así que más allá nada entra. La trampa es redondear hacia abajo: `size // 10000` o truncar a MiB enteros deja un resto que se vuelve la parte 10,001, y la subida falla al final, tras horas de envío."
+  }
+}

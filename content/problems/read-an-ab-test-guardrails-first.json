@@ -1,0 +1,37 @@
+{
+  "id": "read-an-ab-test-guardrails-first",
+  "concept": "ab-testing",
+  "difficulty": "medium",
+  "title": { "en": "Read an A/B test, guardrails first", "es": "Leer un test A/B, primero los guardrails" },
+  "prompt": {
+    "en": "An A/B test splits users 50/50 between arm A (current model) and B (new). At the planned end, check: is the split sound, does a **guardrail** (latency, cost) veto, and only then, did the primary metric improve?\n\nWrite `decide(users, wins, guardrails)`: it gets users and successes per arm (`[a, b]` each) and guardrails `[name, control, treatment, max_rel]`, and returns `\"STOP: SRM\"`, `\"NO SHIP: <name>\"`, `\"SHIP\"` or `\"NO SHIP: no proven lift\"`.\n\n**Example:** users `[10120, 10045]`, wins `[5060, 5290]`, guardrails `[[\"p95_latency_s\", 2.1, 2.4, 0.1]]`. Split fine (p ≈ 0.60); 2.4 > 2.1 × 1.1 → `\"NO SHIP: p95_latency_s\"`, despite B's higher rate.\n\n**Rules:**\n- **Sample-ratio mismatch (SRM):** `p = erfc(|a − b| / sqrt(2 (a + b)))`, a chi-square test; stop if `p < 0.001`.\n- **Guardrails** (higher is worse): the first with `treatment > control × (1 + max_rel)` vetoes.\n- **Primary**, two-proportion z-test: `pa = wins_a / a`, `pb = wins_b / b`, `p0 = (wins_a + wins_b) / (a + b)`, `z = (pb − pa) / sqrt(p0 (1 − p0) (1/a + 1/b))`, `p = erfc(|z| / sqrt(2))`. Ship if `p < 0.05` and `pb > pa`.\n- `math` has `erfc` and `sqrt`.",
+    "es": "Un test A/B reparte a los usuarios 50/50 entre el brazo A (modelo actual) y el B (el nuevo). Al final planeado, revisa en orden: ¿el reparto está sano?, ¿algún **guardrail** (latencia, costo) veta?, y recién ahí, ¿mejoró la métrica principal?\n\nEscribe `decide(users, wins, guardrails)`: recibe usuarios y éxitos por brazo (`[a, b]` cada uno) y guardrails `[name, control, treatment, max_rel]`, y devuelve `\"STOP: SRM\"`, `\"NO SHIP: <name>\"`, `\"SHIP\"` o `\"NO SHIP: no proven lift\"`.\n\n**Ejemplo:** users `[10120, 10045]`, wins `[5060, 5290]`, guardrails `[[\"p95_latency_s\", 2.1, 2.4, 0.1]]`. Reparto sano (p ≈ 0,60); 2,4 > 2,1 × 1,1 → `\"NO SHIP: p95_latency_s\"`, aunque B tenga una tasa mayor.\n\n**Reglas:**\n- **Desbalance del reparto (SRM, sample-ratio mismatch):** `p = erfc(|a − b| / sqrt(2 (a + b)))`, un test chi-cuadrado; detente si `p < 0.001`.\n- **Guardrails** (más alto es peor): veta el primero con `treatment > control × (1 + max_rel)`.\n- **Principal**, test z de dos proporciones: `pa = wins_a / a`, `pb = wins_b / b`, `p0 = (wins_a + wins_b) / (a + b)`, `z = (pb − pa) / sqrt(p0 (1 − p0) (1/a + 1/b))`, `p = erfc(|z| / sqrt(2))`. Lanza solo si `p < 0.05` y `pb > pa`.\n- `math` tiene `erfc` y `sqrt`."
+  },
+  "fn": "decide",
+  "starter": "from math import erfc, sqrt\n\n\ndef decide(users: list[int], wins: list[int], guardrails: list[list]) -> str:\n    # Three gates in order: SRM check, guardrail veto, then the z-test on the primary metric.\n    return \"SHIP\"\n",
+  "tests": [
+    { "args": [[10120, 10045], [5060, 5290], [["p95_latency_s", 2.1, 2.4, 0.1]]], "expected": "NO SHIP: p95_latency_s", "visible": true },
+    { "args": [[10120, 10045], [5060, 5290], [["p95_latency_s", 2.1, 2.2, 0.1], ["cost_usd", 0.031, 0.033, 0.15]]], "expected": "SHIP", "visible": true },
+    { "args": [[10400, 9600], [5200, 5000], []], "expected": "STOP: SRM", "visible": true },
+    { "args": [[5000, 5000], [2500, 2540], []], "expected": "NO SHIP: no proven lift" },
+    { "args": [[5000, 5000], [2600, 2400], []], "expected": "NO SHIP: no proven lift" },
+    { "args": [[5000, 5000], [2400, 2600], []], "expected": "SHIP" },
+    { "args": [[5000, 5000], [2400, 2600], [["cost_usd", 0.03, 0.03, 0], ["csat_drop", 1, 1.2, 0.1], ["p95_latency_s", 2, 9, 0.1]]], "expected": "NO SHIP: csat_drop" },
+    { "args": [[10400, 9600], [5200, 5000], [["p95_latency_s", 2, 9, 0.1]]], "expected": "STOP: SRM" },
+    { "args": [[10100, 9900], [5050, 5100], []], "expected": "SHIP" },
+    { "args": [[9200, 9200], [5704, 5667], [["p95_latency_s", 2.0, 2.1, 0.1], ["safety_flags", 3, 3, 0]]], "expected": "NO SHIP: no proven lift" },
+    { "args": [[200, 200], [100, 115], []], "expected": "NO SHIP: no proven lift" },
+    { "args": [[40000, 40000], [20000, 20800], []], "expected": "SHIP" }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Three gates, in order, each able to return early: is the split sound, does any guardrail break, is the lift on the primary metric significant and positive?", "es": "Tres compuertas, en orden, y cada una puede devolver antes: ¿el reparto está sano?, ¿se rompe algún guardrail?, ¿la mejora en la métrica principal es significativa y positiva?" },
+    { "en": "The formulas are in the rules; compute `pb - pa` before taking `abs` for the p-value, because a significant drop must not ship.", "es": "Las fórmulas están en las reglas; calcula `pb - pa` antes de tomar `abs` para el valor p, porque una caída significativa no debe lanzarse." }
+  ],
+  "solution": "from math import erfc, sqrt\n\n\ndef decide(users: list[int], wins: list[int], guardrails: list[list]) -> str:\n    a, b = users\n    if erfc(abs(a - b) / sqrt(2 * (a + b))) < 0.001:\n        return \"STOP: SRM\"                     # a broken split invalidates every metric\n    for name, control, treatment, max_rel in guardrails:\n        if treatment > control * (1 + max_rel):\n            return f\"NO SHIP: {name}\"\n    pa, pb = wins[0] / a, wins[1] / b\n    p0 = (wins[0] + wins[1]) / (a + b)\n    z = (pb - pa) / sqrt(p0 * (1 - p0) * (1 / a + 1 / b))\n    p = erfc(abs(z) / sqrt(2))\n    return \"SHIP\" if p < 0.05 and pb > pa else \"NO SHIP: no proven lift\"\n",
+  "complexity": { "time": "O(g), g = guardrails", "space": "O(1)" },
+  "explain": {
+    "en": "The order is the lesson. A 50/50 split that came out 52/48 means a bug (an arm losing sessions, say), so no metric can be trusted: stop first. Guardrails veto before the primary metric is read, so a big win can't buy a latency or safety regression. Only then the z-test, which is two-sided: the trap is shipping on `p < 0.05` alone, which would ship a significant loss. Read once, at the planned horizon: checking this every day inflates false positives.",
+    "es": "El orden es la lección. Un reparto 50/50 que quedó 52/48 indica un bug (por ejemplo, un brazo que pierde sesiones), así que ninguna métrica es confiable: primero se detiene. Los guardrails vetan antes de leer la métrica principal, para que una gran mejora no compre una regresión de latencia o seguridad. Recién después va el test z, que es de dos colas: la trampa es lanzar solo con `p < 0.05`, lo que lanzaría una pérdida significativa. Se lee una vez, en el horizonte planeado: revisarlo cada día infla los falsos positivos."
+  }
+}

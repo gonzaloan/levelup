@@ -1,0 +1,36 @@
+{
+  "id": "sliding-window-counter-rate-limiter",
+  "concept": "case-rate-limiter",
+  "difficulty": "medium",
+  "title": { "en": "Rate limiter with a sliding window counter", "es": "Rate limiter con contador de ventana deslizante" },
+  "prompt": {
+    "en": "A gateway allows each client `limit` requests per rolling `window` seconds. Instead of storing every request time, the **sliding window counter** keeps two counts, this fixed window's and the previous one's, and estimates the rolling count from them.\n\nWrite `sliding_counter(times, limit, window)`: it gets one client's request times and returns `True` for each request let through and `False` for each rejected.\n\n**The estimate:** window `k` covers seconds `k·window` to `(k+1)·window − 1`. For a request at `t` in window `k`, let `elapsed = t − k·window`, `prev` = allowed requests in window `k − 1` and `now` = allowed so far in window `k`. The estimate is `prev × (window − elapsed) / window + now`. Allow the request if the estimate is **below** `limit`.\n\n**Example:** `limit = 3`, `window = 10`, `times = [1, 2, 3, 4, 12]` → `[True, True, True, False, True]`. At 4 the estimate is 3, not below 3. At 12, `elapsed = 2`: `3 × 8 / 10 + 0 = 2.4`, allowed.\n\n**Rules:**\n- Only allowed requests count.\n- `times` never decrease and may repeat; `limit` and `window` are at least 1.\n- An estimate equal to `limit` rejects.",
+    "es": "Un gateway permite a cada cliente `limit` requests por cada `window` segundos móviles. En vez de guardar la hora de cada request, el **contador de ventana deslizante** guarda dos conteos, el de esta ventana fija y el de la anterior, y estima con ellos el conteo móvil.\n\nEscribe `sliding_counter(times, limit, window)`: recibe los instantes de los requests de un cliente y devuelve `True` por cada request que pasa y `False` por cada uno rechazado.\n\n**La estimación:** la ventana `k` cubre los segundos `k·window` a `(k+1)·window − 1`. Para un request en `t` de la ventana `k`, sea `elapsed = t − k·window`, `prev` = requests permitidos en la ventana `k − 1` y `now` = permitidos hasta ahora en la ventana `k`. La estimación es `prev × (window − elapsed) / window + now`; deja pasar el request si la estimación queda **por debajo** de `limit`.\n\n**Ejemplo:** `limit = 3`, `window = 10`, `times = [1, 2, 3, 4, 12]` → `[True, True, True, False, True]`. En 4 la estimación es 3, que no está por debajo de 3. En 12, `elapsed = 2`: `3 × 8 / 10 + 0 = 2.4`, pasa.\n\n**Reglas:**\n- Solo cuentan los requests permitidos.\n- `times` nunca baja y puede repetirse; `limit` y `window` valen al menos 1.\n- Una estimación igual a `limit` rechaza."
+  },
+  "fn": "sliding_counter",
+  "starter": "def sliding_counter(times: list[int], limit: int, window: int) -> list[bool]:\n    # Count allowed requests per fixed window; weigh the previous window by how much of it still overlaps.\n    return [True] * len(times)\n",
+  "tests": [
+    { "args": [[1, 2, 3, 4, 12], 3, 10], "expected": [true, true, true, false, true], "visible": true },
+    { "args": [[0, 5, 10, 15], 2, 10], "expected": [true, true, false, true], "visible": true },
+    { "args": [[0, 0, 0, 0], 2, 5], "expected": [true, true, false, false], "visible": true },
+    { "args": [[1, 2, 3, 4, 12, 15, 18, 25], 3, 10], "expected": [true, true, true, false, true, true, true, true] },
+    { "args": [[1, 2, 3, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19], 3, 10], "expected": [true, true, true, false, true, false, false, true, false, false, true, false, false] },
+    { "args": [[], 5, 60], "expected": [] },
+    { "args": [[7], 1, 10], "expected": [true] },
+    { "args": [[9, 10, 10, 15, 20, 30, 40], 2, 10], "expected": [true, true, false, true, false, true, true] },
+    { "args": [[3, 4, 64, 65, 66], 2, 60], "expected": [true, true, true, false, false] },
+    { "args": [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], 1, 4], "expected": [true, false, false, false, false, true, false, false, false, true, false, false] },
+    { "args": [[2, 2, 13, 13, 13, 14], 2, 10], "expected": [true, true, true, false, false, false] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Keep a dict from window number (`t // window`) to the allowed count in it. Two lookups give `prev` and `now`.", "es": "Guarda un dict del número de ventana (`t // window`) al conteo permitido en ella. Dos búsquedas te dan `prev` y `now`." },
+    { "en": "Multiply the test by `window` to stay in integers: allow when `prev * (window - elapsed) + now * window < limit * window`.", "es": "Multiplica la condición por `window` para quedarte en enteros: deja pasar cuando `prev * (window - elapsed) + now * window < limit * window`." }
+  ],
+  "solution": "def sliding_counter(times: list[int], limit: int, window: int) -> list[bool]:\n    counts = {}                          # window number -> allowed requests in it\n    out = []\n    for t in times:\n        cur = t // window\n        elapsed = t - cur * window\n        prev, now = counts.get(cur - 1, 0), counts.get(cur, 0)\n        # prev * (window - elapsed) / window + now < limit, multiplied by window\n        ok = prev * (window - elapsed) + now * window < limit * window\n        if ok:\n            counts[cur] = now + 1\n        out.append(ok)\n    return out\n",
+  "complexity": { "time": "O(n)", "space": "O(1) per client if you keep only two windows" },
+  "explain": {
+    "en": "Two counters per client replace a log of timestamps, and weighting the previous window fixes the fixed window's flaw: a burst at the end of one window plus one at the start of the next no longer doubles the limit, because the old burst still weighs in. It is an estimate, but close: Cloudflare measured 0.003% wrong decisions over 400M requests. Traps: counting rejected requests (a busy client locks itself out), and float rounding right at the limit.",
+    "es": "Dos contadores por cliente reemplazan un log de timestamps, y ponderar la ventana anterior corrige el defecto de la ventana fija: una ráfaga al final de una ventana más otra al inicio de la siguiente ya no duplican el límite, porque la ráfaga vieja todavía pesa. Es una estimación, pero buena: Cloudflare midió un 0.003% de decisiones erradas sobre 400M de requests. Trampas: contar los rechazados (un cliente ocupado se bloquea solo) y el redondeo de floats justo en el límite."
+  }
+}

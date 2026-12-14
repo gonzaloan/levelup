@@ -1,0 +1,35 @@
+{
+  "id": "clip-style-pair-loss",
+  "concept": "contrastive-learning",
+  "difficulty": "medium",
+  "title": { "en": "CLIP-style pair loss", "es": "Pérdida de pares estilo CLIP" },
+  "prompt": {
+    "en": "A batch holds N pairs, image i with caption i. `sim[i][j]` is the similarity of image i and caption j: the right pairs sit on the diagonal, and every other caption in a row is a free *negative*. **InfoNCE** treats each row as an N-way classification whose answer is the diagonal.\n\nWrite `info_nce(sim, tau)`: it gets the N × N matrix and the temperature `tau`, and returns the symmetric loss (a float).\n\n**Example:** `sim = [[1, 0], [0, 1]]`, `tau = 1`. Row 0: logits `[1, 0]`, loss = ln(e¹ + e⁰) − 1 ≈ 0.3133. Row 1 and both columns give the same. Average: `0.3133`.\n\n**Rules:**\n- Logits are `sim[i][j] / tau`.\n- Loss of row i: `logsumexp(row logits) − logit[i][i]`, where logsumexp(x) = ln(Σ eˣ).\n- Image → caption loss = mean over rows; caption → image = mean over columns. Return their average.\n- `tau` can be 0.01: compute logsumexp stably (subtract the max before `exp`, add it back after).\n- N ≥ 1. Standard library only.",
+    "es": "Un batch tiene N pares, la imagen i con el texto i. `sim[i][j]` es la similitud entre la imagen i y el texto j: los pares correctos están en la diagonal y cualquier otro texto de la fila es un *negativo* gratis. **InfoNCE** trata cada fila como una clasificación entre N opciones cuya respuesta es la diagonal.\n\nEscribe `info_nce(sim, tau)`: recibe la matriz N × N y la temperatura `tau`, y devuelve la pérdida simétrica (un float).\n\n**Ejemplo:** `sim = [[1, 0], [0, 1]]`, `tau = 1`. Fila 0: logits `[1, 0]`, pérdida = ln(e¹ + e⁰) − 1 ≈ 0,3133. La fila 1 y ambas columnas dan lo mismo. Promedio: `0.3133`.\n\n**Reglas:**\n- Los logits son `sim[i][j] / tau`.\n- Pérdida de la fila i: `logsumexp(logits de la fila) − logit[i][i]`, con logsumexp(x) = ln(Σ eˣ).\n- Imagen → texto = promedio sobre filas; texto → imagen = promedio sobre columnas. Devuelve el promedio de ambas.\n- `tau` puede valer 0.01: calcula logsumexp de forma estable (resta el máximo antes del `exp` y súmalo después).\n- N ≥ 1. Solo biblioteca estándar."
+  },
+  "fn": "info_nce",
+  "starter": "import math\n\n\ndef info_nce(sim: list[list[float]], tau: float) -> float:\n    # Each row is a softmax classification whose right answer is the diagonal; do rows and columns.\n    return 0.0\n",
+  "tests": [
+    { "args": [[[1, 0], [0, 1]], 1.0], "expected": 0.3132616875182228, "visible": true },
+    { "args": [[[0, 0], [0, 0]], 1.0], "expected": 0.6931471805599453, "visible": true },
+    { "args": [[[0.6, 0.2], [0.5, 0.3]], 1.0], "expected": 0.6499868604821715, "visible": true },
+    { "args": [[[0.9, 0.1], [0.2, 0.8]], 0.1], "expected": 0.0011585061045433775 },
+    { "args": [[[5.0]], 0.5], "expected": 0.0 },
+    { "args": [[[0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]], 0.07], "expected": 1.0986122886681091 },
+    { "args": [[[0.8, 0.3, 0.1], [0.2, 0.7, 0.6], [0.4, 0.0, 0.9]], 0.5], "expected": 0.5561450055940512 },
+    { "args": [[[0.8, 0.3, 0.1], [0.2, 0.7, 0.6], [0.4, 0.0, 0.9]], 0.05], "expected": 0.021702204401711594 },
+    { "args": [[[0.1, 0.9], [0.9, 0.1]], 0.2], "expected": 4.0181499279178094 },
+    { "args": [[[1, -1], [-1, 1]], 0.01], "expected": 0.0 }
+  ],
+  "compare": "float",
+  "hints": [
+    { "en": "Write one helper that takes a list of rows and returns the mean row loss. The columns are just `zip(*sim)`.", "es": "Escribe un helper que reciba una lista de filas y devuelva la pérdida media por fila. Las columnas son simplemente `zip(*sim)`." },
+    { "en": "Stable logsumexp: `m = max(x)`, then `m + math.log(sum(math.exp(v - m) for v in x))`. Without it, `exp(1 / 0.01)` overflows.", "es": "logsumexp estable: `m = max(x)` y luego `m + math.log(sum(math.exp(v - m) for v in x))`. Sin eso, `exp(1 / 0.01)` se desborda." }
+  ],
+  "solution": "import math\n\n\ndef mean_row_loss(rows: list[list[float]], tau: float) -> float:\n    total = 0.0\n    for i, row in enumerate(rows):\n        logits = [s / tau for s in row]\n        m = max(logits)\n        lse = m + math.log(sum(math.exp(x - m) for x in logits))\n        total += lse - logits[i]\n    return total / len(rows)\n\n\ndef info_nce(sim: list[list[float]], tau: float) -> float:\n    cols = [list(c) for c in zip(*sim)]\n    return (mean_row_loss(sim, tau) + mean_row_loss(cols, tau)) / 2\n",
+  "complexity": { "time": "O(N²)", "space": "O(N)" },
+  "explain": {
+    "en": "InfoNCE is cross-entropy over similarities: the loss is low only when the diagonal stands out from every other entry in its row and its column, which pulls pairs together and pushes the in-batch negatives apart. Dividing by a small τ sharpens the softmax, so the hardest negative dominates (see the 3 × 3 case at τ 0.5 vs 0.05). A matrix where every entry is equal gives ln N: the model knows nothing. The trap is the naive `exp`: at τ = 0.01 it overflows, hence subtracting the max.",
+    "es": "InfoNCE es cross-entropy sobre similitudes: la pérdida es baja solo cuando la diagonal destaca sobre las demás entradas de su fila y de su columna, lo que acerca los pares y aleja los negativos del batch. Dividir por un τ chico afila el softmax, así que el negativo más difícil domina (compara el caso 3 × 3 con τ 0,5 y 0,05). Una matriz con todas las entradas iguales da ln N: el modelo no sabe nada. La trampa es el `exp` ingenuo: con τ = 0,01 se desborda, por eso se resta el máximo."
+  }
+}

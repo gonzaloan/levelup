@@ -1,0 +1,34 @@
+{
+  "id": "faithfulness-per-slice",
+  "concept": "groundedness",
+  "difficulty": "medium",
+  "title": { "en": "Faithfulness per slice", "es": "Faithfulness por segmento" },
+  "prompt": {
+    "en": "Each answer of a RAG assistant is split into atomic **claims**, and a checker scores each claim from 0 (the context doesn't back it) to 1 (it does). A claim is **supported** when its score is at least the threshold.\n\nWrite `grounding_report(answers, threshold)`: `answers` is a list of `[slice, scores]`, `slice` being a group such as a document type, `scores` one number per claim. Return a dict mapping each slice to `[faithfulness, hallucination_rate]`, both rounded to 3 decimals.\n\n**Example:** threshold `0.5`, answers `[[\"table\", [0.9, 0.2]], [\"table\", [0.8]], [\"text\", [0.7, 0.6]]]`. `table`: answers score 1/2 and 1/1 supported, faithfulness (0.5 + 1.0) ÷ 2 = 0.75; 1 of 2 answers has an unsupported claim, rate 0.5. `text`: `[1.0, 0.0]`. Result: `{\"table\": [0.75, 0.5], \"text\": [1.0, 0.0]}`.\n\n**Rules:**\n- Faithfulness: supported ÷ claims per answer, averaged over the slice's answers.\n- An answer with ≥ 1 unsupported claim is **hallucinated**; the rate is hallucinated answers ÷ the slice's answers.\n- An answer with no claims isn't hallucinated and is left out of the faithfulness mean; if a slice has no claims at all, its faithfulness is `None`.",
+    "es": "Cada respuesta de un asistente RAG se divide en **afirmaciones** atómicas, y un verificador puntúa cada una de 0 (el contexto no la respalda) a 1 (sí la respalda). Una afirmación está **respaldada** si su puntaje es al menos el umbral.\n\nEscribe `grounding_report(answers, threshold)`: `answers` es una lista de `[slice, scores]`, con `slice` un grupo, como un tipo de documento, y `scores` un número por afirmación. Devuelve un dict que asocia cada segmento con `[faithfulness, hallucination_rate]`, ambos redondeados a 3 decimales.\n\n**Ejemplo:** threshold `0.5`, answers `[[\"table\", [0.9, 0.2]], [\"table\", [0.8]], [\"text\", [0.7, 0.6]]]`. `table`: las respuestas tienen 1/2 y 1/1 respaldadas, faithfulness (0.5 + 1.0) ÷ 2 = 0.75; 1 de 2 respuestas tiene una afirmación sin respaldo, tasa 0.5. `text`: `[1.0, 0.0]`. Resultado: `{\"table\": [0.75, 0.5], \"text\": [1.0, 0.0]}`.\n\n**Reglas:**\n- Faithfulness: respaldadas ÷ afirmaciones por respuesta, promediada sobre las respuestas del segmento.\n- Una respuesta con ≥ 1 afirmación sin respaldo está **alucinada**; la tasa es respuestas alucinadas ÷ respuestas del segmento.\n- Una respuesta sin afirmaciones no está alucinada y queda fuera del promedio de faithfulness; si un segmento no tiene ninguna afirmación, su faithfulness es `None`."
+  },
+  "fn": "grounding_report",
+  "starter": "def grounding_report(answers: list[list], threshold: float) -> dict[str, list]:\n    # Per slice, collect each answer's supported share and whether any claim fell below the threshold.\n    return {}\n",
+  "tests": [
+    { "args": [[["table", [0.9, 0.2]], ["table", [0.8]], ["text", [0.7, 0.6]]], 0.5], "expected": {"table": [0.75, 0.5], "text": [1.0, 0.0]}, "visible": true },
+    { "args": [[["faq", []], ["faq", [0.4]]], 0.5], "expected": {"faq": [0.0, 0.5]}, "visible": true },
+    { "args": [[["pdf", [0.5, 0.5, 0.49]]], 0.5], "expected": {"pdf": [0.667, 1.0]}, "visible": true },
+    { "args": [[], 0.5], "expected": {} },
+    { "args": [[["es", []], ["es", []]], 0.5], "expected": {"es": [null, 0.0]} },
+    { "args": [[["a", [1, 1, 0]], ["a", [1, 1, 1]], ["a", [0]], ["b", [0.95]]], 0.9], "expected": {"a": [0.556, 0.667], "b": [1.0, 0.0]} },
+    { "args": [[["x", [0.3, 0.2]], ["y", [0.6]], ["x", [0.9, 0.1, 0.8]]], 0.25], "expected": {"x": [0.583, 1.0], "y": [1.0, 0.0]} },
+    { "args": [[["mix", [0.8, 0.8, 0.8]], ["mix", []], ["mix", [0.1]]], 0.7], "expected": {"mix": [0.5, 0.333]} }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Group by slice. For each answer, count the claims below the threshold once: that number gives both its faithfulness and whether it is hallucinated.", "es": "Agrupa por segmento. En cada respuesta, cuenta una vez las afirmaciones bajo el umbral: ese número te da su faithfulness y si está alucinada." },
+    { "en": "Keep three things per slice: the list of per-answer ratios (only for answers with claims), the hallucinated count and the answer count.", "es": "Guarda tres cosas por segmento: la lista de proporciones por respuesta (solo de respuestas con afirmaciones), cuántas están alucinadas y cuántas respuestas hay." },
+    { "en": "An empty `scores` list must not divide by zero: it adds to the answer count, not to the ratios. A slice with no ratios gets `None`.", "es": "Una lista `scores` vacía no debe dividir por cero: suma al conteo de respuestas, no a las proporciones. Un segmento sin proporciones recibe `None`." }
+  ],
+  "solution": "def grounding_report(answers: list[list], threshold: float) -> dict[str, list]:\n    ratios: dict[str, list[float]] = {}\n    hallucinated: dict[str, int] = {}\n    count: dict[str, int] = {}\n    for slice_, scores in answers:\n        ratios.setdefault(slice_, [])\n        count[slice_] = count.get(slice_, 0) + 1\n        unsupported = sum(score < threshold for score in scores)\n        hallucinated[slice_] = hallucinated.get(slice_, 0) + (unsupported > 0)\n        if scores:\n            ratios[slice_].append(1 - unsupported / len(scores))\n    return {\n        slice_: [\n            round(sum(r) / len(r), 3) if r else None,\n            round(hallucinated[slice_] / count[slice_], 3),\n        ]\n        for slice_, r in ratios.items()\n    }\n",
+  "complexity": { "time": "O(total claims)", "space": "O(answers)" },
+  "explain": {
+    "en": "Faithfulness (supported ÷ total claims, RAGAS-style) and the hallucination rate (answers with at least one unsupported claim) answer different questions: an answer with nine good claims and one invented one is 0.9 faithful but still hallucinated. Reporting per slice keeps a bad document type from hiding inside a good average. Traps: dividing by zero on an abstention, counting an abstention as faithful 1.0 (which rewards saying nothing), and using `<=` at the threshold, where a score equal to it is supported.",
+    "es": "La faithfulness (afirmaciones respaldadas ÷ totales, al estilo RAGAS) y la tasa de alucinación (respuestas con al menos una afirmación sin respaldo) responden preguntas distintas: una respuesta con nueve afirmaciones buenas y una inventada tiene 0.9 de faithfulness, pero igual está alucinada. Reportar por segmento evita que un tipo de documento malo se esconda en un buen promedio. Trampas: dividir por cero en una abstención, contar una abstención como faithfulness 1.0 (premia no decir nada) y usar `<=` en el umbral, donde un puntaje igual sí está respaldado."
+  }
+}

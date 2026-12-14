@@ -1,0 +1,38 @@
+{
+  "id": "vote-on-normalized-final-answers",
+  "concept": "self-consistency",
+  "difficulty": "medium",
+  "title": { "en": "Vote on normalized final answers", "es": "Votar sobre respuestas finales normalizadas" },
+  "prompt": {
+    "en": "**Self-consistency** asks a model the same question several times at temperature > 0, so each reply reasons differently, and keeps the final answer most replies agree on. The vote count is also a confidence score: too few, and a human takes the case.\n\nWrite `self_consistent(completions, min_votes)`: each completion ends its reasoning with `ANSWER: <number>`. Return `[answer, votes]`, the winning answer as a normalized string and its vote count, or `[None, votes]` if the winner has fewer than `min_votes`.\n\n**Example:** answers `$1,200.00`, `1200`, `1100` and `1200.0` with `min_votes = 3`: normalized, `\"1200\"` has 3 votes → `[\"1200\", 3]`.\n\n**Rules:**\n- Use the number after the **last** `ANSWER:` that has one: optional spaces, `$` and `-`, then digits with optional thousands commas and decimals (`.25` is fine). A completion without one doesn't vote.\n- Normalize: drop `$` and commas, no trailing zeros or point (`1,200.00` → `\"1200\"`, `-3.50` → `\"-3.5\"`, `.250` → `\"0.25\"`).\n- Most votes wins; on a tie, the answer whose first vote came earliest.\n- Nothing voted → `[None, 0]`.",
+    "es": "La **autoconsistencia** (self-consistency) le hace la misma pregunta a un modelo varias veces con temperatura > 0, para que cada respuesta razone distinto, y se queda con la respuesta final en la que coinciden más. La cantidad de votos es además un puntaje de confianza: si son muy pocos, el caso lo toma una persona.\n\nEscribe `self_consistent(completions, min_votes)`: cada respuesta cierra su razonamiento con `ANSWER: <número>`. Devuelve `[answer, votes]`, la respuesta ganadora como string normalizado y sus votos, o `[None, votes]` si la ganadora tiene menos de `min_votes`.\n\n**Ejemplo:** respuestas `$1,200.00`, `1200`, `1100` y `1200.0` con `min_votes = 3`: normalizadas, `\"1200\"` tiene 3 votos → `[\"1200\", 3]`.\n\n**Reglas:**\n- Usa el número después del **último** `ANSWER:` que tenga uno: espacios, `$` y `-` opcionales, luego dígitos con comas de miles y decimales opcionales (`.25` vale). Una respuesta sin número no vota.\n- Normaliza: quita `$` y comas, sin ceros finales ni punto final (`1,200.00` → `\"1200\"`, `-3.50` → `\"-3.5\"`, `.250` → `\"0.25\"`).\n- Gana la de más votos; si hay empate, la que recibió su primer voto antes.\n- Si nadie votó → `[None, 0]`."
+  },
+  "fn": "self_consistent",
+  "starter": "def self_consistent(completions: list[str], min_votes: int) -> list:\n    # Parse each final answer, normalize it, count votes; too few votes for the winner means \"ask a human\".\n    return [None, 0]\n",
+  "tests": [
+    { "args": [["Price 3 x 400 = 1,200. ANSWER: $1,200.00", "400 * 3 ... ANSWER: 1200", "I think ANSWER: 1100", "So ANSWER: 1200.0"], 3], "expected": ["1200", 3], "visible": true },
+    { "args": [["ANSWER: 7", "ANSWER: 8", "ANSWER: 9", "ANSWER: 7", "ANSWER: 8"], 3], "expected": [null, 2], "visible": true },
+    { "args": [["ANSWER: 41", "ANSWER: 42", "ANSWER: 42", "ANSWER: 41"], 2], "expected": ["41", 2], "visible": true },
+    { "args": [[], 1], "expected": [null, 0] },
+    { "args": [["no idea", "the answer is 5", "ANSWER: unknown"], 1], "expected": [null, 0] },
+    { "args": [["First ANSWER: 10, wait, recheck. ANSWER: 12", "ANSWER: 12", "ANSWER: 10"], 2], "expected": ["12", 2] },
+    { "args": [["ANSWER: -3.50", "ANSWER: -3.5", "ANSWER: 3.5"], 2], "expected": ["-3.5", 2] },
+    { "args": [["ANSWER: 0.25", "ANSWER:.25", "ANSWER:   $0.250", "ANSWER: 25"], 3], "expected": ["0.25", 3] },
+    { "args": [["ANSWER: 5", "garbled", "ANSWER: 5", "ANSWER: 6", "garbled", "garbled", "ANSWER: 5"], 3], "expected": ["5", 3] },
+    { "args": [["ANSWER: 100"], 1], "expected": ["100", 1] },
+    { "args": [["ANSWER: 1,000,000", "ANSWER: 1000000.00", "ANSWER: 999999"], 2], "expected": ["1000000", 2] },
+    { "args": [["ANSWER: 2", "ANSWER: 3", "ANSWER: 3", "ANSWER: 2", "ANSWER: 1"], 3], "expected": [null, 2] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Use a regular expression for `ANSWER:` plus the number, take the last match of each completion, and count with a `Counter`.", "es": "Usa una expresión regular para `ANSWER:` más el número, toma la última coincidencia de cada respuesta y cuenta con un `Counter`." },
+    { "en": "`Decimal(s.replace(\",\", \"\")).normalize()` drops trailing zeros; `format(d, \"f\")` writes it without exponent, so `1200` doesn't become `1.2E+3`.", "es": "`Decimal(s.replace(\",\", \"\")).normalize()` quita los ceros finales; `format(d, \"f\")` lo escribe sin exponente, así `1200` no queda como `1.2E+3`." },
+    { "en": "`Counter.most_common(1)` keeps first-seen order on ties. Compare the winner's count with `min_votes` last.", "es": "`Counter.most_common(1)` respeta el orden de llegada en los empates. Compara los votos de la ganadora con `min_votes` al final." }
+  ],
+  "solution": "import re\nfrom collections import Counter\nfrom decimal import Decimal\n\nANSWER = re.compile(r\"ANSWER:\\s*\\$?(-?[\\d,]*\\.?\\d+)\")\n\n\ndef self_consistent(completions: list[str], min_votes: int) -> list:\n    votes = Counter()\n    for text in completions:\n        found = ANSWER.findall(text)\n        if found:                       # a path with no parseable answer doesn't vote\n            value = Decimal(found[-1].replace(\",\", \"\"))\n            votes[format(value.normalize(), \"f\")] += 1   # \"$1,200.00\" and \"1200\" are one vote\n    if not votes:\n        return [None, 0]\n    answer, count = votes.most_common(1)[0]   # ties keep first-seen order\n    return [answer if count >= min_votes else None, count]\n",
+  "complexity": { "time": "O(total text length)", "space": "O(n) distinct answers" },
+  "explain": {
+    "en": "Wrong chains go wrong in many different ways while right ones converge, so the most common final answer beats any single chain, but only if equal answers count as equal. Voting on raw text splits `$1,200.00` and `1200` into two weaker answers; normalizing first is the trap the concept warns about. Taking the last `ANSWER:` respects a chain that corrected itself. Returning the vote count, and abstaining below `min_votes`, turns agreement into a cheap confidence signal for routing to a human.",
+    "es": "Las cadenas equivocadas fallan de muchas formas distintas y las correctas convergen, así que la respuesta final más común le gana a cualquier cadena sola, pero solo si respuestas iguales cuentan como iguales. Votar sobre el texto crudo parte `$1,200.00` y `1200` en dos respuestas más débiles; normalizar antes es la trampa que advierte el concepto. Tomar el último `ANSWER:` respeta a una cadena que se corrigió. Devolver los votos, y abstenerse bajo `min_votes`, convierte el acuerdo en una señal de confianza barata para derivar a una persona."
+  }
+}

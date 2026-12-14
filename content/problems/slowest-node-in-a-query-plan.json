@@ -1,0 +1,33 @@
+{
+  "id": "slowest-node-in-a-query-plan",
+  "concept": "query-plans",
+  "difficulty": "medium",
+  "title": {"en": "Slowest node in a query plan", "es": "El nodo más lento de un plan de consulta"},
+  "prompt": {
+    "en": "`EXPLAIN ANALYZE` prints a plan as a tree of nodes with estimated rows and real rows and time. Two traps: time and rows are **per loop** (multiply by `loops`), and a node's time **includes its children's**.\n\nWrite `read_plan(nodes)`: it gets the nodes `[id, parent, est_rows, actual_rows, ms_per_loop, loops]` (`parent` is `null` for the root) and returns `[slowest, misses]`: the id of the node with the largest **own** time, and the ids whose estimate is off by 10× or more, in input order.\n\n**Example:** `[1, null, 12, 48210, 2412.7, 1]`, `[2, 1, 3, 8034, 18.4, 1]`, `[3, 1, 4, 6, 0.29, 8034]`. Node 3 takes 0.29 × 8,034 ≈ 2,329.9 ms; node 1 owns only ≈ 64.4 ms. Misses: 1 (12 vs 48,210) and 2 (3 vs 8,034). Result: `[3, [1, 2]]`.\n\n**Rules:**\n- Total time = `ms_per_loop × loops`; own time = total − its direct children's totals.\n- Both row counts are per loop. Treat a 0 as 1; a miss is when the larger is at least 10 × the smaller, in either direction.\n- Ties: the node listed first.",
+    "es": "`EXPLAIN ANALYZE` imprime un plan como un árbol de nodos con filas estimadas y filas y tiempo reales. Dos trampas: el tiempo y las filas son **por loop** (multiplica por `loops`), y el tiempo de un nodo **incluye el de sus hijos**.\n\nEscribe `read_plan(nodes)`: recibe los nodos `[id, parent, est_rows, actual_rows, ms_per_loop, loops]` (`parent` es `null` en la raíz) y devuelve `[slowest, misses]`: el id del nodo con mayor tiempo **propio** y los ids cuya estimación falla por 10× o más, en el orden de entrada.\n\n**Ejemplo:** `[1, null, 12, 48210, 2412.7, 1]`, `[2, 1, 3, 8034, 18.4, 1]`, `[3, 1, 4, 6, 0.29, 8034]`. El nodo 3 toma 0.29 × 8,034 ≈ 2,329.9 ms; lo propio del nodo 1 es solo ≈ 64.4 ms. Fallas: 1 (12 vs 48,210) y 2 (3 vs 8,034). Resultado: `[3, [1, 2]]`.\n\n**Reglas:**\n- Tiempo total = `ms_per_loop × loops`; tiempo propio = total − los totales de sus hijos directos.\n- Ambas cuentas de filas son por loop. Trata un 0 como 1; hay falla cuando la mayor es al menos 10 × la menor, en cualquier dirección.\n- Empates: gana el nodo que aparece primero."
+  },
+  "fn": "read_plan",
+  "starter": "def read_plan(nodes: list) -> list:\n    # Total = ms_per_loop * loops; own time = total minus the children's totals.\n    slowest = max(nodes, key=lambda n: n[4])[0]\n    return [slowest, []]\n",
+  "tests": [
+    {"args": [[[1, null, 12, 48210, 2412.7, 1], [2, 1, 3, 8034, 18.4, 1], [3, 1, 4, 6, 0.29, 8034]]], "expected": [3, [1, 2]], "visible": true},
+    {"args": [[[1, null, 100, 120, 50.0, 1], [2, 1, 100, 90, 10.0, 1], [3, 1, 1000, 1100, 30.0, 1]]], "expected": [3, []], "visible": true},
+    {"args": [[[1, null, 5, 5, 3.0, 1]]], "expected": [1, []], "visible": true},
+    {"args": [[[1, null, 1, 0, 4.0, 1], [2, 1, 10, 0, 3.0, 1]]], "expected": [2, [2]]},
+    {"args": [[[1, null, 500, 40, 90.0, 1], [2, 1, 200, 20, 80.0, 1], [3, 2, 200, 20, 70.0, 1]]], "expected": [3, [1, 2, 3]]},
+    {"args": [[[1, null, 10, 10, 100.0, 1], [2, 1, 1, 9, 1.0, 10], [3, 1, 1, 10, 5.0, 1]]], "expected": [1, [3]]},
+    {"args": [[[1, null, 1000, 1000, 60.0, 1], [2, 1, 1000, 1000, 55.0, 1], [3, 2, 50, 5000, 20.0, 1], [4, 2, 2, 2, 0.5, 40]]], "expected": [3, [3]]},
+    {"args": [[[7, null, 3, 30, 10.0, 1], [8, 7, 30, 3, 2.0, 1]]], "expected": [7, [7, 8]]}
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "First pass: each node's total time, `ms_per_loop * loops`, in a dict by id. Second pass: add each node's total to its parent's children sum.", "es": "Primera pasada: el tiempo total de cada nodo, `ms_per_loop * loops`, en un dict por id. Segunda pasada: suma el total de cada nodo a la suma de hijos de su padre."},
+    {"en": "Own time is total minus children sum. For misses, compare `max(est, 1)` and `max(actual, 1)`: the bigger over the smaller ≥ 10.", "es": "El tiempo propio es el total menos la suma de hijos. Para las fallas, compara `max(est, 1)` y `max(actual, 1)`: la mayor sobre la menor ≥ 10."}
+  ],
+  "solution": "def read_plan(nodes: list) -> list:\n    total = {nid: ms * loops for nid, _, _, _, ms, loops in nodes}\n    child_time = {nid: 0 for nid in total}\n    for nid, parent, _, _, _, _ in nodes:\n        if parent is not None:\n            child_time[parent] += total[nid]\n    slowest = max(total, key=lambda nid: total[nid] - child_time[nid])\n    missed = []\n    for nid, _, est, actual, _, _ in nodes:\n        lo, hi = sorted((max(est, 1), max(actual, 1)))\n        if hi >= 10 * lo:\n            missed.append(nid)\n    return [slowest, missed]\n",
+  "complexity": {"time": "O(n)", "space": "O(n)"},
+  "explain": {
+    "en": "Reading the per-loop time alone hides the inner side of a Nested Loop: 0.29 ms looks harmless until you multiply by 8,034 loops. Comparing raw totals blames the root, because a node's time includes its children's, so subtract them to get where time is really spent. A 10× gap between estimated and actual rows, in either direction, means the planner chose blind: run `ANALYZE` before adding an index.",
+    "es": "Leer solo el tiempo por loop esconde el lado interno de un Nested Loop: 0.29 ms parece inofensivo hasta que lo multiplicas por 8,034 loops. Comparar totales culpa a la raíz, porque el tiempo de un nodo incluye el de sus hijos, así que réstalos para ver dónde se va el tiempo. Una diferencia de 10× entre filas estimadas y reales, en cualquier dirección, significa que el planner eligió a ciegas: corre `ANALYZE` antes de agregar un índice."
+  }
+}

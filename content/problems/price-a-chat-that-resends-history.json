@@ -1,0 +1,35 @@
+{
+  "id": "price-a-chat-that-resends-history",
+  "concept": "token-economics",
+  "difficulty": "easy",
+  "title": { "en": "Price a chat that resends its history", "es": "Calcular el costo de un chat que reenvía su historial" },
+  "prompt": {
+    "en": "A chat model remembers nothing between calls: each call resends the system prompt and the whole history. **Prompt caching** bills the part already sent in the previous call at a discount.\n\nWrite `conversation_cost(system, turns, price_in, price_out, cache_read)`: it gets the system prompt size, the turns as `[user_tokens, answer_tokens]`, the dollar prices per 1M input and output tokens, and the cached-input multiplier, and returns the total cost in dollars.\n\n**Example:** `system = 1000`, turns `[[100, 200], [100, 200]]`, prices `3` and `15`. Call 1 sends 1,100 tokens; call 2 sends 1,100 + 200 + 100 = 1,400. (2,500 × 3 + 400 × 15) / 1M → `0.0135`. With `cache_read = 0.1`, call 2's first 1,100 tokens bill as 110: ((1,100 + 410) × 3 + 6,000) / 1M → `0.01053`.\n\n**Rules:**\n- A call sends system + every earlier user message and answer + this turn's message. Its answer bills as output.\n- The previous call's prompt is cached: those tokens cost `cache_read` × the input price. The first call has nothing cached.\n- Ignore the cost of writing the cache (a toy assumption). `cache_read = 1` means no caching.",
+    "es": "Un modelo de chat no recuerda nada entre llamadas: cada llamada reenvía el prompt de sistema y todo el historial. El **prompt caching** cobra con descuento la parte que ya se envió en la llamada anterior.\n\nEscribe `conversation_cost(system, turns, price_in, price_out, cache_read)`: recibe el tamaño del prompt de sistema, los turnos como `[user_tokens, answer_tokens]`, los precios en dólares por 1M de tokens de entrada y de salida, y el multiplicador de la entrada en caché, y devuelve el costo total en dólares.\n\n**Ejemplo:** `system = 1000`, turnos `[[100, 200], [100, 200]]`, precios `3` y `15`. La llamada 1 envía 1.100 tokens; la 2 envía 1.100 + 200 + 100 = 1.400. (2.500 × 3 + 400 × 15) / 1M → `0.0135`. Con `cache_read = 0.1`, los primeros 1.100 tokens de la llamada 2 se cobran como 110: ((1.100 + 410) × 3 + 6.000) / 1M → `0.01053`.\n\n**Reglas:**\n- Una llamada envía sistema + cada mensaje de usuario y respuesta anteriores + el mensaje de este turno. Su respuesta se cobra como salida.\n- El prompt de la llamada anterior queda en caché: esos tokens cuestan `cache_read` × el precio de entrada. La primera llamada no tiene nada en caché.\n- Ignora el costo de escribir la caché (un supuesto de juguete). `cache_read = 1` significa sin caché."
+  },
+  "fn": "conversation_cost",
+  "starter": "def conversation_cost(system: int, turns: list[list[int]], price_in: float,\n                      price_out: float, cache_read: float) -> float:\n    # Track the history each call resends and the previous prompt (the cached prefix).\n    return 0.0\n",
+  "tests": [
+    { "args": [1000, [[100, 200], [100, 200]], 3, 15, 1], "expected": 0.0135, "visible": true },
+    { "args": [1000, [[100, 200], [100, 200]], 3, 15, 0.1], "expected": 0.01053, "visible": true },
+    { "args": [0, [], 3, 15, 0.1], "expected": 0.0, "visible": true },
+    { "args": [2000, [[50, 0]], 2, 8, 0.25], "expected": 0.0041 },
+    { "args": [500, [[100, 100], [100, 100], [100, 100], [100, 100]], 3, 15, 1], "expected": 0.0168 },
+    { "args": [500, [[100, 100], [100, 100], [100, 100], [100, 100]], 3, 15, 0.1], "expected": 0.01032 },
+    { "args": [3000, [[200, 400]], 3, 15, 0.1], "expected": 0.0156 },
+    { "args": [0, [[1000, 0], [1000, 0], [1000, 0]], 1, 1, 1], "expected": 0.006 },
+    { "args": [8000, [[1000, 400], [1000, 400], [1000, 400]], 1.25, 10, 0.1], "expected": 0.029175 },
+    { "args": [100, [[10, 10], [10, 10]], 2, 8, 0], "expected": 0.00042 }
+  ],
+  "compare": "float",
+  "hints": [
+    { "en": "Keep a running `history`: after each call it grows by the user message and the answer. The next call sends `history + user`.", "es": "Lleva un `history` acumulado: después de cada llamada crece con el mensaje del usuario y la respuesta. La siguiente llamada envía `history + user`." },
+    { "en": "The cached part is exactly the previous call's prompt. Bill it at `cache_read × price_in`, the rest at `price_in`, the answer at `price_out`, and divide by 1,000,000 once at the end.", "es": "La parte en caché es exactamente el prompt de la llamada anterior. Cóbrala a `cache_read × price_in`, el resto a `price_in`, la respuesta a `price_out`, y divide por 1.000.000 una sola vez al final." }
+  ],
+  "solution": "def conversation_cost(system: int, turns: list[list[int]], price_in: float,\n                      price_out: float, cache_read: float) -> float:\n    total = 0.0\n    history = system   # tokens the next call must resend\n    cached = 0         # the previous call's prompt: an exact prefix of this one\n    for user, answer in turns:\n        sent = history + user\n        total += (cached * cache_read + (sent - cached)) * price_in + answer * price_out\n        history = sent + answer\n        cached = sent\n    return total / 1_000_000\n",
+  "complexity": { "time": "O(t), t = turns", "space": "O(1)" },
+  "explain": {
+    "en": "Each call resends everything before it, so if every turn adds about k tokens, N turns send ~k·N²/2 input tokens: long chats get expensive quadratically, not linearly. Caching attacks exactly that, because the previous prompt is a prefix of the next one. The traps: forgetting that the answer joins the history (it is billed as output once, then as input on every later call) and caching the previous answer, which was never part of a prompt yet.",
+    "es": "Cada llamada reenvía todo lo anterior, así que si cada turno agrega unos k tokens, N turnos envían ~k·N²/2 tokens de entrada: los chats largos se encarecen de forma cuadrática, no lineal. La caché ataca justo eso, porque el prompt anterior es un prefijo del siguiente. Las trampas: olvidar que la respuesta entra al historial (se cobra una vez como salida y luego como entrada en cada llamada siguiente) y poner en caché la respuesta anterior, que todavía no había sido parte de ningún prompt."
+  }
+}

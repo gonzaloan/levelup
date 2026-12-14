@@ -1,0 +1,36 @@
+{
+  "id": "keep-the-best-revised-draft",
+  "concept": "evaluator-optimizer",
+  "difficulty": "easy",
+  "title": { "en": "Keep the best revised draft", "es": "Quedarse con el mejor borrador revisado" },
+  "prompt": {
+    "en": "In an **evaluator-optimizer** loop, a model writes a draft, a checker scores it, and the model revises. Here the checker is deterministic, the best kind: a word limit plus required words.\n\nWrite `refine(drafts, required, max_words, max_rounds)`: it gets the drafts in order (draft 0, then one revision per round), the required words, the word limit and the maximum revisions, and returns `[index, score]` of the draft the loop hands back.\n\n**Example:** required `refund, days`, `max_words = 6`, `max_rounds = 2`. Draft 0 (4 words, has *refund*) scores 2 of 3; draft 1 (8 words, has both) scores 2; draft 2 (5 words, has both) scores 3 and passes → `[2, 3]`.\n\n**Rules:**\n- Score: 1 if at most `max_words` words, plus 1 per required word present. Full score `1 + len(required)` passes.\n- Words: split on spaces, lowercase, strip `.,;:!?` from both ends.\n- Evaluate draft 0, then up to `max_rounds` revisions; stop early at a pass or when drafts run out.\n- If none passes, return the best-scoring draft, the earliest on a tie, not the last.",
+    "es": "En un ciclo **evaluator-optimizer**, un modelo escribe un borrador, un verificador lo puntúa y el modelo lo revisa. Aquí el verificador es determinista, el mejor tipo: un límite de palabras más palabras obligatorias.\n\nEscribe `refine(drafts, required, max_words, max_rounds)`: recibe los borradores en orden (el 0, luego una revisión por ronda), las palabras obligatorias, el límite de palabras y el máximo de revisiones, y devuelve `[index, score]` del borrador que entrega el ciclo.\n\n**Ejemplo:** required `refund, days`, `max_words = 6`, `max_rounds = 2`. El borrador 0 (4 palabras, tiene *refund*) saca 2 de 3; el 1 (8 palabras, tiene ambas) saca 2; el 2 (5 palabras, tiene ambas) saca 3 y aprueba → `[2, 3]`.\n\n**Reglas:**\n- Puntaje: 1 si tiene como máximo `max_words` palabras, más 1 por cada palabra obligatoria presente. Con el puntaje completo, `1 + len(required)`, aprueba.\n- Palabras: separa por espacios, pasa a minúsculas y quita `.,;:!?` de ambos extremos.\n- Evalúa el borrador 0 y luego hasta `max_rounds` revisiones; para antes si uno aprueba o si se acaban los borradores.\n- Si ninguno aprueba, devuelve el de mejor puntaje, el más temprano si hay empate, no el último."
+  },
+  "fn": "refine",
+  "starter": "def refine(drafts: list[str], required: list[str], max_words: int, max_rounds: int) -> list[int]:\n    # Score each draft in turn; stop at a pass or the round cap; otherwise keep the best, not the last.\n    return [len(drafts) - 1, 0]\n",
+  "tests": [
+    { "args": [["We will refund you.", "We will refund you within five business days.", "Refund arrives in five days."], ["refund", "days"], 6, 2], "expected": [2, 3], "visible": true },
+    { "args": [["Short reply.", "A refund is on its way to you now, friend.", "Still too long a reply with no keyword at all here."], ["refund"], 5, 5], "expected": [0, 1], "visible": true },
+    { "args": [["Refund in two days!", "Refund in two days, guaranteed."], ["refund", "days"], 4, 3], "expected": [0, 3], "visible": true },
+    { "args": [["one", "two", "three refund days"], ["refund", "days"], 5, 1], "expected": [0, 1] },
+    { "args": [["Fixed the bug.", "Fixed the bug and added tests.", "Tests: added. Bug: fixed. Docs: updated."], ["tests", "docs"], 6, 2], "expected": [2, 3] },
+    { "args": [["Refunds take days."], ["refund"], 10, 0], "expected": [0, 1] },
+    { "args": [["REFUND, sorry!", "a b c d e f g refund days"], ["refund", "days"], 3, 4], "expected": [0, 2] },
+    { "args": [["alpha beta", "alpha beta gamma", "alpha"], [], 2, 2], "expected": [0, 1] },
+    { "args": [["x y z", "a b c d"], [], 2, 1], "expected": [0, 0] },
+    { "args": [["days refund", "refund days now", "refund"], ["refund", "days"], 2, 2], "expected": [0, 3] },
+    { "args": [["The deploy failed.", "The deploy failed: rollback done.", "Rollback done, the deploy failed, on-call paged.", "Rollback done; on-call paged."], ["rollback", "paged"], 4, 2], "expected": [2, 2] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Write the score as its own small function: count the words after cleaning them, then add one point per required word found.", "es": "Escribe el puntaje como una función aparte: cuenta las palabras después de limpiarlas y suma un punto por cada palabra obligatoria encontrada." },
+    { "en": "Only `drafts[:max_rounds + 1]` can be evaluated. Track the best `[index, score]` with a strict `>` so ties keep the earlier draft, and `break` on a full score.", "es": "Solo se pueden evaluar `drafts[:max_rounds + 1]`. Guarda el mejor `[index, score]` con un `>` estricto para que los empates conserven el borrador anterior, y haz `break` con puntaje completo." }
+  ],
+  "solution": "def refine(drafts: list[str], required: list[str], max_words: int, max_rounds: int) -> list[int]:\n    def score(text: str) -> int:\n        words = [w.lower().strip(\".,;:!?\") for w in text.split()]\n        return (len(words) <= max_words) + sum(r in words for r in required)\n\n    best = None\n    for i, draft in enumerate(drafts[: max_rounds + 1]):\n        s = score(draft)\n        if best is None or s > best[1]:\n            best = [i, s]\n        if s == 1 + len(required):\n            break\n    return best\n",
+  "complexity": { "time": "O(r · (w + q)), r = drafts evaluated", "space": "O(w)" },
+  "explain": {
+    "en": "The loop has three exits: a draft passes, the round cap is hit, or the generator has nothing more. Two traps: returning the last draft, though a later revision can score worse than an earlier one, and forgetting that draft 0 is not a round, so `max_rounds` revisions mean up to `max_rounds + 1` drafts. The strict `>` keeps the earliest draft on a tie, and matching whole cleaned words keeps `refunds` from counting as `refund`.",
+    "es": "El ciclo tiene tres salidas: un borrador aprueba, se llega al tope de rondas o el generador no tiene más. Dos trampas: devolver el último borrador, aunque una revisión posterior puede puntuar peor que una anterior, y olvidar que el borrador 0 no es una ronda, así que `max_rounds` revisiones son hasta `max_rounds + 1` borradores. El `>` estricto conserva el borrador más temprano en un empate, y comparar palabras completas ya limpias evita que `refunds` cuente como `refund`."
+  }
+}

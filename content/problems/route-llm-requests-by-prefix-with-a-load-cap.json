@@ -1,0 +1,35 @@
+{
+  "id": "route-llm-requests-by-prefix-with-a-load-cap",
+  "concept": "load-balancing",
+  "difficulty": "medium",
+  "title": { "en": "Route LLM requests by prefix with a cap", "es": "Enrutar requests de LLM por prefijo, con tope de carga" },
+  "prompt": {
+    "en": "An LLM replica is faster on a prompt start (**prefix**, e.g. a system prompt) it already read, so the router keeps each prefix on one replica, unless that replica gets too far ahead of the least busy one.\n\nWrite `route_requests(n, requests, slack)`: it gets the replica count, the requests in arrival order as `[prefix, tokens]` and the allowed load gap, and returns the replica chosen for each request.\n\n**Example:** 2 replicas, `slack = 100`, requests `[[\"sys-A\", 50], [\"sys-B\", 30], [\"sys-A\", 40], [\"sys-A\", 200], [\"sys-A\", 10]]` → `[0, 1, 0, 0, 1]`. Loads go `[50, 0]`, `[50, 30]`, `[90, 30]`, `[290, 30]`; then replica 0 is 260 ahead (> 100), so `sys-A` moves to replica 1.\n\n**Rules:**\n- A replica's load is the sum of tokens sent to it; requests never finish.\n- The least busy replica has the lowest load; ties go to the lowest index.\n- A known prefix stays on its home replica if `home load - least load <= slack`. Otherwise, and for a new prefix, it goes to the least busy replica, its new home.\n- `n >= 1`; `requests` may be empty.",
+    "es": "Una réplica de LLM es más rápida con un comienzo de prompt (**prefijo**, p. ej. un system prompt) que ya leyó, así que el router mantiene cada prefijo en una réplica, salvo que esa réplica le saque demasiada ventaja a la menos ocupada.\n\nEscribe `route_requests(n, requests, slack)`: recibe la cantidad de réplicas, los requests en orden de llegada como `[prefix, tokens]` y la diferencia de carga permitida, y devuelve la réplica elegida para cada request.\n\n**Ejemplo:** 2 réplicas, `slack = 100`, requests `[[\"sys-A\", 50], [\"sys-B\", 30], [\"sys-A\", 40], [\"sys-A\", 200], [\"sys-A\", 10]]` → `[0, 1, 0, 0, 1]`. Las cargas van `[50, 0]`, `[50, 30]`, `[90, 30]`, `[290, 30]`; luego la réplica 0 lleva 260 de ventaja (> 100), así que `sys-A` se muda a la réplica 1.\n\n**Reglas:**\n- La carga de una réplica es la suma de los tokens que recibió; los requests nunca terminan.\n- La menos ocupada es la de menor carga; en un empate, la de menor índice.\n- Un prefijo conocido sigue en su réplica de casa si `carga de casa - carga mínima <= slack`. Si no, y para un prefijo nuevo, va a la menos ocupada, su nueva casa.\n- `requests` puede venir vacía; `n >= 1`."
+  },
+  "fn": "route_requests",
+  "starter": "def route_requests(n: int, requests: list[list], slack: int) -> list[int]:\n    # Track each replica's load and each prefix's home; keep the home unless it is too far ahead.\n    return [i % n for i in range(len(requests))]\n",
+  "tests": [
+    { "args": [2, [["sys-A", 50], ["sys-B", 30], ["sys-A", 40], ["sys-A", 200], ["sys-A", 10]], 100], "expected": [0, 1, 0, 0, 1], "visible": true },
+    { "args": [3, [["a", 10], ["a", 10], ["a", 10], ["a", 10]], 15], "expected": [0, 0, 1, 1], "visible": true },
+    { "args": [3, [["a", 10], ["b", 10], ["c", 10], ["d", 5]], 0], "expected": [0, 1, 2, 0] },
+    { "args": [1, [["x", 5], ["y", 500], ["x", 1]], 0], "expected": [0, 0, 0] },
+    { "args": [2, [], 10], "expected": [] },
+    { "args": [2, [["p", 100], ["q", 10], ["p", 10], ["q", 10], ["p", 10]], 0], "expected": [0, 1, 1, 1, 1] },
+    { "args": [3, [["chat", 200], ["doc", 100000], ["chat", 200], ["chat", 200], ["doc", 50000], ["chat", 200]], 1000], "expected": [0, 1, 0, 0, 2, 0] },
+    { "args": [4, [["s", 30], ["s", 30], ["s", 30], ["s", 30], ["t", 1], ["t", 1]], 30], "expected": [0, 0, 1, 1, 2, 2] },
+    { "args": [2, [["a", 5], ["b", 5], ["a", 5], ["b", 5]], 0], "expected": [0, 1, 0, 1] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Keep two pieces of state: a list of loads, one per replica, and a dict from prefix to its home replica.", "es": "Guarda dos piezas de estado: una lista de cargas, una por réplica, y un dict de prefijo a su réplica de casa." },
+    { "en": "For each request, find the least busy replica with `min(range(n), key=lambda i: (load[i], i))`, then keep the home only if its gap to that load is within `slack`.", "es": "Para cada request, encuentra la réplica menos ocupada con `min(range(n), key=lambda i: (load[i], i))` y mantén la casa solo si su diferencia con esa carga está dentro de `slack`." },
+    { "en": "When you fall back to the least busy replica, update the prefix's home too, or the next request bounces right back to the overloaded one.", "es": "Cuando caes en la réplica menos ocupada, actualiza también la casa del prefijo, o el siguiente request rebota de vuelta a la saturada." }
+  ],
+  "solution": "def route_requests(n: int, requests: list[list], slack: int) -> list[int]:\n    load = [0] * n\n    home = {}\n    chosen = []\n    for prefix, tokens in requests:\n        least = min(range(n), key=lambda i: (load[i], i))\n        target = home.get(prefix)\n        if target is None or load[target] - load[least] > slack:\n            target = least\n            home[prefix] = target\n        load[target] += tokens\n        chosen.append(target)\n    return chosen\n",
+  "complexity": { "time": "O(r · n), r requests, n replicas", "space": "O(n + p), p distinct prefixes" },
+  "explain": {
+    "en": "Two goals pull apart: prefix affinity reuses work a replica already did, least-load keeps queues even. The cap joins them: stay home while the home is within `slack` of the least busy replica, otherwise move and re-home. Round robin ignores both, which is why it fails when one prompt costs hundreds of times another. The trap is pure affinity with no cap: one hugely popular prefix piles everything on one replica while the others sit idle.",
+    "es": "Dos metas tiran en sentidos opuestos: la afinidad de prefijo reusa trabajo que la réplica ya hizo, y la menor carga mantiene las colas parejas. El tope las une: quédate en casa mientras esté a `slack` o menos de la menos ocupada; si no, múdate y cambia la casa. Round robin ignora ambas, por eso falla cuando un prompt cuesta cientos de veces más que otro. La trampa es la afinidad pura sin tope: un prefijo muy popular apila todo en una réplica mientras las demás están ociosas."
+  }
+}

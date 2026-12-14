@@ -1,0 +1,37 @@
+{
+  "id": "kv-cache-admission",
+  "concept": "kv-cache",
+  "difficulty": "medium",
+  "title": { "en": "How many requests fit in the KV cache", "es": "Cuántas solicitudes caben en el KV cache" },
+  "prompt": {
+    "en": "An LLM keeps every token's attention data (the **K and V** vectors) in GPU memory: the **KV cache**. Servers hand it out in fixed-size **blocks** of tokens (the PagedAttention idea); a request starts only if all its blocks fit.\n\nWrite `admit_requests(model, free_bytes, block_tokens, requests)`: it gets the model's shape, the free cache bytes, the tokens per block and the waiting requests (tokens each, in arrival order), and returns how many get admitted.\n\n**Example:** Llama-3.1-8B in fp16 is `{\"layers\": 32, \"kv_heads\": 8, \"head_dim\": 128, \"bytes_per_value\": 2}`: 2 × 32 × 8 × 128 × 2 = 131,072 bytes (128 KiB) per token. A 16-token block is 2 MiB, so 8 MiB (`8388608`) holds 4 blocks. `[20, 10, 5]` needs 2 + 1 + 1 blocks → `3`.\n\n**Rules:**\n- Bytes per token = 2 × `layers` × `kv_heads` × `head_dim` × `bytes_per_value` (one K and one V).\n- A block costs `block_tokens` × bytes per token; a partial block is unusable.\n- A request of `t` tokens takes `t / block_tokens` blocks, rounded **up**.\n- Admit in order; stop at the first request that doesn't fit.",
+    "es": "Un LLM guarda en la memoria de la GPU los datos de atención de cada token (los vectores **K y V**): el **KV cache**. Los servidores la reparten en **bloques** de tokens de tamaño fijo (la idea de PagedAttention); una solicitud empieza solo si caben todos sus bloques.\n\nEscribe `admit_requests(model, free_bytes, block_tokens, requests)`: recibe la forma del modelo, los bytes libres del cache, los tokens por bloque y las solicitudes en espera (tokens de cada una, en orden de llegada), y devuelve cuántas se admiten.\n\n**Ejemplo:** Llama-3.1-8B en fp16 es `{\"layers\": 32, \"kv_heads\": 8, \"head_dim\": 128, \"bytes_per_value\": 2}`: 2 × 32 × 8 × 128 × 2 = 131,072 bytes (128 KiB) por token. Un bloque de 16 tokens pesa 2 MiB, así que 8 MiB (`8388608`) dan para 4 bloques. `[20, 10, 5]` necesita 2 + 1 + 1 bloques → `3`.\n\n**Reglas:**\n- Bytes por token = 2 × `layers` × `kv_heads` × `head_dim` × `bytes_per_value` (un K y un V).\n- Un bloque cuesta `block_tokens` × bytes por token; un bloque parcial no sirve.\n- Una solicitud de `t` tokens ocupa `t / block_tokens` bloques, redondeado **hacia arriba**.\n- Admite en orden; detente en la primera solicitud que no quepa."
+  },
+  "fn": "admit_requests",
+  "starter": "def admit_requests(model: dict, free_bytes: int, block_tokens: int, requests: list[int]) -> int:\n    # Bytes per token -> bytes per block -> whole blocks free; then take requests in order.\n    return len(requests)\n",
+  "tests": [
+    { "args": [{ "layers": 32, "kv_heads": 8, "head_dim": 128, "bytes_per_value": 2 }, 8388608, 16, [20, 10, 5]], "expected": 3, "visible": true },
+    { "args": [{ "layers": 32, "kv_heads": 32, "head_dim": 128, "bytes_per_value": 2 }, 8388608, 16, [16, 1]], "expected": 1, "visible": true },
+    { "args": [{ "layers": 32, "kv_heads": 8, "head_dim": 128, "bytes_per_value": 2 }, 8388608, 16, [33, 40, 1]], "expected": 1, "visible": true },
+    { "args": [{ "layers": 32, "kv_heads": 8, "head_dim": 128, "bytes_per_value": 1 }, 8388608, 16, [20, 20, 20, 20]], "expected": 4 },
+    { "args": [{ "layers": 32, "kv_heads": 8, "head_dim": 128, "bytes_per_value": 2 }, 2097151, 16, [1]], "expected": 0 },
+    { "args": [{ "layers": 32, "kv_heads": 8, "head_dim": 128, "bytes_per_value": 2 }, 8388608, 16, []], "expected": 0 },
+    { "args": [{ "layers": 32, "kv_heads": 8, "head_dim": 128, "bytes_per_value": 2 }, 8388608, 16, [16, 16, 16, 16, 1]], "expected": 4 },
+    { "args": [{ "layers": 32, "kv_heads": 8, "head_dim": 128, "bytes_per_value": 2 }, 8388608, 16, [17, 17, 1]], "expected": 2 },
+    { "args": [{ "layers": 32, "kv_heads": 8, "head_dim": 128, "bytes_per_value": 2 }, 393316, 1, [1, 1, 1, 1]], "expected": 3 },
+    { "args": [{ "layers": 80, "kv_heads": 8, "head_dim": 128, "bytes_per_value": 2 }, 42949672960, 16, [131072, 1]], "expected": 1 },
+    { "args": [{ "layers": 32, "kv_heads": 8, "head_dim": 128, "bytes_per_value": 2 }, 55000000000, 16, [8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192, 8192]], "expected": 51 },
+    { "args": [{ "layers": 32, "kv_heads": 8, "head_dim": 128, "bytes_per_value": 2 }, 55000000000, 16, [131072, 131072, 131072, 131072, 131072]], "expected": 3 }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Turn memory into whole blocks first: bytes per token, times `block_tokens`, then integer-divide `free_bytes` by that.", "es": "Primero convierte la memoria en bloques enteros: bytes por token, por `block_tokens`, y luego división entera de `free_bytes` por eso." },
+    { "en": "Each request needs `ceil(t / block_tokens)` blocks; `-(-t // block_tokens)` does it with integers. Subtract while it fits, and `break` at the first that doesn't.", "es": "Cada solicitud necesita `ceil(t / block_tokens)` bloques; `-(-t // block_tokens)` lo hace con enteros. Resta mientras quepa y haz `break` en la primera que no." }
+  ],
+  "solution": "def admit_requests(model: dict, free_bytes: int, block_tokens: int, requests: list[int]) -> int:\n    per_token = 2 * model[\"layers\"] * model[\"kv_heads\"] * model[\"head_dim\"] * model[\"bytes_per_value\"]\n    blocks_free = free_bytes // (block_tokens * per_token)\n    admitted = 0\n    for tokens in requests:\n        need = -(-tokens // block_tokens)\n        if need > blocks_free:\n            break\n        blocks_free -= need\n        admitted += 1\n    return admitted\n",
+  "complexity": { "time": "O(r), r = requests", "space": "O(1)" },
+  "explain": {
+    "en": "The cache grows with tokens × users, so capacity is arithmetic: bytes per token, then whole blocks. The last two tests use the concept's numbers: ~55 GB on an H100 fits 51 chats at 8k tokens but only 3 at 128k. The traps: rounding blocks down (17 tokens still take two 16-token blocks), using a partial block, and jumping ahead to a smaller request, which starves big ones. With 32 KV heads instead of 8 (no GQA), capacity drops 4×.",
+    "es": "El cache crece con tokens × usuarios, así que la capacidad es aritmética: bytes por token y luego bloques enteros. Los dos últimos tests usan los números del concepto: ~55 GB en una H100 alcanzan para 51 chats de 8k tokens, pero solo 3 de 128k. Las trampas: redondear bloques hacia abajo (17 tokens ocupan dos bloques de 16), usar un bloque parcial y adelantar una solicitud más chica, que deja sin turno a las grandes. Con 32 KV heads en vez de 8 (sin GQA), la capacidad cae 4×."
+  }
+}

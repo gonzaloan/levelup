@@ -1,0 +1,33 @@
+{
+  "id": "queries-stuck-behind-a-migration-lock",
+  "concept": "schema-migrations",
+  "difficulty": "medium",
+  "title": { "en": "Queries stuck behind a migration lock", "es": "Consultas trabadas detrás del lock de una migración" },
+  "prompt": {
+    "en": "An `ALTER TABLE` needs an exclusive lock. If a long report reads the table, the `ALTER` waits in the lock queue, and every new query queues behind it. `lock_timeout` lets the `ALTER` give up.\n\nWrite `query_waits(busy_until, ddl_at, ddl_ms, lock_timeout, arrivals)`: the report holds the table until `busy_until`; the `ALTER` arrives at `ddl_at` and runs `ddl_ms` once it has the lock; `arrivals` are when short queries arrive. Return each query's wait.\n\n**Example:** `busy_until=100`, `ddl_at=40`, `ddl_ms=10`, `lock_timeout=0`. The `ALTER` runs 100–110: a query at 50 waits 60; at 10 or 110, 0. With `lock_timeout=20` it gives up at 60, and the query at 50 waits 10.\n\n**Rules:**\n- Integer milliseconds; `ddl_at < busy_until`.\n- `lock_timeout` 0 means wait forever (the Postgres default). Otherwise the `ALTER` gives up if the report still runs after `lock_timeout` ms; a report ending exactly then lets it through.\n- Queries before `ddl_at` run at once; later ones wait until the `ALTER` ends or gives up (arriving right then: 0).",
+    "es": "Un `ALTER TABLE` necesita un lock exclusivo. Si un reporte largo lee la tabla, el `ALTER` espera en la cola de locks, y cada consulta nueva se encola detrás. `lock_timeout` hace que el `ALTER` se rinda.\n\nEscribe `query_waits(busy_until, ddl_at, ddl_ms, lock_timeout, arrivals)`: el reporte ocupa la tabla hasta `busy_until`; el `ALTER` llega en `ddl_at` y corre `ddl_ms` cuando tiene el lock; `arrivals` son las llegadas de consultas cortas. Devuelve cuánto espera cada una.\n\n**Ejemplo:** `busy_until=100`, `ddl_at=40`, `ddl_ms=10`, `lock_timeout=0`. El `ALTER` corre de 100 a 110, así que una consulta en 50 espera 60; en 10 o 110, 0. Con `lock_timeout=20` se rinde en 60, y la de 50 espera 10.\n\n**Reglas:**\n- Milisegundos enteros; `ddl_at < busy_until`.\n- `lock_timeout` en 0 es esperar para siempre (el default de Postgres). Si no, el `ALTER` se rinde si el reporte sigue tras `lock_timeout` ms; si termina justo entonces, lo deja pasar.\n- Las consultas antes de `ddl_at` corren al instante; las siguientes esperan a que el `ALTER` termine o se rinda (llegar justo entonces: 0)."
+  },
+  "fn": "query_waits",
+  "starter": "def query_waits(busy_until: int, ddl_at: int, ddl_ms: int, lock_timeout: int, arrivals: list[int]) -> list[int]:\n    # Find the moment the queue unblocks (the ALTER finishes or gives up); queries inside [ddl_at, that moment) wait.\n    return [max(0, busy_until - t) for t in arrivals]\n",
+  "tests": [
+    { "args": [100, 40, 10, 0, [10, 40, 50, 99, 100, 109, 110, 200]], "expected": [0, 70, 60, 11, 10, 1, 0, 0], "visible": true },
+    { "args": [100, 40, 10, 20, [10, 40, 50, 59, 60, 200]], "expected": [0, 20, 10, 1, 0, 0], "visible": true },
+    { "args": [100, 40, 10, 60, [40, 90, 100, 110]], "expected": [70, 20, 10, 0] },
+    { "args": [100, 40, 10, 59, [40, 98, 99]], "expected": [59, 1, 0] },
+    { "args": [50, 0, 5, 0, []], "expected": [] },
+    { "args": [30, 10, 0, 0, [5, 10, 29, 30]], "expected": [0, 20, 1, 0] },
+    { "args": [1000, 200, 50, 100, [100, 250, 299, 300, 1000]], "expected": [0, 50, 1, 0, 0] },
+    { "args": [1000, 200, 50, 0, [100, 250, 999, 1049, 1050]], "expected": [0, 800, 51, 1, 0] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Every waiting query is released at the same moment. Work out that moment first, then each wait is a subtraction.", "es": "Todas las consultas que esperan se liberan en el mismo momento. Calcula primero ese momento; después cada espera es una resta." },
+    { "en": "If `lock_timeout > 0` and the report outlasts `ddl_at + lock_timeout`, release is at the deadline; otherwise it is `busy_until + ddl_ms`.", "es": "Si `lock_timeout > 0` y el reporte dura más que `ddl_at + lock_timeout`, la liberación es en ese límite; si no, es `busy_until + ddl_ms`." }
+  ],
+  "solution": "def query_waits(busy_until: int, ddl_at: int, ddl_ms: int, lock_timeout: int, arrivals: list[int]) -> list[int]:\n    if lock_timeout > 0 and busy_until > ddl_at + lock_timeout:\n        release = ddl_at + lock_timeout\n    else:\n        release = busy_until + ddl_ms\n    return [release - t if ddl_at <= t < release else 0 for t in arrivals]\n",
+  "complexity": { "time": "O(n)", "space": "O(n) for the result" },
+  "explain": {
+    "en": "The `ALTER` itself may be quick; the damage is the queue. Once it waits for its lock, every query after it waits too, so the stall lasts as long as the slowest query ahead plus the `ALTER`. With `lock_timeout` the stall is capped at the timeout: the `ALTER` gives up, traffic flows, and the migration retries later. The trap is measuring only the `ALTER`'s run time, or forgetting that queries before `ddl_at` never wait.",
+    "es": "El `ALTER` en sí puede ser rápido; el daño es la cola. Cuando espera su lock, todas las consultas detrás de él esperan también, así que el bloqueo dura lo que la consulta más lenta de adelante más el `ALTER`. Con `lock_timeout` el bloqueo queda acotado al timeout: el `ALTER` se rinde, el tráfico fluye y la migración reintenta después. La trampa es medir solo cuánto corre el `ALTER`, u olvidar que las consultas anteriores a `ddl_at` nunca esperan."
+  }
+}

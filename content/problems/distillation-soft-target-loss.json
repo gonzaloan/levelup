@@ -1,0 +1,36 @@
+{
+  "id": "distillation-soft-target-loss",
+  "concept": "distillation",
+  "difficulty": "medium",
+  "title": { "en": "Soft-target loss for distillation", "es": "Pérdida con soft targets para destilación" },
+  "prompt": {
+    "en": "In classic distillation, a small *student* model learns to copy the full probability spread of a big *teacher*, not just its top answer. Both outputs are raw scores (*logits*) turned into probabilities with a softmax at **temperature T**: `p_i = exp(z_i / T) / Σ exp(z_j / T)`. A T above 1 flattens the spread so the small probabilities carry signal.\n\nWrite `soft_target_loss(teacher_logits, student_logits, temperature)`: it returns the KL divergence from the teacher's distribution `p` to the student's `q`, `Σ p_i · ln(p_i / q_i)`, multiplied by **T²** so the signal keeps its size.\n\n**Example:** teacher `[2, 0]`, student `[0, 2]`, `T = 1`: `p ≈ [0.881, 0.119]`, `q ≈ [0.119, 0.881]`, so KL = 0.881 · 2 − 0.119 · 2 ≈ **1.5232**. With `T = 2`: `p ≈ [0.731, 0.269]`, KL ≈ 0.4621, × 4 ≈ **1.8485**.\n\n**Rules:**\n- Both lists have the same length, at least 1. `temperature > 0`. Use the natural log.\n- Logits can be large (`1000`): `exp(1000)` overflows, so shift every logit by the list's maximum before `exp`; that leaves the softmax unchanged.",
+    "es": "En la destilación clásica, un modelo *alumno* chico aprende a copiar toda la distribución de probabilidades de un *maestro* grande, no solo su respuesta principal. Ambas salidas son puntajes crudos (*logits*) que se convierten en probabilidades con un softmax a **temperatura T**: `p_i = exp(z_i / T) / Σ exp(z_j / T)`. Una T mayor que 1 aplana la distribución para que las probabilidades chicas aporten señal.\n\nEscribe `soft_target_loss(teacher_logits, student_logits, temperature)`: devuelve la divergencia KL de la distribución del maestro `p` a la del alumno `q`, `Σ p_i · ln(p_i / q_i)`, multiplicada por **T²** para que la señal mantenga su tamaño.\n\n**Ejemplo:** maestro `[2, 0]`, alumno `[0, 2]`, `T = 1`: `p ≈ [0.881, 0.119]`, `q ≈ [0.119, 0.881]`, así que KL = 0.881 · 2 − 0.119 · 2 ≈ **1.5232**. Con `T = 2`: `p ≈ [0.731, 0.269]`, KL ≈ 0.4621, × 4 ≈ **1.8485**.\n\n**Reglas:**\n- Ambas listas tienen el mismo largo, al menos 1. `temperature > 0`. Usa el logaritmo natural.\n- Los logits pueden ser grandes (`1000`): `exp(1000)` se desborda, así que resta el máximo de la lista a cada logit antes de `exp`; eso no cambia el softmax."
+  },
+  "fn": "soft_target_loss",
+  "starter": "import math\n\n\ndef soft_target_loss(teacher_logits: list[float], student_logits: list[float], temperature: float) -> float:\n    # Softmax both at temperature T (subtract the max first), then KL(teacher || student) * T**2.\n    return 0.0\n",
+  "tests": [
+    { "args": [[2, 0], [0, 2], 1], "expected": 1.5231883119115295, "visible": true },
+    { "args": [[2, 0], [0, 2], 2], "expected": 1.848468629040039, "visible": true },
+    { "args": [[2, 1, 0], [2, 1, 0], 2], "expected": 0.0, "visible": true },
+    { "args": [[3, 1, 0.2], [1, 2, 0.5], 1], "expected": 0.8289078666943636 },
+    { "args": [[3, 1, 0.2], [1, 2, 0.5], 4], "expected": 0.9143744328965374 },
+    { "args": [[1000, 999, 990], [990, 999, 1000], 2], "expected": 12.313659967951072 },
+    { "args": [[5, 5, 5], [1, 2, 3], 1], "expected": 0.30899367577627057 },
+    { "args": [[4, 0, 0], [2, 0, 0], 1], "expected": 0.13289477841749892 },
+    { "args": [[4, 0, 0], [2, 0, 0], 3], "expected": 0.4761588113816 },
+    { "args": [[0.5], [3.0], 2], "expected": 0.0 },
+    { "args": [[1, 2, 3, 4], [1.5, 2, 2.5, 4], 2], "expected": 0.04349479260526675 }
+  ],
+  "compare": "float",
+  "hints": [
+    { "en": "Write one `softmax(logits)` helper: subtract `max(logits)`, divide by `temperature`, `math.exp` each, then divide by the sum.", "es": "Escribe una función `softmax(logits)`: resta `max(logits)`, divide por `temperature`, aplica `math.exp` a cada uno y divide por la suma." },
+    { "en": "Then `sum(p * math.log(p / q) for p, q in zip(P, Q))` and multiply by `temperature ** 2`. The order matters: KL weights by the teacher's `p`, not the student's.", "es": "Luego `sum(p * math.log(p / q) for p, q in zip(P, Q))` y multiplica por `temperature ** 2`. El orden importa: la KL pondera con la `p` del maestro, no con la del alumno." }
+  ],
+  "solution": "import math\n\n\ndef soft_target_loss(teacher_logits: list[float], student_logits: list[float], temperature: float) -> float:\n    def softmax(logits: list[float]) -> list[float]:\n        top = max(logits)\n        exps = [math.exp((z - top) / temperature) for z in logits]\n        total = sum(exps)\n        return [e / total for e in exps]\n\n    p, q = softmax(teacher_logits), softmax(student_logits)\n    kl = sum(pi * math.log(pi / qi) for pi, qi in zip(p, q) if pi > 0)\n    return kl * temperature ** 2\n",
+  "complexity": { "time": "O(k), k = classes", "space": "O(k)" },
+  "explain": {
+    "en": "The teacher's small probabilities say which wrong answers are close (\"this 7 looks a bit like a 1\"); a temperature above 1 makes them big enough to learn from, and KL(teacher ‖ student) is zero only when the student matches the whole spread. Softening by T also shrinks the soft loss, so multiplying by T² keeps the training signal the same size as you tune T. Traps: swapping p and q, and calling `exp` on raw large logits, which overflows; subtracting the max is exact.",
+    "es": "Las probabilidades chicas del maestro dicen qué respuestas incorrectas están cerca (\"este 7 se parece un poco a un 1\"); una temperatura mayor que 1 las hace lo bastante grandes para aprender de ellas, y la KL(maestro ‖ alumno) es cero solo cuando el alumno copia toda la distribución. Suavizar con T también achica la pérdida, así que multiplicar por T² mantiene la señal de entrenamiento del mismo tamaño mientras ajustas T. Trampas: invertir p y q, y aplicar `exp` a logits grandes sin más, que se desborda; restar el máximo es exacto."
+  }
+}

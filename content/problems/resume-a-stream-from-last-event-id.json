@@ -1,0 +1,38 @@
+{
+  "id": "resume-a-stream-from-last-event-id",
+  "concept": "realtime-delivery",
+  "difficulty": "easy",
+  "title": { "en": "Resume a stream from the last event id", "es": "Retomar un stream desde el último id de evento" },
+  "prompt": {
+    "en": "A live feed sends numbered events over SSE (a long one-way HTTP response). The server keeps recent events in a log; a client that reconnects sends the id of the last event it got (`Last-Event-ID`) to catch up.\n\nWrite `resume_stream(log, last_event_id)`: it gets the log, as `[id, data]` pairs, and the client's id, and returns the `data` of every event the client missed, oldest first. If the log can't catch it up, return `None`, so it reloads the whole state.\n\n**Example:** log `[[5, \"a\"], [6, \"b\"], [7, \"c\"]]`. A client that got event 5 receives `[\"b\", \"c\"]`. A client that got event 3 missed event 4, which was trimmed: `None`.\n\n**Rules:**\n- Ids are consecutive and ascending; the log is never empty. Old events are trimmed from the front.\n- `None` as id means a first connection: return `[]`. An up-to-date client also gets `[]`.\n- An id newer than the newest event means the server lost its log (a restart): return `None`.",
+    "es": "Un feed en vivo envía eventos numerados por SSE (una respuesta HTTP larga de un solo sentido). El servidor guarda los eventos recientes en un log; un cliente que se reconecta manda el id del último evento que recibió (`Last-Event-ID`) para ponerse al día.\n\nEscribe `resume_stream(log, last_event_id)`: recibe el log, como pares `[id, data]`, y el id del cliente, y devuelve el `data` de cada evento que se perdió, del más viejo al más nuevo. Si el log no alcanza para ponerlo al día, devuelve `None`, para que recargue todo.\n\n**Ejemplo:** log `[[5, \"a\"], [6, \"b\"], [7, \"c\"]]`. Un cliente que recibió el 5 obtiene `[\"b\", \"c\"]`. Uno que recibió el 3 se perdió el 4, ya recortado: `None`.\n\n**Reglas:**\n- Los ids son consecutivos y crecientes; el log nunca está vacío. Los eventos viejos se recortan por el principio.\n- `None` como id es una primera conexión: devuelve `[]`. Un cliente al día también recibe `[]`.\n- Un id más nuevo que el último evento significa que el servidor perdió su log (un reinicio): devuelve `None`."
+  },
+  "fn": "resume_stream",
+  "starter": "def resume_stream(log: list[list], last_event_id: int | None) -> list[str] | None:\n    # First check the id is inside what the log can replay; then send everything after it.\n    return [data for _, data in log]\n",
+  "tests": [
+    { "args": [[[5, "a"], [6, "b"], [7, "c"]], 5], "expected": ["b", "c"], "visible": true },
+    { "args": [[[5, "a"], [6, "b"], [7, "c"]], 3], "expected": null, "visible": true },
+    { "args": [[[5, "a"], [6, "b"], [7, "c"]], null], "expected": [], "visible": true },
+    { "args": [[[5, "a"], [6, "b"], [7, "c"]], 4], "expected": ["a", "b", "c"] },
+    { "args": [[[5, "a"], [6, "b"], [7, "c"]], 7], "expected": [] },
+    { "args": [[[5, "a"], [6, "b"], [7, "c"]], 6], "expected": ["c"] },
+    { "args": [[[5, "a"], [6, "b"], [7, "c"]], 8], "expected": null },
+    { "args": [[[5, "a"], [6, "b"], [7, "c"]], 2], "expected": null },
+    { "args": [[[1, "hi"]], 0], "expected": ["hi"] },
+    { "args": [[[1, "hi"]], 1], "expected": [] },
+    { "args": [[[10, "x"], [11, "y"], [12, "z"], [13, "w"]], 9], "expected": ["x", "y", "z", "w"] },
+    { "args": [[[10, "x"], [11, "y"], [12, "z"], [13, "w"]], 11], "expected": ["z", "w"] },
+    { "args": [[[42, "only"]], 40], "expected": null }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Only the first and last ids of the log matter to decide whether you can replay at all.", "es": "Para decidir si se puede reenviar, solo importan el primer y el último id del log." },
+    { "en": "The client can be caught up when `oldest - 1 <= last_event_id <= newest`: id `oldest - 1` means it missed exactly the whole log.", "es": "Se puede poner al día al cliente cuando `oldest - 1 <= last_event_id <= newest`: el id `oldest - 1` significa que se perdió justo todo el log." }
+  ],
+  "solution": "def resume_stream(log: list[list], last_event_id: int | None) -> list[str] | None:\n    if last_event_id is None:\n        return []\n    oldest, newest = log[0][0], log[-1][0]\n    if last_event_id < oldest - 1 or last_event_id > newest:\n        return None\n    return [data for event_id, data in log if event_id > last_event_id]\n",
+  "complexity": { "time": "O(n)", "space": "O(n) for the result" },
+  "explain": {
+    "en": "Resuming works only because events were saved before they were sent: the open socket alone loses whatever was sent while the client was away. The trap is the gap check. If the client's last id is older than `oldest - 1`, some events were trimmed and replaying the rest would silently skip them; an id newer than the log means the log was reset. In both cases a full reload is correct and a partial replay is a bug.",
+    "es": "Retomar funciona solo porque los eventos se guardaron antes de enviarse: el socket abierto por sí solo pierde lo que se envió mientras el cliente no estaba. La trampa es revisar el hueco. Si el último id del cliente es anterior a `oldest - 1`, se recortaron eventos y reenviar el resto los saltaría sin avisar; un id más nuevo que el log significa que el log se reinició. En ambos casos lo correcto es recargar todo, y un reenvío parcial es un bug."
+  }
+}

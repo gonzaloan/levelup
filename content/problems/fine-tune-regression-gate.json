@@ -1,0 +1,37 @@
+{
+  "id": "fine-tune-regression-gate",
+  "concept": "catastrophic-forgetting",
+  "difficulty": "easy",
+  "title": { "en": "Regression gate after a fine-tune", "es": "Compuerta de regresiones tras un fine-tune" },
+  "prompt": {
+    "en": "Fine-tuning on narrow data can quietly overwrite skills you did not train (catastrophic forgetting). So before shipping, you re-run *guard* evals (general knowledge, instruction following, refusals) and block the release if one dropped.\n\nWrite `forgetting_gate(base, tuned, target, max_drop)`: `base` and `tuned` map each eval name to its score (0–100) before and after the fine-tune, `target` is the eval you trained for, and `max_drop` is the most points a guard eval may lose. Return the guard evals that regressed, worst first.\n\n**Example:** `base = {\"summaries\": 61, \"mmlu\": 66, \"ifeval\": 80, \"refusals\": 95}`, `tuned = {\"summaries\": 83, \"mmlu\": 64, \"ifeval\": 52, \"refusals\": 71}`, `target = \"summaries\"`, `max_drop = 1` → `[\"ifeval\", \"refusals\", \"mmlu\"]`: they lost 28, 24 and 2 points.\n\n**Rules:**\n- The guard evals are the keys of `base` except `target`, which is skipped even if it dropped.\n- An eval regresses when `base - tuned > max_drop`; losing exactly `max_drop` passes.\n- A guard eval missing from `tuned` was not measured: count it as a drop to 0.\n- Order by drop, biggest first; equal drops by name, A to Z. Nothing regressed → `[]`.",
+    "es": "Hacer fine-tuning con datos acotados puede pisar en silencio habilidades que no entrenaste (olvido catastrófico). Por eso, antes de publicar, vuelves a correr evals de *guardia* (conocimiento general, seguir instrucciones, rechazos) y bloqueas el release si alguna bajó.\n\nEscribe `forgetting_gate(base, tuned, target, max_drop)`: `base` y `tuned` asocian cada eval con su puntaje (0–100) antes y después del fine-tune, `target` es la eval para la que entrenaste y `max_drop` es la mayor cantidad de puntos que puede perder una eval de guardia. Devuelve las evals de guardia que retrocedieron, la peor primero.\n\n**Ejemplo:** `base = {\"summaries\": 61, \"mmlu\": 66, \"ifeval\": 80, \"refusals\": 95}`, `tuned = {\"summaries\": 83, \"mmlu\": 64, \"ifeval\": 52, \"refusals\": 71}`, `target = \"summaries\"`, `max_drop = 1` → `[\"ifeval\", \"refusals\", \"mmlu\"]`: perdieron 28, 24 y 2 puntos.\n\n**Reglas:**\n- Las evals de guardia son las claves de `base` salvo `target`, que se ignora aunque haya bajado.\n- Una eval retrocede cuando `base - tuned > max_drop`; perder exactamente `max_drop` pasa.\n- Una eval de guardia que falta en `tuned` no se midió: cuéntala como una caída a 0.\n- Ordena por caída, la mayor primero; a igual caída, por nombre de la A a la Z. Si nada retrocedió → `[]`."
+  },
+  "fn": "forgetting_gate",
+  "starter": "def forgetting_gate(base: dict[str, float], tuned: dict[str, float], target: str, max_drop: float) -> list[str]:\n    # For each guard eval in base (not the target), compute the drop; keep those above max_drop.\n    return []\n",
+  "tests": [
+    { "args": [{ "summaries": 61, "mmlu": 66, "ifeval": 80, "refusals": 95 }, { "summaries": 83, "mmlu": 64, "ifeval": 52, "refusals": 71 }, "summaries", 1], "expected": ["ifeval", "refusals", "mmlu"], "visible": true },
+    { "args": [{ "summaries": 61, "mmlu": 66, "ifeval": 80, "refusals": 95 }, { "summaries": 80, "mmlu": 65.5, "ifeval": 79, "refusals": 94.5 }, "summaries", 1], "expected": [], "visible": true },
+    { "args": [{ "mmlu": 66, "ifeval": 80, "refusals": 95 }, { "mmlu": 66, "ifeval": 80 }, "claims", 2], "expected": ["refusals"], "visible": true },
+    { "args": [{ "b": 50, "a": 50, "c": 50 }, { "b": 45, "a": 45, "c": 49 }, "task", 2], "expected": ["a", "b"] },
+    { "args": [{}, { "mmlu": 60 }, "task", 1], "expected": [] },
+    { "args": [{ "mmlu": 60 }, { "mmlu": 70 }, "task", 0], "expected": [] },
+    { "args": [{ "task": 70, "mmlu": 60 }, { "task": 50, "mmlu": 60 }, "task", 1], "expected": [] },
+    { "args": [{ "mmlu": 60, "gsm8k": 40 }, { "mmlu": 59.5, "gsm8k": 40 }, "task", 0], "expected": ["mmlu"] },
+    { "args": [{ "mmlu": 60 }, { "mmlu": 60, "new": 10 }, "task", 1], "expected": [] },
+    { "args": [{ "refusals": 90, "ifeval": 80, "mmlu": 66 }, { "ifeval": 10, "mmlu": 66 }, "task", 5], "expected": ["refusals", "ifeval"] },
+    { "args": [{ "task": 40, "mmlu": 66, "ifeval": 80 }, { "task": 75, "mmlu": 63, "ifeval": 77 }, "task", 3], "expected": [] },
+    { "args": [{ "task": 40, "mmlu": 66, "ifeval": 80 }, { "task": 75, "mmlu": 62, "ifeval": 76 }, "task", 3], "expected": ["ifeval", "mmlu"] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Loop over `base`, not `tuned`: the guard list is what you measured before. Skip `target`, and use `tuned.get(name)` so a missing eval doesn't crash.", "es": "Recorre `base`, no `tuned`: la lista de guardia es lo que mediste antes. Salta `target` y usa `tuned.get(name)` para que una eval faltante no rompa nada." },
+    { "en": "Collect `(drop, name)` pairs for the regressions, then sort with the key `(-drop, name)`: biggest drop first, ties alphabetical.", "es": "Junta pares `(drop, name)` de las regresiones y ordénalos con la clave `(-drop, name)`: la mayor caída primero, empates por orden alfabético." }
+  ],
+  "solution": "def forgetting_gate(base: dict[str, float], tuned: dict[str, float], target: str, max_drop: float) -> list[str]:\n    regressed = []\n    for name, before in base.items():\n        if name == target:\n            continue\n        after = tuned.get(name, 0)\n        drop = before - after\n        if name not in tuned or drop > max_drop:\n            regressed.append((-drop, name))\n    return [name for _, name in sorted(regressed)]\n",
+  "complexity": { "time": "O(k log k), k = evals in base", "space": "O(k)" },
+  "explain": {
+    "en": "Forgetting is invisible in the metric you optimized, so the gate looks only at the evals you did not train for, starting from the baseline: driving the loop from `tuned` would let an eval that was never re-run slip through, which is why a missing score counts as a drop to 0. The trap is the boundary and the target: a drop of exactly `max_drop` passes, and the target's own score never blocks the release, in either direction.",
+    "es": "El olvido es invisible en la métrica que optimizaste, así que la compuerta mira solo las evals para las que no entrenaste, partiendo de la línea base: si el loop recorriera `tuned`, una eval que nunca se volvió a correr pasaría sin control; por eso un puntaje faltante cuenta como caída a 0. La trampa está en el borde y en el objetivo: una caída de exactamente `max_drop` pasa, y el puntaje del propio `target` nunca bloquea el release, ni para arriba ni para abajo."
+  }
+}

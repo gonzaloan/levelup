@@ -1,0 +1,36 @@
+{
+  "id": "transform-two-concurrent-text-edits",
+  "concept": "case-collaborative-editing",
+  "difficulty": "medium",
+  "title": { "en": "Transform two concurrent text edits", "es": "Transformar dos ediciones de texto concurrentes" },
+  "prompt": {
+    "en": "Two people edit the same revision of a document; each applies their own edit first, so the other's arrives with a stale position. **Operational transform (OT)** shifts it past the edit already applied, so both copies match.\n\nWrite `converge(doc, op_a, op_b)`: two edits made on `doc`. An edit is `[\"ins\", pos, text, site]` or `[\"del\", pos, n, site]` (`n` characters); `site` names the author. Return `[server, client_b]`: `op_a` then `op_b` transformed against it, and `op_b` then `op_a` transformed against it.\n\n**Example:** `\"Hello world\"`, `op_a = [\"ins\", 11, \"!\", \"alice\"]`, `op_b = [\"del\", 0, 6, \"bob\"]`. Alice's insert moves to 11 − 6 = 5; Bob's delete stays. Result: `[\"world!\", \"world!\"]`.\n\n**Rules:**\n- An edit shifts right by the inserted length when the other insert is at a smaller index, or the same one and the edit is a delete or the other `site` sorts first.\n- It shifts left by `n` when the other delete ends at or before its index; otherwise it stays.\n- Deletes never overlap; no insert falls strictly inside the other's deleted range.",
+    "es": "Dos personas editan la misma revisión de un documento; cada una aplica primero la suya, así que la del otro llega con una posición desactualizada. La **transformación operacional (OT)** la desplaza sobre la edición ya aplicada, para que ambas copias coincidan.\n\nEscribe `converge(doc, op_a, op_b)`: dos ediciones hechas sobre `doc`. Una edición es `[\"ins\", pos, text, site]` o `[\"del\", pos, n, site]` (`n` caracteres); `site` identifica al autor. Devuelve `[server, client_b]`: `op_a` y luego `op_b` transformada contra ella, y `op_b` y luego `op_a` transformada contra ella.\n\n**Ejemplo:** `\"Hello world\"`, `op_a = [\"ins\", 11, \"!\", \"alice\"]`, `op_b = [\"del\", 0, 6, \"bob\"]`. El insert de Alice pasa a 11 − 6 = 5; el borrado de Bob queda igual. Resultado: `[\"world!\", \"world!\"]`.\n\n**Reglas:**\n- Una edición se corre a la derecha el largo insertado cuando el otro insert está en un índice menor, o en el mismo índice y la edición es un borrado o el `site` del otro va antes alfabéticamente.\n- Se corre a la izquierda `n` cuando el otro borrado termina en su índice o antes; si no, queda igual.\n- Los borrados nunca se solapan; ningún insert cae estrictamente dentro del rango que borra el otro."
+  },
+  "fn": "converge",
+  "starter": "def converge(doc: str, op_a: list, op_b: list) -> list[str]:\n    # transform(op, prior): shift op's pos past prior; apply both orders and return both texts.\n    def apply(text: str, op: list) -> str:\n        kind, pos, arg, _site = op\n        return text[:pos] + arg + text[pos:] if kind == \"ins\" else text[:pos] + text[pos + arg:]\n\n    return [apply(apply(doc, op_a), op_b), apply(apply(doc, op_b), op_a)]\n",
+  "tests": [
+    { "args": ["Hello world", ["ins", 11, "!", "alice"], ["del", 0, 6, "bob"]], "expected": ["world!", "world!"], "visible": true },
+    { "args": ["ab", ["ins", 1, "X", "ana"], ["ins", 1, "Y", "beto"]], "expected": ["aXYb", "aXYb"], "visible": true },
+    { "args": ["abcdef", ["del", 1, 2, "ana"], ["ins", 1, "Z", "beto"]], "expected": ["aZdef", "aZdef"], "visible": true },
+    { "args": ["cat", ["ins", 0, "a ", "ana"], ["ins", 3, "s", "beto"]], "expected": ["a cats", "a cats"] },
+    { "args": ["ab", ["ins", 1, "Y", "beto"], ["ins", 1, "X", "ana"]], "expected": ["aXYb", "aXYb"] },
+    { "args": ["abcdef", ["del", 0, 2, "ana"], ["del", 4, 2, "beto"]], "expected": ["cd", "cd"] },
+    { "args": ["abcdef", ["ins", 3, "Z", "beto"], ["del", 1, 2, "ana"]], "expected": ["aZdef", "aZdef"] },
+    { "args": ["abcdef", ["del", 2, 2, "ana"], ["ins", 4, "Z", "beto"]], "expected": ["abZef", "abZef"] },
+    { "args": ["", ["ins", 0, "hi", "ana"], ["ins", 0, "yo", "beto"]], "expected": ["hiyo", "hiyo"] },
+    { "args": ["abc", ["del", 0, 1, "ana"], ["del", 1, 2, "beto"]], "expected": ["", ""] },
+    { "args": ["note", ["del", 0, 2, "ana"], ["ins", 4, "s", "beto"]], "expected": ["tes", "tes"] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Write `transform(op, prior)` that returns `op` with a new position, and `apply(text, op)`. Then each replica applies its own edit and the other's edit transformed against it.", "es": "Escribe `transform(op, prior)`, que devuelve `op` con una nueva posición, y `apply(text, op)`. Luego cada réplica aplica su edición y la del otro transformada contra ella." },
+    { "en": "Ties decide convergence: two inserts at the same index must land in the same order on both replicas, so compare `site`, never who arrived first.", "es": "Los empates deciden la convergencia: dos inserts en el mismo índice deben quedar en el mismo orden en ambas réplicas, así que compara `site`, nunca quién llegó primero." }
+  ],
+  "solution": "def converge(doc: str, op_a: list, op_b: list) -> list[str]:\n    def transform(op: list, prior: list) -> list:\n        kind, pos, arg, site = op\n        p_kind, p_pos, p_arg, p_site = prior\n        if p_kind == \"ins\":\n            if p_pos < pos or (p_pos == pos and (kind == \"del\" or p_site < site)):\n                return [kind, pos + len(p_arg), arg, site]\n            return op\n        if p_pos + p_arg <= pos:\n            return [kind, pos - p_arg, arg, site]\n        return op\n\n    def apply(text: str, op: list) -> str:\n        kind, pos, arg, _site = op\n        return text[:pos] + arg + text[pos:] if kind == \"ins\" else text[:pos] + text[pos + arg:]\n\n    server = apply(apply(doc, op_a), transform(op_b, op_a))\n    client_b = apply(apply(doc, op_b), transform(op_a, op_b))\n    return [server, client_b]\n",
+  "complexity": { "time": "O(len(doc))", "space": "O(len(doc))" },
+  "explain": {
+    "en": "Each replica has already applied its own edit, so the other's edit must be re-aimed at the text as it now is: an earlier insert pushes it right, an earlier delete pulls it left. Convergence needs both replicas to decide every tie the same way: same-index inserts are ordered by `site`, which both sides know, not by arrival. The trap is applying the raw positions, which deletes or inserts in the wrong place on one replica only.",
+    "es": "Cada réplica ya aplicó su propia edición, así que la del otro debe reapuntarse al texto como está ahora: un insert anterior la empuja a la derecha y un borrado anterior la tira a la izquierda. Converger exige que ambas réplicas resuelvan cada empate igual: los inserts en el mismo índice se ordenan por `site`, que ambos lados conocen, no por llegada. La trampa es aplicar las posiciones crudas, que borran o insertan en el lugar equivocado en una sola réplica."
+  }
+}

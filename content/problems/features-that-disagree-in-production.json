@@ -1,0 +1,37 @@
+{
+  "id": "features-that-disagree-in-production",
+  "concept": "training-serving-skew",
+  "difficulty": "easy",
+  "title": { "en": "Features that disagree in production", "es": "Features que no coinciden en producción" },
+  "prompt": {
+    "en": "Production logs the **features** (input values) it sent the model per request. A parity check recomputes them with the training code: a feature that disagrees on more than a small share of rows means the two code paths differ.\n\nWrite `skewed_features(logged, recomputed, threshold)`: it gets both sides as lists of `{\"id\": ..., feature: value}` dicts and returns, sorted, the features whose mismatch rate is above `threshold`.\n\n**Example:** logged `[{\"id\": 1, \"age_days\": 30, \"price\": 9.5}, {\"id\": 2, \"age_days\": 4, \"price\": 3.0}]`, recomputed `[{\"id\": 1, \"age_days\": 30, \"price\": 9.5}, {\"id\": 2, \"age_days\": 96, \"price\": 3.0}]`, `threshold = 0.01`. `age_days` disagrees on 1 of 2 rows (0.5 > 0.01) → `[\"age_days\"]`: 4 days vs 96 hours, a unit bug.\n\n**Rules:**\n- Match rows by `id` (not a feature); ignore ids on one side only. No matched rows → `[]`.\n- Check every feature in any matched row, either side.\n- Mismatch rate = matched rows where it disagrees ÷ all matched rows.\n- Values agree if equal, or both numbers within `1e-9`. Missing on one side, or `null` on one side only, disagrees.",
+    "es": "Producción registra las **features** (valores de entrada) que le envió al modelo en cada request. Un chequeo de paridad recalcula esos requests con el código de entrenamiento: una feature que no coincide en más de una pequeña fracción de filas indica que los dos caminos de código difieren.\n\nEscribe `skewed_features(logged, recomputed, threshold)`: recibe ambos lados como listas de dicts `{\"id\": ..., feature: valor}` y devuelve, ordenadas, las features cuya tasa de discrepancia supera `threshold`.\n\n**Ejemplo:** registradas `[{\"id\": 1, \"age_days\": 30, \"price\": 9.5}, {\"id\": 2, \"age_days\": 4, \"price\": 3.0}]`, recalculadas `[{\"id\": 1, \"age_days\": 30, \"price\": 9.5}, {\"id\": 2, \"age_days\": 96, \"price\": 3.0}]`, `threshold = 0.01`. `age_days` no coincide en 1 de 2 filas (0.5 > 0.01) → `[\"age_days\"]`: 4 días contra 96 horas, un bug de unidades.\n\n**Reglas:**\n- Empareja filas por `id` (no es una feature); ignora los ids de un solo lado. Sin filas emparejadas → `[]`.\n- Revisa cada feature que aparezca en alguna fila emparejada, en cualquier lado.\n- Tasa de discrepancia = filas emparejadas donde no coincide ÷ todas las filas emparejadas.\n- Los valores coinciden si son iguales, o ambos números a menos de `1e-9`. Faltar en un lado, o ser `null` en un solo lado, no coincide."
+  },
+  "fn": "skewed_features",
+  "starter": "def skewed_features(logged: list[dict], recomputed: list[dict], threshold: float) -> list[str]:\n    # Join the two sides by id, then count, per feature, the matched rows where the values differ.\n    return []\n",
+  "tests": [
+    { "args": [[{"id": 1, "age_days": 30, "price": 9.5}, {"id": 2, "age_days": 4, "price": 3.0}], [{"id": 1, "age_days": 30, "price": 9.5}, {"id": 2, "age_days": 96, "price": 3.0}], 0.01], "expected": ["age_days"], "visible": true },
+    { "args": [[{"id": "a", "ctr": 0.1}, {"id": "b", "ctr": 0.2}], [{"id": "a", "ctr": 0.1}, {"id": "b", "ctr": 0.2}], 0.01], "expected": [], "visible": true },
+    { "args": [[{"id": 1, "x": 1}], [{"id": 2, "x": 5}], 0.01], "expected": [], "visible": true },
+    { "args": [[], [], 0.01], "expected": [] },
+    { "args": [[{"id": 1, "score": 0.30000000000000004}], [{"id": 1, "score": 0.3}], 0.0], "expected": [] },
+    { "args": [[{"id": 1, "country": "AR"}, {"id": 2, "country": "CL"}], [{"id": 1, "country": "ar"}, {"id": 2, "country": "CL"}], 0.01], "expected": ["country"] },
+    { "args": [[{"id": 1, "a": 1}, {"id": 2, "a": 1}, {"id": 3, "a": 1}, {"id": 4, "a": 1}], [{"id": 1, "a": 2}, {"id": 2, "a": 1}, {"id": 3, "a": 1}, {"id": 4, "a": 1}], 0.25], "expected": [] },
+    { "args": [[{"id": 1, "a": 1}, {"id": 2, "a": 1}, {"id": 3, "a": 1}, {"id": 4, "a": 1}], [{"id": 1, "a": 2}, {"id": 2, "a": 1}, {"id": 3, "a": 1}, {"id": 4, "a": 1}], 0.2], "expected": ["a"] },
+    { "args": [[{"id": 1, "f": 1, "g": 2}], [{"id": 1, "f": 1}], 0.01], "expected": ["g"] },
+    { "args": [[{"id": 1, "f": null}, {"id": 2, "f": null}], [{"id": 1, "f": null}, {"id": 2, "f": 0}], 0.01], "expected": ["f"] },
+    { "args": [[{"id": 1, "z": 1, "b": 0, "m": "x"}, {"id": 2, "z": 2, "b": 0, "m": "y"}, {"id": 9, "z": 7}], [{"id": 2, "z": 3, "b": 1, "m": "y"}, {"id": 1, "z": 1, "b": 0, "m": "x"}, {"id": 8, "m": "q"}], 0.4], "expected": ["b", "z"] },
+    { "args": [[{"id": 1, "n": 5}], [{"id": 1, "n": 5.0}], 0.0], "expected": [] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Index one side by `id` in a dict so each logged row finds its partner in O(1); keep only the pairs that exist on both sides.", "es": "Indexa un lado por `id` en un dict, para que cada fila registrada encuentre su pareja en O(1); quédate solo con los pares que existen en ambos lados." },
+    { "en": "Collect feature names from both rows of every pair. Use a sentinel for a missing key so \"missing\" never equals a real value, `null` included.", "es": "Junta los nombres de features de ambas filas de cada par. Usa un centinela para una clave que falta, así \"falta\" nunca es igual a un valor real, `null` incluido." }
+  ],
+  "solution": "MISSING = object()\n\n\ndef agree(a, b) -> bool:\n    numbers = all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (a, b))\n    return abs(a - b) <= 1e-9 if numbers else a == b\n\n\ndef skewed_features(logged: list[dict], recomputed: list[dict], threshold: float) -> list[str]:\n    offline = {row[\"id\"]: row for row in recomputed}\n    pairs = [(row, offline[row[\"id\"]]) for row in logged if row[\"id\"] in offline]\n    if not pairs:\n        return []\n    names = {key for a, b in pairs for key in (*a, *b) if key != \"id\"}\n    skewed = []\n    for name in sorted(names):\n        bad = sum(not agree(a.get(name, MISSING), b.get(name, MISSING)) for a, b in pairs)\n        if bad / len(pairs) > threshold:\n            skewed.append(name)\n    return skewed\n",
+  "complexity": { "time": "O(r · f) for r rows and f features", "space": "O(r + f)" },
+  "explain": {
+    "en": "Joining by `id` compares the same request computed by both code paths, which is what a parity check is: a distribution test can miss a bug that shuffles values, a row diff cannot. The rate is over all matched rows, so a feature that is right everywhere but one row in a hundred still shows up. The traps: comparing floats with `==` (0.1 + 0.2 is not 0.3), skipping features present on one side only (a feature serving forgot to send is the worst skew), and treating missing as `null`.",
+    "es": "Emparejar por `id` compara el mismo request calculado por los dos caminos de código, y eso es un chequeo de paridad: un test de distribuciones puede pasar por alto un bug que baraja valores; una comparación fila a fila, no. La tasa se calcula sobre todas las filas emparejadas, así que una feature correcta en todas salvo una de cada cien igual aparece. Las trampas: comparar floats con `==` (0.1 + 0.2 no es 0.3), saltarse features que están en un solo lado (una feature que serving olvidó enviar es el peor skew) y tratar \"falta\" como `null`."
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "id": "gossip-heartbeat-suspect-list",
+  "concept": "gossip-membership",
+  "difficulty": "easy",
+  "title": { "en": "Suspects from gossiped heartbeats", "es": "Sospechosos a partir de heartbeats por gossip" },
+  "prompt": {
+    "en": "In a gossip cluster every node bumps its own **heartbeat** counter and peers pass around tables of `node → counter`. A node keeps the highest counter it has seen for each peer. If a peer's counter stops rising for `timeout` seconds, it becomes a **suspect**.\n\nWrite `gossip_suspects(messages, now, timeout)`: `messages` is a list of `[t, table]` this node received, in time order. Return the sorted names of the suspects at time `now`.\n\n**Example:** `[[0, {\"a\": 5}], [1, {\"a\": 6, \"c\": 2}], [3, {\"a\": 4, \"c\": 2}], [6, {\"c\": 3}]]`, now 7, timeout 5. `a` rose to 6 at t=1; the 4 at t=3 is stale news and changes nothing. `c` rose to 3 at t=6. So `a` has been still for 6 s → `[\"a\"]`.\n\n**Rules:**\n- A counter rises only when it is **strictly higher** than the highest seen. The first time you hear of a node counts as a rise.\n- A node is a suspect when `now - last_rise ≥ timeout`.\n- Nobody you never heard of is listed.",
+    "es": "En un cluster con gossip cada nodo sube su propio contador de **heartbeat**, y los pares se pasan tablas de `node → counter`. Un nodo guarda el contador más alto que vio de cada par. Si el contador de un par deja de subir durante `timeout` segundos, pasa a ser **sospechoso**.\n\nEscribe `gossip_suspects(messages, now, timeout)`: `messages` es una lista de `[t, table]` que recibió este nodo, en orden de tiempo. Devuelve los nombres de los sospechosos en el instante `now`, ordenados.\n\n**Ejemplo:** `[[0, {\"a\": 5}], [1, {\"a\": 6, \"c\": 2}], [3, {\"a\": 4, \"c\": 2}], [6, {\"c\": 3}]]`, now 7, timeout 5. `a` subió a 6 en t=1; el 4 de t=3 es una noticia vieja y no cambia nada. `c` subió a 3 en t=6. Entonces `a` lleva 6 s quieto → `[\"a\"]`.\n\n**Reglas:**\n- Un contador sube solo si es **estrictamente mayor** que el más alto visto. La primera vez que oyes de un nodo cuenta como subida.\n- Un nodo es sospechoso cuando `now - last_rise ≥ timeout`.\n- No se lista a nadie de quien nunca oíste."
+  },
+  "fn": "gossip_suspects",
+  "starter": "def gossip_suspects(messages: list, now: int, timeout: int) -> list[str]:\n    # Keep, per node, the highest counter and the time it last rose; stale counters change nothing.\n    return []\n",
+  "tests": [
+    { "args": [[[0, { "a": 1, "b": 1 }], [2, { "a": 2, "b": 1 }], [4, { "a": 3, "b": 1 }]], 5, 4], "expected": ["b"], "visible": true },
+    { "args": [[[0, { "a": 5 }], [1, { "a": 6, "c": 2 }], [3, { "a": 4, "c": 2 }], [6, { "c": 3 }]], 7, 5], "expected": ["a"], "visible": true },
+    { "args": [[], 10, 3], "expected": [] },
+    { "args": [[[0, { "x": 1 }]], 3, 3], "expected": ["x"] },
+    { "args": [[[0, { "x": 1 }]], 2, 3], "expected": [] },
+    { "args": [[[0, { "a": 1, "b": 1, "c": 1 }], [3, { "a": 2 }], [5, { "b": 2 }], [8, { "a": 3, "c": 1 }]], 10, 4], "expected": ["b", "c"] },
+    { "args": [[[1, { "n1": 10 }], [2, { "n1": 9 }], [3, { "n1": 10 }], [4, { "n1": 8 }]], 6, 5], "expected": ["n1"] },
+    { "args": [[[0, { "a": 1 }], [9, { "b": 1 }]], 9, 5], "expected": ["a"] },
+    { "args": [[[0, { "b": 1, "a": 1, "c": 1 }]], 100, 10], "expected": ["a", "b", "c"] },
+    { "args": [[[0, { "a": 1 }], [5, { "a": 1 }], [5, { "a": 2 }]], 9, 4], "expected": ["a"] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Two dicts: `best[node]`, the highest counter seen, and `rose_at[node]`, the time it last went up.", "es": "Dos dicts: `best[node]`, el contador más alto visto, y `rose_at[node]`, el instante en que subió por última vez." },
+    { "en": "Update both only when the node is new or the counter beats `best`. An equal or lower counter is old gossip: it must not refresh `rose_at`.", "es": "Actualiza ambos solo si el nodo es nuevo o el contador supera a `best`. Un contador igual o menor es gossip viejo: no debe refrescar `rose_at`." }
+  ],
+  "solution": "def gossip_suspects(messages: list, now: int, timeout: int) -> list[str]:\n    best, rose_at = {}, {}\n    for t, table in messages:\n        for node, counter in table.items():\n            if node not in best or counter > best[node]:\n                best[node] = counter\n                rose_at[node] = t\n    return sorted(node for node in best if now - rose_at[node] >= timeout)\n",
+  "complexity": { "time": "O(E + n log n), E = table entries, n = nodes", "space": "O(n)" },
+  "explain": {
+    "en": "Gossip relays news through many paths, so the same counter arrives again and again, often late. Liveness is a counter that keeps rising, not a message that keeps arriving: refresh the timestamp only on a strictly higher counter. The trap is refreshing on every mention: a peer that died at t=1 stays \"alive\" as long as others keep repeating its last heartbeat, which in a gossip cluster is a long time.",
+    "es": "El gossip reenvía noticias por muchos caminos, así que el mismo contador llega una y otra vez, a menudo tarde. Estar vivo es un contador que sigue subiendo, no un mensaje que sigue llegando: refresca el instante solo con un contador estrictamente mayor. La trampa es refrescarlo con cada mención: un par que murió en t=1 sigue \"vivo\" mientras los demás repitan su último heartbeat, y en un cluster con gossip eso dura mucho."
+  }
+}

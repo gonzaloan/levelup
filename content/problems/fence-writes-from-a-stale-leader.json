@@ -1,0 +1,33 @@
+{
+  "id": "fence-writes-from-a-stale-leader",
+  "concept": "replication",
+  "difficulty": "medium",
+  "title": { "en": "Fence writes from a stale leader", "es": "Bloquear las escrituras de un líder viejo" },
+  "prompt": {
+    "en": "After a failover, the old leader may wake from a long pause still believing it leads, and keep writing (split brain). Fencing stops it: each elected leader gets a **token**, one higher than the last, and storage rejects writes whose token is lower than the highest it has accepted.\n\nWrite `apply_fenced(ops)`: it gets a list of operations and returns one result per operation.\n- `[\"elect\", node]`: `node` gets the next token (the first is 1). Result: `None`.\n- `[\"write\", node, key, value]`: written with `node`'s latest token. Result: `\"ok\"`, `\"fenced\"` (token too old) or `\"no-lease\"` (never elected).\n- `[\"read\", key]`: the stored value, or `None`.\n\n**Example:** `elect A`, `write A x=1`, `elect B`, `write B x=2`, `write A x=3`, `read x` → `[None, \"ok\", None, \"ok\", \"fenced\", 2]`: A's token 1 is below 2.\n\n**Rules:**\n- Storage only knows tokens it has seen in writes: until the new leader writes, the old one's writes still pass.\n- A token equal to the highest seen is accepted.",
+    "es": "Tras un failover, el líder viejo puede despertar de una pausa larga creyendo que sigue liderando, y seguir escribiendo (split brain). El fencing lo frena: cada líder elegido recibe un **token**, uno más que el anterior, y el almacenamiento rechaza escrituras con un token menor que el más alto que ya aceptó.\n\nEscribe `apply_fenced(ops)`: recibe una lista de operaciones y devuelve un resultado por operación.\n- `[\"elect\", node]`: `node` recibe el siguiente token (el primero es 1). Resultado: `None`.\n- `[\"write\", node, key, value]`: se escribe con el último token de `node`. Resultado: `\"ok\"`, `\"fenced\"` (token viejo) o `\"no-lease\"` (nunca elegido).\n- `[\"read\", key]`: el valor guardado, o `None`.\n\n**Ejemplo:** `elect A`, `write A x=1`, `elect B`, `write B x=2`, `write A x=3`, `read x` → `[None, \"ok\", None, \"ok\", \"fenced\", 2]`: el token 1 de A es menor que 2.\n\n**Reglas:**\n- El almacenamiento solo conoce los tokens que vio en escrituras: hasta que el líder nuevo escribe, las del viejo siguen pasando.\n- Un token igual al más alto visto se acepta."
+  },
+  "fn": "apply_fenced",
+  "starter": "def apply_fenced(ops: list[list]) -> list:\n    # Track each node's latest token and the highest token storage has accepted.\n    data, out = {}, []\n    for op in ops:\n        if op[0] == \"write\":\n            data[op[2]] = op[3]\n            out.append(\"ok\")\n        elif op[0] == \"read\":\n            out.append(data.get(op[1]))\n        else:\n            out.append(None)\n    return out\n",
+  "tests": [
+    { "args": [[["elect", "A"], ["write", "A", "x", 1], ["elect", "B"], ["write", "B", "x", 2], ["write", "A", "x", 3], ["read", "x"]]], "expected": [null, "ok", null, "ok", "fenced", 2], "visible": true },
+    { "args": [[["write", "A", "x", 1], ["read", "x"]]], "expected": ["no-lease", null], "visible": true },
+    { "args": [[["elect", "A"], ["elect", "B"], ["write", "A", "x", 1], ["write", "B", "x", 2], ["write", "A", "x", 3], ["read", "x"]]], "expected": [null, null, "ok", "ok", "fenced", 2], "visible": true },
+    { "args": [[["read", "k"]]], "expected": [null] },
+    { "args": [[["elect", "A"], ["write", "A", "x", 1], ["write", "A", "x", 2], ["write", "A", "y", 9], ["read", "x"], ["read", "y"]]], "expected": [null, "ok", "ok", "ok", 2, 9] },
+    { "args": [[["elect", "A"], ["write", "A", "x", 1], ["elect", "B"], ["write", "B", "y", 2], ["elect", "C"], ["write", "B", "y", 3], ["write", "C", "y", 4], ["write", "A", "x", 5], ["read", "x"], ["read", "y"]]], "expected": [null, "ok", null, "ok", null, "ok", "ok", "fenced", 1, 4] },
+    { "args": [[["elect", "A"], ["elect", "B"], ["write", "B", "x", 1], ["elect", "A"], ["write", "A", "x", 2], ["write", "B", "x", 3], ["read", "x"]]], "expected": [null, null, "ok", null, "ok", "fenced", 2] },
+    { "args": [[["write", "Z", "q", 1], ["elect", "Z"], ["write", "Z", "q", 2], ["read", "q"]]], "expected": ["no-lease", null, "ok", 2] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Keep three things: the last token handed out, each node's latest token, and the highest token storage has accepted.", "es": "Guarda tres cosas: el último token entregado, el último token de cada nodo y el token más alto que aceptó el almacenamiento." },
+    { "en": "On a write, compare the node's token with the highest accepted one: lower is fenced; otherwise store the value and raise the highest to this token.", "es": "En una escritura, compara el token del nodo con el más alto aceptado: si es menor, queda bloqueada; si no, guarda el valor y sube el más alto a este token." }
+  ],
+  "solution": "def apply_fenced(ops: list[list]) -> list:\n    issued, highest = 0, 0\n    token_of, data, out = {}, {}, []\n    for op in ops:\n        if op[0] == \"elect\":\n            issued += 1\n            token_of[op[1]] = issued\n            out.append(None)\n        elif op[0] == \"read\":\n            out.append(data.get(op[1]))\n        else:\n            _, node, key, value = op\n            token = token_of.get(node)\n            if token is None:\n                out.append(\"no-lease\")\n            elif token < highest:\n                out.append(\"fenced\")\n            else:\n                highest = token\n                data[key] = value\n                out.append(\"ok\")\n    return out\n",
+  "complexity": { "time": "O(n)", "space": "O(n)" },
+  "explain": {
+    "en": "The old leader can't be trusted to know it was replaced, so the check lives where the data lives: storage remembers the highest token it accepted and refuses anything older. Tokens only grow, so one comparison is enough. The trap is checking the token against the latest one *issued*: storage never talks to the lock service, so it only learns of a new leader from that leader's first write, which is why a stale write can still slip in before it.",
+    "es": "No se puede confiar en que el líder viejo sepa que lo reemplazaron, así que el control vive donde viven los datos: el almacenamiento recuerda el token más alto que aceptó y rechaza cualquiera más viejo. Los tokens solo crecen, así que basta una comparación. La trampa es comparar con el último token *entregado*: el almacenamiento no habla con el servicio de locks, solo se entera de un líder nuevo con su primera escritura, y por eso una escritura vieja todavía puede colarse antes."
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "id": "self-instruct-rouge-l-novelty-filter",
+  "concept": "synthetic-data",
+  "difficulty": "medium",
+  "title": {"en": "Self-Instruct novelty filter with ROUGE-L", "es": "Filtro de novedad de Self-Instruct con ROUGE-L"},
+  "prompt": {
+    "en": "Self-Instruct grows a dataset from human-written seed tasks: an LLM writes new instructions, kept only if not a near-copy of anything in the pool. Near-copy is measured with **ROUGE-L**, built on the **longest common subsequence** (LCS): the most words appearing in both texts in the same order, not necessarily adjacent.\n\nWrite `keep_novel(seeds, candidates, threshold)`: it gets the seeds, the candidates in arrival order and a threshold, and returns the surviving candidates, in order.\n\n**Example:** seed `\"write a poem about the sea\"`, threshold 0.7. `\"write a short poem about the sea\"`: LCS 6, 2·6 / (6 + 7) ≈ 0.92, dropped. `\"write a haiku about winter\"`: LCS 3 (`write a about`), 2·3 / (6 + 5) ≈ 0.55, kept. `\"list three uses of salt\"` is kept; then `\"list three uses of sugar\"` scores 0.8 against it, dropped.\n\n**Rules:**\n- Words: lowercase, split on whitespace.\n- ROUGE-L between word lists `a` and `b` is `2 · LCS / (len(a) + len(b))`.\n- A candidate is dropped if its score against any seed **or any candidate kept before it** is `≥ threshold`; dropped ones are never compared again.",
+    "es": "Self-Instruct hace crecer un dataset desde tareas semilla escritas por personas: un LLM escribe instrucciones nuevas, que se quedan solo si no son casi copia de algo del pool. El parecido se mide con **ROUGE-L**, basado en la **subsecuencia común más larga** (LCS): la mayor cantidad de palabras que aparecen en ambos textos en el mismo orden, no necesariamente juntas.\n\nEscribe `keep_novel(seeds, candidates, threshold)`: recibe las semillas, los candidatos en orden de llegada y un umbral, y devuelve los candidatos que sobreviven, en orden.\n\n**Ejemplo:** semilla `\"write a poem about the sea\"`, umbral 0.7. `\"write a short poem about the sea\"`: LCS 6, 2·6 / (6 + 7) ≈ 0.92, se descarta. `\"write a haiku about winter\"`: LCS 3 (`write a about`), 2·3 / (6 + 5) ≈ 0.55, se queda. `\"list three uses of salt\"` se queda; después `\"list three uses of sugar\"` da 0.8 contra ella, se descarta.\n\n**Reglas:**\n- Palabras: a minúsculas, separadas por espacios.\n- ROUGE-L entre las listas de palabras `a` y `b` es `2 · LCS / (len(a) + len(b))`.\n- Un candidato se descarta si su puntaje contra alguna semilla **o algún candidato que se quedó antes** es `≥ threshold`; los descartados no se vuelven a comparar."
+  },
+  "fn": "keep_novel",
+  "starter": "def keep_novel(seeds: list[str], candidates: list[str], threshold: float) -> list[str]:\n    # Keep a candidate only if its ROUGE-L against every seed and every kept one is below threshold.\n    return candidates\n",
+  "tests": [
+    {"args": [["write a poem about the sea"], ["write a short poem about the sea", "list three uses of salt", "write a haiku about winter", "list three uses of sugar"], 0.7], "expected": ["list three uses of salt", "write a haiku about winter"], "visible": true},
+    {"args": [[], ["Summarize this email", "summarize this email", "Translate this email to Spanish"], 0.7], "expected": ["Summarize this email", "Translate this email to Spanish"], "visible": true},
+    {"args": [["Explain DNS to a child"], [], 0.7], "expected": []},
+    {"args": [[], [], 0.7], "expected": []},
+    {"args": [["sort a list of numbers"], ["sort a list of numbers in reverse"], 0.7], "expected": []},
+    {"args": [["sort a list of numbers"], ["sort a list of numbers in reverse"], 0.9], "expected": ["sort a list of numbers in reverse"]},
+    {"args": [["a b c d e"], ["a b c x y"], 0.6], "expected": [], "visible": true},
+    {"args": [["a b c d e"], ["a b c x y"], 0.61], "expected": ["a b c x y"]},
+    {"args": [["name a fruit"], ["fruit a name"], 0.7], "expected": ["fruit a name"]},
+    {"args": [["give two tips for sleep"], ["give two tips for focus", "give two tips for sleep tonight", "give three tips for focus", "describe a sunset in Lima"], 0.7], "expected": ["give three tips for focus", "describe a sunset in Lima"]},
+    {"args": [[], ["fix the bug", "fix the bug in this loop", "write a test for this function", "write a unit test for this function"], 0.7], "expected": ["fix the bug", "fix the bug in this loop", "write a test for this function"]},
+    {"args": [["Plan a trip"], ["PLAN   a  TRIP", "plan a cheap trip to Cusco"], 0.7], "expected": ["plan a cheap trip to Cusco"]}
+  ],
+  "compare": "exact",
+  "hints": [
+    {"en": "Keep a pool of word lists: the seeds first, then each candidate you keep. A candidate is compared against the whole pool as it stands when it arrives.", "es": "Mantén un pool de listas de palabras: primero las semillas, después cada candidato que se queda. Cada candidato se compara contra todo el pool tal como está cuando llega."},
+    {"en": "LCS is a classic table: `dp[i][j]` is the LCS of the first `i` and `j` words; on a match add 1 to the diagonal, else take the larger of left and up.", "es": "La LCS es una tabla clásica: `dp[i][j]` es la LCS de las primeras `i` y `j` palabras; si coinciden, suma 1 a la diagonal, si no, toma el mayor entre izquierda y arriba."}
+  ],
+  "solution": "def keep_novel(seeds: list[str], candidates: list[str], threshold: float) -> list[str]:\n    pool = [s.lower().split() for s in seeds]\n    kept = []\n    for text in candidates:\n        words = text.lower().split()\n        if all(rouge_l(words, other) < threshold for other in pool):\n            kept.append(text)\n            pool.append(words)\n    return kept\n\n\ndef rouge_l(a: list[str], b: list[str]) -> float:\n    if not a or not b:\n        return 0.0\n    prev = [0] * (len(b) + 1)\n    for x in a:\n        cur = [0]\n        for j, y in enumerate(b):\n            cur.append(prev[j] + 1 if x == y else max(prev[j + 1], cur[j]))\n        prev = cur\n    return 2 * prev[-1] / (len(a) + len(b))\n",
+  "complexity": {"time": "O(c · (s + c) · w²), w = words per text", "space": "O(total words)"},
+  "explain": {
+    "en": "LCS rewards shared words in the same order even with insertions, so a paraphrase that adds \"short\" still scores high, while the same words reshuffled score low. Comparing against the growing pool, not only the seeds, is the point: without it a generator that repeats itself fills the set with near-copies of its own output. The trap is comparing against dropped candidates too, or using a set of shared words, which ignores order.",
+    "es": "La LCS premia las palabras compartidas en el mismo orden aunque haya inserciones, así que una paráfrasis que agrega \"short\" igual da alto, y las mismas palabras desordenadas dan bajo. Comparar contra el pool que crece, no solo contra las semillas, es la idea: sin eso, un generador que se repite llena el set con casi copias de lo que él mismo escribió. La trampa es comparar también contra los descartados, o usar un conjunto de palabras compartidas, que ignora el orden."
+  }
+}

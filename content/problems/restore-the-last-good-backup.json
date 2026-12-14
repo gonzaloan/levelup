@@ -1,0 +1,36 @@
+{
+  "id": "restore-the-last-good-backup",
+  "concept": "disaster-recovery",
+  "difficulty": "easy",
+  "title": { "en": "Restore the last good backup", "es": "Restaurar el último backup bueno" },
+  "prompt": {
+    "en": "A bad delete hit the primary database and replicated everywhere within seconds, so the only way back is a backup. **RPO** (recovery point objective) is how many minutes of recent data you agreed you could lose.\n\nWrite `pick_restore_point(backups, bad_at, rpo)`. `backups` lists `[minute, ok]`: when a backup job ran and whether it succeeded. `bad_at` is the minute of the delete. Return `[backup_minute, minutes_lost, within_rpo]` for the backup to restore, or `[null, null, false]` if there is none.\n\n**Example:** backups `[[0, true], [60, false], [120, false]]`, `bad_at = 150`, `rpo = 60`. The two newest jobs failed silently, so restore minute 0: 150 − 0 = 150 minutes lost, over the RPO: `[0, 150, false]`.\n\n**Rules:**\n- Only a backup with `ok` true can be restored.\n- A backup taken at or after `bad_at` already contains the damage.\n- Pick the newest that qualifies; `minutes_lost = bad_at − backup_minute`.\n- `within_rpo` is `minutes_lost <= rpo`.\n- `backups` may be unsorted or empty.",
+    "es": "Un borrado erróneo golpeó la base de datos primaria y se replicó a todas partes en segundos, así que la única vuelta atrás es un backup. El **RPO** (recovery point objective) es cuántos minutos de datos recientes acordaste que podías perder.\n\nEscribe `pick_restore_point(backups, bad_at, rpo)`. `backups` es una lista de `[minute, ok]`: cuándo corrió un job de backup y si terminó bien. `bad_at` es el minuto del borrado. Devuelve `[backup_minute, minutes_lost, within_rpo]` para el backup a restaurar, o `[null, null, false]` si no hay ninguno.\n\n**Ejemplo:** backups `[[0, true], [60, false], [120, false]]`, `bad_at = 150`, `rpo = 60`. Los dos jobs más nuevos fallaron en silencio, así que restauras el minuto 0: 150 − 0 = 150 minutos perdidos, más que el RPO: `[0, 150, false]`.\n\n**Reglas:**\n- Solo se restaura un backup con `ok` en true.\n- Un backup tomado en `bad_at` o después ya contiene el daño.\n- Elige el más nuevo que califique; `minutes_lost = bad_at − backup_minute`.\n- `within_rpo` es `minutes_lost <= rpo`.\n- `backups` puede venir desordenada o vacía."
+  },
+  "fn": "pick_restore_point",
+  "starter": "def pick_restore_point(backups: list[list], bad_at: int, rpo: int) -> list:\n    # Keep only backups that succeeded and were taken before the damage; restore the newest.\n    return [None, None, False]\n",
+  "tests": [
+    { "args": [[[0, true], [60, true], [120, true]], 150, 60], "expected": [120, 30, true], "visible": true },
+    { "args": [[[0, true], [60, false], [120, false]], 150, 60], "expected": [0, 150, false], "visible": true },
+    { "args": [[[100, true], [200, true]], 50, 60], "expected": [null, null, false], "visible": true },
+    { "args": [[[30, true], [90, true], [60, true]], 90, 60], "expected": [60, 30, true] },
+    { "args": [[], 10, 60], "expected": [null, null, false] },
+    { "args": [[[1440, true], [0, true], [2880, false], [4320, true]], 4000, 1440], "expected": [1440, 2560, false] },
+    { "args": [[[10, false], [20, false]], 100, 1000], "expected": [null, null, false] },
+    { "args": [[[0, true], [300, true]], 360, 60], "expected": [300, 60, true] },
+    { "args": [[[0, true], [300, true]], 301, 0], "expected": [300, 1, false] },
+    { "args": [[[0, true], [300, true]], 400, 99], "expected": [300, 100, false] },
+    { "args": [[[45, true]], 45, 60], "expected": [null, null, false] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Filter first: a candidate must have `ok` true and a minute strictly before `bad_at`.", "es": "Filtra primero: un candidato debe tener `ok` en true y un minuto estrictamente anterior a `bad_at`." },
+    { "en": "Among the candidates take the largest minute (the list isn't sorted), then compute the loss and compare it with the RPO using `<=`.", "es": "Entre los candidatos toma el minuto más grande (la lista no viene ordenada), luego calcula la pérdida y compárala con el RPO usando `<=`." }
+  ],
+  "solution": "def pick_restore_point(backups: list[list], bad_at: int, rpo: int) -> list:\n    good = [minute for minute, ok in backups if ok and minute < bad_at]\n    if not good:\n        return [None, None, False]\n    best = max(good)\n    lost = bad_at - best\n    return [best, lost, lost <= rpo]\n",
+  "complexity": { "time": "O(n)", "space": "O(n)" },
+  "explain": {
+    "en": "Replication copied the bad delete everywhere, so recovery means going back to a point in time before it: the newest backup that both succeeded and predates the damage. Everything between that backup and the delete is lost, and that gap is what RPO bounds. Two traps: trusting a backup job that ran but failed (GitLab's dumps had failed silently for months), and restoring a backup taken after the delete, which faithfully brings the damage back.",
+    "es": "La replicación copió el borrado erróneo a todas partes, así que recuperar significa volver a un punto en el tiempo anterior: el backup más nuevo que terminó bien y es anterior al daño. Todo lo que hay entre ese backup y el borrado se pierde, y ese hueco es lo que acota el RPO. Dos trampas: confiar en un job de backup que corrió pero falló (los dumps de GitLab fallaban en silencio hacía meses) y restaurar un backup tomado después del borrado, que trae el daño de vuelta tal cual."
+  }
+}

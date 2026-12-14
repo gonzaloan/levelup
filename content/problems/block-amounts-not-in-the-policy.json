@@ -1,0 +1,38 @@
+{
+  "id": "block-amounts-not-in-the-policy",
+  "concept": "guardrails",
+  "difficulty": "medium",
+  "title": { "en": "Block amounts not in the policy", "es": "Bloquear montos que no están en la política" },
+  "prompt": {
+    "en": "A bank's support bot answers from retrieved policy text. An **output guardrail** checks the reply after the model, outside it: every dollar amount the reply states must appear in the policy, or the reply is blocked.\n\nWrite `ungrounded_amounts(reply, sources)`: it gets the reply and the policy texts, and returns the reply's amounts that no source contains, in **cents**, sorted, without duplicates. `[]` means the reply may go out.\n\n**Example:** sources `[\"Refunds up to $50 are automatic.\", \"The card fee is $1,200.00 a year.\"]`, reply `\"We refund $50.00 now; the fee is $1200 and late fees are $35.\"` → `[3500]`: `$50.00` and `$1200` match the policy's values, `$35` matches none.\n\n**Rules:**\n- An amount is `$`, digits (commas allowed between groups of three, as in `$1,200`), then optionally `.` and exactly two digits.\n- Compare values: `$50` and `$50.00` are both 5000 cents.\n- All sources count together. Numbers without `$` are not amounts.",
+    "es": "El bot de soporte de un banco responde a partir de textos de política recuperados. Un **guardrail de salida** revisa la respuesta después del modelo, fuera de él: cada monto en dólares que dice debe aparecer en la política; si no, se bloquea.\n\nEscribe `ungrounded_amounts(reply, sources)`: recibe la respuesta y los textos de política, y devuelve los montos de la respuesta que ninguna fuente contiene, en **centavos**, ordenados y sin repetir. `[]` significa que la respuesta puede salir.\n\n**Ejemplo:** fuentes `[\"Refunds up to $50 are automatic.\", \"The card fee is $1,200.00 a year.\"]`, respuesta `\"We refund $50.00 now; the fee is $1200 and late fees are $35.\"` → `[3500]`: `$50.00` y `$1200` coinciden con valores de la política, `$35` con ninguno.\n\n**Reglas:**\n- Un monto es `$`, dígitos (con comas opcionales entre grupos de tres, como en `$1,200`) y opcionalmente `.` con exactamente dos dígitos.\n- Compara valores: `$50` y `$50.00` son ambos 5000 centavos.\n- Todas las fuentes cuentan juntas. Los números sin `$` no son montos."
+  },
+  "fn": "ungrounded_amounts",
+  "starter": "def ungrounded_amounts(reply: str, sources: list[str]) -> list[int]:\n    # Find every $ amount with a regex, turn each into cents, keep the reply's that no source has.\n    return []\n",
+  "tests": [
+    { "args": ["We refund $50.00 now; the fee is $1200 and late fees are $35.", ["Refunds up to $50 are automatic.", "The card fee is $1,200.00 a year."]], "expected": [3500], "visible": true },
+    { "args": ["Your refund of $20 is on its way.", ["Refunds up to $50 are automatic."]], "expected": [2000], "visible": true },
+    { "args": ["Fees: $9.99 monthly or $99 yearly.", ["Plans cost $9.99 a month or $99.00 a year."]], "expected": [], "visible": true },
+    { "args": ["We can't help with that.", ["Refunds up to $50 are automatic."]], "expected": [] },
+    { "args": ["Your limit is $2,500.", []], "expected": [250000] },
+    { "args": ["Pay $10.50, not $10.", ["The fee is $10.50."]], "expected": [1000] },
+    { "args": ["The fee is $10.", ["The fee is $10.50."]], "expected": [1000] },
+    { "args": ["We cover $1,000,000 in fraud.", ["Fraud cover is $1000000."]], "expected": [] },
+    { "args": ["Call 555 0100 within 30 days.", ["Claims are accepted for 30 days."]], "expected": [] },
+    { "args": ["$5, $5.00 and $7 again: $7.", ["Fee $5."]], "expected": [700] },
+    { "args": ["Up to $50 back.", ["Small refunds: $5.", "Mid refunds: $500."]], "expected": [5000] },
+    { "args": ["Rates: $3.25, $0.75 and $12,000.", ["$0.75 per transfer", "Wires cost $3.25.", "Loans to $12,000.00"]], "expected": [] },
+    { "args": ["Refund $75 or $25 today.", ["Refunds up to $50 are automatic."]], "expected": [2500, 7500] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Write one helper that turns a text into the set of amounts it states, in cents; then the answer is a set difference.", "es": "Escribe una función auxiliar que convierta un texto en el conjunto de montos que menciona, en centavos; la respuesta es una diferencia de conjuntos." },
+    { "en": "A regex like `\\$(\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.(\\d{2}))?` captures the whole part and the cents; drop the commas, then dollars × 100 + cents.", "es": "Un regex como `\\$(\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.(\\d{2}))?` captura la parte entera y los centavos; quita las comas y calcula dólares × 100 + centavos." }
+  ],
+  "solution": "import re\n\nAMOUNT = re.compile(r\"\\$(\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.(\\d{2}))?\")\n\n\ndef cents(text: str) -> set[int]:\n    found = set()\n    for whole, frac in AMOUNT.findall(text):\n        found.add(int(whole.replace(\",\", \"\")) * 100 + int(frac or 0))\n    return found\n\n\ndef ungrounded_amounts(reply: str, sources: list[str]) -> list[int]:\n    allowed = set()\n    for source in sources:\n        allowed |= cents(source)\n    return sorted(cents(reply) - allowed)\n",
+  "complexity": { "time": "O(r + s), the length of the reply and the sources", "space": "O(a), a = distinct amounts" },
+  "explain": {
+    "en": "The guard compares values, not strings: the model rewrites `$1,200.00` as `$1200`, and a text match would block a correct reply, a false positive real customers feel. Integer cents make both spellings equal and avoid float noise. Building the allowed set once and subtracting is one pass over each text. The trap goes the other way: `$10` must not pass just because `$10.50` contains the digits `10`. A check like this costs far less than the model call, so it runs on every reply.",
+    "es": "El guard compara valores, no strings: el modelo reescribe `$1,200.00` como `$1200`, y comparar texto bloquearía una respuesta correcta, un falso positivo que sienten clientes reales. Los centavos enteros igualan ambas formas y evitan el ruido de los floats. Armar el conjunto permitido una vez y restar es una pasada por cada texto. La trampa va al revés: `$10` no debe pasar solo porque `$10.50` contiene los dígitos `10`. Un chequeo así cuesta mucho menos que la llamada al modelo, así que corre en cada respuesta."
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "id": "rebuild-an-account-from-events-and-a-snapshot",
+  "concept": "event-driven",
+  "difficulty": "easy",
+  "title": { "en": "Rebuild an account from events and a snapshot", "es": "Reconstruir una cuenta con eventos y un snapshot" },
+  "prompt": {
+    "en": "In event sourcing an account's state is not stored directly: it is a **fold** that applies every event of its stream in order. A **snapshot** saves the state after some event, so loading replays only the events after it.\n\nWrite `load_account(events, snapshot)`. Each event is `[seq, kind, amount]`; `snapshot` is `[version, balance, status]` or `null`. Return `[version, balance, status]`, where `version` is the `seq` of the last event applied.\n\n**Example:** snapshot `[4, 40, \"open\"]`, events `[[5, \"deposited\", 10], [6, \"closed\", 0], [4, \"withdrew\", 999]]`. Event 4 is already in the snapshot: skip it. Apply 5 (balance 50), then 6: `[6, 50, \"closed\"]`.\n\n**Rules:**\n- `opened` sets status `\"open\"`, `deposited` adds `amount`, `withdrew` subtracts it, `closed` sets `\"closed\"`.\n- Without a snapshot start from `[0, 0, \"none\"]`.\n- Skip events with `seq` ≤ the snapshot's version.\n- Events may arrive out of order or twice (same `seq`): apply each `seq` once, in increasing order.\n- Events are facts that already happened: apply them even if the balance goes below 0.",
+    "es": "En event sourcing el estado de una cuenta no se guarda directamente: es un **fold** que aplica cada evento de su stream en orden. Un **snapshot** guarda el estado después de cierto evento, así que al cargar solo se reproducen los posteriores.\n\nEscribe `load_account(events, snapshot)`. Cada evento es `[seq, kind, amount]`; `snapshot` es `[version, balance, status]` o `null`. Devuelve `[version, balance, status]`, donde `version` es el `seq` del último evento aplicado.\n\n**Ejemplo:** snapshot `[4, 40, \"open\"]`, eventos `[[5, \"deposited\", 10], [6, \"closed\", 0], [4, \"withdrew\", 999]]`. El evento 4 ya está en el snapshot: sáltalo. Aplica el 5 (saldo 50) y luego el 6: `[6, 50, \"closed\"]`.\n\n**Reglas:**\n- `opened` pone el estado en `\"open\"`, `deposited` suma `amount`, `withdrew` lo resta, `closed` lo pone en `\"closed\"`.\n- Sin snapshot, parte de `[0, 0, \"none\"]`.\n- Salta los eventos con `seq` ≤ la versión del snapshot.\n- Los eventos pueden llegar desordenados o dos veces (mismo `seq`): aplica cada `seq` una vez, en orden creciente.\n- Los eventos son hechos que ya ocurrieron: aplícalos aunque el saldo quede bajo 0."
+  },
+  "fn": "load_account",
+  "starter": "def load_account(events: list[list], snapshot: list | None) -> list:\n    # Start from the snapshot, then apply each newer event once, in seq order.\n    return snapshot or [0, 0, \"none\"]\n",
+  "tests": [
+    { "args": [[[5, "deposited", 10], [6, "closed", 0], [4, "withdrew", 999]], [4, 40, "open"]], "expected": [6, 50, "closed"], "visible": true },
+    { "args": [[[1, "opened", 0], [2, "deposited", 100], [3, "withdrew", 30]], null], "expected": [3, 70, "open"], "visible": true },
+    { "args": [[[3, "withdrew", 30], [1, "opened", 0], [2, "deposited", 100], [2, "deposited", 100]], null], "expected": [3, 70, "open"], "visible": true },
+    { "args": [[[1, "opened", 0], [2, "deposited", 100], [3, "withdrew", 30], [4, "deposited", 5]], [3, 70, "open"]], "expected": [4, 75, "open"] },
+    { "args": [[], null], "expected": [0, 0, "none"] },
+    { "args": [[], [7, 250, "open"]], "expected": [7, 250, "open"] },
+    { "args": [[[1, "opened", 0], [2, "deposited", 50], [3, "withdrew", 50], [4, "closed", 0]], null], "expected": [4, 0, "closed"] },
+    { "args": [[[1, "opened", 0], [2, "deposited", 20]], [2, 20, "open"]], "expected": [2, 20, "open"] },
+    { "args": [[[9, "deposited", 1], [8, "deposited", 2], [9, "deposited", 1], [10, "withdrew", 4], [8, "deposited", 2]], [7, 0, "open"]], "expected": [10, -1, "open"] },
+    { "args": [[[1, "opened", 0], [2, "withdrew", 15], [3, "deposited", 5]], null], "expected": [3, -10, "open"] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Deduplicate by `seq` first (a dict keyed by `seq` does it), then sort by `seq`.", "es": "Primero elimina duplicados por `seq` (un dict con `seq` como clave lo hace) y luego ordena por `seq`." },
+    { "en": "Unpack the snapshot (or the empty state) into `version, balance, status`, then loop: skip `seq <= version`, apply the kind and set `version = seq`.", "es": "Desarma el snapshot (o el estado vacío) en `version, balance, status` y luego recorre: salta `seq <= version`, aplica el tipo y deja `version = seq`." }
+  ],
+  "solution": "def load_account(events: list[list], snapshot: list | None) -> list:\n    version, balance, status = snapshot or [0, 0, \"none\"]\n    unique = {seq: (seq, kind, amount) for seq, kind, amount in events}\n    for seq, kind, amount in sorted(unique.values()):\n        if seq <= version:\n            continue\n        if kind == \"opened\":\n            status = \"open\"\n        elif kind == \"deposited\":\n            balance += amount\n        elif kind == \"withdrew\":\n            balance -= amount\n        elif kind == \"closed\":\n            status = \"closed\"\n        version = seq\n    return [version, balance, status]\n",
+  "complexity": { "time": "O(n log n)", "space": "O(n)" },
+  "explain": {
+    "en": "State is a pure function of the ordered stream, so the same events always rebuild the same account: that is what makes replay and audit possible. The snapshot is just a saved fold result tagged with its version; skipping `seq <= version` keeps it from counting an event twice. Deduplicating by `seq` makes the fold idempotent under at-least-once delivery. The traps: applying events in arrival order, and validating them: a withdrawal that was recorded happened, so refusing it now rewrites history.",
+    "es": "El estado es una función pura del stream ordenado, así que los mismos eventos siempre reconstruyen la misma cuenta: eso hace posibles el replay y la auditoría. El snapshot es solo el resultado de un fold guardado con su versión; saltar `seq <= version` evita contar un evento dos veces. Eliminar duplicados por `seq` hace el fold idempotente con entrega at-least-once. Las trampas: aplicar los eventos en el orden de llegada y validarlos: un retiro registrado ya ocurrió, así que rechazarlo ahora reescribe la historia."
+  }
+}

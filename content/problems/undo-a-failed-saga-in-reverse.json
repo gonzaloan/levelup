@@ -1,0 +1,34 @@
+{
+  "id": "undo-a-failed-saga-in-reverse",
+  "concept": "sagas-outbox",
+  "difficulty": "easy",
+  "title": { "en": "Undo a failed saga in reverse", "es": "Deshacer una saga fallida en reversa" },
+  "prompt": {
+    "en": "A saga runs an order as a chain of local steps (reserve stock, charge the card, ship), each in its own service. There is no global rollback: when a step fails, the orchestrator runs a **compensating action** for each step that already finished, newest first (a refund undoes a charge).\n\nWrite `run_saga(steps, outcomes)`: `steps` is a list of `[action, compensation]` pairs, and `outcomes[i]` says whether step `i` succeeds. Return the log of everything the orchestrator ran, in order.\n\n**Example:** steps `reserve_stock/release_stock`, `charge_card/refund_card`, `ship/None` with outcomes `[True, True, False]`: shipping fails, so the log is `[\"reserve_stock\", \"charge_card\", \"refund_card\", \"release_stock\"]`.\n\n**Rules:**\n- Steps run in order until one fails; later steps never run. A failed step is not logged and needs no compensation: it did nothing.\n- If every step succeeds, the log is just the actions.\n- A compensation of `None` means the step is irreversible (an email that was sent). If compensating reaches one, log `\"stuck: <action>\"` and stop: a person must handle the rest.",
+    "es": "Una saga procesa un pedido como una cadena de pasos locales (reservar stock, cobrar la tarjeta, enviar), cada uno en su propio servicio. No hay rollback global: cuando un paso falla, el orquestador corre una **acción compensatoria** por cada paso que ya terminó, del más nuevo al más viejo (un reembolso deshace un cobro).\n\nEscribe `run_saga(steps, outcomes)`: `steps` es una lista de pares `[action, compensation]`, y `outcomes[i]` dice si el paso `i` sale bien. Devuelve el log de todo lo que corrió el orquestador, en orden.\n\n**Ejemplo:** pasos `reserve_stock/release_stock`, `charge_card/refund_card`, `ship/None` con resultados `[True, True, False]`: el envío falla, así que el log es `[\"reserve_stock\", \"charge_card\", \"refund_card\", \"release_stock\"]`.\n\n**Reglas:**\n- Los pasos corren en orden hasta que uno falla; los siguientes nunca corren. Un paso fallido no se registra y no necesita compensación: no hizo nada.\n- Si todos los pasos salen bien, el log son solo las acciones.\n- Una compensación `None` significa que el paso es irreversible (un email ya enviado). Si al compensar llegas a uno, registra `\"stuck: <action>\"` y detente: el resto lo resuelve una persona."
+  },
+  "fn": "run_saga",
+  "starter": "def run_saga(steps: list[list], outcomes: list[bool]) -> list[str]:\n    # Remember the steps that finished; on a failure, walk them backwards running each compensation.\n    return [action for (action, _), ok in zip(steps, outcomes) if ok]\n",
+  "tests": [
+    { "args": [[["reserve_stock", "release_stock"], ["charge_card", "refund_card"], ["ship", null]], [true, true, false]], "expected": ["reserve_stock", "charge_card", "refund_card", "release_stock"], "visible": true },
+    { "args": [[["reserve_stock", "release_stock"], ["charge_card", "refund_card"], ["ship", null]], [true, true, true]], "expected": ["reserve_stock", "charge_card", "ship"], "visible": true },
+    { "args": [[["reserve_room", "cancel_room"], ["send_email", null], ["book_flight", "cancel_flight"], ["charge_card", "refund_card"]], [true, true, true, false]], "expected": ["reserve_room", "send_email", "book_flight", "cancel_flight", "stuck: send_email"], "visible": true },
+    { "args": [[["reserve_stock", "release_stock"], ["charge_card", "refund_card"], ["ship", null]], [false, true, true]], "expected": [] },
+    { "args": [[["reserve_stock", "release_stock"], ["charge_card", "refund_card"], ["ship", null]], [true, false, true]], "expected": ["reserve_stock", "release_stock"] },
+    { "args": [[["send_email", null], ["book_flight", "cancel_flight"]], [true, false]], "expected": ["send_email", "stuck: send_email"] },
+    { "args": [[["a", "undo_a"]], [false]], "expected": [] },
+    { "args": [[["a", "undo_a"]], [true]], "expected": ["a"] },
+    { "args": [[["hold_seat", "release_seat"], ["charge_card", "refund_card"], ["issue_ticket", null]], [true, true, false]], "expected": ["hold_seat", "charge_card", "refund_card", "release_seat"] }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Walk the steps with a list of the ones that finished. The first failure ends the forward pass.", "es": "Recorre los pasos con una lista de los que terminaron. La primera falla corta el avance." },
+    { "en": "On failure, go through the finished steps with `reversed(...)`: log each compensation, or log `stuck:` and return at the first `None`.", "es": "Ante una falla, recorre los pasos terminados con `reversed(...)`: registra cada compensación, o registra `stuck:` y retorna en el primer `None`." }
+  ],
+  "solution": "def run_saga(steps: list[list], outcomes: list[bool]) -> list[str]:\n    log, done = [], []\n    for (action, compensation), ok in zip(steps, outcomes):\n        if not ok:\n            for finished, undo in reversed(done):\n                if undo is None:\n                    log.append(\"stuck: \" + finished)\n                    return log\n                log.append(undo)\n            return log\n        log.append(action)\n        done.append((action, compensation))\n    return log\n",
+  "complexity": { "time": "O(n)", "space": "O(n)" },
+  "explain": {
+    "en": "Each step committed on its own, so undoing means running new actions, newest first, because later steps may depend on earlier ones (refund before releasing stock). The failed step itself is never compensated: it committed nothing. The irreversible case is why sagas put such steps last: once one has run, a later failure can no longer be fully undone, and the saga can only stop and ask a person.",
+    "es": "Cada paso hizo commit por su cuenta, así que deshacer significa correr acciones nuevas, de la más nueva a la más vieja, porque los pasos de después pueden depender de los de antes (reembolsar antes de liberar el stock). El paso fallido nunca se compensa: no hizo commit de nada. El caso irreversible es la razón de dejar esos pasos al final: una vez que corrió, una falla posterior ya no se puede deshacer del todo, y la saga solo puede detenerse y pedir ayuda a una persona."
+  }
+}
