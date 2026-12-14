@@ -17,6 +17,7 @@ import { Toc } from "@/components/Toc";
 import { KeyNav } from "@/components/KeyNav";
 import { QuickCheck } from "@/components/practice/QuickCheck";
 import { SolvedMark } from "@/components/practice/SolvedMark";
+import { CodeRunner } from "@/components/practice/CodeRunner";
 import { Illustration, StackRow } from "@/components/Visual";
 
 // Each lab gets a drawn icon that says what it shows (not one generic glyph for all).
@@ -49,6 +50,10 @@ export default async function ConceptPage({ params }: P) {
   const checks = checkItemsFor(id, locale);
   const labs = labsFor(id);
   const problems = problemsFor(id);
+  // "Code it" right on the page: the easiest pattern problem of this concept, editor and tests
+  // included, so learning and doing happen in one place. The rest stay one tap away.
+  const RANK = { easy: 0, medium: 1, hard: 2 } as const;
+  const codeIt = problems.filter((p) => !p.kind).sort((a, b) => RANK[a.difficulty] - RANK[b.difficulty])[0];
   // Design cases lead with the building blocks they use (their related concepts), like a course.
   const isCase = c.domain === "design" || c.domain === "sysdesign";
 
@@ -59,6 +64,7 @@ export default async function ConceptPage({ params }: P) {
     c.diagram && { id: "diagram", label: L("diagram") },
     { id: "how", label: L("howItWorks") },
     checks.length && { id: "check", label: L("checkTitle") },
+    codeIt && { id: "code-it", label: L("codeIt") },
     { id: "deeper", label: L("goDeeper") },
     { id: "related", label: L("related") },
   ].filter(Boolean) as { id: string; label: string }[];
@@ -130,6 +136,32 @@ export default async function ConceptPage({ params }: P) {
             <h2>{L("checkTitle")}</h2>
             <p className="hint">{L("checkHint")}</p>
             <QuickCheck items={checks} conceptId={c.id} locale={locale} />
+          </section>
+        )}
+
+        {codeIt && (
+          <section id="code-it" className="code-it">
+            <h2>{L("codeIt")}</h2>
+            <div className="code-it-head">
+              <h3>{t(codeIt.title, locale)}</h3>
+              <span className={`diff diff-${codeIt.difficulty}`}>{DIFF[codeIt.difficulty][locale]}</span>
+            </div>
+            <Markdown src={t(codeIt.prompt, locale)} locale={locale} />
+            <ul className="examples">
+              {codeIt.tests.filter((x) => x.visible).map((x, i) => <li key={i}><code>{codeIt.fn}({x.args.map((a) => JSON.stringify(a)).join(", ")})</code> → <code>{JSON.stringify(x.expected)}</code></li>)}
+            </ul>
+            <CodeRunner id={codeIt.id} fn={codeIt.fn} starter={codeIt.starter} tests={codeIt.tests} compare={codeIt.compare ?? "exact"} concept={codeIt.concept} locale={locale}
+              perf={codeIt.perf && { gen: codeIt.perf.gen, sha: codeIt.perf.sha, limitMs: codeIt.perf.limitMs, size: t(codeIt.perf.size, locale) }} />
+            <div className="problem-folds">
+              {codeIt.hints.map((h, i) => (
+                <details key={i} className="fold-mini"><summary>{locale === "es" ? "Pista" : "Hint"} {i + 1}</summary><Markdown src={t(h, locale)} locale={locale} /></details>
+              ))}
+              <details className="fold-mini">
+                <summary>{locale === "es" ? "Solución y por qué funciona" : "Solution and why it works"}</summary>
+                <CodeBlock code={codeIt.solution} lang="python" title={`${codeIt.complexity.time} · ${codeIt.complexity.space}`} copyLabel={L("copy")} copiedLabel={L("copied")} />
+                <Markdown src={t(codeIt.explain, locale)} locale={locale} />
+              </details>
+            </div>
           </section>
         )}
 

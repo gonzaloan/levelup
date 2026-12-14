@@ -785,3 +785,14 @@ test("coding that grows: passing a level unlocks the next, earlier tests keep ru
   await expect(page.locator(".cr-summary")).toHaveText(/All tests pass/, { timeout: 60_000 });
   expect(await page.evaluate((id) => JSON.parse(localStorage.getItem("fg.code.v1") ?? "{}").solved?.[id], p.id)).toBeTruthy();
 });
+
+test("a concept with problems lets you code it on its own page, tests included", async ({ page }) => {
+  const concept = PROBLEMS.find((p) => !p.kind)!.concept;
+  await page.goto(`/en/c/${concept}/`);
+  const codeIt = page.locator("#code-it");
+  await expect(codeIt.locator("h2")).toHaveText("Code it");
+  await expect(codeIt.locator(".cm-editor, textarea").first()).toBeVisible();
+  // A concept with no problem has no such section.
+  await page.goto("/en/c/behavioral-star/");
+  await expect(page.locator("#code-it")).toHaveCount(0);
+});
