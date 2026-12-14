@@ -5,8 +5,8 @@ import { SearchButton } from "./SearchButton";
 import { LangSwitch } from "./LangSwitch";
 import { MainNav, TabBar, type NavItem } from "./Nav";
 
-// Four places, nothing else (docs/specs/simplify.md): Today, Path, Practice, You. Each also owns
-// the routes reached from it, so the right tab stays lit (Practice covers the Gym and the mocks,
+// Four places, nothing else (docs/specs/simplify.md): Today, Path, Interview, You. Each also owns
+// the routes reached from it, so the right tab stays lit (Interview covers the Gym and practice,
 // You covers the Library and the reference pages). Settings and the account live in You; only
 // search and the language switch (it keeps the page you're on) stay in the header.
 export function Header({ locale }: { locale: Locale }) {
@@ -16,7 +16,7 @@ export function Header({ locale }: { locale: Locale }) {
   const items: NavItem[] = [
     { href: home, icon: "home", label: L("navToday") },
     { href: p("path"), icon: "compass", label: L("navPath"), match: [p("path"), `/${locale}/c/`, `/${locale}/d/`, p("projects")] },
-    { href: p("practice"), icon: "cards", label: L("navPractice"), match: [p("practice"), p("gym"), p("interview")] },
+    { href: p("interview"), icon: "mic", label: L("navPractice"), match: [p("interview"), p("practice"), p("gym")] },
     { href: p("me"), icon: "user", label: L("navMe"), match: ["me", "library", "plan", "roles", "map", "cheatsheet", "questions", "labs", "graph", "numbers", "pro"].map(p) },
   ];
   return (

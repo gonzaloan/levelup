@@ -8,7 +8,9 @@ has no single "today" to come back to. That kills engagement.
 
 ## Principles
 1. **One next step.** Every screen answers "what do I do now?" with one primary button.
-2. **Four places.** Inicio · Aprender · Practicar · Perfil (EN: Home · Learn · Practice · Profile).
+2. **Four places.** Inicio · Aprender · Entrevista · Perfil (EN: Home · Learn · Interview · Profile).
+   (2026-12-14: Practicar became Entrevista, at the owner's request: studying happens in Aprender and
+   each concept; this tab is for performing: mocks, the Gym as warm-up, and the real builds.)
    Nothing else in the navigation. (Renamed 2026-12 from Hoy · Ruta · Práctica · Tú: readers could
    not tell from "Today / Path / You" where to go. The rest of this spec keeps the old names.)
 3. **Delete before adding** (Musk's order: question the requirement, delete, simplify, then

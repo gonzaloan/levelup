@@ -21,7 +21,7 @@ export default async function StoriesPage({ params }: P) {
   const star = getConcept("behavioral-star");
   return (
     <main className="page stories-page">
-      <Back href={`/${locale}/interview/`}>{locale === "es" ? "Simulacros" : "Mock interviews"}</Back>
+      <Back href={`/${locale}/interview/`}>{locale === "es" ? "Entrevista" : "Interview"}</Back>
       <header className="page-head plain">
         <div>
           <h1>{es ? "Banco de historias STAR" : "STAR story bank"}</h1>

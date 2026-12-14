@@ -23,7 +23,7 @@ export default async function DrillsIndex({ params }: P) {
   const groups = DRILL_KINDS.map((k) => ({ k, list: drills.filter((d) => d.kind === k) })).filter((g) => g.list.length);
   return (
     <main className="page code-page drills-page">
-      <p className="crumbs-line"><Link href={`/${locale}/interview/`}><Icon name="left" size={14} /> {es ? "Simulacros" : "Mocks"}</Link></p>
+      <p className="crumbs-line"><Link href={`/${locale}/interview/`}><Icon name="left" size={14} /> {es ? "Entrevista" : "Interview"}</Link></p>
       <header className="page-head plain">
         <div>
           <h1>{es ? "Hablar y escribir" : "Talk and write"}</h1>

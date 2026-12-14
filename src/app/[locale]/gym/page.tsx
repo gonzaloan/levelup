@@ -19,7 +19,7 @@ export default async function GymPage({ params }: P) {
   const es = locale === "es";
   return (
     <main className="page gym-page">
-      <Back href={`/${locale}/practice/`}>{locale === "es" ? "Practicar" : "Practice"}</Back>
+      <Back href={`/${locale}/interview/`}>{locale === "es" ? "Entrevista" : "Interview"}</Back>
       <header className="page-head plain">
         <div>
           <h1>{es ? "Gimnasio" : "Gym"}</h1>

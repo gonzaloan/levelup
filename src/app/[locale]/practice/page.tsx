@@ -3,6 +3,7 @@ import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { m } from "@/lib/i18n";
 import { Hub } from "@/components/practice/Hub";
+import { Back } from "@/components/Bits";
 
 type P = { params: Promise<{ locale: Locale }> };
 export async function generateMetadata({ params }: P): Promise<Metadata> {
@@ -14,6 +15,7 @@ export default async function Practice({ params }: P) {
   const { locale } = await params;
   return (
     <main className="page practice">
+      <Back href={`/${locale}/interview/`}>{locale === "es" ? "Entrevista" : "Interview"}</Back>
       <header className="page-head plain">
         <div>
           <h1>{m("pHubTitle", locale)}</h1>

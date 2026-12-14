@@ -13,7 +13,7 @@ const UI = {
   openMap: { en: "Architecture map", es: "Mapa de arquitectura" },
   navCheatsheet: { en: "Cheatsheet", es: "Cheatsheet" },
   navInterview: { en: "Interview", es: "Entrevista" },
-  navPractice: { en: "Practice", es: "Practicar" },
+  navPractice: { en: "Interview", es: "Entrevista" },
   navToday: { en: "Home", es: "Inicio" },
   navMe: { en: "Profile", es: "Perfil" },
   navLabs: { en: "Labs", es: "Labs" },

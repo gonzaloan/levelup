@@ -56,7 +56,7 @@ detail one tap away. The study path answers one question first: "what do I do ne
   callback. `src/app/sitemap.ts` + `robots.ts` are generated statically. Every page builds its
   metadata with `pageMeta` (`src/lib/meta.ts`: canonical, language alternates, Open Graph, Twitter).
   A page file may only export what Next expects: shared constants live in `src/lib/`.
-- `src/components/Nav.tsx` — four places (Inicio, Aprender, Practicar, Perfil — routes `/`, `/path`, `/practice`, `/me`; `docs/specs/simplify.md`), two
+- `src/components/Nav.tsx` — four places (Inicio, Aprender, Entrevista, Perfil — routes `/`, `/path`, `/interview`, `/me`; `docs/specs/simplify.md`), two
   shapes: header links (desktop) and a bottom tab bar (≤ 900 px). Everything else is reached from
   those four, search or the Library in Perfil: don't add a fifth destination. Every screen below
   the four opens with `Back` (`src/components/Bits.tsx`, "‹ Parent"); long lists fold like the path's

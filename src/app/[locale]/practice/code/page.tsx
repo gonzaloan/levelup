@@ -35,7 +35,7 @@ export default async function CodeIndex({ params }: P) {
   );
   return (
     <main className="page code-page">
-      <Back href={`/${locale}/practice/`}>{locale === "es" ? "Practicar" : "Practice"}</Back>
+      <Back href={`/${locale}/interview/`}>{locale === "es" ? "Entrevista" : "Interview"}</Back>
       <header className="page-head plain">
         <div>
           <h1>{es ? "Coding en Python" : "Python coding"}</h1>

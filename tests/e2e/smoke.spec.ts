@@ -409,21 +409,23 @@ test("story bank: a tagged story fills its competency in coverage", async ({ pag
   await expect(page.locator(".sb-cov li.ok")).toHaveCount(1);
 });
 
-test("four places: Today, Path, Practice, You — tabs on phones, links on desktop", async ({ page, isMobile }) => {
+const PROJECTS: { id: string; phase: string; milestones: unknown[] }[] = fs.readdirSync("content/projects").map((f) => JSON.parse(fs.readFileSync(`content/projects/${f}`, "utf8")));
+
+test("four places: Today, Path, Interview, You — tabs on phones, links on desktop", async ({ page, isMobile }) => {
   await page.goto("/en/");
   const nav = isMobile ? page.locator(".tabbar a.tab") : page.locator(".main-nav a");
   await expect(isMobile ? page.locator(".main-nav") : page.locator(".tabbar")).toBeHidden();
-  await expect(nav).toHaveText(["Home", "Learn", "Practice", "Profile"]);
-  await nav.filter({ hasText: "Practice" }).click();
-  await expect(page).toHaveURL(/\/en\/practice\/$/);
-  // Practice owns the Gym and the mocks, so its tab stays lit there.
+  await expect(nav).toHaveText(["Home", "Learn", "Interview", "Profile"]);
+  await nav.filter({ hasText: "Interview" }).click();
+  await expect(page).toHaveURL(/\/en\/interview\/$/);
+  // Interview lists the warm-up and every real build too.
+  await expect(page.locator("#g-build ~ .hub .pc")).toHaveCount(PROJECTS.length);
+  // Interview owns the Gym and practice, so its tab stays lit there.
   await page.goto("/en/gym/");
-  await expect(nav.filter({ hasText: "Practice" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.filter({ hasText: "Interview" })).toHaveAttribute("aria-current", "page");
   await page.goto("/en/library/");
   await expect(nav.filter({ hasText: "Profile" })).toHaveAttribute("aria-current", "page");
 });
-
-const PROJECTS: { id: string; phase: string; milestones: unknown[] }[] = fs.readdirSync("content/projects").map((f) => JSON.parse(fs.readFileSync(`content/projects/${f}`, "utf8")));
 
 test("each phase with a project ends with it; a milestone pays its XP once", async ({ page }) => {
   await page.goto("/en/path/");
@@ -465,8 +467,8 @@ test("long lists fold, and every screen below the tabs has a way back", async ({
   await expect(page.locator(".code-pattern[open]")).toHaveCount(0);
   await patterns.first().locator("summary").click();
   await expect(patterns.first().locator(".code-list li").first()).toBeVisible();
-  for (const [url, parent] of [["/en/practice/code/", "/en/practice/"], ["/en/library/", "/en/me/"], ["/en/cheatsheet/", "/en/library/"], ["/en/roles/", "/en/me/"],
-    [`/en/roles/${ROLES[0].id}/`, "/en/roles/"], ["/en/gym/", "/en/practice/"], ["/en/practice/design/", "/en/interview/"]]) {
+  for (const [url, parent] of [["/en/practice/code/", "/en/interview/"], ["/en/library/", "/en/me/"], ["/en/cheatsheet/", "/en/library/"], ["/en/roles/", "/en/me/"],
+    [`/en/roles/${ROLES[0].id}/`, "/en/roles/"], ["/en/gym/", "/en/interview/"], ["/en/practice/design/", "/en/interview/"]]) {
     await page.goto(url);
     await expect(page.locator(".crumbs-line a").first(), url).toHaveAttribute("href", parent);
   }
@@ -494,7 +496,8 @@ test("practice is four cards; mocks list every practice a loop names", async ({ 
   await expect(page.locator(".hub .pc")).toHaveCount(4);
   await expect(page.locator(".hub .btn-primary")).toHaveCount(1);
   await page.goto("/en/interview/");
-  await expect(page.locator(".hub .pc")).toHaveCount(PRACTICES.length);
+  // Every practice, the two warm-ups (Gym, review) and every real build.
+  await expect(page.locator(".hub .pc")).toHaveCount(PRACTICES.length + 2 + PROJECTS.length);
 });
 
 test("interview plan: a date gives a pace, today's concepts and the weeks ahead", async ({ page }) => {

@@ -20,14 +20,14 @@ import { RoleAsk, type RoleOption } from "./RoleAsk";
 export interface PathStop { id: string; t: string; m: string; p: number }
 
 const T = {
-  en: { eyebrow: "The road to Staff and AI Architect", mission: "Today's mission", dayDone: "Day complete", dayDoneSub: "Come back tomorrow to keep your streak. Want more? Practice anything.", more: "Practice more",
+  en: { eyebrow: "The road to Staff and AI Architect", mission: "Today's mission", dayDone: "Day complete", dayDoneSub: "Come back tomorrow to keep your streak. Want more? Do a mock interview.", more: "Mock interview",
     learn: "Learn a concept", learnHow: "read it and answer “Check yourself”", review: "Review", dueSub: (n: number) => `${n} due · what you're about to forget`, freshSub: "New cards from what you've read, ~5 min",
     reviewedSub: (n: number) => `${n} card${n === 1 ? "" : "s"} reviewed today`, gym: "Gym", gymSub: "8 reps by hand, ~12 min", gymDoneSub: (p: number) => `Done today · ${p}%`,
     locked: "After your first concept", go: { learn: "Learn now", review: "Review now", gym: "Go to the Gym" } as Record<TaskId, string>,
     yourRole: "Your target role", askAgain: "Pick your target role and the path puts first what you will be asked.",
     level: "Level", streak: (n: number) => `${n}-day streak`, studied: "studied", pathDone: "Path complete!", trail: (p: string, d: number, n: number) => `Your path: ${p}, ${d} of ${n} concepts studied`,
     title: { learn: ["Today: ", ""], review: ["Time to ", "review."], gym: ["Time for the ", "Gym."], done: ["Day complete. ", "See you tomorrow."] } as Record<TaskId | "done", [string, string]> },
-  es: { eyebrow: "La ruta a Staff y AI Architect", mission: "Misión de hoy", dayDone: "Día completo", dayDoneSub: "Vuelve mañana para mantener tu racha. ¿Quieres más? Practica lo que quieras.", more: "Practicar más",
+  es: { eyebrow: "La ruta a Staff y AI Architect", mission: "Misión de hoy", dayDone: "Día completo", dayDoneSub: "Vuelve mañana para mantener tu racha. ¿Quieres más? Haz un simulacro.", more: "Simulacro de entrevista",
     learn: "Aprende un concepto", learnHow: "léelo y responde «Pruébate»", review: "Repasa", dueSub: (n: number) => `${n} pendiente${n === 1 ? "" : "s"} · lo que estás por olvidar`, freshSub: "Tarjetas nuevas de lo que leíste, ~5 min",
     reviewedSub: (n: number) => `${n} tarjeta${n === 1 ? "" : "s"} repasada${n === 1 ? "" : "s"} hoy`, gym: "Gimnasio", gymSub: "8 ejercicios a mano, ~12 min", gymDoneSub: (p: number) => `Hecho hoy · ${p} %`,
     locked: "Tras tu primer concepto", go: { learn: "Aprender ahora", review: "Repasar ahora", gym: "Ir al Gimnasio" } as Record<TaskId, string>,
@@ -152,7 +152,7 @@ export function Today({ order, phases, locale, pitch, roles }: { order: PathStop
               <GoLink className="today-go" href={href[mission.next]} title={t.go[mission.next]}
                 sub={mission.next === "learn" ? next?.m : sub(mission.next, false).split(" · ")[0]} />
             )
-            : <Link className="btn today-go today-more" href={`/${locale}/practice/`}>{t.more} <Icon name="right" size={18} /></Link>}
+            : <Link className="btn today-go today-more" href={`/${locale}/interview/`}>{t.more} <Icon name="right" size={18} /></Link>}
         </div>
         <Trail phases={view.trail} current={phaseNow} title={t.trail(phases[phaseNow] ?? "", view.studied, order.length)} />
         <Waves />

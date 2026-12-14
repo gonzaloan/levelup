@@ -22,7 +22,7 @@ export default async function DesignIndex({ params }: P) {
   const groups = DESIGN_DOMAINS.map((d) => ({ d: getDomain(d)!, cases: conceptsOf(d).filter((c) => c.id.startsWith("case-")) }));
   return (
     <main className="page design-page">
-      <Back href={`/${locale}/interview/`}>{locale === "es" ? "Simulacros" : "Mock interviews"}</Back>
+      <Back href={`/${locale}/interview/`}>{locale === "es" ? "Entrevista" : "Interview"}</Back>
       <header className="page-head plain">
         <div>
           <h1>{es ? "Ronda de system design" : "System design round"}</h1>
