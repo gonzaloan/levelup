@@ -1,0 +1,40 @@
+{
+  "id": "ai-review-latency-percentiles",
+  "kind": "ai-review",
+  "concept": "observability",
+  "difficulty": "medium",
+  "title": { "en": "Latency percentiles per endpoint: AI draft", "es": "Percentiles de latencia por endpoint: borrador de IA" },
+  "prompt": {
+    "en": "Your API gateway logs one latency sample per request. Averages hide the slow requests, so the dashboard shows percentiles: p95 is the latency that 95% of requests stay at or under. You asked an AI assistant for the report.\n\nYour request: \"Write `latency_report(samples)`. Each sample is `[endpoint, ms]`. Return a dict: endpoint → `[p50, p95, p99]`.\"\n\n**Example:** `/search` has ten samples: 10, 20, … 100 ms. p50 is rank ⌈0.50 · 10⌉ = 5 → 50; p95 and p99 are rank ⌈9.5⌉ = ⌈9.9⌉ = 10 → 100. Result: `{\"/search\": [50, 100, 100]}`.\n\n**Rules:**\n- Use the nearest-rank method: sort the endpoint's samples; pX is the sample at rank `⌈X / 100 · n⌉`, counting ranks from 1 (`⌈ ⌉` rounds up).\n- A request that timed out has `ms = null`. It was slower than any real sample, so it sorts last; if a percentile lands on it, report `null`.\n\nIt returned the code below: \"Standard nearest-rank, and it skips bad samples.\" Review it against your request and fix the bugs without rewriting it.",
+    "es": "Tu API gateway registra una muestra de latencia por request. Los promedios esconden los requests lentos, así que el dashboard muestra percentiles: el p95 es la latencia que el 95% de los requests no supera. Le pediste el reporte a un asistente de IA.\n\nTu pedido: \"Escribe `latency_report(samples)`. Cada muestra es `[endpoint, ms]`. Devuelve un dict: endpoint → `[p50, p95, p99]`.\"\n\n**Ejemplo:** `/search` tiene diez muestras: 10, 20, … 100 ms. El p50 es el rango ⌈0.50 · 10⌉ = 5 → 50; el p95 y el p99 son el rango ⌈9.5⌉ = ⌈9.9⌉ = 10 → 100. Resultado: `{\"/search\": [50, 100, 100]}`.\n\n**Reglas:**\n- Usa el método nearest-rank (rango más cercano): ordena las muestras del endpoint; el pX es la muestra en el rango `⌈X / 100 · n⌉`, contando los rangos desde 1 (`⌈ ⌉` redondea hacia arriba).\n- Un request que tuvo timeout tiene `ms = null`. Fue más lento que cualquier muestra real, así que va al final del orden; si un percentil cae en él, reporta `null`.\n\nDevolvió el código de abajo: \"Nearest-rank estándar, y descarta las muestras malas.\" Revísalo contra lo que pediste y corrige los bugs sin reescribirlo."
+  },
+  "fn": "latency_report",
+  "starter": "from collections import defaultdict\n\n\ndef percentile(values: list[float], p: int) -> float:\n    \"\"\"Nearest-rank percentile of values sorted ascending.\"\"\"\n    return values[int(len(values) * p / 100)]\n\n\ndef latency_report(samples: list[list]) -> dict:\n    \"\"\"Map each endpoint to its [p50, p95, p99] latency in ms.\"\"\"\n    by_endpoint = defaultdict(list)\n    for endpoint, ms in samples:\n        if ms is None:\n            continue                         # skip samples with no latency\n        by_endpoint[endpoint].append(ms)\n    report = {}\n    for endpoint, values in by_endpoint.items():\n        values.sort()\n        report[endpoint] = [percentile(values, p) for p in (50, 95, 99)]\n    return report\n",
+  "tests": [
+    { "args": [[["/search", 10], ["/search", 20], ["/search", 30], ["/search", 40], ["/search", 50], ["/search", 60], ["/search", 70], ["/search", 80], ["/search", 90], ["/search", 100]]], "expected": {"/search": [50, 100, 100]}, "visible": true },
+    { "args": [[["/login", 120]]], "expected": {"/login": [120, 120, 120]}, "visible": true },
+    { "args": [[["/pay", 100], ["/pay", 200], ["/pay", null]]], "expected": {"/pay": [200, null, null]}, "visible": true },
+    { "args": [[["/a", 1], ["/a", 2], ["/a", 3], ["/a", 4], ["/a", 5], ["/a", 6], ["/a", 7], ["/a", 8], ["/a", 9], ["/a", 10], ["/a", 11], ["/a", 12], ["/a", 13], ["/a", 14], ["/a", 15], ["/a", 16], ["/a", 17], ["/a", 18], ["/a", 19], ["/a", 20]]], "expected": {"/a": [10, 19, 20]} },
+    { "args": [[["/a", 5], ["/a", 1], ["/a", 3], ["/a", 2]]], "expected": {"/a": [2, 5, 5]} },
+    { "args": [[["/export", null]]], "expected": {"/export": [null, null, null]} },
+    { "args": [[["/cart", 10], ["/cart", 20], ["/cart", 30], ["/cart", 40], ["/cart", 50], ["/cart", 60], ["/cart", 70], ["/cart", 80], ["/cart", 90], ["/cart", null]]], "expected": {"/cart": [50, null, null]} },
+    { "args": [[["/feed", 40], ["/feed", 10], ["/feed", 30], ["/feed", 20], ["/feed", 50], ["/feed", 60], ["/feed", 80], ["/feed", 70], ["/feed", 90], ["/feed", 100], ["/feed", 110], ["/feed", 120], ["/feed", 130], ["/feed", 140], ["/feed", 150], ["/feed", 160], ["/feed", 170], ["/feed", 180], ["/feed", 190], ["/feed", null]]], "expected": {"/feed": [100, 190, null]} },
+    { "args": [[["/ping", 7], ["/ping", 7], ["/ping", 7]]], "expected": {"/ping": [7, 7, 7]} },
+    { "args": [[["/a", 30], ["/b", 5], ["/a", 10], ["/b", 15], ["/a", 20]]], "expected": {"/a": [20, 30, 30], "/b": [5, 15, 15]} },
+    { "args": [[]], "expected": {} },
+    { "args": [[["/x", 3], ["/x", 1]]], "expected": {"/x": [1, 3, 3]} },
+    { "args": [[["/ok", 12], ["/ok", 11], ["/down", null], ["/down", null]]], "expected": {"/ok": [11, 12, 12], "/down": [null, null, null]} }
+  ],
+  "compare": "exact",
+  "hints": [
+    { "en": "Work the example by hand, then run the code on it. Which index does `int(10 * 50 / 100)` pick, and which rank did you ask for?", "es": "Resuelve el ejemplo a mano y luego corre el código con él. ¿Qué índice elige `int(10 * 50 / 100)` y qué rango pediste?" },
+    { "en": "Ranks count from 1 and round up: index = `ceil(p * n / 100) - 1`. Integer math (`-(-p * n // 100)`) avoids float surprises.", "es": "Los rangos cuentan desde 1 y redondean hacia arriba: índice = `ceil(p * n / 100) - 1`. Con aritmética entera (`-(-p * n // 100)`) evitas sorpresas de los float." },
+    { "en": "\"Skips bad samples\": a timeout is your slowest request, not a bad one. Keep it, sort it last, and an endpoint where every call timed out still gets a row.", "es": "\"Descarta las muestras malas\": un timeout es tu request más lento, no uno malo. Consérvalo, ordénalo al final, y un endpoint donde todo tuvo timeout igual tiene su fila." }
+  ],
+  "solution": "from collections import defaultdict\n\n\ndef percentile(values: list[float], p: int) -> float:\n    \"\"\"Nearest-rank percentile of values sorted ascending.\"\"\"\n    rank = -(-p * len(values) // 100)        # ceil(p/100 * n), counted from 1, no float error\n    return values[rank - 1]\n\n\ndef latency_report(samples: list[list]) -> dict:\n    \"\"\"Map each endpoint to its [p50, p95, p99] latency in ms.\"\"\"\n    by_endpoint = defaultdict(list)\n    for endpoint, ms in samples:\n        by_endpoint[endpoint].append(ms)     # a timeout (None) is the slowest sample, not noise\n    report = {}\n    for endpoint, values in by_endpoint.items():\n        values.sort(key=lambda ms: (ms is None, ms or 0))   # timeouts sort last\n        report[endpoint] = [percentile(values, p) for p in (50, 95, 99)]\n    return report\n",
+  "complexity": { "time": "O(n log n)", "space": "O(n)" },
+  "explain": {
+    "en": "Two bugs, both make the dashboard lie. `int(n * p / 100)` used as an index is one rank too high whenever `p * n / 100` is a whole number: the example's p50 comes back 60, not 50. Use rank `ceil(p * n / 100)`, index rank − 1. Skipping `None` drops the timeouts, the slowest requests of all, so p99 looks healthy during an outage and an endpoint that only timed out vanishes: `[[\"/pay\", 100], [\"/pay\", 200], [\"/pay\", null]]` catches it.",
+    "es": "Dos bugs, y los dos hacen mentir al dashboard. `int(n * p / 100)` usado como índice queda un rango arriba cada vez que `p * n / 100` es entero: el p50 del ejemplo da 60, no 50. Usa el rango `ceil(p * n / 100)`, índice rango − 1. Descartar `None` bota los timeouts, los requests más lentos de todos, así que el p99 se ve sano en plena caída y un endpoint que solo tuvo timeouts desaparece: `[[\"/pay\", 100], [\"/pay\", 200], [\"/pay\", null]]` lo detecta."
+  }
+}
