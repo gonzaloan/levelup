@@ -17,37 +17,37 @@
     "resharding"
   ],
   "tldr": {
-    "en": "Split data across nodes by a shard key, scaling writes and storage past one machine. The key decides load balance, which queries stay on one shard, and how painful rebalancing is.",
-    "es": "Reparte los datos entre nodos según una shard key para escalar escrituras y almacenamiento más allá de una máquina. La key decide el balance de carga, qué consultas quedan en un shard y cuánto duele rebalancear."
+    "en": "When one database machine can't hold all the data or take all the writes, you split the data across machines by a key. That key decides if load is even, which queries stay on one machine, and how painful moving data later is.",
+    "es": "Cuando una sola máquina de base de datos ya no puede guardar todos los datos ni recibir todas las escrituras, los repartes entre varias máquinas según una key. Esa key decide si la carga queda pareja, qué consultas se quedan en una máquina y cuánto duele mover datos después."
   },
   "analogy": {
     "en": "A library spread over buildings: shelve by title range and browsing \"S\" is one trip, but one building gets crowded; shelve by hash and load is even, but browsing a range means visiting every building.",
     "es": "Una biblioteca repartida en varios edificios: si ordenas por rango de títulos, buscar la \"S\" es un solo viaje, pero un edificio se satura; si ordenas por hash, la carga es pareja, pero recorrer un rango exige visitar todos los edificios."
   },
   "explain": {
-    "en": "**Partitioning** (sharding) splits a dataset so each node owns a subset; [[replication]] then copies each partition. Replication scales reads; partitioning scales **writes and storage**.\n\n- **Range partitioning** (Bigtable, HBase, CockroachDB): contiguous key ranges per shard. Range scans are cheap, but a monotonic key (timestamp, auto-increment ID) sends every insert to the last shard.\n- **Hash partitioning** (Cassandra, DynamoDB): `hash(key)` picks the shard. Even spread, but range queries fan out to every shard.\n\n**Hotspots** survive hashing: a celebrity key or whale tenant still lands on one shard. Split it with salted sub-keys (`key#0..7`) and fan its reads out, or give it its own shard.\n\n**Rebalancing**: never `hash % node_count`, since adding a node moves almost every key. Map many fixed logical partitions to nodes and move whole partitions, or use [[consistent-hashing]].\n\n**Secondary indexes**: *local* ones live inside each shard (cheap writes, scatter-gather reads); *global* ones are partitioned by the indexed value (one-shard reads, but writes touch several shards and usually update asynchronously).\n\n**Choose the shard key** so hot queries include it, cardinality is high and load is even. In multi-tenant SaaS that's often `tenant_id`: queries and transactions stay on one shard, and a vector search never fans out across tenants. Cross-shard joins and transactions (2PC) are the price of a wrong key.",
-    "es": "El **particionamiento** (sharding) divide un dataset para que cada nodo sea dueño de un subconjunto; luego la [[replication]] copia cada partición. La replicación escala lecturas; el particionamiento escala **escrituras y almacenamiento**.\n\n- **Por rangos** (Bigtable, HBase, CockroachDB): rangos contiguos de keys por shard. Los escaneos por rango son baratos, pero una key monótona (timestamp, ID autoincremental) manda cada inserción al último shard.\n- **Por hash** (Cassandra, DynamoDB): `hash(key)` elige el shard. Reparto parejo, pero las consultas por rango se abren a todos los shards.\n\nLos **hotspots** sobreviven al hash: una key de celebridad o un tenant gigante sigue cayendo en un solo shard. Divídelo con sub-keys con sal (`key#0..7`) y reparte sus lecturas, o dale su propio shard.\n\n**Rebalanceo**: nunca uses `hash % cantidad_de_nodos`, porque al sumar un nodo se mueven casi todas las keys. Asigna muchas particiones lógicas fijas a los nodos y mueve particiones completas, o usa [[consistent-hashing]].\n\n**Índices secundarios**: los *locales* viven dentro de cada shard (escrituras baratas, lecturas scatter-gather); los *globales* se particionan por el valor indexado (lecturas a un solo shard, pero las escrituras tocan varios shards y suelen actualizarse de forma asíncrona).\n\n**Elige la shard key** para que las consultas frecuentes la incluyan, tenga alta cardinalidad y reparta la carga. En SaaS multi-tenant suele ser `tenant_id`: consultas y transacciones quedan en un shard, y una búsqueda vectorial nunca se abre a otros tenants. Los joins y transacciones entre shards (2PC) son el precio de una key equivocada."
+    "en": "**The problem.** One database machine holds only so much data and takes only so many writes per second. [[replication]] copies the data to more machines: that helps reads, not writes. **Partitioning** (sharding) splits the data so each node (machine) owns one piece, a shard. That scales **writes and storage**.\n\n**Two ways to split:**\n- **By range** (Bigtable, HBase, CockroachDB): each shard holds a run of consecutive keys. Reading a range is cheap. But a key that only grows (timestamp, auto-increment ID) sends every new row to the last shard.\n- **By hash** (Cassandra, DynamoDB): `hash(key)` picks the shard. Load is even, but a range query must ask every shard.\n\n**Hot keys survive hashing.** A celebrity or a huge (whale) tenant still lands on one shard. Split it into salted sub-keys (`key#0..7`), or give it its own shard.\n\n**Adding nodes.** Never use `hash % node_count`: one new node moves almost every key. Map many fixed logical partitions to nodes and move whole partitions, or use [[consistent-hashing]].\n\n**Secondary indexes** (lookups by another field): *local* ones live in each shard (cheap writes; reads ask every shard and merge, called scatter-gather). *Global* ones are split by the indexed value (one-shard reads; writes touch several shards, usually late).\n\n**The shard key** must be in busy queries, have many distinct values and spread load. In multi-tenant SaaS it's often `tenant_id`. A wrong key costs cross-shard joins and transactions (2PC).",
+    "es": "**El problema.** Una máquina de base de datos guarda solo cierta cantidad de datos y acepta solo cierta cantidad de escrituras por segundo. La [[replication]] copia los datos a más máquinas: eso ayuda a las lecturas, no a las escrituras. El **particionamiento** (sharding) divide los datos para que cada nodo (máquina) sea dueño de un pedazo, un shard. Eso escala **escrituras y almacenamiento**.\n\n**Dos formas de dividir:**\n- **Por rango** (Bigtable, HBase, CockroachDB): cada shard guarda un tramo de keys consecutivas. Leer un rango es barato. Pero una key que solo crece (timestamp, ID autoincremental) manda cada fila nueva al último shard.\n- **Por hash** (Cassandra, DynamoDB): `hash(key)` elige el shard. La carga queda pareja, pero una consulta por rango tiene que preguntarle a todos los shards.\n\n**Las keys calientes sobreviven al hash.** Una celebridad o un tenant gigante sigue cayendo en un solo shard. Divídelo en sub-keys con sal (`key#0..7`) o dale su propio shard.\n\n**Agregar nodos.** Nunca uses `hash % cantidad_de_nodos`: un nodo nuevo mueve casi todas las keys. Asigna muchas particiones lógicas fijas a los nodos y mueve particiones completas, o usa [[consistent-hashing]].\n\n**Índices secundarios** (buscar por otro campo): los *locales* viven en cada shard (escrituras baratas; las lecturas preguntan a todos los shards y juntan, lo que se llama scatter-gather). Los *globales* se dividen por el valor indexado (lecturas a un solo shard; las escrituras tocan varios shards y suelen llegar tarde).\n\n**La shard key** debe estar en las consultas frecuentes, tener muchos valores distintos y repartir la carga. En un SaaS multi-tenant suele ser `tenant_id`. Una key equivocada se paga con joins y transacciones entre shards (2PC)."
   },
   "keyPoints": [
     {
-      "en": "**Range** sharding makes scans cheap, but a monotonic key like a timestamp sends every insert to the last shard.",
-      "es": "El sharding por **rango** abarata los scans, pero una key monótona como un timestamp manda cada insert al último shard."
+      "en": "**The problem:** one machine holds only so much data and takes only so many writes; replicas only help reads.",
+      "es": "**El problema:** una máquina guarda solo tantos datos y acepta solo tantas escrituras; las réplicas solo ayudan a leer."
     },
     {
-      "en": "**Hash** sharding spreads keys evenly, but range queries fan out to every shard.",
-      "es": "El sharding por **hash** reparte las keys de forma pareja, pero las consultas por rango se abren a todos los shards."
+      "en": "**The idea:** split data across machines by a shard key: by range (cheap scans) or by hash (even load).",
+      "es": "**La idea:** repartir los datos entre máquinas según una shard key: por rango (scans baratos) o por hash (carga pareja)."
     },
     {
-      "en": "**Hotspots** survive hashing: split a whale key into salted sub-keys or give it its own shard.",
-      "es": "Los **hotspots** sobreviven al hash: divide una key gigante en sub-keys con salt o dale su propio shard."
+      "en": "**How to pick the key:** busy queries must include it, like `tenant_id`; a wrong key forces cross-shard joins.",
+      "es": "**Cómo elegir la key:** las consultas frecuentes deben incluirla, como `tenant_id`; una key equivocada obliga a joins entre shards."
     },
     {
-      "en": "Never use `hash % N`: 10 → 11 nodes moves ~91% of keys; use fixed partitions or consistent hashing.",
-      "es": "Nunca uses `hash % N`: pasar de 10 a 11 nodos mueve ~91% de las keys; usa particiones fijas o consistent hashing."
+      "en": "**Growing:** never `hash % N`, since 10 → 11 nodes moves ~91% of keys; move fixed partitions instead.",
+      "es": "**Para crecer:** nunca `hash % N`, porque pasar de 10 a 11 nodos mueve ~91% de las keys; mueve particiones fijas."
     },
     {
-      "en": "Pick a **shard key** that hot queries include, like `tenant_id`; a wrong key forces cross-shard joins and 2PC.",
-      "es": "Elige una **shard key** que incluyan las consultas frecuentes, como `tenant_id`; una key equivocada obliga a joins entre shards y 2PC."
+      "en": "**Watch out:** hashing doesn't fix one huge key; split it into salted sub-keys or give it its own shard.",
+      "es": "**Ojo:** el hash no arregla una key gigante; divídela en sub-keys con sal o dale su propio shard."
     }
   ],
   "diagram": {
@@ -66,79 +66,79 @@
     "source": "import hashlib\n\nN_PARTITIONS = 1024  # fixed forever, far more than nodes; never hash % node_count\n\n# partition -> node map lives in metadata (etcd, a config table), not in code\npartition_map = {p: f\"db-{p % 4}\" for p in range(N_PARTITIONS)}\n\ndef partition_of(key: str) -> int:\n    # Stable hash: Python's built-in hash() is randomized per process\n    digest = hashlib.md5(key.encode()).digest()\n    return int.from_bytes(digest[:8], \"big\") % N_PARTITIONS\n\ndef node_for(tenant_id: str) -> str:\n    return partition_map[partition_of(tenant_id)]\n\ndef hot_write_key(tenant_id: str, seq: int, salts: int = 8) -> str:\n    # A whale tenant's writes spread over 8 partitions; its reads fan out to 8, not 1024\n    return f\"{tenant_id}#{seq % salts}\"\n\ndef add_node(new_node: str, share: float) -> int:\n    # Rebalance by moving whole partitions; no key is ever rehashed\n    moved = list(range(0, N_PARTITIONS, round(1 / share)))\n    for p in moved:\n        partition_map[p] = new_node  # copy the partition's data first, then flip the map\n    return len(moved)\n\nprint(add_node(\"db-4\", share=0.2))  # 205 of 1024 partitions move (~20%)"
   },
   "example": {
-    "en": "A B2B assistant stores **500M** chunk embeddings for **5,000 tenants**, sharded by `tenant_id` over 8 nodes. Every retrieval includes the tenant, so each ANN query hits one shard and isolation is simple. Then one enterprise customer grows to **40%** of all vectors: its shard runs at 90% CPU while the others idle. Fix: move that whale to 3 dedicated shards, sub-partitioned by `(tenant_id, hash(doc_id))`. Its queries fan out to its own 3 shards and merge top-k; every other tenant still hits exactly one.",
-    "es": "Un asistente B2B guarda **500M** de embeddings de chunks para **5,000 tenants**, con sharding por `tenant_id` en 8 nodos. Cada recuperación incluye el tenant, así que cada consulta ANN va a un solo shard y el aislamiento es simple. Luego un cliente enterprise crece hasta el **40%** de todos los vectores: su shard corre al 90% de CPU mientras los demás están ociosos. Solución: mover a ese tenant gigante a 3 shards dedicados, subparticionados por `(tenant_id, hash(doc_id))`. Sus consultas se abren solo a sus 3 shards y fusionan el top-k; todos los demás tenants siguen yendo a uno solo."
+    "en": "**Situation:** a B2B assistant stores **500M** chunk embeddings (text pieces as vectors) for **5,000 tenants** (customer companies). It shards by `tenant_id` over 8 nodes, so each search hits one shard.\n\n**What goes wrong:** one enterprise customer grows to **40%** of all vectors. Its shard runs at 90% CPU while the others sit idle.\n\n**What they do:** move that whale to 3 shards of its own, split further by `(tenant_id, hash(doc_id))`.\n\n**Result:** its searches ask its own 3 shards and merge the best results (top-k). Every other tenant still hits exactly one.\n\n**Watch out:** `tenant_id` works until one tenant gets huge. Plan that split early.",
+    "es": "**Situación:** un asistente B2B guarda **500M** de embeddings de chunks (trozos de texto como vectores) para **5,000 tenants** (empresas clientes). Hace sharding por `tenant_id` en 8 nodos, así que cada búsqueda va a un solo shard.\n\n**Qué falla:** un cliente enterprise crece hasta el **40%** de todos los vectores. Su shard corre al 90% de CPU mientras los demás están ociosos.\n\n**Qué hacen:** mueven a ese tenant gigante a 3 shards propios, subdivididos por `(tenant_id, hash(doc_id))`.\n\n**Resultado:** sus búsquedas consultan solo sus 3 shards y juntan los mejores resultados (top-k). Todos los demás tenants siguen yendo a uno solo.\n\n**Ojo:** `tenant_id` funciona hasta que un tenant se vuelve gigante. Planea esa división desde temprano."
   },
   "pros": [
     {
-      "en": "Scales writes and storage horizontally, past any single machine.",
-      "es": "Escala escrituras y almacenamiento de forma horizontal, más allá de cualquier máquina."
+      "en": "Scales writes and storage past any single machine.",
+      "es": "Escala escrituras y almacenamiento más allá de cualquier máquina."
     },
     {
-      "en": "Smaller per-shard data and indexes: faster queries, faster rebuilds and restores.",
-      "es": "Menos datos e índices por shard: consultas más rápidas y reconstrucciones y restauraciones más rápidas."
+      "en": "Less data per shard: faster queries, and faster rebuilds and restores.",
+      "es": "Menos datos por shard: consultas más rápidas, y reconstrucciones y restauraciones más rápidas."
     },
     {
-      "en": "Tenant-keyed shards give natural isolation and per-tenant placement (region, hardware).",
-      "es": "Los shards por tenant dan aislamiento natural y ubicación por tenant (región, hardware)."
+      "en": "Sharding by tenant keeps customers apart and lets you place each one (region, hardware).",
+      "es": "Hacer sharding por tenant separa a los clientes y te deja ubicar a cada uno (región, hardware)."
     }
   ],
   "cons": [
     {
-      "en": "Cross-shard queries scatter-gather, so tail latency follows the slowest shard.",
-      "es": "Las consultas entre shards hacen scatter-gather, así que la latencia de cola la marca el shard más lento."
+      "en": "Queries without the key ask every shard, so the slowest shard sets the slow-request latency.",
+      "es": "Las consultas sin la key le preguntan a todos los shards, así que el shard más lento marca la latencia de las peticiones lentas."
     },
     {
-      "en": "Cross-shard transactions need 2PC or sagas; joins move into the application.",
-      "es": "Las transacciones entre shards necesitan 2PC o sagas; los joins pasan a la aplicación."
+      "en": "Transactions across shards need 2PC or sagas; joins move into your app code.",
+      "es": "Las transacciones entre shards necesitan 2PC o sagas; los joins pasan al código de tu app."
     },
     {
-      "en": "The shard key is close to a one-way door: changing it means migrating all the data.",
-      "es": "La shard key es casi una puerta de un solo sentido: cambiarla implica migrar todos los datos."
+      "en": "The shard key is hard to undo: changing it means moving all the data.",
+      "es": "La shard key es difícil de deshacer: cambiarla implica mover todos los datos."
     },
     {
-      "en": "More operations: rebalancing, hotspots, per-shard backups and schema changes.",
-      "es": "Más operación: rebalanceos, hotspots, backups por shard y cambios de esquema."
+      "en": "More to run: rebalancing, hot spots, backups and schema changes per shard.",
+      "es": "Más que operar: rebalanceos, puntos calientes, backups y cambios de esquema por shard."
     }
   ],
   "whenToUse": {
-    "en": "When one node can no longer hold the data or absorb the write rate after vertical scaling, read replicas and caching, or when tenants need physical isolation.",
-    "es": "Cuando un nodo ya no puede guardar los datos ni absorber el ritmo de escrituras tras escalar vertical, agregar réplicas de lectura y caché, o cuando los tenants necesitan aislamiento físico."
+    "en": "When one node can't hold the data or keep up with writes, even after a bigger machine, read replicas and caching. Or when tenants need to be physically apart.",
+    "es": "Cuando un nodo ya no puede guardar los datos ni seguir el ritmo de escrituras, aun con una máquina más grande, réplicas de lectura y caché. O cuando los tenants necesitan estar separados físicamente."
   },
   "whenNotToUse": {
-    "en": "Early: one well-sized Postgres with replicas carries a lot, and sharding adds permanent complexity. Also avoid it when most queries can't include a common shard key.",
-    "es": "Demasiado pronto: un Postgres bien dimensionado con réplicas aguanta mucho, y el sharding agrega complejidad permanente. Evítalo también cuando la mayoría de las consultas no puede incluir una shard key común."
+    "en": "Too early: one well-sized Postgres with replicas carries a lot, and sharding adds complexity that never leaves. Also skip it when most queries can't include one common shard key.",
+    "es": "Demasiado pronto: un Postgres bien dimensionado con réplicas aguanta mucho, y el sharding agrega complejidad que nunca se va. Evítalo también cuando la mayoría de las consultas no puede incluir una misma shard key."
   },
   "numbers": [
     {
-      "en": "Going from `hash % N` to `% (N+1)` moves ~N/(N+1) of keys (~91% at N=10); fixed partitions or consistent hashing move ~1/(N+1).",
-      "es": "Pasar de `hash % N` a `% (N+1)` mueve ~N/(N+1) de las keys (~91% con N=10); las particiones fijas o el consistent hashing mueven ~1/(N+1)."
+      "en": "Going from `hash % N` to `% (N+1)` moves ~N/(N+1) of keys (~91% at N=10). Fixed partitions or consistent hashing move only ~1/(N+1).",
+      "es": "Pasar de `hash % N` a `% (N+1)` mueve ~N/(N+1) de las keys (~91% con N=10). Las particiones fijas o el consistent hashing mueven solo ~1/(N+1)."
     },
     {
-      "en": "DynamoDB per-partition ceilings: 3,000 RCU, 1,000 WCU and 10 GB.",
-      "es": "Límites por partición en DynamoDB: 3,000 RCU, 1,000 WCU y 10 GB."
+      "en": "DynamoDB limits per partition: 3,000 RCU (read units), 1,000 WCU (write units) and 10 GB.",
+      "es": "Límites por partición en DynamoDB: 3,000 RCU (unidades de lectura), 1,000 WCU (unidades de escritura) y 10 GB."
     },
     {
-      "en": "DynamoDB: 5 local and 20 global secondary indexes per table (default quota); GSIs are eventually consistent.",
-      "es": "DynamoDB: 5 índices secundarios locales y 20 globales por tabla (cuota por defecto); los GSI son eventualmente consistentes."
+      "en": "DynamoDB: 5 local and 20 global secondary indexes per table (default quota); global ones (GSIs) update a bit late (eventually consistent).",
+      "es": "DynamoDB: 5 índices secundarios locales y 20 globales por tabla (cuota por defecto); los globales (GSI) se actualizan con un poco de retraso (eventualmente consistentes)."
     },
     {
       "en": "Instagram (2012) mapped several thousand logical Postgres shards onto far fewer physical servers.",
-      "es": "Instagram (2012) asignó varios miles de shards lógicos de Postgres a muchos menos servidores físicos."
+      "es": "Instagram (2012) repartió varios miles de shards lógicos de Postgres en muchos menos servidores físicos."
     }
   ],
   "pitfalls": [
     {
-      "en": "A monotonic shard key on range partitioning (timestamps, auto-increment): every insert hits the last shard.",
-      "es": "Una shard key monótona con particionamiento por rangos (timestamps, autoincremental): cada inserción cae en el último shard."
+      "en": "A key that only grows (timestamp, auto-increment) with range sharding: every new row hits the last shard.",
+      "es": "Una key que solo crece (timestamp, autoincremental) con sharding por rango: cada fila nueva cae en el último shard."
     },
     {
-      "en": "Using `hash % node_count`: adding one node reshuffles nearly all the data.",
-      "es": "Usar `hash % cantidad_de_nodos`: agregar un nodo reacomoda casi todos los datos."
+      "en": "Using `hash % node_count`: adding one node moves nearly all the data.",
+      "es": "Usar `hash % cantidad_de_nodos`: agregar un nodo mueve casi todos los datos."
     },
     {
-      "en": "A shard key most queries don't include: everything becomes scatter-gather.",
-      "es": "Una shard key que la mayoría de las consultas no incluye: todo se vuelve scatter-gather."
+      "en": "A shard key most queries don't include: every query has to ask every shard.",
+      "es": "Una shard key que la mayoría de las consultas no incluye: cada consulta tiene que preguntarle a todos los shards."
     },
     {
       "en": "Ignoring whales: `tenant_id` works until one tenant holds 40% of the data. Plan how to split big tenants.",
@@ -152,8 +152,8 @@
         "es": "¿Cómo eliges la shard key de un SaaS multi-tenant?"
       },
       "a": {
-        "en": "I start from the dominant queries. If nearly every request is scoped to a tenant, `tenant_id` keeps queries, joins and transactions on one shard, and makes isolation and data residency easy. Then I check distribution: tenant sizes follow a power law, so I hash tenants onto many logical partitions and keep an escape hatch, moving a whale to dedicated shards with a composite key like `(tenant_id, doc_id)`. Cross-tenant analytics go to a warehouse instead of scatter-gather on the OLTP shards.",
-        "es": "Empiezo por las consultas dominantes. Si casi todas las solicitudes están acotadas a un tenant, `tenant_id` mantiene consultas, joins y transacciones en un solo shard, y facilita el aislamiento y la residencia de datos. Después reviso la distribución: el tamaño de los tenants sigue una ley de potencia, así que hago hash de los tenants sobre muchas particiones lógicas y dejo una salida de emergencia: mover a un tenant gigante a shards dedicados con una key compuesta como `(tenant_id, doc_id)`. La analítica entre tenants va a un warehouse, no a un scatter-gather sobre los shards OLTP."
+        "en": "I start from the most common queries. If nearly every request belongs to one tenant, `tenant_id` keeps queries, joins and transactions on one shard. It also makes isolation and keeping data in a region easy. Then I check the spread: a few tenants are huge and most are tiny. So I hash tenants onto many logical partitions and keep an escape hatch: move a whale to its own shards with a two-part key like `(tenant_id, doc_id)`. Reports across tenants go to a warehouse, not to every live shard.",
+        "es": "Parto de las consultas más comunes. Si casi toda petición pertenece a un tenant, `tenant_id` deja consultas, joins y transacciones en un solo shard. También facilita aislar datos y mantenerlos en una región. Después reviso el reparto: unos pocos tenants son gigantes y la mayoría son chicos. Así que hago hash de los tenants sobre muchas particiones lógicas y dejo una salida de emergencia: mover a un tenant gigante a shards propios con una key de dos partes como `(tenant_id, doc_id)`. Los reportes entre tenants van a un warehouse, no a todos los shards en vivo."
       }
     },
     {
@@ -162,8 +162,8 @@
         "es": "Un shard está al 90% de CPU y los demás están ociosos. ¿Qué haces?"
       },
       "a": {
-        "en": "First I find out whether it's one hot key or a hot range. A hot key, like a celebrity or a whale tenant, I cache if it's read-heavy, salt into sub-keys if it's write-heavy, or move to a dedicated shard. A hot range usually comes from a monotonic key like a timestamp, which means the key design is wrong: hash it or prefix it with a well-distributed field. Short term I split the partition and move half; long term I add per-key load metrics so the next one is caught early.",
-        "es": "Primero averiguo si es una key caliente o un rango caliente. Una key caliente, como una celebridad o un tenant gigante, la pongo en caché si es de lectura, la divido con sal en sub-keys si es de escritura o la muevo a un shard dedicado. Un rango caliente suele venir de una key monótona como un timestamp, lo que significa que el diseño de la key está mal: le aplico hash o le antepongo un campo bien distribuido. A corto plazo divido la partición y muevo la mitad; a largo plazo agrego métricas de carga por key para detectar el próximo a tiempo."
+        "en": "First I find out if it's one hot key or a hot range. A hot key, like a celebrity or a whale tenant: I cache it if it's mostly read, split it into salted sub-keys if it's mostly written, or move it to its own shard. A hot range usually comes from a key that only grows, like a timestamp. That means the key design is wrong: I hash it or put a well-spread field first. Short term I split the partition and move half. Long term I add load metrics per key to catch the next one early.",
+        "es": "Primero averiguo si es una key caliente o un rango caliente. Una key caliente, como una celebridad o un tenant gigante: la pongo en caché si casi solo se lee, la divido en sub-keys con sal si casi solo se escribe, o la muevo a su propio shard. Un rango caliente suele venir de una key que solo crece, como un timestamp. Eso significa que el diseño de la key está mal: le aplico hash o le pongo adelante un campo bien repartido. A corto plazo divido la partición y muevo la mitad. A largo plazo agrego métricas de carga por key para detectar la próxima a tiempo."
       }
     }
   ],
