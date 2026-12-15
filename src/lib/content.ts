@@ -124,11 +124,13 @@ export function pathPosition(id: string) {
   return null;
 }
 
-/* Projects (content/projects/*.json): one real build per path phase (validated by the content gate). */
+/* Projects (content/projects/*.json): one real build per path phase, plus role projects (`role`), validated by the content gate. */
 export interface ProjectMilestone { title: I18n; done: I18n; concepts: string[] }
 export interface Project {
   id: string; phase: string; art: string; title: I18n; pitch: I18n; why: I18n;
   milestones: ProjectMilestone[]; deliverables: I18n[]; stretch: I18n[]; story: I18n;
+  /** A role project: built for that role, not shown as a phase's project. */
+  role?: string;
 }
 let projects: Project[] | null = null;
 /** Projects in path order (by phase). */
@@ -141,7 +143,7 @@ export function getProjects(): Project[] {
   return projects;
 }
 export const getProject = (id: string) => getProjects().find((p) => p.id === id);
-export const projectOfPhase = (phase: string) => getProjects().find((p) => p.phase === phase);
+export const projectOfPhase = (phase: string) => getProjects().find((p) => p.phase === phase && !p.role);
 
 /* Coding problems (content/problems/*.json), run in the browser with Pyodide. */
 export interface Problem {

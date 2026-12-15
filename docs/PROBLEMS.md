@@ -14,7 +14,9 @@ Validate: `node tools/check-problems.mjs [files]` — it checks the schema, runs
   solution uses that pattern, and `explain` (≤ 90 words) says why it works and the trap to avoid.
 - **Function only, JSON in/out.** `fn` is the function name; `args` are JSON values (ints, strings,
   lists, nested lists, null). Graphs as `n` + edge list; grids as lists of strings or lists of lists.
-  No classes, no I/O, no randomness, no imports beyond the standard library.
+  No classes, no I/O, no randomness, no imports beyond the standard library. SQL problems use
+  `sqlite3` (in Pyodide's stdlib, SQLite 3.39): the function loads its table arguments into
+  `:memory:` and the learner writes the query; ORDER BY for a deterministic result.
 - **Tests.** 6–20 cases; 2–4 marked `"visible": true` (shown as examples), the rest hidden. Cover
   edge cases (empty, single element, duplicates, negatives, all-equal, disconnected…). Keep inputs
   small enough to read (no huge generated arrays). `compare`: `exact` (default), `unordered` (list

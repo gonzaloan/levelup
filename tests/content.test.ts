@@ -59,6 +59,11 @@ describe("project validator", () => {
     expect(perrs(bad).join()).toMatch(/unknown phase/);
     expect(perrs(bad).join()).toMatch(/milestone 2 "done when" needs en and es/);
   });
+  it("accepts a role project for a known role and rejects an unknown one", () => {
+    const roles = new Set(["backend-engineer"]);
+    expect(validateProject({ ...structuredClone(good), role: "backend-engineer" }, ids, phases, pfile, roles)).toEqual([]);
+    expect((validateProject({ ...structuredClone(good), role: "nope" }, ids, phases, pfile, roles) as string[]).join()).toMatch(/unknown role/);
+  });
 });
 
 describe("shipped content", () => {

@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { LOCALES, t } from "@/lib/i18n";
-import { getConcept, getPath, getProject, getProjects } from "@/lib/content";
+import { getConcept, getPath, getProject, getProjects, getRole } from "@/lib/content";
 import { Emoji } from "@/components/Visual";
 import { ProjectChecklist, type MilestoneView } from "@/components/Project";
 
@@ -27,6 +27,7 @@ export default async function ProjectPage({ params }: P) {
   const es = locale === "es";
   const phases = getPath();
   const phaseNo = phases.findIndex((ph) => ph.id === p.phase) + 1;
+  const role = p.role ? getRole(p.role) : undefined;
   const milestones: MilestoneView[] = p.milestones.map((m) => ({
     title: t(m.title, locale), done: t(m.done, locale),
     concepts: m.concepts.map((c) => ({ id: c, t: t(getConcept(c)!.title, locale) })),
@@ -35,7 +36,9 @@ export default async function ProjectPage({ params }: P) {
     <main className="page project-page">
       <header className="concept-head">
         <div className="crumbs">
-          <Link className="path-pos" href={`/${locale}/path/#${p.phase}`}>{es ? `Proyecto · Fase ${phaseNo}` : `Project · Phase ${phaseNo}`}</Link>
+          {role
+            ? <Link className="path-pos" href={`/${locale}/roles/${role.id}/`}>{es ? `Proyecto · ${t(role.title, locale)}` : `Project · ${t(role.title, locale)}`}</Link>
+            : <Link className="path-pos" href={`/${locale}/path/#${p.phase}`}>{es ? `Proyecto · Fase ${phaseNo}` : `Project · Phase ${phaseNo}`}</Link>}
         </div>
         <div className="title-row">
           <Emoji name={p.art} size={56} className="head-ill" />

@@ -63,11 +63,12 @@ detail one tap away. The study path answers one question first: "what do I do ne
   modules (`docs/specs/look.md`, simplicity pass).
 - `src/lib/practice/` — the practice engine, pure and unit-tested: graders, seeded shuffles, FSRS
   state (ts-fsrs), sessions, XP/levels/streak, union `merge` for sync.
-- `content/projects/<id>.json` — one real build per path phase (at most one each; validated by
+- `content/projects/<id>.json` — one real build per path phase (at most one each), plus role projects
+  (`"role": "<role id>"`) for roles no phase project fits, linked from that role's skills (validated by
   `validateProject` in `tools/content-lib.mjs`): pitch, why, 3–8 milestones each with a measurable
   "done when" and the concepts it uses, deliverables, stretch, how to tell it in an interview. No new
-  facts: they live in the concepts. Shown as the last card of its phase in Aprender and at
-  `/projects/<id>`; milestone checks are local (`fg.projects.v1`, `src/lib/projects.ts`) and pay
+  facts: they live in the concepts. A phase project is the last card of its phase in Aprender; every
+  project shows in Entrevista › Construir and at `/projects/<id>`; milestone checks are local (`fg.projects.v1`, `src/lib/projects.ts`) and pay
   XP once into the study state (which syncs).
 - `content/labs.json` + `src/components/labs/<id>.tsx` — interactive labs (`/labs`): controls left,
   live result right, built on `src/components/labs/ui.tsx` (gold: `capacity.tsx`). Facts come from

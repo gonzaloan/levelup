@@ -308,20 +308,21 @@ export function listProblemFiles() {
   return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => path.join(dir, f)) : [];
 }
 
-/* Projects (content/projects/<id>.json): one real build per path phase, with milestones that say
-   when they are done. Facts stay in the concepts each milestone names; a project adds none. */
+/* Projects (content/projects/<id>.json): one real build per path phase, plus role projects
+   (`role`: a role id) for roles no phase project fits, with milestones that say when they are done. Facts stay in the concepts each milestone names; a project adds none. */
 export function listProjectFiles() {
   const dir = path.join(CONTENT, "projects");
   return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => path.join(dir, f)) : [];
 }
 
-export function validateProject(p, conceptIds, phaseIds, file) {
+export function validateProject(p, conceptIds, phaseIds, file, roleIds) {
   const errors = [];
   const E = (m) => errors.push(m);
   const both = (x, what) => { if (!x?.en?.trim() || !x?.es?.trim()) E(`${what} needs en and es`); };
   if (!/^[a-z0-9-]+$/.test(p.id ?? "")) E("id must be kebab-case");
   if (file && path.basename(file, ".json") !== p.id) E(`file name must be ${p.id}.json`);
   if (!phaseIds.has(p.phase)) E(`unknown phase "${p.phase}"`);
+  if (p.role !== undefined && roleIds && !roleIds.has(p.role)) E(`unknown role "${p.role}"`);
   if (!p.art) E("needs art (a Fluent Emoji Flat name)");
   for (const k of ["title", "pitch", "why", "story"]) both(p[k], k);
   if (!Array.isArray(p.milestones) || p.milestones.length < 3 || p.milestones.length > 8) E("needs 3–8 milestones");
@@ -335,7 +336,7 @@ export function validateProject(p, conceptIds, phaseIds, file) {
     if (!Array.isArray(p[k]) || !p[k].length) E(`needs ${k}`);
     for (const [i, x] of (p[k] ?? []).entries()) both(x, `${k} ${i + 1}`);
   }
-  const known = new Set(["id", "phase", "art", "title", "pitch", "why", "milestones", "deliverables", "stretch", "story"]);
+  const known = new Set(["id", "phase", "art", "title", "pitch", "why", "milestones", "deliverables", "stretch", "story", "role"]);
   for (const k of Object.keys(p)) if (!known.has(k)) E(`unknown field "${k}"`);
   return errors;
 }
