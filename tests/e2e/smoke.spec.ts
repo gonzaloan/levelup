@@ -409,7 +409,9 @@ test("story bank: a tagged story fills its competency in coverage", async ({ pag
   await expect(page.locator(".sb-cov li.ok")).toHaveCount(1);
 });
 
-const PROJECTS: { id: string; phase: string; milestones: unknown[] }[] = fs.readdirSync("content/projects").map((f) => JSON.parse(fs.readFileSync(`content/projects/${f}`, "utf8")));
+const PROJECTS: { id: string; phase: string; role?: string; milestones: unknown[] }[] = fs.readdirSync("content/projects").map((f) => JSON.parse(fs.readFileSync(`content/projects/${f}`, "utf8")));
+/** Phase projects close a phase in Aprender; role projects show only in Entrevista and on their page. */
+const PHASE_PROJECTS = PROJECTS.filter((p) => !p.role);
 
 test("four places: Today, Path, Interview, You — tabs on phones, links on desktop", async ({ page, isMobile }) => {
   await page.goto("/en/");
@@ -429,8 +431,8 @@ test("four places: Today, Path, Interview, You — tabs on phones, links on desk
 
 test("each phase with a project ends with it; a milestone pays its XP once", async ({ page }) => {
   await page.goto("/en/path/");
-  await expect(page.locator(".path-project")).toHaveCount(PROJECTS.length);
-  const pj = PROJECTS[0];
+  await expect(page.locator(".path-project")).toHaveCount(PHASE_PROJECTS.length);
+  const pj = PHASE_PROJECTS[0];
   await page.locator(`.path-project[href="/en/projects/${pj.id}/"]`).click();
   await expect(page).toHaveURL(new RegExp(`/en/projects/${pj.id}/$`));
   await expect(page.locator(".pj-m")).toHaveCount(pj.milestones.length);
@@ -450,8 +452,15 @@ test("each phase with a project ends with it; a milestone pays its XP once", asy
   await expect(page.locator(`.path-project[href="/en/projects/${pj.id}/"] .pj-progress`)).toHaveText(`1/${pj.milestones.length} milestones`);
 });
 
+test("a role project points to its role, not to a phase", async ({ page }) => {
+  const rp = PROJECTS.find((p) => p.role);
+  test.skip(!rp, "no role project");
+  await page.goto(`/en/projects/${rp!.id}/`);
+  await expect(page.locator(`.crumbs a[href="/en/roles/${rp!.role}/"]`)).toBeVisible();
+});
+
 test("no screen scrolls sideways (phones first)", async ({ page }) => {
-  for (const url of ["/es/", "/es/path/", "/es/practice/", "/es/me/", "/es/interview/", "/es/library/", `/es/c/${PATH[0]}/`, "/es/projects/rag-with-evals/",
+  for (const url of ["/es/", "/es/path/", "/es/practice/", "/es/me/", "/es/interview/", "/es/library/", `/es/c/${PATH[0]}/`, "/es/projects/rag-with-evals/", `/es/projects/${PROJECTS.find((p) => p.role)?.id ?? "rag-with-evals"}/`,
     "/es/plan/", "/es/numbers/", "/es/roles/", `/es/roles/${ROLES[0].id}/`, "/es/practice/code/", "/es/practice/drills/", "/es/cheatsheet/", "/es/gym/"]) {
     await page.goto(url, { waitUntil: "networkidle" });
     // A phone widens its layout viewport to fit wide content, so measure against the screen too.
