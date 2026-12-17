@@ -32,7 +32,7 @@ export default async function PathPage({ params }: P) {
       <header className="page-head plain">
         <div>
           <h1>{es ? "Aprender" : "Learn"}</h1>
-          <p className="page-sub">{es ? "De los fundamentos al nivel Staff, en el orden en que conviene aprender." : "From foundations to Staff level, in the order worth learning."}</p>
+          <p className="page-sub">{es ? "Todo el temario, en orden. «Continuar» te lleva al siguiente concepto; o abre cualquier módulo." : "The whole syllabus, in order. “Continue” takes you to the next concept, or open any module."}</p>
         </div>
       </header>
       <PathView phases={phases} locale={locale} />

@@ -43,6 +43,9 @@ export function PathView({ phases, locale }: { phases: PathPhaseView[]; locale: 
   // Before the state loads (and on the server), the first module is "current", so a newcomer
   // sees exactly where to start.
   const currentModule = (s ? next?.module.id : undefined) ?? all[0]?.module.id;
+  // Only the phase you are in shows its modules; the others fold to one line, so the page is a
+  // short list with "you are here" in it, not thirty modules at once.
+  const currentPhase = (s ? next?.phase.id : undefined) ?? filtered[0]?.id;
   let n = 0;
 
   return (
@@ -90,6 +93,12 @@ export function PathView({ phases, locale }: { phases: PathPhaseView[]; locale: 
             <h2><span className="ps-n">{phases.findIndex((x) => x.id === p.id) + 1}</span>{shortName(p.t)}</h2>
             <p>{p.goal}</p>
           </div>
+          <details className="phase-fold" open={p.id === currentPhase}>
+          <summary className="phase-more">
+            <span>{es ? `${p.modules.length} módulos` : `${p.modules.length} modules`}</span>
+            <span className="pm-open">{es ? "Ver" : "Show"}</span><span className="pm-close">{es ? "Ocultar" : "Hide"}</span>
+            <Icon name="right" size={16} className="mr-chev" />
+          </summary>
           <div className="module-group">
           {p.modules.map((mod) => {
             const k = mod.concepts.filter((c) => studied(c.id)).length;
@@ -124,6 +133,7 @@ export function PathView({ phases, locale }: { phases: PathPhaseView[]; locale: 
             );
           })}
           </div>
+          </details>
           {/* The phase ends by building something real with what it taught. */}
           {p.project && (
             <Link className="path-project" href={`/${locale}/projects/${p.project.id}/`}>

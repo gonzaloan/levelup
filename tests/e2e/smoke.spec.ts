@@ -452,6 +452,16 @@ test("each phase with a project ends with it; a milestone pays its XP once", asy
   await expect(page.locator(`.path-project[href="/en/projects/${pj.id}/"] .pj-progress`)).toHaveText(`1/${pj.milestones.length} milestones`);
 });
 
+test("Aprender shows the modules of your phase; the other phases fold to one line", async ({ page }) => {
+  await page.goto("/en/path/");
+  const folds = page.locator(".phase-fold");
+  await expect(folds).toHaveCount(JSON.parse(fs.readFileSync("content/path.json", "utf8")).phases.length);
+  await expect(page.locator(".phase-fold[open]")).toHaveCount(1);
+  const closed = page.locator(".phase-fold:not([open])").first();
+  await closed.locator(".phase-more").click();
+  await expect(page.locator(".phase-fold[open]")).toHaveCount(2);
+});
+
 test("a role project points to its role, not to a phase", async ({ page }) => {
   const rp = PROJECTS.find((p) => p.role);
   test.skip(!rp, "no role project");
