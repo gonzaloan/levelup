@@ -3,6 +3,7 @@ import { Header } from "@/components/Header";
 import { SearchPalette } from "@/components/SearchPalette";
 import { SyncAgent } from "@/components/Account";
 import { OfflineAgent } from "@/components/Offline";
+import { StaleTabAgent } from "@/components/Recover";
 import { LOCALES, isLocale, m, t } from "@/lib/i18n";
 import { getDomains } from "@/lib/content";
 import { hueFor } from "@/lib/hue";
@@ -21,6 +22,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
       <div id="main" className="site-main">{children}</div>
       <SyncAgent />
       <OfflineAgent locale={locale} />
+      <StaleTabAgent />
       <SearchPalette locale={locale} domains={domains}
         labels={{ placeholder: m("searchPlaceholder", locale), empty: m("searchEmpty", locale), hint: m("searchHint", locale), close: "Esc" }} />
     </>

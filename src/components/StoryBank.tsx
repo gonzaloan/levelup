@@ -5,25 +5,24 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Locale } from "@/lib/types";
 import { COMPETENCIES, type Competency } from "@/lib/stories";
+import { STORIES_KEY as KEY, mergeStories, parseStories, type Story } from "@/lib/story-store";
+import { downloadJson } from "@/lib/download";
 import { Icon } from "./Icon";
 import { markPractice } from "@/lib/roles";
 
-// `b` is the blast radius (scope): Staff and Principal stories are judged on how far they reached.
-interface Story { id: string; title: string; s: string; t: string; a: string; r: string; b?: string; l: string; tags: string[]; updatedAt: number }
-const KEY = "fg.stories.v1";
-const load = (): Story[] => { try { const x = JSON.parse(localStorage.getItem(KEY) ?? "[]"); return Array.isArray(x) ? x : []; } catch { return []; } };
+const load = (): Story[] => { try { return parseStories(JSON.parse(localStorage.getItem(KEY) ?? "[]")); } catch { return []; } };
 const persist = (x: Story[]) => { try { localStorage.setItem(KEY, JSON.stringify(x)); } catch { /* ignore */ } };
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 const WPM = 130; // a typical speaking pace; the estimate is only a guide
 
 const T = {
   en: { mine: "My stories", coverage: "Coverage", drill: "Drill", add: "New story", title: "Title (for you)", s: "Situation", t: "Task", a: "Action (what you did)", r: "Result (with numbers)", b: "Scope (blast radius)", l: "What you learned",
-    tags: "What this story proves", save: "Save", del: "Delete", empty: "No stories yet. Write 6–8 strong ones and tag each with several competencies.", spoken: (w: number, m: string) => `${w} words · ~${m} spoken`,
+    tags: "What this story proves", save: "Save", del: "Delete", delQ: "Delete this story? This can't be undone.", empty: "No stories yet. Write 6–8 strong ones and tag each with several competencies.", spoken: (w: number, m: string) => `${w} words · ~${m} spoken`,
     hint: { s: "One or two sentences of context.", t: "Your goal or responsibility.", a: "The steps you took and why. Say \"I\", not \"we\".", r: "What changed: metrics, time, money, people.", b: "How far it reached: teams, people, users, money. Staff stories are judged on scope.", l: "What you would repeat or change." },
     gap: "no story yet", stories: "stories", ask: "Next question", pick: "Which story would you use?", none: "— none fits —", start: "Start 2:00", show: "Show my story", export: "Export JSON", import: "Import JSON",
     privacy: "Stored only in this browser; not synced. Export a copy if it matters.", groups: { staff: "Staff themes", amazon: "Amazon Leadership Principles" } },
   es: { mine: "Mis historias", coverage: "Cobertura", drill: "Práctica", add: "Nueva historia", title: "Título (para ti)", s: "Situación", t: "Tarea", a: "Acción (lo que hiciste tú)", r: "Resultado (con números)", b: "Alcance (blast radius)", l: "Lo que aprendiste",
-    tags: "Qué demuestra esta historia", save: "Guardar", del: "Borrar", empty: "Aún no tienes historias. Escribe 6–8 buenas y etiqueta cada una con varias competencias.", spoken: (w: number, m: string) => `${w} palabras · ~${m} hablado`,
+    tags: "Qué demuestra esta historia", save: "Guardar", del: "Borrar", delQ: "¿Borrar esta historia? No se puede deshacer.", empty: "Aún no tienes historias. Escribe 6–8 buenas y etiqueta cada una con varias competencias.", spoken: (w: number, m: string) => `${w} palabras · ~${m} hablado`,
     hint: { s: "Una o dos frases de contexto.", t: "Tu objetivo o responsabilidad.", a: "Los pasos que diste y por qué. Di \"yo\", no \"nosotros\".", r: "Qué cambió: métricas, tiempo, dinero, personas.", b: "Hasta dónde llegó: equipos, personas, usuarios, dinero. A nivel Staff te evalúan por el alcance.", l: "Qué repetirías o cambiarías." },
     gap: "sin historia", stories: "historias", ask: "Siguiente pregunta", pick: "¿Qué historia usarías?", none: "— ninguna calza —", start: "Empezar 2:00", show: "Ver mi historia", export: "Exportar JSON", import: "Importar JSON",
     privacy: "Se guardan solo en este navegador; no se sincronizan. Exporta una copia si te importan.", groups: { staff: "Temas Staff", amazon: "Leadership Principles de Amazon" } },
@@ -47,15 +46,10 @@ export function StoryBank({ locale }: { locale: Locale }) {
   const count = useMemo(() => Object.fromEntries(COMPETENCIES.map((c) => [c.id, stories.filter((s) => s.tags.includes(c.id)).length])), [stories]);
 
   const doExport = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(stories, null, 2)], { type: "application/json" }));
-    const a = document.createElement("a"); a.href = url; a.download = "levelup-stories.json"; a.click(); URL.revokeObjectURL(url);
+    downloadJson("levelup-stories.json", stories);
   };
   const doImport = (f: File) => f.text().then((txt) => {
-    const incoming = JSON.parse(txt) as Story[];
-    if (!Array.isArray(incoming)) return;
-    const byId = new Map(stories.map((s) => [s.id, s]));
-    for (const s of incoming) if (s?.id && typeof s.a === "string") byId.set(s.id, { ...blank(), ...s, tags: Array.isArray(s.tags) ? s.tags : [] });
-    const next = [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt);
+    const next = mergeStories(stories, parseStories(JSON.parse(txt)));
     setStories(next); persist(next);
   }).catch(() => undefined);
 
@@ -127,7 +121,7 @@ function Editor({ story, onSave, onDelete, onCancel, t, name }: { story: Story; 
       <div className="sb-bar">
         <button type="button" className="btn btn-primary" onClick={() => onSave(s)} disabled={!s.a.trim()}>{t.save}</button>
         <button type="button" className="btn" onClick={onCancel}>←</button>
-        <button type="button" className="link-btn" onClick={() => onDelete(s.id)}>{t.del}</button>
+        <button type="button" className="link-btn" onClick={() => { if (confirm(t.delQ)) onDelete(s.id); }}>{t.del}</button>
       </div>
     </div>
   );

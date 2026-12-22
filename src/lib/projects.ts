@@ -1,6 +1,7 @@
 // Progress on the phase projects (content/projects): which milestones are done. Local to this
 // browser (fg.projects.v1); the XP a milestone pays lives in the study state, so it syncs.
 // A milestone pays once: unchecking and checking again doesn't pay twice (`paid`).
+import { asRecord, isObj } from "./storage";
 
 export const PROJECTS_KEY = "fg.projects.v1";
 export const PROJECTS_EVENT = "fg-projects";
@@ -27,7 +28,7 @@ export const doneCount = (st: ProjectsState, project: string, n: number) =>
 export function loadProjects(): ProjectsState {
   try {
     const raw = JSON.parse(localStorage.getItem(PROJECTS_KEY) ?? "null");
-    if (raw && typeof raw === "object") return { done: raw.done ?? {}, paid: raw.paid ?? {} };
+    if (isObj(raw)) return { done: asRecord(raw.done), paid: asRecord(raw.paid) };
   } catch { /* private mode / corrupt → start fresh */ }
   return emptyProjects();
 }

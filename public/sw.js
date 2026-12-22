@@ -44,9 +44,9 @@ async function cacheFirst(req, url) {
 }
 
 const OFFLINE_PAGE = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline · levelup</title>'
-  + '<body style="font:16px/1.6 system-ui,sans-serif;max-width:32rem;margin:18vh auto;padding:0 20px;background:#0b0e14;color:#e8eaf0">'
+  + '<body style="font:16px/1.6 system-ui,sans-serif;max-width:32rem;margin:18vh auto;padding:0 20px;background:#0d3b3f;color:#f4efe2">'
   + '<h1 style="font-size:22px">Sin conexión · Offline</h1><p>Esta página no está guardada en este dispositivo.<br>This page is not saved on this device.</p>'
-  + '<p><a style="color:#ffb547" href="/">levelup →</a></p>';
+  + '<p><a style="color:#f9d77e" href="/">levelup →</a></p>';
 
 async function networkFirst(req, url) {
   const cache = await caches.open(PAGES);

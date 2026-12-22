@@ -9,6 +9,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { AccountRow } from "@/components/Account";
 import { Offline } from "@/components/Offline";
 import { Icon } from "@/components/Icon";
+import { LegalLinks } from "@/components/Legal";
 import { TargetCard } from "@/components/Role";
 
 // Perfil: your target role, progress, your interview date, settings and the Library: everything that isn't "do the next
@@ -43,6 +44,7 @@ export default async function Me({ params }: P) {
       </section>
       <Link className="me-quiet" href={`/${locale}/pro/`}><span>levelup Pro · {es ? "lista de espera" : "waitlist"}</span><Icon name="right" size={16} /></Link>
       <p className="me-foot">{m("footer", locale)}</p>
+      <LegalLinks locale={locale} />
     </main>
   );
 }

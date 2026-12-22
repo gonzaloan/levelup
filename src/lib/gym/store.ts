@@ -1,6 +1,7 @@
 // Gym progress in this browser (localStorage `fg.gym.v1`): one entry per day, a moving average per
 // skill (the "fitness" you see), and the run in progress so a reload resumes it.
 import type { Rep, Skill } from "./types";
+import { isNum, isObj, recordOf } from "../storage";
 
 export const GYM_KEY = "fg.gym.v1";
 export const ALPHA = 0.3;
@@ -13,12 +14,16 @@ export interface GymState { v: 1; days: Record<string, DayRec>; skills: Partial<
 
 export const emptyGym = (): GymState => ({ v: 1, days: {}, skills: {} });
 
+/** A stored or restored gym state with every malformed record dropped. A run is kept only whole. */
+export function parseGym(raw: unknown): GymState {
+  if (!isObj(raw) || raw.v !== 1) return emptyGym();
+  const run = isObj(raw.run) && Array.isArray(raw.run.reps) && raw.run.reps.every(isObj) && Array.isArray(raw.run.results) && raw.run.results.every(isObj) ? (raw.run as unknown as GymState["run"]) : undefined;
+  return { v: 1, days: recordOf<DayRec>(raw.days, (x) => isObj(x) && isNum(x.score) && isNum(x.reps)),
+    skills: recordOf<SkillRec>(raw.skills, (x) => isObj(x) && isNum(x.ema) && isNum(x.n) && Array.isArray(x.hist) && x.hist.every(isObj)), ...(run ? { run } : {}) };
+}
+
 export function loadGym(): GymState {
-  try {
-    const s = JSON.parse(localStorage.getItem(GYM_KEY) ?? "null");
-    if (s?.v === 1 && s.days && s.skills) return s as GymState;
-  } catch { /* ignore */ }
-  return emptyGym();
+  try { return parseGym(JSON.parse(localStorage.getItem(GYM_KEY) ?? "null")); } catch { return emptyGym(); }
 }
 export function saveGym(s: GymState) { try { localStorage.setItem(GYM_KEY, JSON.stringify(s)); } catch { /* ignore */ } }
 

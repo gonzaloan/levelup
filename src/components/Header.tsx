@@ -17,7 +17,7 @@ export function Header({ locale }: { locale: Locale }) {
     { href: home, icon: "home", label: L("navToday") },
     { href: p("path"), icon: "compass", label: L("navPath"), match: [p("path"), `/${locale}/c/`, `/${locale}/d/`, p("projects")] },
     { href: p("interview"), icon: "mic", label: L("navPractice"), match: [p("interview"), p("practice"), p("gym")] },
-    { href: p("me"), icon: "user", label: L("navMe"), match: ["me", "library", "plan", "roles", "map", "cheatsheet", "questions", "labs", "graph", "numbers", "pro"].map(p) },
+    { href: p("me"), icon: "user", label: L("navMe"), match: ["me", "library", "plan", "roles", "map", "cheatsheet", "questions", "labs", "graph", "numbers", "pro", "privacy", "terms"].map(p) },
   ];
   return (
     <>

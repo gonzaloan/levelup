@@ -24,7 +24,8 @@ for (const locale of fs.readdirSync(OUT).filter((d) => /^[a-z]{2}$/.test(d) && f
   // Interviewer sheets are used live, on a call: they stay out of the offline download.
   const html = walk(path.join(OUT, locale)).filter((f) => path.basename(f) === "index.html" && !f.includes(`${path.sep}interviewer${path.sep}`));
   // "/es/c/rag/index.html" is served, and cached, as "/es/c/rag/".
-  const pages = html.map((f) => url(f).replace(/index\.html$/, "")).sort();
+  // "/" too: it is where the installed app starts.
+  const pages = ["/", ...html.map((f) => url(f).replace(/index\.html$/, "")).sort()];
   const bytes = html.reduce((n, f) => n + gz(f), 0) + assetBytes;
   fs.writeFileSync(path.join(OUT, `offline-${locale}.json`), JSON.stringify({ build, bytes, pages, assets }));
   console.log(`offline-list: ${locale} → ${pages.length} pages + ${assets.length} assets, ~${(bytes / 1e6).toFixed(1)} MB gzipped`);

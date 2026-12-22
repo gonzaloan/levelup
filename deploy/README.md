@@ -70,6 +70,8 @@ a short-lived OIDC role, never stored keys. Until the role is configured the job
      ```bash
      gh variable set --env-file .env.production.local --repo gonzaloan/levelup
      ```
+   - `NEXT_PUBLIC_CONTACT_EMAIL` — a public contact address for `/privacy` and `/terms`. Unset, they
+     point to the GitHub issues only.
    - `NEXT_PUBLIC_PRO_FORM_URL` — leave it unset until the waitlist form exists (`/pro` then says
      the list opens soon).
 4. Push to `main` (or re-run the last workflow): Actions shows `gate`, `site` and `deploy`.
@@ -88,6 +90,20 @@ the way to change infrastructure; CI never creates or changes it.
   (`https://levelup.skillrealm.dev`). If the domain changes, update it and rebuild.
 - **2026-11 rewrite:** the old routes (`/path`, `/lesson/*`, `/codex`, `/assess`, …) no longer
   exist. The prune-only `--delete` sync removes them from the bucket; old links land on `404.html`.
+
+## Security headers (once)
+
+The page carries its own Content-Security-Policy. HSTS, `nosniff`, the frame and the referrer rules
+can only come from CloudFront; AWS's managed policy adds them, and the Free plan includes it ($0).
+Look first, then apply:
+
+```bash
+./deploy/security-headers.sh
+```
+
+```bash
+APPLY=1 ./deploy/security-headers.sh
+```
 
 ## Offline mode and its kill switch
 

@@ -11,7 +11,7 @@ export function pageMeta(locale: Locale, path: string, title: string, descriptio
   return {
     title: opts.absolute ? { absolute: title } : title,
     description,
-    alternates: { canonical: url, languages: { en: `/en${path}`, es: `/es${path}` } },
+    alternates: { canonical: url, languages: { en: `/en${path}`, es: `/es${path}`, "x-default": `/en${path}` } },
     openGraph: { title, description, url, siteName: "levelup", locale: locale === "es" ? "es_419" : "en_US", type: opts.article ? "article" : "website", images: [OG_IMAGE] },
     twitter: { card: "summary_large_image", title, description, images: [OG_IMAGE.url] },
     ...(opts.noindex ? { robots: { index: false } } : {}),

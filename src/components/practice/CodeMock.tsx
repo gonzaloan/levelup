@@ -13,6 +13,7 @@ import { pickTwo, type MockProblem as Prob } from "@/lib/practice/mock";
 import { Icon } from "../Icon";
 import { GoButton } from "../Go";
 import { markPractice } from "@/lib/roles";
+import { asRecord, isNum, isObj, isStr, listOf } from "@/lib/storage";
 
 interface Attempt { at: number; minutes: number; results: { id: string; t: string; passed: number; total: number }[] }
 
@@ -23,6 +24,8 @@ const LOADERS = {
   en: () => import("@/generated/problems-en.json"),
   es: () => import("@/generated/problems-es.json"),
 };
+/** Finished mocks, without any record this version can't draw. */
+const loadHistory = () => listOf<Attempt>(read<unknown>(HIST, []), (a) => isNum(a.at) && Array.isArray(a.results) && a.results.every((r) => isObj(r) && isStr(r.id)));
 const read = <T,>(k: string, d: T): T => { try { const v = JSON.parse(localStorage.getItem(k) ?? "null"); return v ?? d; } catch { return d; } };
 const write = (k: string, v: unknown) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
 const mmss = (s: number) => `${s < 0 ? "-" : ""}${Math.floor(Math.abs(s) / 60)}:${String(Math.abs(s) % 60).padStart(2, "0")}`;
@@ -67,10 +70,10 @@ export function CodeMock({ locale }: { locale: Locale }) {
   };
 
   useEffect(() => {
-    setHistory(read<Attempt[]>(HIST, []));
+    setHistory(loadHistory());
     // A reload mid-mock resumes it (the clock kept running), unless it is hours old.
     const cur = read<{ ids: string[]; at: number; best?: Record<string, { passed: number; total: number }> } | null>(CUR, null);
-    if (cur && Date.now() - cur.at < 3 * 3600_000) void begin(cur.ids, cur.at, cur.best); else write(CUR, null);
+    if (isObj(cur) && isNum(cur.at) && Array.isArray(cur.ids) && Date.now() - cur.at < 3 * 3600_000) void begin(cur.ids, cur.at, asRecord(cur.best)); else write(CUR, null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -91,7 +94,7 @@ export function CodeMock({ locale }: { locale: Locale }) {
       at: Date.now(), minutes: Math.max(1, Math.round((Date.now() - startedAt.current) / 60000)),
       results: probs.map((p) => ({ id: p.id, t: p.t, passed: best.current[p.id]?.passed ?? 0, total: best.current[p.id]?.total ?? 0 })),
     };
-    const all = [...read<Attempt[]>(HIST, []), a].slice(-50);
+    const all = [...loadHistory(), a].slice(-50);
     write(HIST, all); write(CUR, null);
     const st = loadState(); addActivity(st, new Date(), 30, true); saveState(st);
     markPractice("code-mock");

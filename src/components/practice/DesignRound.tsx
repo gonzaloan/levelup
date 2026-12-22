@@ -14,6 +14,7 @@ import { CopyButton } from "../CopyButton";
 import { Icon } from "../Icon";
 import { GoButton } from "../Go";
 import { markPractice } from "@/lib/roles";
+import { isNum, isObj, isStr, listOf, recordOf } from "@/lib/storage";
 
 export interface PhaseView { id: string; minutes: number; title: string; prompts: string[]; reference: ReactNode; followUp?: { q: string; a: ReactNode } }
 export interface DimView { id: string; title: string; levels: string[]; study: { id: string; title: string }[] }
@@ -21,7 +22,7 @@ export interface Attempt { caseId: string; at: number; minutes: number; scores: 
 
 const KEY = "fg.design.v1";
 export function loadAttempts(): Attempt[] {
-  try { const a = JSON.parse(localStorage.getItem(KEY) ?? "[]"); return Array.isArray(a) ? a : []; } catch { return []; }
+  try { return listOf<Attempt>(JSON.parse(localStorage.getItem(KEY) ?? "[]"), (a) => isStr(a.caseId) && isNum(a.at) && isObj(a.scores)); } catch { return []; }
 }
 function saveAttempts(a: Attempt[]) { try { localStorage.setItem(KEY, JSON.stringify(a.slice(-100))); } catch { /* ignore */ } }
 const NOTES = (id: string, role: Role) => `fg.design.${role === "interviewer" ? "inotes" : "notes"}.${id}`;
@@ -69,7 +70,7 @@ export function DesignRound({ caseId, title, phases, rubric, locale, role = "sel
 
   useEffect(() => {
     setHistory(loadAttempts());
-    try { setNotes(JSON.parse(localStorage.getItem(NOTES(caseId, role)) ?? "{}")); } catch { /* ignore */ }
+    try { setNotes(recordOf(JSON.parse(localStorage.getItem(NOTES(caseId, role)) ?? "{}"), isStr)); } catch { /* ignore */ }
   }, [caseId, role]);
   useEffect(() => {
     if (!running) return;

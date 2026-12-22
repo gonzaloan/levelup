@@ -4,6 +4,7 @@ import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { allConcepts, getLabs, getProblems } from "@/lib/content";
 import { Icon } from "@/components/Icon";
+import { LegalLinks } from "@/components/Legal";
 import { Back } from "@/components/Bits";
 
 // levelup Pro, stage 1 (docs/business/pro-analysis.md): the proposal and a waitlist, nothing to
@@ -75,6 +76,7 @@ export default async function ProPage({ params }: P) {
       <section className="pro-faq">
         {faq.map(([q, a]) => <details key={q} className="fold-mini"><summary>{q}</summary><p>{a}</p></details>)}
       </section>
+      <LegalLinks locale={locale} />
       <p className="lab-note"><Link href={`/${locale}/`}>{es ? "Volver a estudiar gratis" : "Back to studying for free"}<Icon name="right" size={14} /></Link></p>
     </main>
   );

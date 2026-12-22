@@ -3,6 +3,8 @@
 // answers. Pure helpers here; the timed runner is src/components/practice/DrillRunner.tsx.
 // Drafts and attempts stay in this browser (fg.drills.v1).
 
+import { isNum, isObj, isStr, listOf, recordOf } from "./storage";
+
 export type DrillKind = "deep-dive" | "decomposition" | "design-review" | "take-home" | "written" | "async";
 export const DRILL_KINDS: DrillKind[] = ["deep-dive", "decomposition", "design-review", "take-home", "written", "async"];
 /** The loop practice each kind rehearses (content/practices.json); async messages are written answers. */
@@ -31,13 +33,13 @@ export function drillScore(scores: Record<string, number>, dims: number): number
 export interface DrillAttempt { id: string; at: number; score: number; minutes: number }
 export interface DrillSaved { drafts: Record<string, Record<string, string>>; attempts: DrillAttempt[] }
 
-const KEY = "fg.drills.v1";
+export const DRILLS_KEY = "fg.drills.v1";
 export function loadDrills(): DrillSaved {
-  try { const s = JSON.parse(localStorage.getItem(KEY) ?? "null"); if (s && typeof s === "object") return { drafts: s.drafts ?? {}, attempts: Array.isArray(s.attempts) ? s.attempts : [] }; } catch { /* ignore */ }
+  try { const s = JSON.parse(localStorage.getItem(DRILLS_KEY) ?? "null"); if (isObj(s)) return { drafts: recordOf(s.drafts, isObj), attempts: listOf<DrillAttempt>(s.attempts, (a) => isStr(a.id) && isNum(a.score) && isNum(a.at)) }; } catch { /* ignore */ }
   return { drafts: {}, attempts: [] };
 }
 export function saveDrills(s: DrillSaved) {
-  try { localStorage.setItem(KEY, JSON.stringify({ drafts: s.drafts, attempts: s.attempts.slice(-200) })); } catch { /* ignore */ }
+  try { localStorage.setItem(DRILLS_KEY, JSON.stringify({ drafts: s.drafts, attempts: s.attempts.slice(-200) })); } catch { /* ignore */ }
 }
 
 /** The best score per drill, for the list. */

@@ -15,7 +15,8 @@ detail one tap away. The study path answers one question first: "what do I do ne
 - `npm run dev` — local dev (tolerates concepts that are not written yet).
 - `npm run verify` — **the gate**: content validation + typecheck + lint + unit tests.
 - `npm run build` — strict content gate, then static export to `out/`, then the offline file
-  lists (`tools/offline-list.mjs` → `out/offline-<locale>.json`).
+  lists (`tools/offline-list.mjs` → `out/offline-<locale>.json`), then `tools/check-site.mjs`: a
+  broken internal link or anchor fails the build.
 - `npm run diagrams` — re-render Mermaid → SVG (needs Chromium; outputs are committed).
 - `npm run links` — source-URL liveness (curl; 403s from bot-blocking sites are reported apart).
 - `npm run stale` — facts that age (vendor prices, spec versions, product status) with no date or a
@@ -23,7 +24,8 @@ detail one tap away. The study path answers one question first: "what do I do ne
 - `npm run review` — regenerates `docs/review/checklist.md`: every concept (core first) with its
   facts and sources and four boxes, for a human expert's pass. Tick boxes there and commit.
 - `npm run e2e` — Playwright smoke tests against `out/` (build first; always `--workers=1`), plus
-  `tests/e2e/a11y.spec.ts`: axe on the key screens in both themes, no serious/critical WCAG A/AA issue.
+  `tests/e2e/a11y.spec.ts`: axe on the key screens in both themes, no serious/critical WCAG A/AA issue,
+  and `tests/e2e/robust.spec.ts`: corrupt or blocked storage, 320 px, backup, install, error page.
 - CI: `.github/workflows/ci.yml` runs `verify`, then `build` + `e2e`, on every push and PR
   (read-only token, actions pinned to SHAs); on `main` it then deploys (see Deploy).
 - `node tools/check-concept.mjs --mermaid <files>` — validate specific concept files.
@@ -138,6 +140,16 @@ detail one tap away. The study path answers one question first: "what do I do ne
   external form (`NEXT_PUBLIC_PRO_FORM_URL`; empty → "opens soon"). Pro itself would be a separate
   private repo with a backend; this repo stays free and static. Runbook: `docs/business/stage-1.md`
   (form, `deploy/usage.sh` counts, Search Console; CloudFront's free plan has no logs).
+- `src/lib/storage.ts` — shape guards for localStorage. Every loader goes through them: a malformed
+  record is dropped, never thrown. A new `fg.*` key needs one too.
+- `src/lib/backup.ts` — backup, restore (merges, never replaces) and erase of every `fg.*` key (sign-in
+  tokens excluded), from Perfil and from the error page (`src/components/Recover.tsx`, which also
+  reloads once when a tab older than the last deploy asks for a file that is gone).
+- `/privacy`, `/terms` — `src/components/Legal.tsx`. They describe what the code stores: changing what
+  is stored, synced or sent means changing them and `LEGAL_DATE`. Contact: `NEXT_PUBLIC_CONTACT_EMAIL`
+  (empty → GitHub issues only).
+- Security: a `<meta>` CSP in `src/app/layout.tsx` (a new outside host must be added there) and the
+  CDN's headers in `deploy/security-headers.sh` (the owner runs it).
 - `src/lib/sync.ts` — optional login + sync, reusing get-certified's Cognito user pool. Inert
   without `NEXT_PUBLIC_*` config (see `.env.example`, `deploy/sync-config.sh`). The browser writes
   its own item in a PROVISIONED DynamoDB table via an identity pool (no API, no Lambda): the

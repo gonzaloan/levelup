@@ -56,12 +56,13 @@ const out = path.join(ROOT, "public", "og.png");
 await page.screenshot({ path: out, type: "png" });
 console.log("wrote", path.relative(ROOT, out), trail ? "(with trail)" : "(no build found: no trail)");
 
-// App icons: the staircase on the spruce tile, inside the maskable safe zone (centre 80%).
-for (const size of [192, 512]) {
+// App icons: the staircase on the spruce tile, inside the maskable safe zone (centre 80%). iOS
+// ignores the manifest and wants its own 180 px file.
+for (const size of [180, 192, 512]) {
   const p = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
   const pad = Math.round(size * 0.24);
   await p.setContent(`<body style="margin:0;width:${size}px;height:${size}px;background:linear-gradient(180deg,#0d3b3f,#082a2e);display:grid;place-items:center"><div style="width:${size - 2 * pad}px;height:${size - 2 * pad}px">${MARK("#f9d77e")}</div></body>`);
-  const file = path.join(ROOT, "public", `icon-${size}.png`);
+  const file = path.join(ROOT, "public", size === 180 ? "apple-touch-icon.png" : `icon-${size}.png`);
   await p.screenshot({ path: file, type: "png" });
   console.log("wrote", path.relative(ROOT, file));
 }

@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { DIFF, LOCALES, m, t } from "@/lib/i18n";
+import { designCases } from "@/components/practice/designCase";
 import { allConcepts, checkItemsFor, conceptsOf, domainIndex, getConcept, getDomain, labsFor, neighbors, pathPosition, problemsFor } from "@/lib/content";
 import type { Concept } from "@/lib/types";
 import { hueFor } from "@/lib/hue";
@@ -55,7 +56,7 @@ export default async function ConceptPage({ params }: P) {
   const RANK = { easy: 0, medium: 1, hard: 2 } as const;
   const codeIt = problems.filter((p) => !p.kind).sort((a, b) => RANK[a.difficulty] - RANK[b.difficulty])[0];
   // Design cases lead with the building blocks they use (their related concepts), like a course.
-  const isCase = c.domain === "design" || c.domain === "sysdesign";
+  const isCase = designCases().some((x) => x.id === id); // the domain also holds the method itself, which has no round
 
   // Essentials first (one idea, one picture, how it works, a check); the rest is folded, one tap away.
   // The table of contents names the page's sections, not every fold inside "Go deeper".

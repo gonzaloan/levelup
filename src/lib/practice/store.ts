@@ -3,6 +3,7 @@
 // load/save, which guard every storage access.
 import { createEmptyCard, fsrs, generatorParameters, Rating, State, type Card, type Grade } from "ts-fsrs";
 import type { Confidence } from "./types";
+import { asRecord, isNum, isObj, isStr, recordOf } from "../storage";
 
 export const STUDY_KEY = "fg.study.v1";
 export const STUDY_EVENT = "fg-study";
@@ -42,18 +43,28 @@ export function pruneOrphans(s: StudyState, itemIds: Set<string>): boolean {
 }
 
 /* ------------------------------------------------------------------ storage */
+const okCard = (x: unknown) => isObj(x) && isStr(x.due) && !Number.isNaN(Date.parse(x.due)) && isNum(x.reps);
+const okDay = (x: unknown) => isObj(x) && isNum(x.xp) && isNum(x.n) && isNum(x.ok);
+
+/** A stored or restored study state with every malformed record dropped; null if it isn't one. */
+export function parseState(raw: unknown): StudyState | null {
+  if (!isObj(raw) || raw.v !== 1) return null;
+  return { v: 1, cards: recordOf<CardRec>(raw.cards, okCard), days: recordOf<DayRec>(raw.days, okDay), read: recordOf<number>(raw.read, isNum),
+    goal: isNum(raw.goal) && raw.goal > 0 ? raw.goal : emptyState().goal, updatedAt: isNum(raw.updatedAt) ? raw.updatedAt : 0 };
+}
+
 export function loadState(): StudyState {
   try {
     const raw = localStorage.getItem(STUDY_KEY);
     if (raw) {
-      const s = JSON.parse(raw) as StudyState;
-      if (s && s.v === 1) return { ...emptyState(), ...s };
+      const s = parseState(JSON.parse(raw));
+      if (s) return s;
     }
     // One-time import of the old "mastered" toggles as read concepts.
     const old = localStorage.getItem("fg.mastered.v1");
     if (old) {
       const s = emptyState();
-      for (const id of Object.keys(JSON.parse(old) ?? {})) s.read[id] = Date.now();
+      for (const id of Object.keys(asRecord(JSON.parse(old)))) s.read[id] = Date.now();
       return s;
     }
   } catch { /* private mode / corrupt → start fresh */ }

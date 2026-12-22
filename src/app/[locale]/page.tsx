@@ -23,7 +23,7 @@ export default async function Home({ params }: { params: Promise<{ locale: Local
   // "Fase 2 · Construir y operar a escala" → "Construir": a short name fits under an island.
   const phases = path.map((ph) => (t(ph.title, locale).split(" · ").pop() ?? "").split(/ (?:y|and) /)[0]);
   const pitch = (
-    <div className="hero-pitch">
+    <div key="pitch" className="hero-pitch">
       <p className="pitch-title">{es ? <>Prepara tu entrevista Staff y AI Architect, <em>un concepto a la vez.</em></> : <>Get ready for Staff and AI Architect interviews, <em>one concept at a time.</em></>}</p>
       <p className="hero-sub">{es
         ? `${allConcepts().length} conceptos y ${getProblems().length} problemas en una ruta. Una misión corta al día.`

@@ -85,7 +85,7 @@ export function PlanView({ items, locale }: { items: PlanItem[]; locale: Locale 
     setToday(new Date());
     try {
       const v = JSON.parse(localStorage.getItem(KEY) ?? "null"), tg = parseTarget(v);
-      if (v && (tg || v.date)) setCfg((c) => ({ ...c, ...tg, date: v.date ?? "", minutes: v.minutes ?? 60, at: /^\d\d:\d\d$/.test(v.at ?? "") ? v.at : "19:00" }));
+      if (v && (tg || v.date)) setCfg((c) => ({ ...c, ...tg, date: /^\d{4}-\d\d-\d\d$/.test(v.date ?? "") ? v.date : "", minutes: Number.isFinite(v.minutes) && v.minutes > 0 ? v.minutes : 60, at: /^\d\d:\d\d$/.test(v.at ?? "") ? v.at : "19:00" }));
     } catch { /* ignore */ }
   }, []);
   const set = (patch: Partial<Saved>) => {

@@ -2,6 +2,8 @@
 // you are for the role's loop (docs/specs/roles.md). Readiness is pure and unit-tested; the data
 // comes from the lazy src/generated/roles-<locale>.json, built from content/roles by the gate.
 
+import { asRecord, isNum, recordOf } from "./storage";
+
 export type Level = "senior" | "staff" | "principal";
 export const LEVELS: Level[] = ["senior", "staff", "principal"];
 /** Display names (the same in both languages; a server page can import this, unlike a client module). */
@@ -110,7 +112,8 @@ export function loadTarget(): Target | null {
 
 export function saveTarget(t: Target | null) {
   try {
-    const cur = JSON.parse(localStorage.getItem(PLAN_KEY) ?? "null") ?? {};
+    let cur: Record<string, unknown> = {};
+    try { cur = asRecord(JSON.parse(localStorage.getItem(PLAN_KEY) ?? "null")); } catch { /* corrupt: start a new one */ }
     if (t) Object.assign(cur, t); else { delete cur.role; delete cur.level; }
     localStorage.setItem(PLAN_KEY, JSON.stringify(cur));
   } catch { /* private mode: the choice lasts this page */ }
@@ -139,8 +142,7 @@ export const LOOP_EVENT = "fg-loop";
 export type Rehearsals = Record<string, number>;
 
 export function loadRehearsals(): Rehearsals {
-  try { const v = JSON.parse(localStorage.getItem(LOOP_KEY) ?? "null"); if (v && typeof v === "object") return v; } catch { /* ignore */ }
-  return {};
+  try { const v = JSON.parse(localStorage.getItem(LOOP_KEY) ?? "null"); return recordOf<number>(v, isNum); } catch { return {}; }
 }
 
 /** `fromSync` marks a write made by sync itself, so it doesn't schedule another push. */

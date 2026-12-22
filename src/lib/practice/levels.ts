@@ -1,6 +1,7 @@
 // "Coding that grows" (problems with `kind: "levels"`): one task in 3-4 levels, each unlocked by
 // passing every test of the levels before it. Earlier tests keep running, so a change for level 3
 // that breaks level 1 is caught. The unlocked level per problem lives in this browser only.
+import { isNum, recordOf } from "../storage";
 
 const KEY = "fg.levels.v1";
 export const LEVELS_EVENT = "fg-levels";
@@ -18,8 +19,7 @@ export function levelOutcome(allPass: boolean, unlocked: number, total: number):
 }
 
 function loadAll(): Record<string, number> {
-  try { const v = JSON.parse(localStorage.getItem(KEY) ?? "null"); if (v && typeof v === "object") return v; } catch { /* ignore */ }
-  return {};
+  try { const v = JSON.parse(localStorage.getItem(KEY) ?? "null"); return recordOf<number>(v, isNum); } catch { return {}; }
 }
 
 /** The highest unlocked level of a problem (1 when never started). */
