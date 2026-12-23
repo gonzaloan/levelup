@@ -4,6 +4,7 @@ import { SearchPalette } from "@/components/SearchPalette";
 import { SyncAgent } from "@/components/Account";
 import { OfflineAgent } from "@/components/Offline";
 import { StaleTabAgent } from "@/components/Recover";
+import { PageBoundary } from "@/components/PageBoundary";
 import { LOCALES, isLocale, m, t } from "@/lib/i18n";
 import { getDomains } from "@/lib/content";
 import { hueFor } from "@/lib/hue";
@@ -19,7 +20,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
     <>
       <a className="skip" href="#main">{locale === "es" ? "Saltar al contenido" : "Skip to content"}</a>
       <Header locale={locale} />
-      <div id="main" className="site-main">{children}</div>
+      <div id="main" className="site-main"><PageBoundary locale={locale}>{children}</PageBoundary></div>
       <SyncAgent />
       <OfflineAgent locale={locale} />
       <StaleTabAgent />

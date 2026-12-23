@@ -13,17 +13,14 @@ async function tour(first: Page): Promise<string[]> {
   await Promise.all([0, 1, 2, 3].map(async (i) => {
     const page = i ? await first.context().newPage() : first;
     if (i && first.viewportSize()) await page.setViewportSize(first.viewportSize()!);
-    let at = "", redraw = 0;
-    // React #418 (it redrew the page) shows up about once in thousands of loads on a busy machine and
-    // the reader sees nothing: it counts only if the same screen does it again.
-    page.on("pageerror", (e) => { if (/#418/.test(e.message)) redraw++; else bad.push(`${at}: ${e.message}`); });
+    let at = "";
+    page.on("pageerror", (e) => bad.push(`${at}: ${e.message}`));
     page.on("console", (m) => { if (m.type() === "error") bad.push(`${at}: ${m.text()}`); });
     while (queue.length) {
       const s = at = queue.shift()!;
       await page.goto(s);
       await expect(page.locator("main").first(), s).toBeVisible();
       await page.waitForLoadState("networkidle");
-      if (redraw) { redraw = 0; await page.reload({ waitUntil: "networkidle" }); if (redraw) bad.push(`${s}: hydration fails every time`); redraw = 0; }
       if (await page.locator(".error-page").count()) bad.push(`${s}: error page`);
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       if (wide > 0) bad.push(`${s}: scrolls sideways by ${wide}px`);
@@ -79,6 +76,23 @@ test("backup: download, erase everything, restore", async ({ page }) => {
   await expect(page.locator(".me-streak")).toBeVisible();
   await page.goto("/es/interview/stories/");
   await expect(page.locator("main")).toContainText("Mi historia");
+});
+
+test("files that arrive late and out of order never make React redraw the page", async ({ browser }) => {
+  // A local server is too fast to show this: each script waits a different time, on a cold cache.
+  test.setTimeout(90_000);
+  const bad: string[] = [], runs = Array.from({ length: 32 }, (_, i) => i);
+  await Promise.all([0, 1, 2, 3].map(async () => {
+    for (let i = runs.shift(); i !== undefined; i = runs.shift()) {
+      const ctx = await browser.newContext(), page = await ctx.newPage(), url = ["/es/privacy/", "/es/interview/", "/es/me/", "/es/"][i % 4];
+      page.on("pageerror", (e) => bad.push(`${url}: ${e.message}`));
+      await page.route("**/_next/static/**", async (r) => { await new Promise((ok) => setTimeout(ok, 20 + Math.random() * 250)); await r.continue().catch(() => undefined); });
+      await page.goto(url);
+      await page.waitForTimeout(400);
+      await ctx.close();
+    }
+  }));
+  expect(bad).toEqual([]);
 });
 
 test("a page whose file is gone reloads once, then shows a way out with the tabs still there", async ({ page }) => {

@@ -144,7 +144,9 @@ detail one tap away. The study path answers one question first: "what do I do ne
   record is dropped, never thrown. A new `fg.*` key needs one too.
 - `src/lib/backup.ts` — backup, restore (merges, never replaces) and erase of every `fg.*` key (sign-in
   tokens excluded), from Perfil and from the error page (`src/components/Recover.tsx`, which also
-  reloads once when a tab older than the last deploy asks for a file that is gone).
+  reloads once when a tab older than the last deploy asks for a file that is gone). Never add Next's
+  `error.tsx`/`global-error.tsx`: their chunk arrives late and breaks hydration (React #418);
+  `src/components/PageBoundary.tsx`, in the layout, does that job.
 - `/privacy`, `/terms` — `src/components/Legal.tsx`. They describe what the code stores: changing what
   is stored, synced or sent means changing them and `LEGAL_DATE`. Contact: `NEXT_PUBLIC_CONTACT_EMAIL`
   (empty → GitHub issues only).
