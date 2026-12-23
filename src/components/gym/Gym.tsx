@@ -130,7 +130,7 @@ export function Gym({ locale }: { locale: Locale }) {
   return (
     <div className={s.home}>
       <ul className={s.rules}>{t.rules.map((r) => <li key={r}>{r}</li>)}</ul>
-      <section className={s.today}>
+      <section className={`sign-card ${s.today}`}>
         <div>
           <span className={s.eyebrow}>{t.today}</span>
           <strong className={s.todayTitle}>{day?.done ? t.doneToday(Math.round(day.score * 100)) : t.reps}</strong>
@@ -152,7 +152,7 @@ export function Gym({ locale }: { locale: Locale }) {
         {SKILLS.map((sk) => {
           const rec = g.skills[sk];
           return (
-            <article key={sk} className={`${s.skill} ${s["sk_" + sk]}`}>
+            <article key={sk} className={s.skill}>
               <header><Icon name={ICON[sk]} size={20} /><strong>{t.skills[sk]}</strong></header>
               <p>{t.blurbs[sk]}</p>
               <div className={s.meter}>

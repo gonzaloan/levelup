@@ -42,6 +42,6 @@ describe("gym share card", () => {
     const twelve = squaresLayout(12);
     expect(twelve[10].y).toBeGreaterThan(twelve[9].y); // wrapped
     for (const p of twelve) { expect(p.x).toBeGreaterThanOrEqual(0); expect(p.x + p.size).toBeLessThanOrEqual(CARD.w); expect(p.y + p.size).toBeLessThan(500); }
-    expect([squareColor(1), squareColor(0.5), squareColor(0)]).toEqual(["#4ade80", "#fbbf24", "#f87171"]);
+    expect([squareColor(1), squareColor(0.5), squareColor(0)]).toEqual(["#58d68d", "#ffd000", "#ff8a80"]);
   });
 });

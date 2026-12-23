@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { LOCALES, t } from "@/lib/i18n";
-import { getConcept, getPractices, getRole, getRoles } from "@/lib/content";
-import { Emoji } from "@/components/Visual";
+import { getConcept, getPractices, getRole, getRoles, linesOfRole } from "@/lib/content";
 import { RoleLoop, RoleSkills, RoleTarget, type SkillRow, type StageRow } from "@/components/Role";
+import { Bullet } from "@/components/Station";
 import { LEVEL_NAME } from "@/lib/roles";
 import { Back } from "@/components/Bits";
 
@@ -52,16 +52,13 @@ export default async function RolePage({ params }: P) {
   return (
     <main className="page role-page">
       <Back href={`/${locale}/roles/`}>Roles</Back>
-      <header className="concept-head">
-        <div className="title-row">
-          <Emoji name={r.art} size={56} className="head-ill" />
+      <header className="page-head plain">
+        <div>
+          <span className="ask-lines" aria-hidden="true">{linesOfRole(r).map((l) => <Bullet key={l} line={l} />)}</span>
           <h1>{t(r.title, locale)}</h1>
+          <p className="page-sub">{t(r.summary, locale)}</p>
         </div>
       </header>
-      <section className="tldr">
-        <div className="tldr-label">{es ? "El trabajo" : "The job"}</div>
-        <p className="tldr-text">{t(r.summary, locale)}</p>
-      </section>
 
       <RoleTarget id={r.id} title={t(r.title, locale)} otherTitles={others} locale={locale} />
 

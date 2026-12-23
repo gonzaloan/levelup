@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter/opsz.css";
-import "@fontsource-variable/fraunces/opsz.css";
-import "@fontsource-variable/fraunces/wght-italic.css";
+import "@fontsource-variable/sofia-sans/wght.css";
+import "@fontsource-variable/sofia-sans/wght-italic.css";
 import "./globals.css";
 import { SYNC_CONFIG, syncEnabled } from "@/lib/sync";
 
@@ -23,11 +23,12 @@ export const metadata: Metadata = {
   // Installable: the manifest and, for iOS (which ignores its icons), a touch icon and a title.
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
-  appleWebApp: { capable: true, title: "levelup", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "levelup", statusBarStyle: "black" },
 };
 
 export const viewport: Viewport = {
-  themeColor: [{ media: "(prefers-color-scheme: dark)", color: "#0b1a1c" }, { media: "(prefers-color-scheme: light)", color: "#f4f1e9" }],
+  // The overhead sign is black in both themes, and so is the bar above it.
+  themeColor: "#0b0d0f",
 };
 
 // Runs before paint: theme (stored or system) and <html lang> from the URL, so there is no flash.

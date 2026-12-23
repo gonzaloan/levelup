@@ -1,5 +1,5 @@
 // After `next build`: writes out/offline-<locale>.json, the list "Save for offline" downloads —
-// every page of that language, the hashed JS/CSS and the illustration files — with the gzipped
+// every page of that language, the hashed JS/CSS — with the gzipped
 // size so the button can say how much it is. Pyodide (~13 MB) is left out: the coding pages cache
 // it the first time they run.
 import fs from "node:fs";
@@ -14,7 +14,7 @@ const gz = (f) => zlib.gzipSync(fs.readFileSync(f), { level: 6 }).length;
 // Percent-encoded the way Next writes its own URLs ("app/%5Blocale%5D/…"): the worker's cache key.
 const url = (f) => encodeURI("/" + path.relative(OUT, f).split(path.sep).join("/"));
 
-const assetFiles = [...walk(path.join(OUT, "_next", "static")), ...walk(path.join(OUT, "ill")), path.join(OUT, "icon.svg")].filter((f) => fs.existsSync(f));
+const assetFiles = [...walk(path.join(OUT, "_next", "static")), path.join(OUT, "icon.svg")].filter((f) => fs.existsSync(f));
 const assets = assetFiles.map(url);
 const assetBytes = assetFiles.reduce((n, f) => n + gz(f), 0);
 const build = fs.existsSync(path.join(OUT, "_next", "static")) ? fs.readdirSync(path.join(OUT, "_next", "static")).find((d) => fs.existsSync(path.join(OUT, "_next", "static", d, "_buildManifest.js"))) ?? "" : "";

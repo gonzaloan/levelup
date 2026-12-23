@@ -65,9 +65,13 @@ export function getDiagramWalk(id: string): { kind: "flow" | "seq"; steps: WalkS
   return null;
 }
 
-/** Domain position in the syllabus (0-based); drives its hue. */
+/** A concept's station: its line (topic) and its number on it (docs/specs/look.md). */
+export function stationOf(id: string): { line: string; no: number } {
+  const line = getConcept(id)!.domain;
+  return { line, no: getDomain(line)!.concepts.indexOf(id) + 1 };
+}
+/** Domain position in the syllabus (0-based). */
 export const domainIndex = (id: string) => load().domains.findIndex((d) => d.id === id);
-export const domainCount = () => load().domains.length;
 
 export interface MapGroup { id: string; title: I18n; note?: I18n; items: string[] }
 export interface ArchitectureMap { title: I18n; subtitle: I18n; hub: string; layers: MapGroup[]; crosscutting: MapGroup[] }
@@ -90,6 +94,15 @@ export function neighbors(id: string) {
 export interface PathModule { id: string; title: I18n; concepts: string[] }
 export interface PathPhase { id: string; title: I18n; goal: I18n; modules: PathModule[] }
 
+/** The line a module rides: the topic most of its concepts belong to. */
+export const lineOfModule = (m: PathModule): string => topLines(m.concepts)[0];
+/** The topics a set of concepts belongs to, the most used first. */
+function topLines(ids: string[]): string[] {
+  const uses = new Map<string, number>();
+  for (const id of ids) { const d = getConcept(id)!.domain; uses.set(d, (uses.get(d) ?? 0) + 1); }
+  return [...uses].sort((a, b) => b[1] - a[1]).map(([line]) => line);
+}
+
 /** The study path (content/path.json): every concept exactly once, in learning order. */
 export function getPath(): PathPhase[] {
   const p = JSON.parse(fs.readFileSync(path.join(CONTENT, "path.json"), "utf8")) as { phases: PathPhase[] };
@@ -108,7 +121,7 @@ export function checkItemsFor(id: string, locale: Locale): PItem[] {
 }
 
 /* Interactive labs (content/labs.json): each lab names the concepts it helps you feel. */
-export interface Lab { id: string; art: string; icon: string; title: I18n; blurb: I18n; concepts: string[] }
+export interface Lab { id: string; icon: string; title: I18n; blurb: I18n; concepts: string[] }
 export const getLabs = (): Lab[] => JSON.parse(fs.readFileSync(path.join(CONTENT, "labs.json"), "utf8"));
 export const getLab = (id: string) => getLabs().find((l) => l.id === id);
 export const labsFor = (conceptId: string) => getLabs().filter((l) => l.concepts.includes(conceptId));
@@ -127,7 +140,7 @@ export function pathPosition(id: string) {
 /* Projects (content/projects/*.json): one real build per path phase, plus role projects (`role`), validated by the content gate. */
 export interface ProjectMilestone { title: I18n; done: I18n; concepts: string[] }
 export interface Project {
-  id: string; phase: string; art: string; title: I18n; pitch: I18n; why: I18n;
+  id: string; phase: string; title: I18n; pitch: I18n; why: I18n;
   milestones: ProjectMilestone[]; deliverables: I18n[]; stretch: I18n[]; story: I18n;
   /** A role project: built for that role, not shown as a phase's project. */
   role?: string;
@@ -142,6 +155,7 @@ export function getProjects(): Project[] {
   projects = all.sort((a, b) => order.indexOf(a.phase) - order.indexOf(b.phase));
   return projects;
 }
+export const linesOfProject = (p: Project, n = 5): string[] => topLines(p.milestones.flatMap((m) => m.concepts)).slice(0, n);
 export const getProject = (id: string) => getProjects().find((p) => p.id === id);
 export const projectOfPhase = (phase: string) => getProjects().find((p) => p.phase === phase && !p.role);
 
@@ -176,8 +190,17 @@ export const problemsFor = (conceptId: string) => getProblems().filter((p) => p.
 export interface RoleSkill { id: string; title: I18n; weight: "core" | "plus"; evidence: I18n; concepts: string[]; projects?: string[] }
 export interface RoleStage { stage: string; title: I18n; format: I18n; graded: I18n; practice: string; case?: string; from?: "staff" | "principal"; strength: "official" | "guide" | "reported" | "typical" }
 export interface RoleExample { company: string; title: string; url: string; checked: string; source: "company" | "mirror"; ai?: "allowed" | "banned" | "assisted-round" | "unknown"; note: I18n }
+/** The lines a role rides most: the topics its skills draw from, the most used first. */
+export function linesOfRole(r: Role, n = 5): string[] {
+  const uses = new Map<string, number>();
+  for (const k of r.skills) for (const id of k.concepts) {
+    const line = getConcept(id)?.domain;
+    if (line) uses.set(line, (uses.get(line) ?? 0) + (k.weight === "core" ? 2 : 1));
+  }
+  return [...uses].sort((a, b) => b[1] - a[1]).slice(0, n).map(([line]) => line);
+}
 export interface Role {
-  id: string; art: string; title: I18n; summary: I18n; levels: Record<"senior" | "staff" | "principal", I18n>;
+  id: string; title: I18n; summary: I18n; levels: Record<"senior" | "staff" | "principal", I18n>;
   skills: RoleSkill[]; loop: RoleStage[]; examples: RoleExample[]; sources: { title: string; url: string; checked: string }[];
 }
 export interface Practice { id: string; route: string; icon: string; title: I18n; sub: I18n }

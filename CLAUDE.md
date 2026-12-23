@@ -62,7 +62,7 @@ detail one tap away. The study path answers one question first: "what do I do ne
   shapes: header links (desktop) and a bottom tab bar (≤ 900 px). Everything else is reached from
   those four, search or the Library in Perfil: don't add a fifth destination. Every screen below
   the four opens with `Back` (`src/components/Bits.tsx`, "‹ Parent"); long lists fold like the path's
-  modules (`docs/specs/look.md`, simplicity pass).
+  modules (`docs/specs/look.md`).
 - `src/lib/practice/` — the practice engine, pure and unit-tested: graders, seeded shuffles, FSRS
   state (ts-fsrs), sessions, XP/levels/streak, union `merge` for sync.
 - `content/projects/<id>.json` — one real build per path phase (at most one each), plus role projects
@@ -80,9 +80,13 @@ detail one tap away. The study path answers one question first: "what do I do ne
   shows the mechanism, honours `prefers-reduced-motion` (no autoplay, final state at once), and
   continuous loops sleep off-screen and in hidden tabs. A lab's own styles go in
   `src/components/labs/<id>.module.css`, using the theme tokens and `var(--spring)`.
-- `content/illustrations.json` (one Fluent Emoji Flat name per concept, MIT) and `content/tech.json`
-  (logos, CC0, for tools/companies a concept mentions) — rendered as static SVG at build time by
-  `src/lib/visuals.ts`. Find emoji names with `node tools/emoji-search.mjs <word>`.
+- `content/tech.json` — logos (CC0) of the tools and companies a concept mentions, drawn as static SVG at
+  build time by `src/lib/visuals.ts`.
+- **The look** (`docs/specs/look.md`, read it before touching a screen): a metro network. A topic is a line
+  (`data-line="<topic id>"` → `--line`, `--line-ink`; codes in `src/lib/lines.ts`), a concept is a numbered
+  station (`Station`, `Bullet` in `src/components/Station.tsx`), yellow only means "you are here / go".
+  `/graph` is the network map (`src/lib/network.ts`, hand-drawn routes; every change is a real `related`
+  pair) and Inicio shows your route (`src/lib/route-map.ts`). After a brand change: `node tools/make-og.mjs`.
 - `content/problems/<id>.json` — original coding problems per pattern (rules: `docs/PROBLEMS.md`),
   solved in the browser at `/practice/code`: Pyodide (MPL-2.0, self-hosted from node_modules into
   `public/pyodide/` by the build) runs in a module Web Worker (`public/py/worker.mjs`) with a 5 s
@@ -163,7 +167,7 @@ detail one tap away. The study path answers one question first: "what do I do ne
   Diagrams and code are shared; diagram labels are English.
 - **Facts must be real.** The reader repeats this in interviews. No invented figures; `~` for
   approximations; prices carry a date or are labelled as assumptions.
-- **Zero JS for content.** Diagrams, illustrations and logos are static SVG, code is highlighted at
+- **Zero JS for content.** Diagrams, maps and logos are static SVG, code is highlighted at
   build time (shiki). Client JS only for search, theme, progress, filters, practice and labs (each
   lab is its own chunk, loaded only on its page), plus the service worker registration.
 - **Search and practice indexes load lazily** (`import()` of `src/generated/*.json`), never inlined
@@ -172,11 +176,9 @@ detail one tap away. The study path answers one question first: "what do I do ne
   try/catch.
 - **Phones first.** Most studying happens on a phone: check every screen at 390 px, keep touch
   targets ≥ 44 px, and never ship an icon without a name.
-- **Two themes** via `[data-theme]` on `<html>`; every color is a token in `globals.css`. Per-domain
-  color is `--h` (oklch hue) from `src/lib/hue.ts`; `--dc*` are recomputed on every element that sets
-  `--h` (a var(--h) inside a token declared on `<html>` would freeze at the default hue).
-- **Derive counts from the data**, never hardcode them (the e2e suite reads `domains.json`; domain
-  hues are spread evenly from the domain count in `src/lib/hue.ts`).
+- **Two themes** via `[data-theme]` on `<html>`; every color is a token in `globals.css`. A topic's colour
+  comes only from `data-line` (never a literal), and `tests/lines.test.ts` holds it to WCAG AA.
+- **Derive counts from the data**, never hardcode them (the e2e suite reads `domains.json`).
 - **Same shape everywhere.** Every concept has the same sections in the same order; the validator
   enforces it. A field that doesn't add value is left out, never padded.
 

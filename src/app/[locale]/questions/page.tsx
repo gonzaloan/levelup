@@ -4,8 +4,8 @@ import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { m, t } from "@/lib/i18n";
 import { conceptsOf, getDomains } from "@/lib/content";
-import { hueFor } from "@/lib/hue";
 import { norm } from "@/lib/search";
+import { Bullet } from "@/components/Station";
 import { Markdown } from "@/components/Markdown";
 import { Filter } from "@/components/Filter";
 import { Icon } from "@/components/Icon";
@@ -31,11 +31,11 @@ export default async function Questions({ params }: P) {
         </div>
       </header>
       <Filter scope="qbank" placeholder={L("filter")} allLabel={L("all")}
-        domains={domains.map((d, i) => ({ id: d.id, title: t(d.title, locale), hue: hueFor(i) }))} />
+        domains={domains.map((d) => ({ id: d.id, title: t(d.title, locale) }))} />
       <div id="qbank">
-        {domains.map((d, i) => (
-          <section key={d.id} data-section style={{ ["--h" as string]: hueFor(i) }}>
-            <h2>{t(d.title, locale)}</h2>
+        {domains.map((d) => (
+          <section key={d.id} data-section data-line={d.id}>
+            <h2><Bullet line={d.id} />{t(d.title, locale)}</h2>
             <div className="qa-list">
               {conceptsOf(d.id).flatMap((c) => c.interview.map((x, j) => (
                 <details key={`${c.id}-${j}`} className="qa" data-domain={d.id} data-filter={norm(t(x.q, locale) + " " + t(c.title, locale) + " " + c.aliases.join(" "))}>

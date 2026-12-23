@@ -4,9 +4,9 @@ import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { m, t } from "@/lib/i18n";
 import { allConcepts, getDomains, getLabs } from "@/lib/content";
-import { hueFor } from "@/lib/hue";
 import { Icon } from "@/components/Icon";
-import { ProgressMeter } from "@/components/Mastered";
+import { LineDots } from "@/components/Mastered";
+import { Bullet } from "@/components/Station";
 import { Back } from "@/components/Bits";
 
 // The syllabus in three tracks. A topic missing here lands in the last one, so a new domain
@@ -20,8 +20,8 @@ const TRACKS: { id: string; en: string; es: string; domains: string[] }[] = [
 export async function generateMetadata({ params }: { params: Promise<{ locale: Locale }> }): Promise<Metadata> {
   const { locale } = await params;
   return locale === "es"
-    ? pageMeta(locale, "/library/", "Biblioteca", "Todos los temas, el mapa de arquitectura, el cheatsheet, las preguntas, los labs y el grafo de conceptos.")
-    : pageMeta(locale, "/library/", "Library", "Every topic, the architecture map, the cheatsheet, the questions, the labs and the concept graph.");
+    ? pageMeta(locale, "/library/", "Biblioteca", "Todos los temas, el mapa de arquitectura, el cheatsheet, las preguntas, los labs y el mapa de conceptos.")
+    : pageMeta(locale, "/library/", "Library", "Every topic, the architecture map, the cheatsheet, the questions, the labs and the concept map.");
 }
 
 export default async function Library({ params }: { params: Promise<{ locale: Locale }> }) {
@@ -53,7 +53,7 @@ export default async function Library({ params }: { params: Promise<{ locale: Lo
           ["questions", "message", locale === "es" ? `Preguntas (${stats[3][0]})` : `Questions (${stats[3][0]})`],
           ["labs", "sliders", `Labs (${getLabs().length})`],
           ["numbers", "chart", locale === "es" ? "Números para saber" : "Numbers to know"],
-          ["graph", "network", locale === "es" ? "Grafo de conceptos" : "Concept graph"],
+          ["graph", "network", locale === "es" ? "Mapa de conceptos" : "Concept map"],
         ].map(([href, icon, label]) => (
           <Link key={href} href={`/${locale}/${href}/`} className="lib-tool"><Icon name={icon} size={20} /><span>{label}</span><Icon name="right" size={14} /></Link>
         ))}
@@ -66,16 +66,13 @@ export default async function Library({ params }: { params: Promise<{ locale: Lo
           <section key={tr.id} className="track">
             <h2 className="section-label">{locale === "es" ? tr.es : tr.en}</h2>
             <div className="track-list">
-              {list.map((d) => {
-                const i = domains.indexOf(d);
-                return (
-                  <Link key={d.id} href={`/${locale}/d/${d.id}/`} className="domain-card" style={{ ["--h" as string]: hueFor(i) }}>
-                    <span className="dc-icon"><Icon name={d.icon} size={20} /></span>
-                    <span className="dr-text"><strong>{t(d.title, locale)}</strong><small>{t(d.tagline, locale)}</small></span>
-                    <ProgressMeter ids={d.concepts} label={locale === "es" ? "estudiados" : "studied"} />
-                  </Link>
-                );
-              })}
+              {list.map((d) => (
+                <Link key={d.id} href={`/${locale}/d/${d.id}/`} className="domain-card" data-line={d.id}>
+                  <Bullet line={d.id} />
+                  <span className="dr-text"><strong>{t(d.title, locale)}</strong><small>{t(d.tagline, locale)}</small></span>
+                  <LineDots ids={d.concepts} label={locale === "es" ? "estudiados" : "studied"} />
+                </Link>
+              ))}
             </div>
           </section>
         );

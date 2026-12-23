@@ -20,7 +20,7 @@ const T = {
     other: (r: string) => `Tu objetivo es ${r}.` },
 };
 
-/** The dark card at the top of a role page: pick it, or see how ready you are for it. */
+/** The sign at the top of a role page: pick it, or see how ready you are for it. */
 export function RoleTarget({ id, title, otherTitles, locale }: { id: string; title: string; otherTitles: Record<string, string>; locale: Locale }) {
   const t = T[locale];
   const target = useTarget();
@@ -77,7 +77,7 @@ export function RoleSkills({ skills, locale }: { skills: SkillRow[]; locale: Loc
               </span>
               {/* Same rule as the path's modules: progress shows once you have started. */}
               {done > 0
-                ? <><span className="mr-count">{done}/{k.concepts.length}</span><span className="mr-bar"><span style={{ width: `${Math.round((100 * done) / k.concepts.length)}%` }} /></span></>
+                ? <span className="mr-count">{done}/{k.concepts.length}</span>
                 : <span className="mr-count mr-quiet">{k.concepts.length}</span>}
               <Icon name="right" size={16} className="mr-chev" />
             </summary>
@@ -107,7 +107,7 @@ export function RoleLoop({ id, stages, locale }: { id: string; stages: StageRow[
   const level: Level = target?.role === id ? target.level : "staff";
   const day = 86_400_000;
   return (
-    <ol className="role-loop">
+    <ol className="role-loop ride">
       {stages.map((st) => {
         const off = !stageApplies(st, level);
         const at = rehearsals?.[st.practice];
@@ -124,7 +124,7 @@ export function RoleLoop({ id, stages, locale }: { id: string; stages: StageRow[
               <small className="rl-fmt">{st.fmt}</small>
               <p className="rl-graded"><span>{es ? "Evalúan" : "Graded on"}:</span> {st.graded}</p>
               <Link className="rl-practice" href={`/${locale}/${st.route}`}>
-                <Icon name="play" size={14} /> {st.practiceT}
+                <Icon name="right" size={16} /> {st.practiceT}
                 {fresh && <small> · {es ? "ensayado" : "rehearsed"}</small>}
               </Link>
             </div>
@@ -188,13 +188,13 @@ export function YourLoop({ locale }: { locale: Locale }) {
         <span className="hub-label">{es ? "Tu loop" : "Your loop"} · {ready.role.t} · {LEVEL_NAME[locale][ready.target.level]}</span>
         <Link href={`/${locale}/roles/${ready.role.id}/`} className="yl-more">{es ? "Ver el rol" : "See the role"}</Link>
       </div>
-      <ol className="module-group yl-list">
+      <ol className="yl-list ride">
         {ready.r.stages.map(({ stage, done }, i) => (
-          <li key={i} className="module-row">
+          <li key={i} className={stage === ready.r.nextStage ? "here" : undefined}>
             <Link className="yl-row" href={`/${locale}/${stage.route}`}>
               <span className={`rl-n${done === 1 ? " done" : ""}`} aria-hidden="true">{done === 1 ? <Icon name="check" size={14} /> : i + 1}</span>
               <span className="tt-text"><strong>{stage.t}</strong><small>{stage.fmt}{done === 0.5 ? (es ? " · ensayado hace más de 30 días" : " · rehearsed over 30 days ago") : ""}</small></span>
-              <Icon name="right" size={16} />
+              <Icon name="right" size={18} />
             </Link>
           </li>
         ))}

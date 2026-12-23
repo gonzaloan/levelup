@@ -37,6 +37,18 @@ export function ProgressMeter({ ids, label }: { ids: string[]; label: string }) 
   );
 }
 
+/** A topic's line in miniature: a stop per concept, filled as you study it. */
+export function LineDots({ ids, label }: { ids: string[]; label: string }) {
+  const [s] = useStudyState();
+  const on = ids.map((id) => statusOf(s, id) !== "none");
+  return (
+    <span className="line-dots">
+      <span className="ld-track" style={{ ["--n" as string]: ids.length }} aria-hidden="true">{on.map((x, i) => <i key={ids[i]} className={x ? "on" : undefined} />)}</span>
+      <span className="meter-text">{on.filter(Boolean).length}/{ids.length}<span className="sr-only"> {label}</span></span>
+    </span>
+  );
+}
+
 /** End of a concept page: one primary step.
  *  Unread → "Done reading" (marks it, pays XP, and shows the reward right here).
  *  Learned today → back to today's mission (a full load, so Hoy opens at the top with its new count).

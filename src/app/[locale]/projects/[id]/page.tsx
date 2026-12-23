@@ -4,8 +4,9 @@ import type { Metadata } from "next";
 import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { LOCALES, t } from "@/lib/i18n";
-import { getConcept, getPath, getProject, getProjects, getRole } from "@/lib/content";
-import { Emoji } from "@/components/Visual";
+import { Bullet } from "@/components/Station";
+import { getConcept, getPath, getProject, getProjects, getRole, linesOfProject } from "@/lib/content";
+import { Icon } from "@/components/Icon";
 import { ProjectChecklist, type MilestoneView } from "@/components/Project";
 
 // A phase project: build something real with what the phase taught. The milestones are the page's
@@ -34,22 +35,19 @@ export default async function ProjectPage({ params }: P) {
   }));
   return (
     <main className="page project-page">
-      <header className="concept-head">
-        <div className="crumbs">
-          {role
-            ? <Link className="path-pos" href={`/${locale}/roles/${role.id}/`}>{es ? `Proyecto · ${t(role.title, locale)}` : `Project · ${t(role.title, locale)}`}</Link>
-            : <Link className="path-pos" href={`/${locale}/path/#${p.phase}`}>{es ? `Proyecto · Fase ${phaseNo}` : `Project · Phase ${phaseNo}`}</Link>}
-        </div>
-        <div className="title-row">
-          <Emoji name={p.art} size={56} className="head-ill" />
+      <header className="page-head plain">
+        <div>
+          <p className="crumbs crumbs-line">
+            {role
+              ? <Link href={`/${locale}/roles/${role.id}/`}><Icon name="left" size={16} /> {es ? `Proyecto · ${t(role.title, locale)}` : `Project · ${t(role.title, locale)}`}</Link>
+              : <Link href={`/${locale}/path/#${p.phase}`}><Icon name="left" size={16} /> {es ? `Proyecto · Fase ${phaseNo}` : `Project · Phase ${phaseNo}`}</Link>}
+          </p>
+          <span className="ask-lines" aria-hidden="true">{linesOfProject(p).map((l) => <Bullet key={l} line={l} />)}</span>
           <h1>{t(p.title, locale)}</h1>
+          <p className="page-sub">{t(p.pitch, locale)}</p>
         </div>
       </header>
-      <section className="tldr">
-        <div className="tldr-label">{es ? "Qué vas a construir" : "What you'll build"}</div>
-        <p className="tldr-text">{t(p.pitch, locale)}</p>
-        <p className="analogy"><span>{es ? "Por qué importa" : "Why it matters"}:</span> {t(p.why, locale)}</p>
-      </section>
+      <p className="analogy"><span>{es ? "Por qué importa" : "Why it matters"}:</span> {t(p.why, locale)}</p>
 
       <ProjectChecklist id={p.id} locale={locale} milestones={milestones} />
 

@@ -1,12 +1,14 @@
 "use client";
-// The study path, built to answer one question first: "what do I do now?". One big next step,
-// then the three phases, modules folded except the one you are in; progress shows once started.
+// The study path, built to answer one question first: "what do I do now?". One sign with the next
+// step, then the route itself, top to bottom: a station per module on a line that changes colour
+// with the topic; the module you are in is open, and its concepts are the stops inside it.
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Locale } from "@/lib/types";
 import { useStudyState } from "./practice/usePractice";
 import { statusOf } from "./Mastered";
 import { Icon } from "./Icon";
+import { Station } from "./Station";
 import { GoLink } from "./Go";
 import { ProjectProgress } from "./Project";
 import { useReadiness, useTarget } from "./useRoles";
@@ -14,8 +16,8 @@ import { LEVEL_NAME } from "@/lib/roles";
 
 const MINE_KEY = "fg.path.mine";
 
-export interface PathConcept { id: string; t: string; h: number }
-export interface PathModuleView { id: string; t: string; concepts: PathConcept[] }
+export interface PathConcept { id: string; t: string; line: string; no: number }
+export interface PathModuleView { id: string; t: string; line: string; concepts: PathConcept[] }
 export interface PathPhaseView { id: string; t: string; goal: string; modules: PathModuleView[]; project?: { id: string; t: string; n: number } }
 
 /** "Fase 1 · Fundamentos" → "Fundamentos": the number is already drawn next to it. */
@@ -46,7 +48,6 @@ export function PathView({ phases, locale }: { phases: PathPhaseView[]; locale: 
   // Only the phase you are in shows its modules; the others fold to one line, so the page is a
   // short list with "you are here" in it, not thirty modules at once.
   const currentPhase = (s ? next?.phase.id : undefined) ?? filtered[0]?.id;
-  let n = 0;
 
   return (
     <>
@@ -67,11 +68,11 @@ export function PathView({ phases, locale }: { phases: PathPhaseView[]; locale: 
           <Icon name="right" size={16} />
         </Link>
       )}
-      <section className="next-step">
+      <section className="next-step" data-line={next?.line}>
         {next ? (
           <>
             <span className="hub-label">{started ? (es ? `Tu siguiente paso · ${done}/${all.length} estudiados` : `Your next step · ${done}/${all.length} studied`) : (es ? "Empieza aquí" : "Start here")}</span>
-            <strong className="ns-title">{next.t}</strong>
+            <div className="ns-name"><Station line={next.line} no={next.no} size="lg" /><strong className="ns-title">{next.t}</strong></div>
             <span className="hub-sub">{next.phase.t} · {next.module.t}</span>
             <div className="ns-actions">
               <GoLink href={`/${locale}/c/${next.id}/`} title={started ? (es ? "Continuar" : "Continue") : (es ? "Empezar" : "Start")} sub={es ? "Léelo y responde «Pruébate»" : "Read it and answer “Check yourself”"} />
@@ -99,28 +100,28 @@ export function PathView({ phases, locale }: { phases: PathPhaseView[]; locale: 
             <span className="pm-open">{es ? "Ver" : "Show"}</span><span className="pm-close">{es ? "Ocultar" : "Hide"}</span>
             <Icon name="right" size={16} className="mr-chev" />
           </summary>
-          <div className="module-group">
+          <div className="module-group ride">
           {p.modules.map((mod) => {
             const k = mod.concepts.filter((c) => studied(c.id)).length;
             const complete = k === mod.concepts.length;
+            const here = mod.id === currentModule;
             return (
-              <details key={mod.id} className={`module-row${complete ? " complete" : ""}`} open={mod.id === currentModule}>
+              <details key={mod.id} data-line={mod.line} className={`module-row${complete ? " complete" : ""}${here ? " here" : ""}`} open={here}>
                 <summary>
-                  <span className="mr-t">{complete && <span className="mr-ok">✓</span>}{mod.t}</span>
+                  {/* The station fills like a clock with what you have studied; a tick when it is all of it. */}
+                  <span className="mr-node" aria-hidden="true" style={{ ["--p" as string]: `${Math.round((100 * k) / mod.concepts.length)}%` }}>{complete && <Icon name="check" size={16} />}</span>
+                  <span className="mr-t">{mod.t}</span>
                   {/* Progress only once a module has started: untouched ones stay quiet, not a wall of zeros. */}
-                  {k > 0
-                    ? <><span className="mr-count">{k}/{mod.concepts.length}</span><span className="mr-bar"><span style={{ width: `${Math.round((100 * k) / mod.concepts.length)}%` }} /></span></>
-                    : <span className="mr-count mr-quiet">{mod.concepts.length}</span>}
-                  <Icon name="right" size={16} className="mr-chev" />
+                  <span className={`mr-count${k ? "" : " mr-quiet"}`}>{k > 0 ? `${k}/${mod.concepts.length}` : mod.concepts.length}</span>
+                  <Icon name="right" size={18} className="mr-chev" />
                 </summary>
                 <ol className="module-list">
                   {mod.concepts.map((c) => {
-                    n++;
                     const st = statusOf(s, c.id);
                     return (
-                      <li key={c.id} style={{ ["--h" as string]: c.h }} className={c.id === next?.id ? "is-next" : st !== "none" ? "done" : undefined}>
+                      <li key={c.id} data-line={c.line} className={c.id === next?.id ? "is-next" : st !== "none" ? "done" : undefined}>
                         <Link href={`/${locale}/c/${c.id}/`}>
-                          <span className={`ml-n${st !== "none" ? " ok" : ""}`}>{st !== "none" ? "✓" : n}</span>
+                          <span className={`ml-n${st !== "none" ? " ok" : ""}`} aria-hidden="true">{st !== "none" && <Icon name="check" size={14} />}</span>
                           <span className="ml-t">{c.t}</span>
                           {c.id === next?.id && <span className="ml-next">{es ? "siguiente" : "next"}</span>}
                         </Link>
@@ -128,7 +129,7 @@ export function PathView({ phases, locale }: { phases: PathPhaseView[]; locale: 
                     );
                   })}
                 </ol>
-                {k > 0 && <Link className="btn module-practice" href={`/${locale}/practice/play/?mode=module&id=${mod.id}`}><Icon name="cards" size={15} /> {es ? "Practicar módulo" : "Practice module"}</Link>}
+                {k > 0 && <Link className="btn module-practice" href={`/${locale}/practice/play/?mode=module&id=${mod.id}`}><Icon name="cards" size={17} /> {es ? "Practicar módulo" : "Practice module"}</Link>}
               </details>
             );
           })}
@@ -137,7 +138,7 @@ export function PathView({ phases, locale }: { phases: PathPhaseView[]; locale: 
           {/* The phase ends by building something real with what it taught. */}
           {p.project && (
             <Link className="path-project" href={`/${locale}/projects/${p.project.id}/`}>
-              <span className="pp-art" aria-hidden="true"><Icon name="blueprint" size={22} /></span>
+              <span className="pp-art" aria-hidden="true"><Icon name="blueprint" size={24} /></span>
               <span className="pp-text">
                 <small>{es ? "Proyecto de la fase" : "Phase project"}</small>
                 <strong>{p.project.t}</strong>

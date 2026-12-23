@@ -4,10 +4,10 @@ import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { m, t } from "@/lib/i18n";
 import { conceptsOf, getDomains } from "@/lib/content";
-import { hueFor } from "@/lib/hue";
 import { norm } from "@/lib/search";
 import { Filter } from "@/components/Filter";
 import { LevelBadge, Back } from "@/components/Bits";
+import { Bullet } from "@/components/Station";
 import { Markdown } from "@/components/Markdown";
 
 type P = { params: Promise<{ locale: Locale }> };
@@ -30,12 +30,12 @@ export default async function Cheatsheet({ params }: P) {
         </div>
       </header>
       <Filter scope="sheet" placeholder={L("filter")} allLabel={L("all")} printLabel={L("print")}
-        domains={domains.map((d, i) => ({ id: d.id, title: t(d.title, locale), hue: hueFor(i) }))}
+        domains={domains.map((d) => ({ id: d.id, title: t(d.title, locale) }))}
         levels={(["core", "advanced", "staff"] as const).map((l) => ({ id: l, label: L(`level_${l}`) }))} />
       <div id="sheet">
-        {domains.map((d, i) => (
-          <section key={d.id} data-section className="sheet-domain" style={{ ["--h" as string]: hueFor(i) }}>
-            <h2>{t(d.title, locale)}</h2>
+        {domains.map((d) => (
+          <section key={d.id} data-section className="sheet-domain" data-line={d.id}>
+            <h2><Bullet line={d.id} />{t(d.title, locale)}</h2>
             <div className="sheet-rows">
               {conceptsOf(d.id).map((c) => (
                 <div key={c.id} className="sheet-row" data-domain={d.id} data-level={c.level}

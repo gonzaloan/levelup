@@ -41,28 +41,14 @@ if (fs.existsSync(labsFile)) {
     if (!l.title?.en || !l.title?.es || !l.blurb?.en || !l.blurb?.es) errors.push(`labs: "${l.id}" needs title and blurb in en and es`);
     for (const c of l.concepts ?? []) if (!known.has(c)) errors.push(`labs: "${l.id}" names unknown concept "${c}"`);
     if (!fs.existsSync(path.join(ROOT, "src", "components", "labs", `${l.id}.tsx`))) errors.push(`labs: "${l.id}" has no src/components/labs/${l.id}.tsx`);
-    const fe = JSON.parse(fs.readFileSync(path.join(ROOT, "node_modules", "@iconify-json", "fluent-emoji-flat", "icons.json"), "utf8"));
-    if (!l.art || !(fe.icons[l.art] || fe.aliases?.[l.art])) errors.push(`labs: "${l.id}" art "${l.art}" is not a Fluent Emoji Flat icon`);
   }
   const reg = fs.readFileSync(path.join(ROOT, "src", "components", "labs", "registry.tsx"), "utf8");
   for (const id of ids) if (!reg.includes(`"${id}": dynamic(`)) errors.push(`labs: "${id}" is missing from registry.tsx`);
 }
 
-// Visuals: illustrations (Fluent Emoji Flat) per concept and the logo catalog must name real icons.
+// The logo catalog must name real icons.
 {
   const iconsOf = (pkg) => { const j = JSON.parse(fs.readFileSync(path.join(ROOT, "node_modules", pkg, "icons.json"), "utf8")); return new Set([...Object.keys(j.icons), ...Object.keys(j.aliases ?? {})]); };
-  const known = new Set(domains.flatMap((d) => d.concepts));
-  const illFile = path.join(ROOT, "content", "illustrations.json");
-  if (fs.existsSync(illFile)) {
-    const fe = iconsOf("@iconify-json/fluent-emoji-flat");
-    const ill = JSON.parse(fs.readFileSync(illFile, "utf8"));
-    for (const [id, name] of Object.entries(ill)) {
-      if (!known.has(id)) errors.push(`illustrations: "${id}" is not a concept id`);
-      if (!fe.has(name)) errors.push(`illustrations: "${id}" → "${name}" is not a Fluent Emoji Flat icon`);
-    }
-    const missing = [...known].filter((id) => !ill[id]);
-    if (missing.length) warnings.push(`illustrations: ${missing.length} concepts without an illustration (${missing.slice(0, 5).join(", ")}…)`);
-  }
   const techFile = path.join(ROOT, "content", "tech.json");
   if (fs.existsSync(techFile)) {
     const logos = iconsOf("@iconify-json/logos");
@@ -91,14 +77,12 @@ if (fs.existsSync(labsFile)) {
 {
   const ids = new Set(domains.flatMap((d) => d.concepts));
   const phases = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, "content", "path.json"), "utf8")).phases.map((p) => p.id));
-  const fe = JSON.parse(fs.readFileSync(path.join(ROOT, "node_modules", "@iconify-json", "fluent-emoji-flat", "icons.json"), "utf8"));
   const perPhase = new Map();
   const roleIds = new Set(fs.readdirSync(path.join(ROOT, "content", "roles")).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5)));
   for (const f of listProjectFiles()) {
     let p;
     try { p = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { errors.push(`${path.relative(ROOT, f)}: invalid JSON (${e.message})`); continue; }
     validateProject(p, ids, phases, f, roleIds).forEach((e) => errors.push(`project ${p.id}: ${e}`));
-    if (p.art && !(fe.icons[p.art] || fe.aliases?.[p.art])) errors.push(`project ${p.id}: art "${p.art}" is not a Fluent Emoji Flat icon`);
     if (p.role) continue;
     if (perPhase.has(p.phase)) errors.push(`project ${p.id}: phase "${p.phase}" already has ${perPhase.get(p.phase)}`);
     perPhase.set(p.phase, p.id);
@@ -206,23 +190,6 @@ fs.mkdirSync(pubDiagrams, { recursive: true });
 for (const id of graphs.keys()) for (const mode of ["dark", "light"]) {
   const src = path.join(DIAGRAMS, `${id}.${mode}.svg`);
   if (fs.existsSync(src)) fs.writeFileSync(path.join(pubDiagrams, `${id}.${mode}.svg`), fs.readFileSync(src, "utf8").replace(/^<!--[^>]*-->\n/, ""));
-}
-
-// Concept illustrations as small standalone SVG files, for client components (path, practice,
-// search) that cannot inline them at build time. Loaded lazily, cached by the browser.
-{
-  const illFile = path.join(ROOT, "content", "illustrations.json");
-  const pubIll = path.join(ROOT, "public", "ill");
-  if (fs.existsSync(illFile)) {
-    fs.mkdirSync(pubIll, { recursive: true });
-    const fe = JSON.parse(fs.readFileSync(path.join(ROOT, "node_modules", "@iconify-json", "fluent-emoji-flat", "icons.json"), "utf8"));
-    for (const [id, name] of Object.entries(JSON.parse(fs.readFileSync(illFile, "utf8")))) {
-      const icon = fe.icons[name] ?? fe.icons[fe.aliases?.[name]?.parent];
-      if (!icon) continue;
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${icon.width ?? fe.width ?? 32} ${icon.height ?? fe.height ?? 32}">${icon.body}</svg>`;
-      fs.writeFileSync(path.join(pubIll, `${id}.svg`), svg);
-    }
-  }
 }
 
 const L = (v, lang) => (v && typeof v === "object" && "en" in v ? v[lang] : v);

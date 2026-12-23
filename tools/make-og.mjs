@@ -1,51 +1,50 @@
 // Renders public/og.png (1200×630), the image shown when a link is shared, and the app icons
-// (public/icon-192.png, icon-512.png) for the web manifest, in the field-journal identity
-// (docs/specs/look.md): spruce card, Fraunces with a gold italic, the staircase mark, the trail.
+// (public/icon-192.png, icon-512.png, apple-touch-icon.png) in the metro identity (docs/specs/look.md):
+// a black sign, Sofia Sans, the real network of topics, the yellow plate with the climbing line.
 // Run it by hand after `npm run build` when the brand changes (needs Chromium); the output is committed.
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT, launchBrowser } from "./content-lib.mjs";
 
-const font = (pkg, file) => fs.readFileSync(path.join(ROOT, "node_modules", pkg, "files", file)).toString("base64");
-const FACES = `
-  @font-face { font-family: "Fraunces"; font-weight: 100 900; src: url(data:font/woff2;base64,${font("@fontsource-variable/fraunces", "fraunces-latin-wght-normal.woff2")}) format("woff2"); }
-  @font-face { font-family: "Fraunces"; font-style: italic; font-weight: 100 900; src: url(data:font/woff2;base64,${font("@fontsource-variable/fraunces", "fraunces-latin-wght-italic.woff2")}) format("woff2"); }
-  @font-face { font-family: "Inter"; font-weight: 100 900; src: url(data:font/woff2;base64,${font("@fontsource-variable/inter", "inter-latin-wght-normal.woff2")}) format("woff2"); }`;
+const read = (...p) => fs.readFileSync(path.join(ROOT, ...p));
+const sofia = read("node_modules", "@fontsource-variable", "sofia-sans", "files", "sofia-sans-latin-wght-normal.woff2").toString("base64");
 
-// The trail as drawn on Hoy, taken from the built page (its labels without counts).
-const built = path.join(ROOT, "out", "en", "index.html");
-const trail = fs.existsSync(built)
-  ? (fs.readFileSync(built, "utf8").match(/<svg class="trail"[\s\S]*?<\/svg>/)?.[0] ?? "").replace(/<tspan[^>]*class="trail-count"[^>]*>[^<]*<\/tspan>/g, "")
-  : "";
+// The network and its colours come from the site itself, so the picture can never drift from it.
+const built = path.join(ROOT, "out", "en", "graph", "index.html");
+const network = fs.existsSync(built) ? fs.readFileSync(built, "utf8").match(/<svg class="net"[\s\S]*?<\/svg>/)?.[0] : null;
+if (!network) { console.error("No network in out/en/graph/index.html: run `npm run build` first."); process.exit(1); }
+const lines = read("src", "app", "globals.css").toString().match(/^\[data-line="[^\n]+$/gm).join("\n");
 
-const MARK = (stroke) => `<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M4 19h5v-4.5h5V10h6V5" fill="none" stroke="${stroke}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="5" r="1.6" fill="${stroke}"/></svg>`;
+/** The mark: a line that climbs two steps and ends in a station (same drawing as src/app/icon.svg). */
+const MARK = read("src", "app", "icon.svg").toString();
 
-const html = `<!doctype html><html><head><meta charset="utf-8"><style>${FACES}
+const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+  @font-face { font-family: "Sofia Sans"; font-weight: 1 1000; src: url(data:font/woff2;base64,${sofia}) format("woff2"); }
+  ${lines}
   * { box-sizing: border-box; margin: 0; }
-  :root { --gold-1: #f9d77e; --gold-2: #efb846; }
-  body { width: 1200px; height: 630px; overflow: hidden; color: #f4efe2; font-family: Inter, sans-serif; position: relative;
-    background: radial-gradient(60% 70% at 18% 0%, rgb(84 170 160 / 0.30), transparent 70%), radial-gradient(50% 60% at 85% 10%, rgb(120 150 220 / 0.18), transparent 70%), linear-gradient(180deg, #0d3b3f, #082a2e); }
-  .copy { position: absolute; left: 80px; top: 72px; width: 580px; display: grid; gap: 26px; }
-  .brand { display: flex; align-items: center; gap: 16px; font: 700 40px/1 Fraunces, serif; letter-spacing: -0.02em; }
-  .brand em { font-style: italic; font-weight: 400; color: #9fe5d8; }
-  .mark { width: 60px; height: 60px; border-radius: 16px; background: #0a2f33; border: 1.5px solid rgb(249 215 126 / 0.35); padding: 12px; }
-  .eyebrow { font: 650 18px Inter, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: #b9cdc8; }
-  h1 { font: 600 58px/1.06 Fraunces, serif; letter-spacing: -0.02em; }
-  h1 em { font-style: italic; font-weight: 400; color: var(--gold-1); }
-  .foot { position: absolute; left: 80px; bottom: 64px; font-size: 24px; color: #b9cdc8; }
-  .trail { position: absolute; right: 16px; top: 160px; width: 500px; height: auto; }
-  .trail-label { font: 700 13px Inter, sans-serif; letter-spacing: 0.12em; fill: #e8e1cf; }
-  .waves { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 90px; }
-  .waves path { fill: #f4efe2; opacity: 0.055; }
+  body { width: 1200px; height: 630px; overflow: hidden; position: relative; background: #0b0d0f; color: #ffffff; font-family: "Sofia Sans", sans-serif; }
+  .net { position: absolute; left: 500px; top: -28px; width: 1010px; height: auto; }
+  .net-line { fill: none; stroke: var(--line); stroke-width: 12; stroke-linejoin: round; stroke-linecap: round; }
+  .net-case { fill: none; stroke: #0b0d0f; stroke-width: 20; stroke-linejoin: round; }
+  .net-stop, .net-ring { fill: #ffffff; stroke: #0b0d0f; stroke-width: 2; }
+  .net-ring { stroke-width: 4; }
+  .net-hit, .net-end, .net text { display: none; }
+  .fade { position: absolute; inset: 0; background: linear-gradient(90deg, #0b0d0f 38%, rgb(11 13 15 / 0.86) 50%, rgb(11 13 15 / 0) 66%); }
+  .copy { position: absolute; left: 72px; top: 68px; bottom: 64px; width: 590px; display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 18px; font-weight: 850; font-size: 46px; letter-spacing: -0.02em; }
+  .brand svg { width: 68px; height: 68px; }
+  h1 { margin-top: 74px; font-weight: 850; font-size: 80px; line-height: 0.98; letter-spacing: -0.025em; }
+  p { margin-top: 26px; font-size: 31px; line-height: 1.3; color: #b9c1c5; font-weight: 500; }
+  .foot { margin-top: auto; font-size: 26px; font-weight: 700; }
 </style></head><body>
+  ${network}
+  <div class="fade"></div>
   <div class="copy">
-    <div class="brand"><span class="mark">${MARK("#f9d77e")}</span><span>level<em>up</em></span></div>
-    <div class="eyebrow">Staff Engineer &amp; AI Architect</div>
-    <h1>Get interview‑ready, <em>one concept at a time.</em></h1>
+    <div class="brand">${MARK}<span>levelup</span></div>
+    <h1>Your next stop: the interview.</h1>
+    <p>One concept at a time, in order, for Staff Engineers and AI Architects.</p>
+    <div class="foot">English · Español</div>
   </div>
-  ${trail}
-  <svg class="waves" viewBox="0 0 1000 80" preserveAspectRatio="none"><path d="M0 34 C 120 14, 240 52, 380 34 S 640 14, 780 34 S 930 50, 1000 36 V80 H0 Z"/><path d="M0 54 C 140 40, 280 70, 440 54 S 720 38, 860 54 S 960 64, 1000 58 V80 H0 Z"/></svg>
-  <div class="foot">Coding · system design · AI systems · leadership — EN · ES</div>
 </body></html>`;
 
 const browser = await launchBrowser();
@@ -54,14 +53,14 @@ await page.setContent(html);
 await page.evaluate(() => document.fonts.ready);
 const out = path.join(ROOT, "public", "og.png");
 await page.screenshot({ path: out, type: "png" });
-console.log("wrote", path.relative(ROOT, out), trail ? "(with trail)" : "(no build found: no trail)");
+console.log("wrote", path.relative(ROOT, out));
 
-// App icons: the staircase on the spruce tile, inside the maskable safe zone (centre 80%). iOS
-// ignores the manifest and wants its own 180 px file.
+// App icons: the plate fills the tile (the system rounds it), the line stays inside the maskable
+// safe zone (centre 80%). iOS ignores the manifest and wants its own 180 px file.
+const TILE = MARK.replace(/ rx="[^"]+"/, "");
 for (const size of [180, 192, 512]) {
   const p = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
-  const pad = Math.round(size * 0.24);
-  await p.setContent(`<body style="margin:0;width:${size}px;height:${size}px;background:linear-gradient(180deg,#0d3b3f,#082a2e);display:grid;place-items:center"><div style="width:${size - 2 * pad}px;height:${size - 2 * pad}px">${MARK("#f9d77e")}</div></body>`);
+  await p.setContent(`<body style="margin:0"><style>svg{display:block;width:${size}px;height:${size}px}</style>${TILE}</body>`);
   const file = path.join(ROOT, "public", size === 180 ? "apple-touch-icon.png" : `icon-${size}.png`);
   await p.screenshot({ path: file, type: "png" });
   console.log("wrote", path.relative(ROOT, file));

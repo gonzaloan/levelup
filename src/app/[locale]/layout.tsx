@@ -7,7 +7,6 @@ import { StaleTabAgent } from "@/components/Recover";
 import { PageBoundary } from "@/components/PageBoundary";
 import { LOCALES, isLocale, m, t } from "@/lib/i18n";
 import { getDomains } from "@/lib/content";
-import { hueFor } from "@/lib/hue";
 
 export const dynamicParams = false;
 export const generateStaticParams = () => LOCALES.map((locale) => ({ locale }));
@@ -15,7 +14,7 @@ export const generateStaticParams = () => LOCALES.map((locale) => ({ locale }));
 export default async function LocaleLayout({ children, params }: { children: React.ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const domains = getDomains().map((d, i) => ({ id: d.id, title: t(d.title, locale), hue: hueFor(i) }));
+  const domains = getDomains().map((d) => ({ id: d.id, title: t(d.title, locale) }));
   return (
     <>
       <a className="skip" href="#main">{locale === "es" ? "Saltar al contenido" : "Skip to content"}</a>

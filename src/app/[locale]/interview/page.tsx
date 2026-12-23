@@ -5,7 +5,6 @@ import { pageMeta } from "@/lib/meta";
 import { t } from "@/lib/i18n";
 import { getPractices, getProjects } from "@/lib/content";
 import { Icon } from "@/components/Icon";
-import { Emoji } from "@/components/Visual";
 import { YourLoop } from "@/components/Role";
 
 // Entrevista, one of the four tabs (docs/specs/simplify.md): your target role's loop in order (Tu
@@ -66,7 +65,7 @@ export default async function Interview({ params }: P) {
         <div className="hub">
           {getProjects().map((p) => (
             <Link key={p.id} className="pc" href={`/${locale}/projects/${p.id}/`}>
-              <span className="pc-icon"><Emoji name={p.art} size={24} /></span>
+              <span className="pc-icon"><Icon name="blueprint" size={22} /></span>
               <div className="pc-text"><h2>{t(p.title, locale)}</h2><p>{t(p.pitch, locale)}</p></div>
               <Icon name="right" size={18} />
             </Link>

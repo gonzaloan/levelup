@@ -165,8 +165,8 @@ test("study path lists every concept once; a started module offers practice", as
   await page.goto("/es/path/");
   const total = DOMAINS.reduce((n, d) => n + d.concepts.length, 0);
   await expect(page.locator(".module-list li")).toHaveCount(total);
-  // Untouched modules stay quiet: no zero bars, no practice button.
-  await expect(page.locator(".mr-bar")).toHaveCount(0);
+  // Untouched modules stay quiet: how many concepts they have, never "0/11", and no practice button.
+  await expect(page.locator(".module-row .mr-count").filter({ hasText: /^\d+$/ })).toHaveCount(await page.locator(".module-row").count());
   await expect(page.locator(".module-practice")).toHaveCount(0);
   const first = PATH[0];
   await page.evaluate((id) => localStorage.setItem("fg.study.v1", JSON.stringify({ v: 1, cards: {}, days: {}, read: { [id]: Date.now() }, goal: 60, updatedAt: 0 })), first);
@@ -301,6 +301,18 @@ test("knowledge map has one linked dot per concept", async ({ page }) => {
   const total = DOMAINS.reduce((n, d) => n + d.concepts.length, 0);
   await expect(page.locator("a.gn")).toHaveCount(total);
   await expect(page.locator("a.gn").first()).toHaveAttribute("href", /\/en\/c\/[a-z0-9-]+\/$/);
+});
+
+test("network map: a finger's first tap names the station, the second opens it; a mouse only needs to point", async ({ page, isMobile }) => {
+  await page.goto("/en/graph/");
+  const station = page.locator('a.gn[data-id="reranking"]'), sign = page.locator(".net-sign");
+  await expect(sign).toContainText("Pick a station");
+  await station.scrollIntoViewIfNeeded();
+  if (isMobile) await station.tap(); else await station.hover();
+  await expect(sign).toContainText("Reranking");
+  await expect(page).toHaveURL(/\/en\/graph\/$/);
+  if (isMobile) await station.tap(); else await station.click();
+  await expect(page).toHaveURL(/\/en\/c\/reranking\/$/);
 });
 
 test("python coding: a correct solution passes every test in the browser", async ({ page }) => {

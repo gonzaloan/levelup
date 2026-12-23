@@ -1,5 +1,5 @@
-// The one "go" on a screen (docs/specs/look.md rule 3): a gold, tactile button with a dark disc,
-// a title and an optional line under it. Hoy, Ruta, Práctica, the Gym and a concept's end use it;
+// The one "go" on a screen (docs/specs/look.md): a plate with the yellow arrow, a title and an
+// optional line under it. Inicio, Aprender, the review, the Gym and a concept's end use it;
 // in-page actions use a plain button instead.
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -7,10 +7,10 @@ import { Icon } from "./Icon";
 
 type Common = { title: ReactNode; sub?: ReactNode; icon?: string; className?: string };
 
-function Body({ title, sub, icon = "play" }: Common) {
+function Body({ title, sub, icon = "right" }: Common) {
   return (
     <>
-      <span className="go-disc" aria-hidden="true"><Icon name={icon} size={16} /></span>
+      <span className="go-disc" aria-hidden="true"><Icon name={icon} size={22} /></span>
       <span className="go-text"><strong>{title}</strong>{sub && <small>{sub}</small>}</span>
     </>
   );

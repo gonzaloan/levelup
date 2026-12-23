@@ -22,7 +22,7 @@ export function Toc({ items, title }: { items: { id: string; label: string }[]; 
   return (
     <nav className="toc" aria-label={title}>
       <div className="rail-title">{title}</div>
-      <ul>
+      <ul className="ride">
         {items.map((i) => (
           <li key={i.id}><a href={`#${i.id}`} onClick={() => unfold(i.id)} className={active === i.id ? "active" : ""}>{i.label}</a></li>
         ))}

@@ -1,13 +1,13 @@
 "use client";
-import { Ill } from "./Ill";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Locale, SearchDoc } from "@/lib/types";
 import { prepare, search } from "@/lib/search";
 import { Icon } from "./Icon";
+import { Bullet } from "./Station";
 import { OPEN_SEARCH } from "./SearchButton";
 
-type DomainMeta = { id: string; title: string; hue: number };
+type DomainMeta = { id: string; title: string };
 
 const loaders: Record<Locale, () => Promise<{ default: SearchDoc[] }>> = {
   en: () => import("@/generated/search-en.json") as Promise<{ default: SearchDoc[] }>,
@@ -95,8 +95,8 @@ export function SearchPalette({ locale, domains, labels }: {
                   className={i === active ? "active" : ""} onMouseMove={() => setActive(i)}
                   onMouseDown={(e) => { e.preventDefault(); go(r.id); }}>
                   <div className="pr-top">
-                    <span className="pr-title"><Ill id={r.id} size={18} />{r.t}</span>
-                    {d && <span className="chip" style={{ ["--h" as string]: d.hue }}>{d.title}</span>}
+                    <span className="pr-title">{r.t}</span>
+                    {d && <span className="chip" data-line={d.id}><Bullet line={d.id} />{d.title}</span>}
                   </div>
                   <div className="pr-sub">{r.s}</div>
                 </li>

@@ -1,14 +1,16 @@
 "use client";
-// The home's first question (docs/specs/look.md, simplicity pass): with no target role, Inicio asks
-// for it before anything else, one tap for the role and one for the level, then shows the mission.
-// It lives in the dark card because it is the next step; the choices are equals, so none is gold.
-import { useState, type ReactNode } from "react";
+// The home's first question (docs/specs/look.md): with no target role, Inicio asks for it before
+// anything else, one tap for the role and one for the level, then shows the mission. It reads as a
+// departures board: a row per role, with the plates of the lines that role rides most. The choices
+// are equals, so none is the "go" button.
+import { useState } from "react";
 import type { Locale } from "@/lib/types";
 import { LEVELS, LEVEL_NAME, type Target } from "@/lib/roles";
 import { Icon } from "./Icon";
+import { Bullet } from "./Station";
 
-/** A role as the home lists it; `art` is its illustration, rendered on the server. */
-export interface RoleOption { id: string; t: string; art: ReactNode }
+/** A role as the home lists it, with the topics (lines) it asks for most. */
+export interface RoleOption { id: string; t: string; lines: string[] }
 
 const T = {
   en: { eyebrow: "Start here", q1: "Which role are you after?", sub1: "Your path puts first what that role gets asked.", q2: "At what level?", back: "Change role", skip: "Not sure yet: see the whole path", roles: "Roles", levels: "Levels" },
@@ -21,18 +23,20 @@ export function RoleAsk({ roles, locale, onPick, onSkip, boot }: { roles: RoleOp
   const t = T[locale];
   const [role, setRole] = useState<RoleOption | null>(null);
   return (
-    <section className={`hero-trail role-ask${boot ? " boot" : ""}`} aria-labelledby="ask-q">
+    <section className={`sign sign-bleed role-ask${boot ? " boot" : ""}`} aria-labelledby="ask-q">
       <div className="ht-copy">
-        <span className="ht-eyebrow">{t.eyebrow}</span>
-        <h2 id="ask-q" className="ht-title">{role ? t.q2 : t.q1}</h2>
+        <div>
+          <span className="ht-eyebrow">{t.eyebrow}</span>
+          <h2 id="ask-q" className="ht-title">{role ? t.q2 : t.q1}</h2>
+        </div>
         <p className="ask-sub">{role ? role.t : t.sub1}</p>
       </div>
       {role ? (
         <ul className="ask-list" aria-label={t.levels}>
           {LEVELS.map((l) => (
             <li key={l}>
-              <button type="button" className="ask-row ask-level" onClick={() => onPick({ role: role.id, level: l })}>
-                <span>{LEVEL_NAME[locale][l]}</span><Icon name="right" size={16} />
+              <button type="button" className="ask-row" onClick={() => onPick({ role: role.id, level: l })}>
+                <span>{LEVEL_NAME[locale][l]}</span><Icon name="right" size={24} />
               </button>
             </li>
           ))}
@@ -42,14 +46,16 @@ export function RoleAsk({ roles, locale, onPick, onSkip, boot }: { roles: RoleOp
           {roles.map((r) => (
             <li key={r.id}>
               <button type="button" className="ask-row" onClick={() => setRole(r)}>
-                <span className="ask-art" aria-hidden="true">{r.art}</span><span>{r.t}</span><Icon name="right" size={16} />
+                <span>{r.t}</span>
+                <span className="ask-lines" aria-hidden="true">{r.lines.map((l) => <Bullet key={l} line={l} />)}</span>
+                <Icon name="right" size={24} />
               </button>
             </li>
           ))}
         </ul>
       )}
       {role
-        ? <button type="button" className="ask-skip" onClick={() => setRole(null)}><Icon name="left" size={14} /> {t.back}</button>
+        ? <button type="button" className="ask-skip" onClick={() => setRole(null)}><Icon name="left" size={16} /> {t.back}</button>
         : <button type="button" className="ask-skip" onClick={onSkip}>{t.skip}</button>}
     </section>
   );

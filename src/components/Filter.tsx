@@ -2,13 +2,14 @@
 import { useEffect, useState } from "react";
 import { norm } from "@/lib/search";
 import { Icon } from "./Icon";
+import { Bullet } from "./Station";
 
 /**
  * Client-side filter over server-rendered rows. Rows carry data-filter (normalized text) and
  * data-domain / data-level; sections ([data-section]) hide when they have no visible rows.
  */
 export function Filter({ domains, levels, placeholder, allLabel, printLabel, scope }: {
-  domains: { id: string; title: string; hue: number }[];
+  domains: { id: string; title: string }[];
   levels?: { id: string; label: string }[];
   placeholder: string; allLabel: string; printLabel?: string; scope: string;
 }) {
@@ -37,8 +38,8 @@ export function Filter({ domains, levels, placeholder, allLabel, printLabel, sco
       <div className="chips" role="group">
         <button type="button" className={`chip-btn${!dom ? " on" : ""}`} onClick={() => setDom("")}>{allLabel}</button>
         {domains.map((d) => (
-          <button key={d.id} type="button" style={{ ["--h" as string]: d.hue }} className={`chip-btn${dom === d.id ? " on" : ""}`}
-            onClick={() => setDom(dom === d.id ? "" : d.id)}>{d.title}</button>
+          <button key={d.id} type="button" data-line={d.id} className={`chip-btn${dom === d.id ? " on" : ""}`}
+            onClick={() => setDom(dom === d.id ? "" : d.id)}><Bullet line={d.id} />{d.title}</button>
         ))}
       </div>
       {levels && (

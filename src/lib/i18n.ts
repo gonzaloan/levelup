@@ -23,7 +23,7 @@ const UI = {
   pGymSub: { en: "15 minutes, by hand, no AI: estimate, read code, spot bugs, explain.", es: "15 minutos, a mano, sin IA: estimar, leer código, encontrar bugs, explicar." },
   navPlan: { en: "Interview plan", es: "Plan de entrevista" },
   navPro: { en: "Pro (waitlist)", es: "Pro (lista de espera)" },
-  navGraph: { en: "Concept graph", es: "Grafo de conceptos" },
+  navGraph: { en: "Concept map", es: "Mapa de conceptos" },
   navQuestions: { en: "Question bank", es: "Banco de preguntas" },
   pCode: { en: "Python coding", es: "Coding en Python" },
   pCodeSub: { en: "Write the function, run the tests in your browser.", es: "Escribe la función y corre los tests en tu navegador." },

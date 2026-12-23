@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { t } from "@/lib/i18n";
-import { getRoles } from "@/lib/content";
-import { Emoji } from "@/components/Visual";
+import { getRoles, linesOfRole } from "@/lib/content";
+import { Bullet } from "@/components/Station";
 import { Icon } from "@/components/Icon";
 import { RoleBadge } from "@/components/Role";
 import { Back } from "@/components/Bits";
@@ -38,10 +38,10 @@ export default async function Roles({ params }: P) {
       <div className="hub">
         {roles.map((r) => (
           <Link key={r.id} className="pc role-card" href={`/${locale}/roles/${r.id}/`}>
-            <span className="pc-icon role-art"><Emoji name={r.art} size={28} /></span>
             <div className="pc-text">
               <h2>{t(r.title, locale)}</h2>
               <p>{t(r.summary, locale)}</p>
+              <span className="ask-lines" aria-hidden="true">{linesOfRole(r).map((l) => <Bullet key={l} line={l} />)}</span>
               <RoleBadge id={r.id} locale={locale} />
             </div>
             <Icon name="right" size={18} />

@@ -323,7 +323,6 @@ export function validateProject(p, conceptIds, phaseIds, file, roleIds) {
   if (file && path.basename(file, ".json") !== p.id) E(`file name must be ${p.id}.json`);
   if (!phaseIds.has(p.phase)) E(`unknown phase "${p.phase}"`);
   if (p.role !== undefined && roleIds && !roleIds.has(p.role)) E(`unknown role "${p.role}"`);
-  if (!p.art) E("needs art (a Fluent Emoji Flat name)");
   for (const k of ["title", "pitch", "why", "story"]) both(p[k], k);
   if (!Array.isArray(p.milestones) || p.milestones.length < 3 || p.milestones.length > 8) E("needs 3–8 milestones");
   for (const [i, m] of (p.milestones ?? []).entries()) {
@@ -336,7 +335,7 @@ export function validateProject(p, conceptIds, phaseIds, file, roleIds) {
     if (!Array.isArray(p[k]) || !p[k].length) E(`needs ${k}`);
     for (const [i, x] of (p[k] ?? []).entries()) both(x, `${k} ${i + 1}`);
   }
-  const known = new Set(["id", "phase", "art", "title", "pitch", "why", "milestones", "deliverables", "stretch", "story", "role"]);
+  const known = new Set(["id", "phase", "title", "pitch", "why", "milestones", "deliverables", "stretch", "story", "role"]);
   for (const k of Object.keys(p)) if (!known.has(k)) E(`unknown field "${k}"`);
   return errors;
 }
@@ -382,7 +381,6 @@ export function validateRole(r, { conceptIds, caseIds, projectIds, practiceIds, 
   const dated = (d, what) => { if (!isoDay(d)) E(`${what}: checked must be YYYY-MM-DD`); else if (d > today) E(`${what}: checked ${d} is in the future`); };
   if (!/^[a-z0-9-]+$/.test(r.id ?? "")) E("id must be kebab-case");
   if (file && path.basename(file, ".json") !== r.id) E(`file name must be ${r.id}.json`);
-  if (!r.art) E("needs art (a Fluent Emoji Flat name)");
   both(r.title, "title", 1, 8);
   both(r.summary, "summary", 15, 70);
   for (const l of ROLE_LEVELS) both(r.levels?.[l], `levels.${l}`, 8, 60);
@@ -439,7 +437,7 @@ export function validateRole(r, { conceptIds, caseIds, projectIds, practiceIds, 
     if (!s.title?.trim() || !/^https:\/\//.test(s.url ?? "")) E(`sources[${i}]: needs title and an https url`);
     dated(s.checked, `sources[${i}]`);
   }
-  for (const k of Object.keys(r)) if (!["id", "art", "title", "summary", "levels", "skills", "loop", "examples", "sources"].includes(k)) E(`unknown field "${k}"`);
+  for (const k of Object.keys(r)) if (!["id", "title", "summary", "levels", "skills", "loop", "examples", "sources"].includes(k)) E(`unknown field "${k}"`);
   return errors;
 }
 

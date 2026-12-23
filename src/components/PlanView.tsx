@@ -15,10 +15,10 @@ import { useResolveDue } from "./practice/ResolveDue";
 import { useStudyState } from "./practice/usePractice";
 import { statusOf } from "./Mastered";
 import { Seg } from "./labs/ui";
-import { Ill } from "./Ill";
+import { Station } from "./Station";
 import { Icon } from "./Icon";
 
-export interface PlanItem { id: string; t: string; domain: string; level: string; module: string }
+export interface PlanItem { id: string; t: string; domain: string; no: number; level: string; module: string }
 interface Saved { date: string; role: string; level: Level; minutes: number; /** daily reminder time, HH:MM */ at: string }
 const KEY = "fg.plan.v1";
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -79,6 +79,7 @@ export function PlanView({ items, locale }: { items: PlanItem[]; locale: Locale 
   // No role until the reader picks one: the plan must never set a target they didn't choose.
   const [cfg, setCfg] = useState<Saved>({ date: "", role: "", level: "staff", minutes: 60, at: "19:00" });
   const roles = useRoles(locale);
+  // Null until the page is live; the date and role wait for it, or a fast finger's choice would be wiped.
   const [today, setToday] = useState<Date | null>(null);
   const resolveDue = useResolveDue();
   useEffect(() => {
@@ -111,11 +112,11 @@ export function PlanView({ items, locale }: { items: PlanItem[]; locale: Locale 
   const form = (
     <div className="plan-form">
       <label className="plan-date"><span className="ls-label">{t.date}</span>
-        <input type="date" lang={locale} value={cfg.date} min={today ? iso(today) : undefined} onChange={(e) => set({ date: e.target.value })} />
+        <input type="date" disabled={!today} lang={locale} value={cfg.date} min={today ? iso(today) : undefined} onChange={(e) => set({ date: e.target.value })} />
       </label>
       <div className="plan-date">
         <label className="plan-date"><span className="ls-label">{t.role}</span>
-          <select value={cfg.role} onChange={(e) => set({ role: e.target.value })}>
+          <select disabled={!today} value={cfg.role} onChange={(e) => set({ role: e.target.value })}>
             <option value="">{t.rolePick}</option>
             {(roles?.roles ?? []).map((r) => <option key={r.id} value={r.id}>{r.t}</option>)}
           </select>
@@ -181,7 +182,7 @@ export function PlanView({ items, locale }: { items: PlanItem[]; locale: Locale 
             {doneToday >= target && <p className="plan-ok">✓ {t.goalMet}</p>}
             <ul className="plan-list">
               {todo.map((id) => { const c = byId.get(id)!; return (
-                <li key={id}><Link href={`/${locale}/c/${id}/`}><Ill id={id} size={30} /><span><strong>{c.t}</strong><small>{c.module}</small></span><Icon name="right" size={16} /></Link></li>
+                <li key={id}><Link href={`/${locale}/c/${id}/`}><Station line={c.domain} no={c.no} size="md" /><span><strong>{c.t}</strong><small>{c.module}</small></span><Icon name="right" size={16} /></Link></li>
               ); })}
             </ul>
             {wantsCode && <div className="plan-acts"><Act href={`/${locale}/practice/code/`} icon="code" title={t.oneCode} sub={t.oneCodeSub} /></div>}

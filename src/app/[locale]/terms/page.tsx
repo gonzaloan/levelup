@@ -17,7 +17,7 @@ const CREDITS: [string, string, string][] = [
   ["Fluent Emoji", "MIT", "https://github.com/microsoft/fluentui-emoji"],
   ["SVG Logos", "CC0-1.0", "https://github.com/gilbarbara/logos"],
   ["Inter", "OFL-1.1", "https://github.com/rsms/inter"],
-  ["Fraunces", "OFL-1.1", "https://github.com/undercasetype/Fraunces"],
+  ["Sofia Sans", "OFL-1.1", "https://github.com/lettersoup/Sofia-Sans"],
   ["Next.js", "MIT", "https://github.com/vercel/next.js"],
   ["React", "MIT", "https://github.com/facebook/react"],
   ["ts-fsrs", "MIT", "https://github.com/open-spaced-repetition/ts-fsrs"],

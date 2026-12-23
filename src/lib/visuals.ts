@@ -1,19 +1,13 @@
-// Server-only: colorful illustrations (Fluent Emoji Flat, MIT) and technology/company logos
-// (Iconify "logos", CC0), inlined as static SVG at build time. Zero client JS.
+// Server-only: technology and company logos (Iconify "logos", CC0), inlined as static SVG at build
+// time. Zero client JS.
 import fs from "node:fs";
 import path from "node:path";
 import { replaceIDs } from "@iconify/utils";
 import type { Concept } from "./types";
 
 type IconSet = { icons: Record<string, { body: string; width?: number; height?: number }>; aliases?: Record<string, { parent: string }>; width?: number; height?: number };
-const sets = new Map<string, IconSet>();
-function set(prefix: string): IconSet {
-  if (!sets.has(prefix)) {
-    const pkg = prefix === "fe" ? "@iconify-json/fluent-emoji-flat" : "@iconify-json/logos";
-    sets.set(prefix, JSON.parse(fs.readFileSync(path.join(process.cwd(), "node_modules", pkg, "icons.json"), "utf8")));
-  }
-  return sets.get(prefix)!;
-}
+let logos: IconSet | null = null;
+const logoSet = (): IconSet => (logos ??= JSON.parse(fs.readFileSync(path.join(process.cwd(), "node_modules", "@iconify-json/logos", "icons.json"), "utf8")) as IconSet);
 
 export interface Svg { body: string; viewBox: string; mono?: boolean }
 
@@ -29,27 +23,17 @@ function isDarkOnly(body: string): boolean {
     return Math.max(r, g, b) < 0.35; // near-black or dark gray, not a dark brand color
   });
 }
-/** "fe:key" (Fluent Emoji Flat) or "logos:redis". Ids are made unique so two icons never clash. */
+/** "logos:redis". Ids are made unique so two icons never clash. */
 export function svgOf(ref: string): Svg | null {
-  const [prefix, name0] = ref.split(":");
-  const s = set(prefix === "logos" ? "logos" : "fe");
+  const s = logoSet(), name0 = ref.replace(/^logos:/, "");
   const name = s.icons[name0] ? name0 : s.aliases?.[name0]?.parent;
   const icon = name ? s.icons[name] : undefined;
   if (!icon) return null;
   return {
     body: replaceIDs(icon.body, `${name}-`), viewBox: `0 0 ${icon.width ?? s.width ?? 16} ${icon.height ?? s.height ?? 16}`,
-    mono: prefix === "logos" && isDarkOnly(icon.body),
+    mono: isDarkOnly(icon.body),
   };
 }
-
-/* ------------------------------------------------------------------ illustrations */
-let ill: Record<string, string> | null = null;
-const illustrations = () => (ill ??= (() => {
-  const f = path.join(process.cwd(), "content", "illustrations.json");
-  return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : {};
-})());
-/** The concept's illustration (a Fluent emoji), if one is assigned. */
-export const illustrationOf = (id: string): Svg | null => (illustrations()[id] ? svgOf(`fe:${illustrations()[id]}`) : null);
 
 /* ------------------------------------------------------------------ stack + real-world logos */
 export interface Tech { id: string; kind: "tech" | "company"; name: string; icon: string; match: string[] }

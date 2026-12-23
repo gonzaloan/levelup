@@ -3,10 +3,9 @@ import type { Metadata } from "next";
 import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { m, t } from "@/lib/i18n";
-import { domainIndex, getArchitectureMap, getConcept, type MapGroup } from "@/lib/content";
-import { hueFor } from "@/lib/hue";
+import { getArchitectureMap, getConcept, type MapGroup } from "@/lib/content";
 import { Icon } from "@/components/Icon";
-import { MasteredDot } from "@/components/Mastered";
+import { Bullet } from "@/components/Station";
 import { Back } from "@/components/Bits";
 
 type P = { params: Promise<{ locale: Locale }> };
@@ -22,9 +21,8 @@ function Chips({ group, locale }: { group: MapGroup; locale: Locale }) {
       {group.items.map((id) => {
         const c = getConcept(id)!;
         return (
-          <Link key={id} href={`/${locale}/c/${id}/`} className="arch-chip" title={t(c.tldr, locale)}
-            style={{ ["--h" as string]: hueFor(domainIndex(c.domain)) }}>
-            <MasteredDot id={id} />{t(c.title, locale)}
+          <Link key={id} href={`/${locale}/c/${id}/`} className="arch-chip" title={t(c.tldr, locale)} data-line={c.domain}>
+            <Bullet line={c.domain} />{t(c.title, locale)}
           </Link>
         );
       })}
@@ -41,7 +39,6 @@ export default async function MapPage({ params }: P) {
       <Back href={`/${locale}/library/`}>{locale === "es" ? "Biblioteca" : "Library"}</Back>
       <header className="page-head plain">
         <div>
-          <p className="eyebrow">{locale === "es" ? "Arquitectura" : "Architecture"}</p>
           <h1>{t(map.title, locale)}</h1>
           <p className="page-sub">{t(map.subtitle, locale)}</p>
           {hub && (
@@ -57,11 +54,10 @@ export default async function MapPage({ params }: P) {
 
       <div className="arch">
         <div className="arch-stack">
-          <div className="arch-flow" aria-hidden="true">request</div>
           {map.layers.map((g, i) => (
             <section key={g.id} className="arch-layer" aria-labelledby={`al-${g.id}`}>
               <div className="al-head">
-                <span className="al-n">{String(i + 1).padStart(2, "0")}</span>
+                <span className="al-n">{i + 1}</span>
                 <div>
                   <h2 id={`al-${g.id}`}>{t(g.title, locale)}</h2>
                   {g.note && <p>{t(g.note, locale)}</p>}

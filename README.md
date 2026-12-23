@@ -38,7 +38,7 @@ Live: https://levelup.skillrealm.dev
   a service worker: pages you visited work offline, and "Save for offline" stores the whole guide
   in one language.
 - **Knowledge map:** every concept as a territory by topic, with the bridges between ideas.
-- **Visual:** a color illustration per concept and the logos of the tools and companies it mentions.
+- **Visual:** a metro network: every topic is a line, every concept a station, and a map shows where they cross. Plus the logos of the tools and companies a concept mentions.
 - **Architecture map:** the reference architecture of a production AI system, layer by layer;
   every box opens its concept.
 - **Every concept on one page, essentials first:** the one sentence you'd say in an interview, a

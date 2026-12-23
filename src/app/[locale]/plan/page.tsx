@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { t } from "@/lib/i18n";
-import { getConcept, getPath } from "@/lib/content";
+import { getConcept, getPath, stationOf } from "@/lib/content";
 import { PlanView, type PlanItem } from "@/components/PlanView";
 import { Back } from "@/components/Bits";
 
@@ -20,7 +20,7 @@ export default async function PlanPage({ params }: P) {
   // Path order is the learning order; the plan filters it by role and by what is already studied.
   const items: PlanItem[] = getPath().flatMap((p) => p.modules.flatMap((m) => m.concepts.flatMap((id) => {
     const c = getConcept(id);
-    return c ? [{ id, t: t(c.title, locale), domain: c.domain, level: c.level, module: t(m.title, locale) }] : [];
+    return c ? [{ id, t: t(c.title, locale), domain: c.domain, no: stationOf(id).no, level: c.level, module: t(m.title, locale) }] : [];
   })));
   return (
     <main className="page plan-page">

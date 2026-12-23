@@ -5,9 +5,9 @@ import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { LOCALES, t } from "@/lib/i18n";
 import { conceptsOf, getDomain, getDomains, domainIndex } from "@/lib/content";
-import { hueFor } from "@/lib/hue";
 import { Icon } from "@/components/Icon";
 import { ConceptCard } from "@/components/Bits";
+import { Bullet } from "@/components/Station";
 import { ProgressMeter } from "@/components/Mastered";
 
 type P = { params: Promise<{ locale: Locale; domain: string }> };
@@ -29,18 +29,15 @@ export default async function DomainPage({ params }: P) {
   const prev = all[i - 1], next = all[i + 1];
   const concepts = conceptsOf(d.id);
   return (
-    <main className="page domain-page" style={{ ["--h" as string]: hueFor(i) }}>
-      <header className="page-head">
-        <div className="dc-icon big"><Icon name={d.icon} size={28} /></div>
-        <div>
-          <p className="eyebrow">{String(i + 1).padStart(2, "0")} / {String(all.length).padStart(2, "0")}</p>
-          <h1>{t(d.title, locale)}</h1>
-          <p className="page-sub">{t(d.tagline, locale)}</p>
-          <ProgressMeter ids={d.concepts} label={locale === "es" ? "estudiados" : "studied"} />
-        </div>
+    <main className="page domain-page" data-line={d.id}>
+      <header className="sign sign-bleed domain-sign">
+        <Bullet line={d.id} />
+        <h1>{t(d.title, locale)}</h1>
+        <p className="page-sub">{t(d.tagline, locale)}</p>
+        <ProgressMeter ids={d.concepts} label={locale === "es" ? "estudiados" : "studied"} />
       </header>
-      <div className="concept-grid">
-        {concepts.map((c, n) => <ConceptCard key={c.id} c={c} locale={locale} n={n + 1} />)}
+      <div className="ride">
+        {concepts.map((c) => <ConceptCard key={c.id} c={c} locale={locale} />)}
       </div>
       <nav className="pager">
         {prev ? <Link href={`/${locale}/d/${prev.id}/`}><Icon name="left" size={16} /> {t(prev.title, locale)}</Link> : <span />}

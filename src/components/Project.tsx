@@ -44,7 +44,7 @@ export function ProjectChecklist({ id, locale, milestones }: { id: string; local
       <span className="today-bar" aria-hidden="true"><span style={{ width: `${Math.round((100 * n) / milestones.length)}%` }} /></span>
       {paid && <p className="ce-done" role="status"><Icon name="check" size={16} /> +{paid} XP</p>}
       {st && n === milestones.length && <p className="ce-done" role="status">{es ? "¡Proyecto terminado! Ya tienes una historia para tu entrevista." : "Project finished! You have a story for your interview."}</p>}
-      <ol className="pj-list">
+      <ol className="pj-list ride">
         {milestones.map((m, i) => {
           const done = !!st?.done[milestoneKey(id, i)];
           return (

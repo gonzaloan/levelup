@@ -5,21 +5,22 @@ import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { DIFF, LOCALES, m, t } from "@/lib/i18n";
 import { designCases } from "@/components/practice/designCase";
-import { allConcepts, checkItemsFor, conceptsOf, domainIndex, getConcept, getDomain, labsFor, neighbors, pathPosition, problemsFor } from "@/lib/content";
+import { allConcepts, checkItemsFor, conceptsOf, getConcept, getDomain, labsFor, neighbors, pathPosition, problemsFor, stationOf } from "@/lib/content";
 import type { Concept } from "@/lib/types";
-import { hueFor } from "@/lib/hue";
 import { Icon } from "@/components/Icon";
 import { Markdown } from "@/components/Markdown";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Diagram } from "@/components/Diagram";
 import { DomainChip } from "@/components/Bits";
+import { Bullet, Station } from "@/components/Station";
+import { ModuleLine } from "@/components/ModuleLine";
 import { ConceptEnd, MasteredDot } from "@/components/Mastered";
 import { Toc } from "@/components/Toc";
 import { KeyNav } from "@/components/KeyNav";
 import { QuickCheck } from "@/components/practice/QuickCheck";
 import { SolvedMark } from "@/components/practice/SolvedMark";
 import { CodeRunner } from "@/components/practice/CodeRunner";
-import { Illustration, StackRow } from "@/components/Visual";
+import { StackRow } from "@/components/Visual";
 
 // Each lab gets a drawn icon that says what it shows (not one generic glyph for all).
 const LAB_ICON: Record<string, string> = {
@@ -47,7 +48,6 @@ export default async function ConceptPage({ params }: P) {
   // The rail lists the path module you're in (the same order as Hoy, Ruta and the next button).
   const siblings = pos ? pos.module.concepts.map(getConcept).filter((x): x is Concept => !!x) : conceptsOf(d.id);
   const related = c.related.map(getConcept).filter((x): x is NonNullable<typeof x> => !!x);
-  const hue = hueFor(domainIndex(d.id));
   const checks = checkItemsFor(id, locale);
   const labs = labsFor(id);
   const problems = problemsFor(id);
@@ -71,12 +71,27 @@ export default async function ConceptPage({ params }: P) {
   ].filter(Boolean) as { id: string; label: string }[];
 
   return (
-    <main className="concept-layout" style={{ ["--h" as string]: hue }}>
+    <main className="concept-page" data-line={d.id}>
+      {/* The station's sign: which line and module you are on, the name and the idea in one sentence. */}
+      <header className="sign concept-sign">
+        <div className="sign-in">
+          <Station {...stationOf(id)} />
+          <div className="cs-copy">
+            <div className="crumbs">
+              <DomainChip id={d.id} locale={locale} />
+              {pos && <ModuleLine ids={pos.module.concepts} id={id} href={`/${locale}/path/`} label={`${locale === "es" ? "Módulo" : "Module"} ${pos.moduleNo} · ${pos.index}/${pos.size}`} />}
+            </div>
+            <h1>{t(c.title, locale)}</h1>
+            <section id="tldr" className="tldr" aria-label={L("tldr")}><p className="tldr-text">{t(c.tldr, locale)}</p></section>
+          </div>
+        </div>
+      </header>
+      <div className="concept-layout">
       <aside className="rail rail-left" aria-label={pos ? (locale === "es" ? "En este módulo" : "In this module") : L("conceptsInDomain")}>
         {pos
-          ? <Link href={`/${locale}/path/`} className="rail-title rail-domain"><Icon name="compass" size={16} /> {locale === "es" ? "Módulo" : "Module"} {String(pos.moduleNo).padStart(2, "0")} · {t(pos.module.title, locale)}</Link>
-          : <Link href={`/${locale}/d/${d.id}/`} className="rail-title rail-domain"><Icon name={d.icon} size={16} /> {t(d.title, locale)}</Link>}
-        <ol className="sibling-list">
+          ? <Link href={`/${locale}/path/`} className="rail-title">{t(pos.module.title, locale)}</Link>
+          : <Link href={`/${locale}/d/${d.id}/`} className="rail-title">{t(d.title, locale)}</Link>}
+        <ol className="sibling-list ride">
           {siblings.map((s) => (
             <li key={s.id}>
               <Link href={`/${locale}/c/${s.id}/`} className={s.id === id ? "current" : ""} aria-current={s.id === id ? "page" : undefined}>
@@ -88,22 +103,7 @@ export default async function ConceptPage({ params }: P) {
       </aside>
 
       <article className="concept">
-        <header className="concept-head">
-          <div className="crumbs">
-            <DomainChip id={d.id} locale={locale} />
-            {pos && <Link className="path-pos" href={`/${locale}/path/`}>{locale === "es" ? "Módulo" : "Module"} {String(pos.moduleNo).padStart(2, "0")} · {pos.index}/{pos.size}</Link>}
-          </div>
-          <div className="title-row">
-            <Illustration id={c.id} size={60} className="head-ill" />
-            <h1>{t(c.title, locale)}</h1>
-          </div>
-        </header>
-
-        <section id="tldr" className="tldr">
-          <div className="tldr-label">{L("tldr")}</div>
-          <p className="tldr-text">{t(c.tldr, locale)}</p>
-          {c.analogy && <p className="analogy"><span>{L("analogy")}:</span> {t(c.analogy, locale)}</p>}
-        </section>
+        {c.analogy && <p className="analogy"><span>{L("analogy")}:</span> {t(c.analogy, locale)}</p>}
 
         {isCase && related.length > 0 && (
           <section className="fundamentals" aria-label={locale === "es" ? "Fundamentos que vas a usar" : "Fundamentals you'll use"}>
@@ -111,7 +111,7 @@ export default async function ConceptPage({ params }: P) {
             <div className="fund-list">
               {related.map((r) => (
                 <Link key={r.id} href={`/${locale}/c/${r.id}/`} className="fund-item">
-                  <Illustration id={r.id} size={26} />
+                  <Station {...stationOf(r.id)} size="sm" />
                   <span>{t(r.title, locale)}</span>
                 </Link>
               ))}
@@ -222,11 +222,11 @@ export default async function ConceptPage({ params }: P) {
             <summary>{L("tradeoffs")} <small>+{c.pros.length} · −{c.cons.length}</small></summary>
             <div className="two-col">
               <div className="tcard pro">
-                <h3><span className="sign">+</span> {L("pros")}</h3>
+                <h3><span className="tc-mark">+</span> {L("pros")}</h3>
                 <ul>{c.pros.map((x, i) => <li key={i}><Markdown inline src={t(x, locale)} locale={locale} /></li>)}</ul>
               </div>
               <div className="tcard con">
-                <h3><span className="sign">−</span> {L("cons")}</h3>
+                <h3><span className="tc-mark">−</span> {L("cons")}</h3>
                 <ul>{c.cons.map((x, i) => <li key={i}><Markdown inline src={t(x, locale)} locale={locale} /></li>)}</ul>
               </div>
             </div>
@@ -281,8 +281,8 @@ export default async function ConceptPage({ params }: P) {
           <h2>{L("related")}</h2>
           <div className="related-chips">
             {related.map((r) => (
-              <Link key={r.id} href={`/${locale}/c/${r.id}/`} className="related-chip" title={t(r.tldr, locale)} style={{ ["--h" as string]: hueFor(domainIndex(r.domain)) }}>
-                {t(r.title, locale)}
+              <Link key={r.id} href={`/${locale}/c/${r.id}/`} className="related-chip" title={t(r.tldr, locale)} data-line={r.domain}>
+                <Bullet line={r.domain} />{t(r.title, locale)}
               </Link>
             ))}
           </div>
@@ -302,6 +302,7 @@ export default async function ConceptPage({ params }: P) {
       <aside className="rail rail-right">
         <Toc items={toc} title={L("onThisPage")} />
       </aside>
+      </div>
     </main>
   );
 }

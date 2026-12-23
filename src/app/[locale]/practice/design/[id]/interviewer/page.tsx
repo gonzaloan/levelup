@@ -4,9 +4,9 @@ import type { Metadata } from "next";
 import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { LOCALES, t } from "@/lib/i18n";
-import { getConcept } from "@/lib/content";
+import { getConcept, stationOf } from "@/lib/content";
 import { Icon } from "@/components/Icon";
-import { Illustration } from "@/components/Visual";
+import { Station } from "@/components/Station";
 import { DesignRound } from "@/components/practice/DesignRound";
 import { buildRound, designCases } from "@/components/practice/designCase";
 
@@ -34,7 +34,7 @@ export default async function InterviewerPage({ params }: P) {
     <main className="page round-page">
       <p className="crumbs-line"><Link href={`/${locale}/practice/design/`}><Icon name="left" size={14} /> {es ? "Ronda de system design" : "System design round"}</Link></p>
       <header className="lab-head">
-        <Illustration id={c.id} size={52} className="head-ill" />
+        <Station {...stationOf(c.id)} size="lg" />
         <div>
           <p className="eyebrow">{es ? "Hoja del entrevistador" : "Interviewer sheet"}</p>
           <h1>{t(c.title, locale)}</h1>
