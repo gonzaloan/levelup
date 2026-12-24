@@ -94,8 +94,40 @@ function lessonStep(f, x, t, list, E) {
     list(`${f}.show.words`, s.words, 9, 15, (g, y) => t(g, y, { max: 1, es: false }));
     list(`${f}.show.decoys`, s.decoys, 3, 8, (g, y) => t(g, y, { max: 1, es: false }));
     if (s.words?.length % 3) E(`${f}.show.words: want a multiple of 3`);
+  } else if (s?.kind === "search") {
+    list(`${f}.show.docs`, s.docs, 3, 6, (g, y) => t(g, y, { max: 14, es: false }));
+    list(`${f}.show.queries`, s.queries, 1, 4, (g, y) => {
+      t(`${g}.text`, y.text, { max: 8, es: false });
+      if (y.close?.length !== s.docs?.length || !y.close.every((x) => x >= 0 && x <= 100)) E(`${g}.close: want one 0-100 per text`);
+      if (!s.docs?.[y.want]) E(`${g}.want: no such text`);
+    });
+    if (!(s.by?.length >= 1) || !s.by.every((x) => ["words", "meaning", "both"].includes(x))) E(`${f}.show.by: want "words", "meaning" or "both"`);
+  } else if (s?.kind === "rerank") {
+    t(`${f}.show.q`, s.q, { max: 14, es: false });
+    list(`${f}.show.docs`, s.docs, 4, 7, (g, y) => { t(`${g}.text`, y.text, { max: 14, es: false }); if (!(y.fast > 0 && y.fast <= 100 && y.careful >= 0 && y.careful <= 100)) E(`${g}: want fast and careful from 0 to 100`); });
+    if (!s.docs?.[s.want] || !(s.keep >= 1 && s.keep < s.docs.length)) E(`${f}.show: rerank needs the text to find and how many to keep`);
+    if (s.pools?.[0] !== 0 || !rising(s.pools) || s.pools.at(-1) > s.docs?.length || s.pools.length > 4) E(`${f}.show.pools: want 2-4 rising sizes from 0`);
+  } else if (s?.kind === "cut") {
+    list(`${f}.show.topics`, s.topics, 2, 4, (g, y) => t(g, y, { max: 3, es: false }));
+    list(`${f}.show.lines`, s.lines, 4, 8, (g, y) => { t(`${g}.text`, y.text, { max: 12, es: false }); if (!s.topics?.[y.topic]) E(`${g}.topic: no such topic`); });
+  } else if (s?.kind === "page") {
+    for (const k of ["head", "foot"]) t(`${f}.show.${k}`, s[k], { max: 5, es: false });
+    if (s.left?.length !== s.right?.length) E(`${f}.show: both columns need the same number of lines`);
+    for (const k of ["left", "right"]) list(`${f}.show.${k}`, s[k], 2, 5, (g, y) => t(g, y, { max: 4, es: false }));
+  } else if (s?.kind === "filter") {
+    list(`${f}.show.docs`, s.docs, 5, 9, (g, y) => t(g, y, { max: 8, es: false }));
+    list(`${f}.show.people`, s.people, 2, 3, (g, y) => { t(`${g}.label`, y.label, { max: 4, es: false }); if (!y.can?.length || !y.can.every((k) => s.docs?.[k])) E(`${g}.can: no such text`); });
+    if (!(s.keep >= 2 && s.keep < s.docs?.length)) E(`${f}.show.keep: want at least 2`);
+  } else if (s?.kind === "verify") {
+    list(`${f}.show.sources`, s.sources, 2, 4, (g, y) => { t(`${g}.text`, y.text, { max: 16, es: false }); if (!/^S\d$/.test(y.id)) E(`${g}.id: want S1, S2…`); });
+    list(`${f}.show.claims`, s.claims, 2, 5, (g, y) => {
+      t(`${g}.text`, y.text, { max: 14, es: false }); t(`${g}.quote`, y.quote, { max: 10, es: false });
+      const src = s.sources?.find((x) => x.id === y.id), hit = ["en", "es"].map((l) => !!src && src.text[l].toLowerCase().includes(y.quote[l].toLowerCase()));
+      if (hit[0] !== hit[1]) E(`${g}.quote: it is in the source in one language only`);
+      if (y.backs && !hit[0]) E(`${g}: it can't back the claim if the sentence isn't there`);
+    });
   } else if (s?.kind === "pick") {
-    t(`${f}.show.q`, s.q, { max: 25 });
+    t(`${f}.show.q`, s.q, { max: 25 }); if (s.out) t(`${f}.show.out`, s.out, { max: 5, es: false });
     list(`${f}.show.options`, s.options, 2, 4, (g, y) => {
       t(`${g}.label`, y.label, { max: 6, es: false }); t(`${g}.note`, y.note, { max: 40 });
       if (!y.rows === !y.text) E(`${g}: want rows or text, one of the two`);

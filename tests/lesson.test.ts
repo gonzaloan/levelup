@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { chances, mergePair, nearest, pairCounts, picks, remembered, reused, topP } from "@/lib/lesson-sims";
+import { bm25, chances, checkQuote, gate, marked, mergePair, nearest, pairCounts, picks, pieces, ranking, readPage, remembered, repeats, rerank, reused, rrf, terms, topP } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -276,6 +276,97 @@ describe("lessons about language models", () => {
   });
 });
 
+describe("lessons about searching your documents", () => {
+  const LANGS = ["en", "es"] as const;
+  const bars = (id: string, nth = 0) => shows(id, "pick")[nth].options.map((o) => o.rows!.map((r) => (typeof r.value === "string" ? r.value : r.value.en)));
+  /** Where the text that answers comes out, for each question and each way to search (0 = not there). */
+  const places = (show: Of<"search">, l: "en" | "es") => show.queries.map((q) => {
+    const docs = show.docs.map((d) => d[l]), words = ranking(bm25(docs, q.text[l])), close = ranking(q.close), both = ranking(rrf([words, close], docs.length));
+    return Object.fromEntries(show.by.map((by) => [by, ({ words, meaning: close, both })[by].indexOf(q.want) + 1]));
+  });
+
+  it("the word search ignores accents, capitals and filler, and keeps codes whole", () => {
+    expect(terms("¿Quién paga mi TAXI? Error E-1043.")).toEqual(["paga", "taxi", "error", "e-1043"]);
+    expect(marked("Vacaciones: 22 días.", "dias de vacaciones").filter((x) => x.hit).map((x) => x.text)).toEqual(["Vacaciones", "días"]);
+    expect(marked("Vacaciones: 22 días.", "dias").map((x) => x.text).join("")).toBe("Vacaciones: 22 días.");
+  });
+
+  it.each(LANGS)("each search finds or misses what the lesson says (%s)", (l) => {
+    expect(places(shows("rag", "search")[0], l)).toEqual([{ words: 1 }, { words: 1 }, { words: 0 }]);
+    expect(places(shows("bm25", "search")[0], l)).toEqual([{ words: 1 }, { words: 1 }, { words: 0 }]);
+    const taxi = shows("rag", "search")[0], key = shows("bm25", "search")[0];
+    for (const x of [taxi, key]) expect(ranking(bm25(x.docs.map((d) => d[l]), x.queries[2].text[l]))).toEqual([]);
+    const [two, three] = shows("hybrid-search", "search");
+    expect(places(two, l)).toEqual([{ words: 1, meaning: 2 }, { words: 0, meaning: 1 }]);
+    for (const x of places(three, l)) expect(x.both).toBe(1);
+  });
+
+  it("BM25: rare words, repeats and length are the numbers in the text", () => {
+    const idf = (n: number, df: number) => Math.log(1 + (n - df + 0.5) / (df + 0.5));
+    expect(idf(200_000, 37)).toBeCloseTo(8.6, 1); expect(idf(200_000, 100_000)).toBeCloseTo(0.7, 1);
+    expect(Math.round(idf(200_000, 37) / idf(200_000, 100_000))).toBe(12);
+    expect(bars("bm25").map(([v]) => Number(v))).toEqual([1, 2, 10].map((n, k) => Number(repeats(n).toFixed(k === 2 ? 2 : 1))));
+    expect(repeats(1e9)).toBeLessThanOrEqual(2.2);
+    const docs = shows("bm25", "search")[0].docs.map((d) => d.es);
+    expect(docs.filter((d) => terms(d).includes("error"))).toHaveLength(3); expect(docs.filter((d) => terms(d).includes("e-1043"))).toHaveLength(1);
+  });
+
+  it("RRF: agreeing beats being the favorite, by the numbers shown", () => {
+    const r = (...p: number[]) => p.reduce((a, x) => a + 1 / (60 + x), 0);
+    expect([r(1), r(3, 3), r(1, 1), r(12, 1)].map((x) => x.toFixed(3))).toEqual(["0.016", "0.032", "0.033", "0.030"]);
+    expect(rrf([[2, 0], [0, 2]], 3)).toEqual([r(2, 1), 0, r(1, 2)]);
+  });
+
+  it("reranking: only what it reads can move up", () => {
+    const [x] = shows("reranking", "rerank"), place = (pool: number) => rerank(x.docs.map((d) => d.fast), x.docs.map((d) => d.careful), pool).indexOf(x.want) + 1;
+    expect(x.pools.map(place)).toEqual([5, 5, 1]);
+    expect(bars("reranking").map(([v]) => v)).toEqual(["0.1 s", "20 s", `${Math.round((1e6 * 0.002) / 60)} min`]);
+  });
+
+  it("chunking: the manual can be cut well, and the mixed piece is nobody's closest", () => {
+    const [c] = shows("chunking", "cut"), t = c.lines.map((l) => l.topic);
+    expect(pieces(t, t.map(() => false))).toHaveLength(1);
+    const good = pieces(t, t.map((x, i) => x !== t[i + 1]));
+    expect(good).toHaveLength(c.topics.length); for (const p of good) expect(p.topics).toHaveLength(1);
+    const [map] = shows("chunking", "map"), all = map.points.length - 1;
+    for (const q of [1, 3, 5]) expect(nearest(map.points, q, 1)).toEqual([q - 1]);
+    map.points.slice(0, all).forEach((_, k) => expect(nearest(map.points, k, 1)).not.toContain(all));
+  });
+
+  it("parsing: line by line mixes the columns, column by column doesn't", () => {
+    const [p] = shows("document-parsing", "page"), es = { head: p.head.es, left: p.left.map((x) => x.es), right: p.right.map((x) => x.es), foot: p.foot.es };
+    expect(readPage(es, "across")).toContain("Las ventas Los costos subieron 4% bajaron 2%");
+    expect(readPage(es, "clean")).toBe("Las ventas subieron 4% en México. Los costos bajaron 2% en Chile.");
+    expect(readPage(es, "columns")).toBe(`${es.head} ${readPage(es, "clean")} ${es.foot}`);
+  });
+
+  it("filters: removed later there is little or nothing left, skipped before there are three", () => {
+    const got = (id: string, who: number, before: boolean) => { const [f] = shows(id, "filter"); return gate(f.docs.length, f.people[who].can, f.keep, before).filter((x) => x === "in").length; };
+    expect([got("vector-databases", 1, false), got("vector-databases", 1, true)]).toEqual([1, 3]);
+    expect([got("permission-aware-retrieval", 0, false), got("permission-aware-retrieval", 0, true), got("permission-aware-retrieval", 1, false)]).toEqual([0, 3, 3]);
+  });
+
+  it("citations: the program catches two, and lets one through that only a reader catches", () => {
+    const [v] = shows("citations-grounding", "verify"), claim = JSON.parse(shows("citations-grounding", "code")[0].source) as { source: string; quote: string };
+    for (const l of LANGS) {
+      const src = v.sources.map((x) => ({ id: x.id, text: x.text[l] }));
+      expect(v.claims.map((c) => checkQuote(src, c.id, c.quote[l]))).toEqual(["ok", "no-source", "no-quote", "ok"]);
+    }
+    expect(v.claims.map((c) => c.backs)).toEqual([true, false, false, false]);
+    expect(checkQuote(v.sources.map((x) => ({ id: x.id, text: x.text.en })), claim.source, claim.quote)).toBe("ok");
+  });
+
+  it("sizes: memory and time are the real sums", () => {
+    const gb = (texts: number, dims: number, bytes: number) => (texts * dims * bytes) / 1e9;
+    bars("embedding-models", 1).forEach(([v], k) => expect(v).toBe(`~${Math.round(gb(1e6, [256, 1024, 3072][k], 4))} GB`));
+    expect(bars("vector-databases", 1)).toEqual([[`~${gb(1e6, 1536, 4).toFixed(0)} GB`, `~${gb(1e6, 1536, 1).toFixed(1)} GB`], [`~${gb(3e6, 1536, 4).toFixed(0)} GB`, `~${gb(3e6, 1536, 1).toFixed(1)} GB`], [`~${(gb(3e8, 1536, 4) / 1000).toFixed(1)} TB`, "~460 GB"]]);
+    expect(gb(3e8, 1536, 1)).toBeCloseTo(460.8);
+    const [map] = shows("vector-databases", "map");
+    map.points.forEach((p, k) => expect(nearest(map.points, k, 2).map((j) => Math.floor(j / 3)), p.label.en).toEqual(Array(2).fill(Math.floor(k / 3))));
+    expect(bars("vector-databases").map(([v]) => v)).toEqual(["0.1 ms", "0.1 s", "10 s"]);
+  });
+});
+
 describe("the code in a lesson runs and does what the lesson says", () => {
   let py: { runPython: (code: string, o?: { globals: unknown }) => unknown; globals: { get: (k: string) => () => unknown } };
   beforeAll(async () => {
@@ -310,6 +401,14 @@ describe("the code in a lesson runs and does what the lesson says", () => {
     "prompt-patterns": "(lambda p: p.index('<data>D') < p.index('<sample>E') < p.index('Task: T') < p.index('Why: W') < p.index('S'))(brief('D', 'E', 'T', 'W', 'zS'))",
     "prompt-caching": "cost(2, False) == 2 and cost(2, True) == 1.35 and cost(1, True) == 1.25",
     "context-rot": "edges([1, 2, 3, 4, 5, 6]) == [1, 3, 5, 6, 4, 2] and edges([1, 2, 3]) == [1, 3, 2]",
+    rag: "answer('Q', lambda q: ['[1] a', '[2] b'], lambda p: p) == 'Answer only from the sources.\\n[1] a\\n[2] b\\nQuestion: Q'",
+    "document-parsing": "read([(5, 1, 'c'), (1, 1, 'a'), (5, 2, 'd'), (1, 2, 'b')], 3) == 'a b c d'",
+    chunking: "cut(['a', 'b', 'c', 'd', 'e'], 3, 1) == [['a', 'b', 'c'], ['c', 'd', 'e']] and cut(['a'], 3, 1) == [['a']] and cut(list('abcdef'), 4, 1) == [list('abcd'), list('def')]",
+    "embedding-models": "recall({'q1': ['a', 'b'], 'q2': ['c', 'd']}, {'q1': 'b', 'q2': 'x'}) == 0.5 and recall({'q1': ['a', 'b']}, {'q1': 'b'}, 1) == 0",
+    bm25: "index['e-1043'] == {1} and index['error'] == {1, 2} and index['nothing'] == set()",
+    "hybrid-search": "[round(points(p), 3) for p in ([1], [3, 3], [1, 1])] == [0.016, 0.032, 0.033]",
+    reranking: "shared(q, 'cancel and lose my data') == shared(q, 'cancel and keep my data') == 3",
+    "permission-aware-retrieval": "ask({'groups': {'eng'}}, 'q', lambda q, ok: [p['id'] for p in [{'id': 1, 'groups': {'hr'}}, {'id': 2, 'groups': {'eng', 'all'}}] if ok(p)]) == [2]",
     "intervals": "merge([[8, 10], [2, 6], [9, 12], [1, 3]]) == [[1, 6], [8, 12]] and merge([[1, 9], [4, 5]]) == [[1, 9]]",
   };
   it.each(Object.entries(CHECKS))("%s", (id, check) => {

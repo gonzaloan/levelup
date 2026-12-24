@@ -45,7 +45,13 @@ export interface LessonStep {
     | { kind: "parts"; start: I18n; parts: { label: I18n; adds: I18n }[]; out: { part: number; off: I18n; on?: I18n }[]; done: I18n }
     | { kind: "order"; blocks: { label: I18n; tokens: number; changes?: boolean }[] }
     | { kind: "recall"; words: I18n[]; decoys: I18n[] }
-    | { kind: "pick"; q: I18n; options: { label: I18n; rows?: { label: I18n; value: string | I18n; size: number; bad?: boolean }[]; text?: I18n; note: I18n }[] }
+    | { kind: "search"; docs: I18n[]; queries: { text: I18n; close: number[]; want: number }[]; by: ("words" | "meaning" | "both")[] }
+    | { kind: "rerank"; q: I18n; docs: { text: I18n; fast: number; careful: number }[]; want: number; keep: number; pools: number[] }
+    | { kind: "cut"; topics: I18n[]; lines: { text: I18n; topic: number }[] }
+    | { kind: "page"; head: I18n; left: I18n[]; right: I18n[]; foot: I18n }
+    | { kind: "filter"; people: { label: I18n; can: number[] }[]; docs: I18n[]; keep: number }
+    | { kind: "verify"; sources: { id: string; text: I18n }[]; claims: { text: I18n; id: string; quote: I18n; backs: boolean }[] }
+    | { kind: "pick"; q: I18n; out?: I18n; options: { label: I18n; rows?: { label: I18n; value: string | I18n; size: number; bad?: boolean }[]; text?: I18n; note: I18n }[] }
     | { kind: "frames"; shape?: "chain" | "tree" | "chips"; values: Cell[]; tray?: I18n; frames: LessonFrame[] }
     | { kind: "spans"; max: number; frames: LessonSpan[] }
     | { kind: "code"; lang: string; title: I18n; source: string };

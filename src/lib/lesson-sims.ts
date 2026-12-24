@@ -55,3 +55,84 @@ export function remembered(n: number, chosen: number[]): number[] {
   const third = n / 3;
   return [0, 1, 2].map((k) => chosen.filter((i) => i < n && Math.floor(i / third) === k).length);
 }
+
+// ---- Search (the RAG lessons) ----
+
+const COMMON = new Set(
+  "a an and are as at be can do does for from how i in is it my of on or that the this to was what when where which who will with you your al con como cual cuando cuantos de del donde el en es esta hay la las lo los me mi mis para por que quien se su sus te tu tus un una y".split(" "),
+);
+const WORD = /[\p{L}\p{N}]+(?:[-_.][\p{L}\p{N}]+)*/gu;
+const plain = (w: string) => w.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** The words of a text a search would keep: no accents, no capitals, no filler. A code stays whole. */
+export const terms = (text: string): string[] => (text.match(WORD) ?? []).map(plain).filter((w) => !COMMON.has(w));
+
+/** The text cut into pieces, telling which ones are words of the search. */
+export function marked(text: string, query: string): { text: string; hit: boolean }[] {
+  const want = new Set(terms(query)), out: { text: string; hit: boolean }[] = []; let at = 0;
+  for (const m of text.matchAll(WORD)) if (want.has(plain(m[0]))) {
+    if (m.index > at) out.push({ text: text.slice(at, m.index), hit: false });
+    out.push({ text: m[0], hit: true }); at = m.index + m[0].length;
+  }
+  return at < text.length ? [...out, { text: text.slice(at), hit: false }] : out;
+}
+
+/** Points for one word that appears `tf` times in a text `len` words long (BM25 without the rarity). */
+export const repeats = (tf: number, len = 1, average = 1, k1 = 1.2, b = 0.75) => (tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * len) / average));
+
+/** BM25 with Lucene's rarity: rare words count more, repeats less each time, long texts a bit less. */
+export function bm25(docs: string[], query: string): number[] {
+  const bags = docs.map(terms), n = docs.length, average = bags.reduce((a, b) => a + b.length, 0) / n;
+  return bags.map((bag) => [...new Set(terms(query))].reduce((sum, w) => {
+    const tf = bag.filter((x) => x === w).length, df = bags.filter((x) => x.includes(w)).length;
+    return tf ? sum + Math.log(1 + (n - df + 0.5) / (df + 0.5)) * repeats(tf, bag.length, average) : sum;
+  }, 0));
+}
+
+/** The positions that scored something, best first (ties: as they came). */
+export const ranking = (scores: number[]): number[] => scores.map((_, k) => k).filter((k) => scores[k] > 0).sort((a, b) => scores[b] - scores[a]);
+
+/** Reciprocal rank fusion: each list gives 1 / (60 + place). */
+export function rrf(lists: number[][], n: number, k = 60): number[] {
+  const out = Array<number>(n).fill(0);
+  for (const l of lists) l.forEach((d, i) => { out[d] += 1 / (k + i + 1); });
+  return out;
+}
+
+/** A slow, careful reader puts the first `pool` of a quick search back in order; the rest stay behind. */
+export function rerank(fast: number[], careful: number[], pool: number): number[] {
+  const first = ranking(fast);
+  return [...first.slice(0, pool).sort((a, b) => careful[b] - careful[a]), ...first.slice(pool)];
+}
+
+/** The pieces a text ends up in, and the topics in each. `cuts[i]` = there is a cut after line i. */
+export function pieces(topics: number[], cuts: boolean[]): { lines: number[]; topics: number[] }[] {
+  const out: { lines: number[]; topics: number[] }[] = [{ lines: [], topics: [] }];
+  topics.forEach((x, i) => {
+    const p = out.at(-1)!; p.lines.push(i); if (!p.topics.includes(x)) p.topics.push(x);
+    if (cuts[i] && i < topics.length - 1) out.push({ lines: [], topics: [] });
+  });
+  return out;
+}
+
+/** What a program gets out of a two-column page. */
+export function readPage(p: { head: string; left: string[]; right: string[]; foot: string }, how: "across" | "columns" | "clean"): string {
+  const body = how === "across" ? p.left.flatMap((l, i) => [l, p.right[i]]) : [...p.left, ...p.right];
+  return (how === "clean" ? body : [p.head, ...body, p.foot]).join(" ");
+}
+
+/** Results in order, some not allowed. Dropped after choosing the first `keep`, or skipped before. */
+export function gate(n: number, can: number[], keep: number, before: boolean): ("in" | "drop" | "skip" | "unseen")[] {
+  let got = 0;
+  return Array.from({ length: n }, (_, k) => {
+    if (before ? got === keep : k >= keep) return "unseen";
+    if (!can.includes(k)) return before ? "skip" : "drop";
+    got++; return "in";
+  });
+}
+
+/** What code can check about a citation: the source is there, and the sentence is in it. */
+export function checkQuote(sources: { id: string; text: string }[], id: string, quote: string): "ok" | "no-source" | "no-quote" {
+  const s = sources.find((x) => x.id === id);
+  return !s ? "no-source" : s.text.toLowerCase().includes(quote.toLowerCase()) ? "ok" : "no-quote";
+}

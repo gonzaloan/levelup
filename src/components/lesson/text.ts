@@ -1,4 +1,6 @@
 // The words the lesson's widgets share.
+const stop = (x: string) => (x.endsWith("?") ? x : `${x}.`);
+
 export const T = {
   en: {
     back: "Back", next: "Next", again: "Again", of: (i: number, n: number) => `${i} of ${n}`, row: "Row", empty: "nothing", try: "Try it", right: "That's it.", wrong: "Not that one. Try again.",
@@ -16,7 +18,7 @@ export const T = {
       less: (p: string, n: number): string => `“${p}” appears ${n === 1 ? "once" : `${n} times`}. Another pair appears more.`, glued: (p: string, n: number): string => `“${p}” appears ${n} times. From now on it's a single piece.`,
       done: (x: string): string => `No pair repeats anymore. ${x}`, count: (w: string, n: number): string => `${w} is ${n === 1 ? "1 piece" : `${n} pieces`}.`,
     },
-    map: { start: "Tap a word to see what's close to it.", near: (x: string[]): string => `Closest: ${x.join(" and ")}.` },
+    map: { start: "Tap a word to see what's close to it.", near: (x: string[]): string => `Closest: ${stop(x.join(" and "))}` },
     look: { start: "Tap a word to see where it looks.", later: "It can't see the words that come after." },
     desk: {
       used: (a: string, b: string): string => `${a} of ${b} tokens used`, summary: "Summary", add: "Add a message", drop: "Drop the oldest", sum: "Summarize", start: "Add messages until it's full.",
@@ -33,6 +35,32 @@ export const T = {
       intro: (n: number): string => `You'll see ${n} words, one per second. Try to remember them.`, start: "Start", which: "Which ones did you see? Tap them.", done: "See my result", result: "How many you remembered",
       where: ["The first ones", "The middle ones", "The last ones"], of: (a: number, b: number): string => `${a} of ${b}`,
       dip: "You lost more in the middle. It happens to almost everyone.", flat: "Good memory! Most people lose more of the ones in the middle.",
+    },
+    search: {
+      q: "Search for:", by: "How do you search?", words: "By words", meaning: "By meaning", both: "Both", want: "This one answers", points: (x: string): string => `${x} points`, place: (n: number): string => `#${n}`, no: "none",
+      places: (a: string, b: string): string => `words ${a}, meaning ${b}`, first: "The one that answers came first.", later: (n: number): string => `The one that answers came in place ${n}.`,
+      missing: "The one that answers doesn't show up: it shares no word with the search.", none: "Nothing. No text shares a word with the search.",
+    },
+    rerank: {
+      q: "How many does the careful reader check?", zero: "None", first: (n: number): string => `The first ${n}`, fast: (n: number): string => `quick: ${n}`, careful: (n: number): string => `careful: ${n}`, sent: "goes to the model",
+      good: "The one that answers goes to the model.", unread: (n: number, pool: number): string => `The one that answers was in place ${n}, and only the first ${pool} were checked. Nobody read it.`, bad: (n: number, keep: number): string => `The one that answers is in place ${n}, and only the first ${keep} go to the model.`,
+    },
+    cut: {
+      q: "Where do you cut?", cut: "Cut here", join: "Join", after: (what: string, line: string): string => `${what}, after: ${line}`, mixes: (x: string[]): string => `Mixes ${x.join(", ")}`,
+      mixed: (n: number): string => `${n === 1 ? "1 piece mixes" : `${n} pieces mix`} topics.`, split: (x: string): string => `“${x}” ended up split.`, done: (n: number): string => `That's it: ${n} pieces, each about one thing.`,
+    },
+    page: {
+      q: "How does the program read it?", across: "Line by line", columns: "Column by column", clean: "And without header or footer", drawn: "The page, with the order in which each line is read", out: "What comes out",
+      say: { across: "It mixed the two columns: which one went up 4%?", columns: "Now it makes sense. But the header and the footer would repeat on every page.", clean: "Only the content, in order. This can be searched." },
+    },
+    filter: {
+      who: "Who is asking?", when: "When are the ones they can't read removed?", after: "After choosing", before: "While searching", in: "goes to the model", drop: "removed", skip: "skipped", unseen: "not looked at",
+      dropped: (keep: number, out: number, got: number): string => `It took the ${keep} closest and removed ${out === 0 ? "none" : out}. ${got === 0 ? "Nothing is left." : `${got} left.`}`, skipped: (out: number, got: number): string => out === 0 ? `It didn't have to skip any: it has ${got}.` : `It skipped ${out} on the way and kept going until it had ${got}.`,
+    },
+    verify: {
+      sources: "The sources", answer: "The answer", keep: "Leave it", drop: "Remove it", quote: (x: string): string => `Quote: “${x}”`, look: "Look again.",
+      fine: (id: string): string => `${id} exists, the sentence is there, and it says that.`, "no-source": (id: string): string => `${id} doesn't exist. A program catches this one.`, "no-quote": (id: string): string => `That sentence isn't in ${id}. A program catches this one.`,
+      tricky: (id: string): string => `The sentence is in ${id}, so a program lets it through. But it doesn't say that.`,
     },
   },
   es: {
@@ -51,7 +79,7 @@ export const T = {
       less: (p: string, n: number): string => `«${p}» aparece ${n === 1 ? "1 vez" : `${n} veces`}. Hay otro par que aparece más.`, glued: (p: string, n: number): string => `«${p}» aparece ${n} veces. Desde ahora es un solo trozo.`,
       done: (x: string): string => `Ya no se repite ningún par. ${x}`, count: (w: string, n: number): string => `${w} queda en ${n === 1 ? "1 trozo" : `${n} trozos`}.`,
     },
-    map: { start: "Toca una palabra para ver qué le queda cerca.", near: (x: string[]): string => `Lo más cercano: ${x.join(" y ")}.` },
+    map: { start: "Toca una palabra para ver qué le queda cerca.", near: (x: string[]): string => `Lo más cercano: ${stop(x.join(" y "))}` },
     look: { start: "Toca una palabra para ver a cuáles mira.", later: "No puede ver las que vienen después." },
     desk: {
       used: (a: string, b: string): string => `${a} de ${b} tokens ocupados`, summary: "Resumen", add: "Agregar un mensaje", drop: "Borrar el más viejo", sum: "Resumir", start: "Agrega mensajes hasta llenarla.",
@@ -68,6 +96,32 @@ export const T = {
       intro: (n: number): string => `Vas a ver ${n} palabras, una por segundo. Trata de recordarlas.`, start: "Empezar", which: "¿Cuáles viste? Tócalas.", done: "Ver mi resultado", result: "Cuántas recordaste",
       where: ["Las primeras", "Las del medio", "Las últimas"], of: (a: number, b: number): string => `${a} de ${b}`,
       dip: "Perdiste más en el medio. Le pasa a casi todo el mundo.", flat: "¡Buena memoria! La mayoría pierde más de las del medio.",
+    },
+    search: {
+      q: "Buscar:", by: "¿Cómo buscas?", words: "Por palabras", meaning: "Por significado", both: "Las dos", want: "Esta responde", points: (x: string): string => `${x} puntos`, place: (n: number): string => `${n}.º`, no: "no está",
+      places: (a: string, b: string): string => `palabras ${a}, significado ${b}`, first: "La que responde salió primera.", later: (n: number): string => `La que responde salió en el puesto ${n}.`,
+      missing: "La que responde no aparece: no comparte ninguna palabra con la búsqueda.", none: "Nada. Ningún texto comparte una palabra con la búsqueda.",
+    },
+    rerank: {
+      q: "¿Cuántos lee con calma?", zero: "Ninguno", first: (n: number): string => `Los ${n} primeros`, fast: (n: number): string => `rápida: ${n}`, careful: (n: number): string => `con calma: ${n}`, sent: "va al modelo",
+      good: "El que responde llega al modelo.", unread: (n: number, pool: number): string => `El que responde estaba en el puesto ${n}, y solo se leyeron los ${pool} primeros. Nadie lo leyó.`, bad: (n: number, keep: number): string => `El que responde está en el puesto ${n}, y solo los ${keep} primeros van al modelo.`,
+    },
+    cut: {
+      q: "¿Dónde cortas?", cut: "Cortar aquí", join: "Unir", after: (what: string, line: string): string => `${what}, después de: ${line}`, mixes: (x: string[]): string => `Mezcla ${x.join(", ")}`,
+      mixed: (n: number): string => `${n === 1 ? "1 trozo mezcla" : `${n} trozos mezclan`} temas.`, split: (x: string): string => `«${x}» quedó partido.`, done: (n: number): string => `Eso es: ${n} trozos, cada uno sobre una sola cosa.`,
+    },
+    page: {
+      q: "¿Cómo la lee el programa?", across: "Renglón por renglón", columns: "Columna por columna", clean: "Y sin encabezado ni pie", drawn: "La página, con el orden en que se lee cada renglón", out: "Lo que sale",
+      say: { across: "Mezcló las dos columnas: ¿cuál subió 4%?", columns: "Ahora se entiende. Pero el encabezado y el pie se repetirían en cada página.", clean: "Solo el contenido, en orden. Así se puede buscar." },
+    },
+    filter: {
+      who: "¿Quién pregunta?", when: "¿Cuándo se quitan los que no puede leer?", after: "Después de elegir", before: "Mientras busca", in: "va al modelo", drop: "quitado", skip: "saltado", unseen: "sin mirar",
+      dropped: (keep: number, out: number, got: number): string => `Tomó los ${keep} más parecidos y ${out === 0 ? "no quitó ninguno" : `quitó ${out}`}. ${got === 0 ? "No queda nada." : `${got === 1 ? "Queda" : "Quedan"} ${got}.`}`, skipped: (out: number, got: number): string => out === 0 ? `No tuvo que saltar ninguno: ya juntó ${got}.` : `Saltó ${out} en el camino y siguió hasta juntar ${got}.`,
+    },
+    verify: {
+      sources: "Las fuentes", answer: "La respuesta", keep: "Dejarla", drop: "Quitarla", quote: (x: string): string => `Cita: «${x}»`, look: "Mira de nuevo.",
+      fine: (id: string): string => `${id} existe, la frase está ahí y dice eso.`, "no-source": (id: string): string => `${id} no existe. Esto lo atrapa un programa.`, "no-quote": (id: string): string => `Esa frase no está en ${id}. Esto lo atrapa un programa.`,
+      tricky: (id: string): string => `La frase está en ${id}, así que un programa la deja pasar. Pero no dice eso.`,
     },
   },
 };

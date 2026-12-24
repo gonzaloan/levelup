@@ -312,7 +312,7 @@ Generado con `node tools/review-checklist.mjs`. Prioridad: nivel `core` primero.
 - Lee tú mismo 20–50 documentos parseados antes de ajustar cualquier cosa que venga después en el pipeline.
 - Fuentes: [Auer et al. (2024) — Docling Technical Report](https://arxiv.org/abs/2408.09869) · [Unstructured — Documentation](https://docs.unstructured.io) · [Microsoft — Azure AI Document Intelligence overview](https://learn.microsoft.com/en-us/azure/ai-services/document-intelligence/overview) · [AWS — Amazon Textract](https://aws.amazon.com/textract/)
 
-### [ ] Estrategias de chunking — `core`
+### [ ] Chunking: cómo cortar documentos — `core`
 [Ver página](https://levelup.skillrealm.dev/es/c/chunking/) · `content/concepts/rag/chunking.json`
 
 - [ ] R  - [ ] C  - [ ] F  - [ ] E
@@ -343,7 +343,7 @@ Generado con `node tools/review-checklist.mjs`. Prioridad: nivel `core` primero.
 - Los enlaces de HNSW (los punteros de cada vector a sus vecinos) cuestan ~2·M × 4 B por vector (~130 B con M = 16): poco al lado de un vector de 6 KB.
 - Fuentes: [pgvector — Open-source vector similarity search for Postgres](https://github.com/pgvector/pgvector) · [Qdrant — Filtering](https://qdrant.tech/documentation/search/filtering/) · [Pinecone — Documentation](https://docs.pinecone.io/)
 
-### [ ] Búsqueda léxica y BM25 — `core`
+### [ ] Búsqueda por palabras y BM25 — `core`
 [Ver página](https://levelup.skillrealm.dev/es/c/bm25/) · `content/concepts/rag/bm25.json`
 
 - [ ] R  - [ ] C  - [ ] F  - [ ] E
@@ -371,7 +371,7 @@ Generado con `node tools/review-checklist.mjs`. Prioridad: nivel `core` primero.
 - Anthropic midió que contextual retrieval + reranking reduce en 67% las fallas de búsqueda en los 20 primeros.
 - Fuentes: [Anthropic — Introducing Contextual Retrieval](https://www.anthropic.com/research/contextual-retrieval) · [Sentence Transformers — Cross-Encoders](https://www.sbert.net/examples/cross_encoder/applications/README.html)
 
-### [ ] Filtros de metadatos y recuperación con permisos — `core`
+### [ ] Búsqueda con permisos y filtros de metadatos — `core`
 [Ver página](https://levelup.skillrealm.dev/es/c/permission-aware-retrieval/) · `content/concepts/rag/permission-aware-retrieval.json`
 
 - [ ] R  - [ ] C  - [ ] F  - [ ] E

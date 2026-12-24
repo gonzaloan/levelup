@@ -60,6 +60,12 @@ before its diagram.
   an option, see bars or what a model would answer), `parts` (add pieces to a prompt, each fixes a line
   of the answer), `order` (move blocks so the start can be reused), `recall` (a memory test on the
   reader). Say in the text which numbers and answers are toys.
+- **About searching documents:** `search` (a real word search over 3–6 texts, a toy search by meaning, or
+  both merged with RRF; `want` is the text that answers), `rerank` (how many a careful reader checks), `cut`
+  (split a manual, one topic per piece), `page` (what comes out of two columns), `filter` (who is asking,
+  and dropping before or after), `verify` (leave or remove each claim of an answer). In a `pick`, `out`
+  names the result box when it isn't a model's answer.
+- Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.
 - A new kind of `show` goes in `src/components/lesson/`, `types.ts` and the validator. The numbers a
   run shows are checked against the real algorithm in `tests/lesson.test.ts`.

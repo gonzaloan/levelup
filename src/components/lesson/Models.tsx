@@ -117,7 +117,7 @@ export function Chances({ text, words, scores, by, options, locale }: { text: st
 }
 
 /** Pick an option and see what it leads to: bars to compare, or what a model would answer. */
-export function Pick({ q, options, locale }: { q: string; options: { label: string; rows?: { label: string; value: string; size: number; bad?: boolean }[]; text?: string; note: string }[]; locale: Locale }) {
+export function Pick({ q, out, options, locale }: { q: string; out?: string; options: { label: string; rows?: { label: string; value: string; size: number; bad?: boolean }[]; text?: string; note: string }[]; locale: Locale }) {
   const [i, setI] = useState(0);
   const o = options[i];
   return (
@@ -126,7 +126,7 @@ export function Pick({ q, options, locale }: { q: string; options: { label: stri
       <div className={s.options} role="group" aria-label={q}>{options.map((x, k) => <button key={k} type="button" className={k === i ? "btn btn-solid" : "btn"} aria-pressed={k === i} onClick={() => setI(k)}>{x.label}</button>)}</div>
       <div aria-live="polite" className={s.result}>
         {o.rows && <Bars rows={o.rows} />}
-        {o.text && <blockquote className={s.quote}><b>{T[locale].model}</b>{o.text}</blockquote>}
+        {o.text && <blockquote className={s.quote}><b>{out ?? T[locale].model}</b>{o.text}</blockquote>}
         <p className={s.say}>{o.note}</p>
       </div>
     </div>

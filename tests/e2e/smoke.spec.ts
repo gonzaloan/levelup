@@ -42,25 +42,34 @@ test("library lists every topic and the reference tools", async ({ page }) => {
   await expect(page.locator(".lib-tool")).toHaveCount(7);
 });
 
-test("concept page has every section and a rendered diagram", async ({ page }, info) => {
+test("concept page has every section and a rendered diagram", async ({ page }) => {
   await page.goto("/en/c/reranking/");
   for (const id of ["tldr", "how", "diagram", "check", "code", "example", "tradeoffs", "pitfalls", "interview", "related"]) {
     await expect(page.locator(`#${id}`)).toBeVisible();
   }
   // The long sections start folded: the page shows the essentials first.
   await expect(page.locator(".pitfalls")).toBeHidden();
-  // Exactly one variant of the diagram is visible: the one matching the active theme, and on a
-  // phone its top-to-bottom twin (this diagram is a wide left-to-right flowchart).
+  // Exactly one variant of the diagram is visible: the one matching the active theme.
   const theme = await page.evaluate(() => document.documentElement.dataset.theme);
   await expect(page.locator(".dg:visible > svg")).toHaveCount(1);
   await expect(page.locator(`.dg-${theme}:visible > svg`)).toHaveCount(1);
-  await expect(page.locator(`.dg-${theme}.${info.project.name === "mobile" ? "dg-n" : "dg-w"}`)).toBeVisible();
   // Style v2: nodes carry their kind (color) and an emoji sticker.
   await expect(page.locator(`.dg-${theme}:visible svg.dg-v2 .dg-k`).first()).toBeAttached();
   await expect(page.locator(`.dg-${theme}:visible svg .dg-sticker`).first()).toBeAttached();
   await page.locator("#interview > summary").click();
   await page.locator(".qa summary").first().click();
   await expect(page.locator(".qa-a").first()).toBeVisible();
+});
+
+test("a wide diagram shows its top-to-bottom twin on a phone", async ({ page }, info) => {
+  // A file holding only its hash means "no twin": take the first diagram that has one.
+  const dir = "content/diagrams";
+  const twin = fs.readdirSync(dir).sort().find((f) => f.endsWith(".light.n.svg") && fs.statSync(`${dir}/${f}`).size > 2000);
+  expect(twin).toBeTruthy();
+  await page.goto(`/en/c/${twin!.split(".")[0]}/`);
+  const theme = await page.evaluate(() => document.documentElement.dataset.theme);
+  await expect(page.locator(".dg:visible > svg")).toHaveCount(1);
+  await expect(page.locator(`.dg-${theme}.${info.project.name === "mobile" ? "dg-n" : "dg-w"}`)).toBeVisible();
 });
 
 test("a lesson is told step by step, with things to try, and no picture comes before its words", async ({ page }) => {
@@ -150,6 +159,38 @@ test("the lessons about prompts can be played: build one, order its blocks, test
   await expect(step(0)).toContainText("You lost more in the middle.");
 });
 
+test("the lessons about searching documents can be played: search, cut, filter, reorder, check", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  await page.goto("/en/c/hybrid-search/");
+  await expect(step(0)).toContainText("The one that answers came first.");
+  await press(0, "cancel my plan");
+  await expect(step(0)).toContainText("Nothing. No text shares a word");
+  await press(0, "By meaning");
+  await expect(step(0)).toContainText("The one that answers came first.");
+  await page.goto("/en/c/chunking/");
+  await expect(step(0)).toContainText("1 piece mixes topics.");
+  await press(0, /^Cut here, after: Ask for them/);
+  await press(0, /^Cut here, after: Keep the receipts/);
+  await expect(step(0)).toContainText("That's it: 3 pieces");
+  await page.goto("/en/c/document-parsing/");
+  await expect(step(0)).toContainText("Sales Costs went up 4% went down 2%");
+  await press(0, "And without header or footer");
+  await expect(step(0)).toContainText("Sales went up 4% in Mexico. Costs went down 2% in Chile.");
+  await page.goto("/en/c/permission-aware-retrieval/");
+  await expect(step(0)).toContainText("Nothing is left.");
+  await press(0, "While searching");
+  await expect(step(0)).toContainText("It skipped 4 on the way and kept going until it had 3.");
+  await page.goto("/en/c/reranking/");
+  await press(2, "The first 3");
+  await expect(step(2)).toContainText("Nobody read it.");
+  await press(2, "The first 6");
+  await expect(step(2)).toContainText("The one that answers goes to the model.");
+  await page.goto("/en/c/citations-grounding/");
+  await press(0, "Leave it: They pay you within 30 days.");
+  await expect(step(0)).toContainText("Look again. The sentence is in S3, so a program lets it through.");
+});
+
 test("check yourself grades on the concept page and marks it read", async ({ page }) => {
   await page.goto("/en/c/reranking/");
   const check = page.locator("#check .qc");
@@ -184,11 +225,11 @@ test("diagram walkthrough lights one step at a time, in flow order", async ({ pa
   const theme = await page.evaluate(() => document.documentElement.dataset.theme);
   const lit = page.locator(`.dg-${theme}:visible > svg .node.wk-on`);
   await expect(lit).toHaveCount(1);
-  await expect(page.locator(".wk-cap")).toContainText("User query");
+  await expect(page.locator(".wk-cap")).toContainText("Question");
   await expect(page.getByRole("button", { name: "Play" })).toHaveCount(0);
   for (let k = 0; k < 2; k++) await page.getByRole("button", { name: "Next step" }).click();
   // Both inputs come before the step that needs them; the edges that led there light up too.
-  await expect(page.locator(".wk-cap")).toContainText("Hybrid retrieval");
+  await expect(page.locator(".wk-cap")).toContainText("Quick search");
   await expect(page.locator(`.dg-${theme}:visible > svg path.wk-on`)).toHaveCount(2);
   await page.getByRole("button", { name: "Exit walkthrough" }).click();
   await expect(page.locator(`.dg-${theme}:visible > svg .wk-on`)).toHaveCount(0);
