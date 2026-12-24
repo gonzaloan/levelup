@@ -106,6 +106,12 @@ export const T = {
       say: { model: "It works with tickets. It never knew who it was.", log: "Erased for good. There's no ticket to give it back.", person: "At the last step, each ticket turns back into the real thing. Only here." },
     },
     copies: { gone: "Deleted", here: "Delete here too", del: (x: string): string => `Delete it here too: ${x}`, left: (n: number): string => `They're still in ${n === 1 ? "1 place" : `${n} places`}.`, none: "Now it's true.", done: "There's no copy left." },
+    napkin: { q: "Change a number and follow it to the end.", million: ["million", "million"] },
+    fit: {
+      quality: "How often does it have to be right, at least?", wait: "How long can it take, at most?", row: (q: number, w: number, c: number): string => `${q}% · ${w} s · $${c.toFixed(c % 1 ? 2 : 0)}`, key: "Answers it gets right · what 95 of every 100 people wait, at most · price of 1,000 questions.",
+      low: "It gets too much wrong.", slow: "Too slow.", ok: "It passes, and costs more.", best: "The cheapest that passes.", beaten: (x: string): string => `“${x}” is as good or better in all three.`,
+      pass: (n: number, all: number): string => `${n} of ${all} ${n === 1 ? "passes" : "pass"}.`, none: "Accept less in one of the two, or try another idea.", then: (x: string): string => `You'd choose “${x}”.`,
+    },
     odds: {
       rate: "How often does one step work?", steps: "How many steps?", check: "A check after each step?", no: "No check", yes: "Check and one more try",
       say: (n: number): string => `${n} of 100 reach the end.`,
@@ -233,6 +239,12 @@ export const T = {
       say: { model: "Trabaja con fichas. Nunca supo quién era.", log: "Borrado para siempre. No hay ficha para devolverlo.", person: "En el último paso, cada ficha vuelve a ser lo de verdad. Solo aquí." },
     },
     copies: { gone: "Borrado", here: "Borrar aquí también", del: (x: string): string => `Borrar aquí también: ${x}`, left: (n: number): string => `Todavía está en ${n === 1 ? "1 lugar" : `${n} lugares`}.`, none: "Ahora sí.", done: "No queda ninguna copia." },
+    napkin: { q: "Cambia un número y síguelo hasta el final.", million: ["millón de", "millones de"] },
+    fit: {
+      quality: "¿Cuántas veces tiene que acertar, como mínimo?", wait: "¿Cuánto puede tardar, como máximo?", row: (q: number, w: number, c: number): string => `${q}% · ${w} s · $${c.toFixed(c % 1 ? 2 : 0)}`, key: "Respuestas que acierta · lo que esperan, como máximo, 95 de cada 100 personas · precio de 1,000 preguntas.",
+      low: "Se equivoca demasiado.", slow: "Muy lenta.", ok: "Pasa, y cuesta más.", best: "La más barata de las que pasan.", beaten: (x: string): string => `«${x}» es igual o mejor en las tres cosas.`,
+      pass: (n: number, all: number): string => `${n === 1 ? "Pasa" : "Pasan"} ${n} de ${all}.`, none: "Acepta menos en una de las dos, o prueba otra idea.", then: (x: string): string => `Elegirías «${x}».`,
+    },
     odds: {
       rate: "¿Cuántas veces sale bien un paso?", steps: "¿Cuántos pasos?", check: "¿Una revisión después de cada paso?", no: "Sin revisión", yes: "Revisión y otro intento",
       say: (n: number): string => `${n} de 100 ${n === 1 ? "llega" : "llegan"} al final.`,

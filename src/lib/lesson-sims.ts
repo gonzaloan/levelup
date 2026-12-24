@@ -266,3 +266,28 @@ export function cover(parts: Said[]): { tickets: (string | null)[]; vault: Recor
 
 /** Put the real values back where the tickets are. */
 export const giveBack = (text: string, vault: Record<string, string>): string => Object.entries(vault).reduce((a, [ticket, value]) => a.replaceAll(ticket, value), text);
+
+// ---- The whole picture ----
+
+/** A sum in steps: the total after each line. With `up`, the last one is rounded up (nobody buys half a pizza). */
+export function napkin(lines: { op?: "×" | "÷"; n: number }[], up = false): number[] {
+  const out: number[] = [];
+  for (const { op, n } of lines) out.push(op === "×" ? out.at(-1)! * n : op === "÷" ? out.at(-1)! / n : n);
+  return up ? [...out.slice(0, -1), Math.ceil(out.at(-1)! - 1e-9)] : out;
+}
+
+/** How often it's right (%), how long the slow ones wait (s), what 1,000 questions cost ($). */
+export interface Setup { quality: number; wait: number; cost: number }
+
+/** The ones that meet both minimums, and the cheapest of them. */
+export function choose(options: Setup[], quality: number, wait: number): { pass: number[]; best: number | null } {
+  const pass = options.flatMap((x, k) => (x.quality >= quality && x.wait <= wait ? [k] : []));
+  return { pass, best: pass.length ? pass.reduce((a, b) => (options[b].cost < options[a].cost ? b : a)) : null };
+}
+
+/** For each one, the cheapest that is as good or better in all three (and better in one), if there is any. */
+export const beaten = (options: Setup[]): (number | null)[] =>
+  options.map((x) => {
+    const by = options.flatMap((y, k) => (y.quality >= x.quality && y.wait <= x.wait && y.cost <= x.cost && (y.quality > x.quality || y.wait < x.wait || y.cost < x.cost) ? [k] : []));
+    return by.length ? by.reduce((a, b) => (options[b].cost < options[a].cost ? b : a)) : null;
+  });

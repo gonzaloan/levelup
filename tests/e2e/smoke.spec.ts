@@ -279,6 +279,23 @@ test("the lessons about running a model for real can be played: the wait, the bi
   await expect(step(1)).toContainText("It was “Search the documents”.");
 });
 
+test("the lessons about the whole picture can be played: a napkin, and good, fast or cheap", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, line: string, name: string) => step(i).getByRole("group", { name: line }).getByRole("button", { name, exact: true }).click();
+  await page.goto("/en/c/back-of-envelope/");
+  await expect(step(0)).toContainText("12 pizzas");
+  await press(0, "People", "100");
+  await expect(step(0)).toContainText("38 pizzas"); await expect(step(0)).toContainText("You need a truck");
+  await press(2, "People who use it each day", "100 million"); await press(2, "At the busiest time", "×5");
+  await expect(step(2)).toContainText("1 billion questions a day"); await expect(step(2)).toContainText("57,870 questions per second");
+  await page.goto("/en/c/ai-tradeoff-triangle/");
+  await expect(step(2)).toContainText("You'd choose “Small, with a cache”.");
+  await step(2).getByRole("button", { name: "85%", exact: true }).click(); await step(2).getByRole("button", { name: "2.5 s", exact: true }).click();
+  await expect(step(2)).toContainText("1 of 6 passes. You'd choose “Medium, with ordered documents”.");
+  await step(2).getByRole("button", { name: "90%", exact: true }).click();
+  await expect(step(2)).toContainText("0 of 6 pass. Accept less in one of the two");
+});
+
 test("the lessons about security can be played: one text, three legs, the filter, the tickets, the copies", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, name: string) => step(i).getByRole("button", { name, exact: true }).click();

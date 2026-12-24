@@ -134,7 +134,7 @@ export function Pick({ q, out, options, locale }: { q: string; out?: string; opt
 }
 
 /** Write a prompt piece by piece: each part you add fixes one line of what you get back. */
-export function Parts({ start, parts, out, done, locale }: { start: string; parts: { label: string; adds: string }[]; out: { part: number; off: string; on?: string }[]; done: string; locale: Locale }) {
+export function Parts({ names, start, parts, out, done, locale }: { names?: string[]; start: string; parts: { label: string; adds: string }[]; out: { part: number; off: string; on?: string }[]; done: string; locale: Locale }) {
   const t = T[locale].parts;
   const [on, setOn] = useState<number[]>([]);
   const lines = out.map((o) => ({ ok: on.includes(o.part), text: on.includes(o.part) ? o.on : o.off })).filter((l) => l.text);
@@ -142,8 +142,8 @@ export function Parts({ start, parts, out, done, locale }: { start: string; part
     <div className={s.box}>
       <p className={s.tag}>{t.q}</p>
       <div className={s.options}>{parts.map((p, k) => <button key={k} type="button" className={on.includes(k) ? "btn btn-solid" : "btn"} aria-pressed={on.includes(k)} onClick={() => setOn(on.includes(k) ? on.filter((x) => x !== k) : [...on, k])}>{p.label}</button>)}</div>
-      <blockquote className={s.quote} data-plain=""><b>{t.yours}</b>{[start, ...parts.filter((_, k) => on.includes(k)).map((p) => p.adds)].map((x, k) => <span key={k}>{x}</span>)}</blockquote>
-      <blockquote className={s.quote} aria-live="polite"><b>{t.back}</b>{lines.map((l, k) => <span key={k} data-tone={l.ok ? undefined : "off"}>{l.text}</span>)}</blockquote>
+      <blockquote className={s.quote} data-plain=""><b>{names?.[0] ?? t.yours}</b>{[start, ...parts.filter((_, k) => on.includes(k)).map((p) => p.adds)].map((x, k) => <span key={k}>{x}</span>)}</blockquote>
+      <blockquote className={s.quote} aria-live="polite"><b>{names?.[1] ?? t.back}</b>{lines.map((l, k) => <span key={k} data-tone={l.ok ? undefined : "off"}>{l.text}</span>)}</blockquote>
       <p className={s.say}>{on.length === parts.length ? done : t.left(parts.length - on.length)}</p>
     </div>
   );

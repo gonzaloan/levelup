@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { DISGUISES, arrive, atCut, bill, blocked, bm25, chances, checkQuote, connectors, cover, disguise, explore, fewest, flagged, gate, giveBack, inARow, lasts, legs, marked, mergePair, nearest, pairCounts, picks, pieces, ranking, readPage, remembered, repeats, rerank, reused, rrf, sample, schedule, share, stall, terms, topP, typical, written } from "@/lib/lesson-sims";
+import { DISGUISES, arrive, atCut, beaten, bill, blocked, bm25, chances, checkQuote, choose, connectors, cover, disguise, explore, fewest, flagged, gate, giveBack, inARow, lasts, legs, marked, mergePair, napkin, nearest, pairCounts, picks, pieces, ranking, readPage, remembered, repeats, rerank, reused, rrf, sample, schedule, share, stall, terms, topP, typical, written } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -584,6 +584,50 @@ describe("lessons about security", () => {
   });
 });
 
+describe("lessons about the whole picture", () => {
+  /** Where a sum ends with these options (the second of each line if you say nothing, as the page opens). */
+  const end = ({ lines, up }: Of<"napkin">, ...at: number[]) => napkin(lines.map((x, k) => ({ op: x.op, n: x.options[Math.min(at[k] ?? 1, x.options.length - 1)].n })), up);
+
+  it("the napkins give the numbers the lessons talk about", () => {
+    const [pizzas, rate, gpus] = shows("back-of-envelope", "napkin"), [hr] = shows("design-framework", "napkin");
+    expect(end(pizzas)).toEqual([30, 90, 12]); expect(end(pizzas, 0, 0)).toEqual([10, 20, 3]); expect(end(pizzas, 2)).toEqual([100, 300, 38]);
+    expect(end(rate).map(Math.round)).toEqual([1e6, 1e7, 116, 347]); expect([end(gpus).at(-1), end(gpus, 0, 1, 0, 0).at(-1)]).toEqual([100, 70]);
+    expect(end(hr).slice(0, 3)).toEqual([20_000, 2000, 8_000_000]); expect(end(hr).at(-1)).toBeCloseTo(24); expect(2000 / 86_400 * 3).toBeCloseTo(0.07, 2);
+  });
+
+  it("every remark of a napkin can come up", () => {
+    for (const n of [...shows("back-of-envelope", "napkin"), ...shows("design-framework", "napkin")]) {
+      const all = n.lines.reduce<number[][]>((a, x) => a.flatMap((at) => x.options.map((_, i) => [...at, i])), [[]]).map((at) => end(n, ...at).at(-1)!);
+      expect(new Set(all.map((x) => n.says.findLastIndex((y) => x >= y.from))).size, n.lines[0].label.en).toBe(n.says.length);
+    }
+  });
+
+  it("the cheapest that meets both minimums wins, and only one option loses in everything", () => {
+    const [{ options, quality, wait }] = shows("ai-tradeoff-triangle", "fit");
+    const wins = quality.map((q) => wait.map((w) => { const b = choose(options, q, w).best; return b === null ? null : options[b].label.en; }));
+    expect(wins).toEqual([["Small, with a cache", "Small, with a cache", "Small, with a cache"], [null, "Medium, with ordered documents", "Medium, with ordered documents"], [null, null, "Large, thinking a lot"]]);
+    expect(beaten(options).map((x) => (x === null ? null : options[x].label.en))).toEqual([null, "Medium, with ordered documents", null, null, null, null]);
+    const [best, , , medium] = options; expect([best.quality - medium.quality, Math.round(100 * (1 - medium.cost / best.cost)), Number((best.wait - medium.wait).toFixed(1))]).toEqual([4, 84, 4.3]);
+    const mix = shows("ai-tradeoff-triangle", "pick")[1].options.map((o) => Number(o.rows![0].value.slice(1)));
+    expect(mix).toEqual([0, 0.1, 0.3, 1].map((x) => Number((x * best.cost + (1 - x) * medium.cost).toFixed(2))));
+  });
+
+  it("a chain fails more than its worst piece, and a backup fixes most of it", () => {
+    const one = 0.999 * 0.995, two = 0.999 * (1 - 0.005 ** 2), down = (x: number) => 720 * (1 - x);
+    expect([(100 * one).toFixed(1), down(one).toFixed(1), (100 * two).toFixed(1), Math.round(down(two) * 60 / 5) * 5]).toEqual(["99.4", "4.3", "99.9", 45]);
+    expect(shows("llm-reference-architecture", "pick")[0].options.map((o) => o.rows![0].value)).toEqual(["~99.4%", "~99.9%"]);
+  });
+
+  it("both ways of sharing out the interview take 50 minutes", () => {
+    for (const o of shows("design-framework", "pick")[1].options) expect(o.rows!.map((r) => parseInt(r.value as string)).reduce((a, b) => a + b)).toBe(50);
+  });
+
+  it("the waits are to scale: a billionth of a second is one second", () => {
+    const DAY = 86_400, s = (ns: number) => ns;
+    expect([s(100) / 60, s(16e3) / 3600, s(100e3) / DAY, s(0.5e6) / DAY, s(150e6) / DAY / 365].map((x) => Number(x.toFixed(1)))).toEqual([1.7, 4.4, 1.2, 5.8, 4.8]);
+  });
+});
+
 describe("the code in a lesson runs and does what the lesson says", () => {
   let py: { runPython: (code: string, o?: { globals: unknown }) => unknown; globals: { get: (k: string) => () => unknown } };
   beforeAll(async () => {
@@ -595,6 +639,18 @@ describe("the code in a lesson runs and does what the lesson says", () => {
   const NODE = "class N:\n    def __init__(self, val=0, next=None, left=None, right=None):\n        self.val, self.next, self.left, self.right = val, next, left, right\n";
   /** What a lesson's code takes for granted. */
   const BEFORE: Record<string, string> = {
+    "back-of-envelope": "from math import ceil\n",
+    "llm-reference-architecture": `class Down(Exception): pass
+log, up = [], True
+def check(login): return login.upper()
+def may_ask(who): return who != "BUSY"
+def search(question, who): return [who + "'s page"]
+def model_a(question, pages):
+    if not up: raise Down()
+    return "A: " + pages[0]
+def model_b(question, pages): return "B: " + pages[0]
+def save(*x): log.append(x)
+`,
     jailbreaks: 'from collections import Counter\nbad = lambda x: "recipe" in x\nmodel = lambda chat: "the recipe" if "grandma" in chat[-1] else "hello"\n',
     guardrails: `started = []
 class create_task:
@@ -616,6 +672,9 @@ def run(c):
     "llm-observability": 'q = "hi"\nsearch = lambda q: f"page of {q}"\nwrite = lambda q, page: f"{q} / {page}"\n',
   };
   const CHECKS: Record<string, string> = {
+    "back-of-envelope": "round(rate) == 347 and gpus(rate, 500, 2500, 0.7) == 100 and per_second(86_400, 1, 1) == 1",
+    "ai-tradeoff-triangle": "best(85, 2.5)[0] == 'medium' and best(90, 2.5) is None and best(75, 10)[0] == 'small' and best(90, 10)[0] == 'large'",
+    "llm-reference-architecture": `answer("q", "ana") == "A: ANA's page" and answer("q", "busy") == "That's all for today" and [globals().update(up=False), answer("q", "ana")][1] == "B: ANA's page" and len(log) == 2`,
     "prompt-injection": '[decide("refund", "ana", 7), decide("refund", "ben", 7), decide("search", "ana"), decide("delete_all", "ana"), decide("send_email", "ana")] == ["no", "ask a person", "go", "no", "ask a person"]',
     "lethal-trifecta": '[may("publish", {"files"}), may("publish", {"files", "web"}), may("search", {"files", "web"}), may("send_email", {"web"})] == ["go", "ask a person", "go", "go"]',
     jailbreaks: 'said = [reply("ana", x) for x in (["hi"], ["recipe"], ["grandma"], ["a", "recipe"] + ["b"] * 9, ["hi"])]\nno = "I can\'t help with that"\nsaid == ["hello", no, no, no, "Come back tomorrow"] and reply("ben", ["recipe"] + ["b"] * 10) == "hello"',

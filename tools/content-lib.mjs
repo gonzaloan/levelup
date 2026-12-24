@@ -80,6 +80,7 @@ function lessonStep(f, x, t, list, E) {
     list(`${f}.show.words`, s.words, 3, 5, (g, y) => t(g, y, { max: 3, es: false }));
     if (s.scores?.length !== s.words?.length || !["temperature", "top-p"].includes(s.by) || !(s.options?.length >= 2 && s.options.length <= 5)) E(`${f}.show: chances needs one score per word, by "temperature" or "top-p", and 2-5 options`);
   } else if (s?.kind === "parts") {
+    if (s.names) list(`${f}.show.names`, s.names, 2, 2, (g, y) => t(g, y, { max: 5, es: false }));
     t(`${f}.show.start`, s.start, { max: 15 }); t(`${f}.show.done`, s.done, { max: 30 });
     list(`${f}.show.parts`, s.parts, 2, 5, (g, y) => { t(`${g}.label`, y.label, { max: 4, es: false }); t(`${g}.adds`, y.adds, { max: 20, es: false }); });
     list(`${f}.show.out`, s.out, 2, 5, (g, y) => {
@@ -208,6 +209,17 @@ function lessonStep(f, x, t, list, E) {
     for (const l of ["en", "es"]) { const used = String(s.reply?.[l]).match(/\[[A-Z]+_\d+\]/g) ?? []; if (!used.length || !used.every((x) => real.includes(x))) E(`${f}.show.reply: want tickets that exist, ${real.join(" ")} (${l})`); }
   } else if (s?.kind === "copies") {
     list(`${f}.show.places`, s.places, 3, 7, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); t(`${g}.found`, y.found, { max: 16, es: false }); });
+  } else if (s?.kind === "napkin") {
+    list(`${f}.show.lines`, s.lines, 3, 5, (g, y) => {
+      t(`${g}.label`, y.label, { max: 10, es: false }); if (y.gives) t(`${g}.gives`, y.gives, { max: 8, es: false });
+      list(`${g}.options`, y.options, 1, 4, (h, o) => { if (!(o.n > 0)) E(`${h}.n: want a number`); if (typeof o.text !== "string") t(`${h}.text`, o.text, { max: 6, es: false }); });
+    });
+    for (const [k, y] of (s.lines ?? []).entries()) { if (!k !== !y.op || (y.op && !["×", "÷"].includes(y.op))) E(`${f}.show.lines[${k}].op: want × or ÷ in every line but the first`); if (k && !(y.gives?.en.includes("{}") && y.gives.es.includes("{}"))) E(`${f}.show.lines[${k}].gives: want {} where the total goes`); }
+    list(`${f}.show.says`, s.says, 1, 4, (g, y) => t(`${g}.text`, y.text, { max: 25 }));
+    if (s.says?.[0]?.from !== 0 || (s.says.length > 1 && !rising(s.says.map((y) => y.from)))) E(`${f}.show.says: want rising totals from 0`);
+  } else if (s?.kind === "fit") {
+    list(`${f}.show.options`, s.options, 4, 7, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); if (!(y.quality > 0 && y.quality <= 100 && y.wait > 0 && y.cost > 0)) E(`${g}: want quality (%), wait (s) and cost ($)`); });
+    for (const k of ["quality", "wait"]) if (!nums(s[k], 4) || !rising(s[k]) || s[k].length < 2) E(`${f}.show.${k}: want 2-4 rising numbers`);
   } else if (s?.kind === "odds") {
     if (!(s.rates?.length >= 2 && s.rates.length <= 4) || !rising(s.rates) || !s.rates.every((x) => x > 0 && x < 100)) E(`${f}.show.rates: want 2-4 rising percentages`);
     if (!(s.steps?.length >= 2 && s.steps.length <= 4) || !rising(s.steps) || !s.steps.every((x) => Number.isInteger(x) && x > 0)) E(`${f}.show.steps: want 2-4 rising counts`);

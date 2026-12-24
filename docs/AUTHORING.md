@@ -82,6 +82,9 @@ before its diagram.
   filter to get past, on the way in or out; keep the secret harmless), `mask` (cover personal data, then look as the
   model, the log and the person; `as` names the ticket), `copies` (someone asked to be deleted: the first place is done,
   the others aren't).
+- **About the whole picture:** `napkin` (rough math line by line: the first line is a number, the others multiply or
+  divide it; `says` comments on where it ends), `fit` (set the least you accept in quality and wait; the cheapest that
+  passes wins). `parts` takes `names` when it isn't about a prompt.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.
 - A new kind of `show` goes in `src/components/lesson/`, `types.ts` and the validator. The numbers a

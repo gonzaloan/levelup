@@ -42,7 +42,7 @@ export interface LessonStep {
     | { kind: "look"; words: I18n[]; rows: { weights: number[]; note: I18n }[] }
     | { kind: "desk"; size: number; fixed: { label: I18n; tokens: number }[]; turn: { label: I18n; tokens: number }; summary: number }
     | { kind: "chances"; text: I18n; words: I18n[]; scores: number[]; by: "temperature" | "top-p"; options: number[] }
-    | { kind: "parts"; start: I18n; parts: { label: I18n; adds: I18n }[]; out: { part: number; off: I18n; on?: I18n }[]; done: I18n }
+    | { kind: "parts"; names?: [I18n, I18n]; start: I18n; parts: { label: I18n; adds: I18n }[]; out: { part: number; off: I18n; on?: I18n }[]; done: I18n }
     | { kind: "order"; blocks: { label: I18n; tokens: number; changes?: boolean }[] }
     | { kind: "recall"; words: I18n[]; decoys: I18n[] }
     | { kind: "search"; docs: I18n[]; queries: { text: I18n; close: number[]; want: number }[]; by: ("words" | "meaning" | "both")[] }
@@ -70,6 +70,8 @@ export interface LessonStep {
     | { kind: "sneak"; ask: I18n; word: I18n; story: I18n; reply: I18n }
     | { kind: "mask"; parts: { text: I18n; as?: string }[]; reply: I18n }
     | { kind: "copies"; places: { label: I18n; found: I18n }[] }
+    | { kind: "napkin"; lines: { label: I18n; op?: "×" | "÷"; options: { n: number; text: string | I18n }[]; gives?: I18n }[]; up?: boolean; says: { from: number; text: I18n }[] }
+    | { kind: "fit"; options: { label: I18n; quality: number; wait: number; cost: number }[]; quality: number[]; wait: number[] }
     | { kind: "odds"; rates: number[]; steps: number[]; again?: boolean }
     | { kind: "clock"; tasks: { label: I18n; time: number }[]; unit: string; limit?: number }
     | { kind: "vote"; voters: I18n[]; cases: { text: I18n; bad: boolean; votes: boolean[] }[] }

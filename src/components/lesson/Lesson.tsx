@@ -12,6 +12,7 @@ import { Clock, Odds, Plugs, Quest, Sort, Talk, Vote } from "./Agents";
 import { Checks, Cutoff, Luck, Slices, Tries } from "./Quality";
 import { Bill, Live, Stall, Trace, Versus, Waits } from "./Production";
 import { Copies, Legs, Mask, Mixed, Sneak } from "./Security";
+import { Fit, Napkin } from "./Design";
 import { Cut, Filter, Page, Rerank, Search, Verify } from "./Rag";
 import s from "./lesson.module.css";
 
@@ -46,7 +47,7 @@ function Show({ show, locale }: { show: NonNullable<LessonStep["show"]>; locale:
     case "look": return <Look words={show.words.map((w) => t(w, locale))} rows={show.rows.map(say)} locale={locale} />;
     case "desk": return <Desk size={show.size} fixed={show.fixed.map(named)} turn={named(show.turn)} summary={show.summary} locale={locale} />;
     case "chances": return <Chances text={t(show.text, locale)} words={show.words.map((w) => t(w, locale))} scores={show.scores} by={show.by} options={show.options} locale={locale} />;
-    case "parts": return <Parts start={t(show.start, locale)} parts={show.parts.map((p) => ({ ...named(p), adds: t(p.adds, locale) }))} out={show.out.map((o) => ({ part: o.part, off: t(o.off, locale), on: o.on && t(o.on, locale) }))} done={t(show.done, locale)} locale={locale} />;
+    case "parts": return <Parts names={show.names?.map((x) => t(x, locale))} start={t(show.start, locale)} parts={show.parts.map((p) => ({ ...named(p), adds: t(p.adds, locale) }))} out={show.out.map((o) => ({ part: o.part, off: t(o.off, locale), on: o.on && t(o.on, locale) }))} done={t(show.done, locale)} locale={locale} />;
     case "order": return <Order blocks={show.blocks.map(named)} locale={locale} />;
     case "recall": return <Recall words={show.words.map((w) => t(w, locale))} decoys={show.decoys.map((w) => t(w, locale))} locale={locale} />;
     case "search": return <Search docs={show.docs.map((d) => t(d, locale))} queries={show.queries.map((q) => ({ ...q, text: t(q.text, locale) }))} by={show.by} locale={locale} />;
@@ -74,6 +75,8 @@ function Show({ show, locale }: { show: NonNullable<LessonStep["show"]>; locale:
     case "sneak": return <Sneak ask={t(show.ask, locale)} word={t(show.word, locale)} story={t(show.story, locale)} reply={t(show.reply, locale)} locale={locale} />;
     case "mask": return <Mask parts={show.parts.map((x) => ({ ...x, text: t(x.text, locale) }))} reply={t(show.reply, locale)} locale={locale} />;
     case "copies": return <Copies places={show.places.map((x) => ({ ...named(x), found: t(x.found, locale) }))} locale={locale} />;
+    case "napkin": return <Napkin lines={show.lines.map((x) => ({ ...named(x), gives: x.gives && t(x.gives, locale), options: x.options.map((o) => ({ n: o.n, text: cell(o.text) as string })) }))} up={show.up} says={show.says.map((x) => ({ from: x.from, text: t(x.text, locale) }))} locale={locale} />;
+    case "fit": return <Fit options={show.options.map(named)} quality={show.quality} wait={show.wait} locale={locale} />;
     case "odds": return <Odds rates={show.rates} steps={show.steps} again={show.again} locale={locale} />;
     case "clock": return <Clock tasks={show.tasks.map(named)} unit={show.unit} limit={show.limit} locale={locale} />;
     case "vote": return <Vote voters={show.voters.map((v) => t(v, locale))} cases={show.cases.map((c) => ({ ...c, text: t(c.text, locale) }))} locale={locale} />;

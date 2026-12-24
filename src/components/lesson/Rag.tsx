@@ -14,11 +14,11 @@ function Hits({ rows }: { rows: Hit[] }) {
   return <ol className={s.hits}>{rows.map((r) => <li key={r.key} data-tone={r.tone}><span>{r.text}{r.tag && <b><Mark ok />{r.tag}</b>}</span>{r.side && <i>{r.side}</i>}</li>)}</ol>;
 }
 
-export function Choice<X extends string | number>({ q, options, value, set }: { q?: string; options: { value: X; label: string }[]; value: X; set: (x: X) => void }) {
+export function Choice<X extends string | number>({ q, name, options, value, set }: { q?: string; name?: string; options: { value: X; label: string }[]; value: X; set: (x: X) => void }) {
   return (
     <div className={s.choice}>
       {q && <p className={s.name}>{q}</p>}
-      <div className={s.options}>{options.map((o) => <button key={o.value} type="button" className={o.value === value ? "btn btn-solid" : "btn"} aria-pressed={o.value === value} onClick={() => set(o.value)}>{o.label}</button>)}</div>
+      <div className={s.options} role={name ? "group" : undefined} aria-label={name}>{options.map((o) => <button key={o.value} type="button" className={o.value === value ? "btn btn-solid" : "btn"} aria-pressed={o.value === value} onClick={() => set(o.value)}>{o.label}</button>)}</div>
     </div>
   );
 }
