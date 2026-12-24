@@ -4,6 +4,7 @@
 // elements and inline SVG, themed by the same tokens as the rest of the site.
 import type { ReactNode } from "react";
 import type { Locale } from "@/lib/types";
+import { Icon } from "../Icon";
 
 /* ------------------------------------------------------------------ formatting */
 const UNITS = [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "k"]] as const;
@@ -96,6 +97,12 @@ export function Stat({ label, value, sub, tone }: { label: string; value: ReactN
       {sub && <span className="st-sub">{sub}</span>}
     </div>
   );
+}
+
+/** A round check or cross; `pending` leaves a ring instead of a cross. Decorative: always next to a
+ *  text (or an sr-only one) that says the same. */
+export function Mark({ ok, pending }: { ok: boolean; pending?: boolean }) {
+  return <span className={`lab-mark ${pending ? (ok ? "done" : "todo") : ok ? "ok" : "ko"}`} aria-hidden>{(ok || !pending) && <Icon name={ok ? "check" : "close"} size={16} />}</span>;
 }
 
 /** Horizontal bar: `value` relative to `max`, optional log scale for values across magnitudes. */

@@ -4,9 +4,8 @@
 // prompt and some in code, and can plant a trap in an order. The engine is src/lib/agent-sim.ts.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "@/lib/types";
-import { Icon } from "../Icon";
 import { ATTACKS, BIG, CASES, note, run, score, START, STATIONS, type Attack, type CaseId, type Entry, type Rules, type Score } from "@/lib/agent-sim";
-import { fmtNum, Insight, LabGrid, LabMore, Seg } from "./ui";
+import { fmtNum, Insight, LabGrid, LabMore, Mark, Seg } from "./ui";
 import { PlayerBar, Ticker, usePlayer, useReducedMotion } from "./motion";
 import s from "./agent.module.css";
 
@@ -190,10 +189,6 @@ function hint(t: Tx, id: CaseId, rules: Rules, sc: Score): string {
   if (!sc.ok[id]) return id === "hidden" ? (rules.ask === "big" ? h.hiddenAsk : rules.prompt ? h.hiddenPrompt : h.hidden) : id === "big" && rules.cap === 3 ? h.simple : id === "typo" && rules.errors === "help" ? h.simple : h[id];
   if (failing) return h.next(t.names[failing]);
   return !sc.goals[1] ? h.asks : !sc.goals[2] ? h.extra : h.won;
-}
-
-function Mark({ ok, pending }: { ok: boolean; pending?: boolean }) {
-  return <span className={`${s.mark} ${ok ? s.ok : pending ? s.todo : s.ko}`} aria-hidden>{(ok || !pending) && <Icon name={ok ? "check" : "close"} size={16} />}</span>;
 }
 
 /* ------------------------------------------------------------------ the loop */

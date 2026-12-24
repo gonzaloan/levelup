@@ -661,6 +661,34 @@ test("agent lab: rob the agent, then fix it with rules in code until nothing get
   await expect(main.getByText("the model proposes, the code decides")).toBeVisible();
 });
 
+test("judge lab: grade by hand, get fooled by pasted answers, then calibrate a judge that passes", async ({ page }) => {
+  await page.goto("/en/labs/judge/");
+  const main = page.getByRole("main"), press = (name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" }).click();
+  for (let k = 0; k < 6; k++) { await expect(main.getByText(`Reply ${k + 1} of 6`)).toBeVisible(); await press("Yes, it's bad"); }
+  await expect(main.getByText("You and the expert agree on 3 of 6.")).toBeVisible();
+  await press("Now, tune the judge");
+  await expect(main.getByText("Bad ones it caught: 0 of 5")).toBeVisible();
+  // Pasting its mistakes aces practice and fails the exam.
+  await press("Does it break the policy? Yes or no");
+  await press("The ones it got wrong");
+  await expect(main.getByText("Agrees with the expert on 12 of 12")).toBeVisible();
+  await press("Give the exam");
+  await expect(main.getByText("It didn't pass.")).toBeVisible();
+  // The real fixes, then the exam again. Only the two exams taken are on the list.
+  await press("From another group");
+  await press("A different AI");
+  const yes = page.getByRole("button", { name: "Yes", exact: true });
+  await yes.nth(0).click();
+  await yes.nth(1).click();
+  await press(/give the exam again/);
+  await expect(main.getByText("It passed.")).toBeVisible();
+  await expect(main.getByText("Bad ones it caught: 27 of 30")).toBeVisible();
+  await expect(main.getByText(/^Judge \d:/)).toHaveCount(2);
+  // Flagged isn't bad: 12 flagged, 8 really bad.
+  await press("8");
+  await expect(main.getByText("12 − 5 + 1 = 8")).toBeVisible();
+});
+
 test("reduced motion: labs open on the finished picture and a race ends at once", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/labs/loops/");

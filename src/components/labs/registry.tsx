@@ -8,6 +8,7 @@ import type { Locale } from "@/lib/types";
 type LabProps = { locale: Locale };
 export const LABS: Record<string, ComponentType<LabProps>> = {
   "agent": dynamic(() => import("./agent")),
+  "judge": dynamic(() => import("./judge")),
   "capacity": dynamic(() => import("./capacity")),
   "latency": dynamic(() => import("./latency")),
   "loops": dynamic(() => import("./loops")),
