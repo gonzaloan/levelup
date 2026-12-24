@@ -24,6 +24,16 @@ export const T = {
       cut: "The oldest message is gone. For the model, it never existed.", summed: (n: number, a: string, b: string): string => `${n} messages went from ${a} tokens to ${b}. A detail, such as a number, may have been lost.`,
     },
     chances: { temperature: "Temperature", "top-p": "Top-p", draw: "Pick 10 times", redraw: "Another 10", out: "out" },
+    parts: { q: "Tap to add each part.", yours: "What you ask", back: "What you get", left: (n: number): string => `${n === 1 ? "1 part" : `${n} parts`} to add.` },
+    order: {
+      q: "Second call: how much is reused?", same: "always the same", changes: "changes every time", up: (x: string): string => `Move up: ${x}`, down: (x: string): string => `Move down: ${x}`,
+      reused: "Tokens reused", again: "Tokens processed again", best: "That's it. Everything that never changes is reused.", none: (x: string): string => `“${x}” is first and it changes, so nothing after it can be reused.`, cut: (x: string): string => `Reuse stops at “${x}”, the first one that changes.`,
+    },
+    recall: {
+      intro: (n: number): string => `You'll see ${n} words, one per second. Try to remember them.`, start: "Start", which: "Which ones did you see? Tap them.", done: "See my result", result: "How many you remembered",
+      where: ["The first ones", "The middle ones", "The last ones"], of: (a: number, b: number): string => `${a} of ${b}`,
+      dip: "You lost more in the middle. It happens to almost everyone.", flat: "Good memory! Most people lose more of the ones in the middle.",
+    },
   },
   es: {
     back: "Atrás", next: "Avanzar", again: "Otra vez", of: (i: number, n: number) => `${i} de ${n}`, row: "Fila", empty: "nada", try: "Pruébalo", right: "Eso es.", wrong: "Esa no. Prueba otra vez.",
@@ -49,6 +59,16 @@ export const T = {
       cut: "Se fue el mensaje más viejo. Para el modelo, nunca existió.", summed: (n: number, a: string, b: string): string => `${n} mensajes pasaron de ${a} tokens a ${b}. Puede haberse perdido un detalle, como un número.`,
     },
     chances: { temperature: "Temperatura", "top-p": "Top-p", draw: "Elegir 10 veces", redraw: "Otras 10", out: "fuera" },
+    parts: { q: "Toca para agregar cada parte.", yours: "Lo que pides", back: "Lo que recibes", left: (n: number): string => `${n === 1 ? "Falta 1 parte" : `Faltan ${n} partes`}.` },
+    order: {
+      q: "Segunda llamada: ¿cuánto se reutiliza?", same: "siempre igual", changes: "cambia cada vez", up: (x: string): string => `Subir: ${x}`, down: (x: string): string => `Bajar: ${x}`,
+      reused: "Tokens reutilizados", again: "Tokens procesados de nuevo", best: "Eso es. Todo lo que nunca cambia se reutiliza.", none: (x: string): string => `«${x}» va primero y cambia, así que nada de lo que sigue se puede reutilizar.`, cut: (x: string): string => `Se deja de reutilizar en «${x}», lo primero que cambia.`,
+    },
+    recall: {
+      intro: (n: number): string => `Vas a ver ${n} palabras, una por segundo. Trata de recordarlas.`, start: "Empezar", which: "¿Cuáles viste? Tócalas.", done: "Ver mi resultado", result: "Cuántas recordaste",
+      where: ["Las primeras", "Las del medio", "Las últimas"], of: (a: number, b: number): string => `${a} de ${b}`,
+      dip: "Perdiste más en el medio. Le pasa a casi todo el mundo.", flat: "¡Buena memoria! La mayoría pierde más de las del medio.",
+    },
   },
 };
 

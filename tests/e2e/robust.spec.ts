@@ -49,6 +49,14 @@ test("no screen scrolls sideways on a 320 px phone", async ({ page }) => {
   expect(await tour(page)).toEqual([]);
 });
 
+test("long code and long titles wrap instead of widening the page", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const url of ["c/prompt-anatomy", "c/case-url-shortener", "c/tool-design", "practice/code/reward-model-loss-from-a-ranking", "practice/code/assemble-a-tagged-prompt"]) {
+    await page.goto(`/es/${url}/`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), url).toBeLessThanOrEqual(0);
+  }
+});
+
 test("backup: download, erase everything, restore", async ({ page }) => {
   await page.goto("/es/me/");
   await page.evaluate(() => {

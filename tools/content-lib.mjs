@@ -79,6 +79,21 @@ function lessonStep(f, x, t, list, E) {
     t(`${f}.show.text`, s.text, { max: 8, es: false });
     list(`${f}.show.words`, s.words, 3, 5, (g, y) => t(g, y, { max: 3, es: false }));
     if (s.scores?.length !== s.words?.length || !["temperature", "top-p"].includes(s.by) || !(s.options?.length >= 2 && s.options.length <= 5)) E(`${f}.show: chances needs one score per word, by "temperature" or "top-p", and 2-5 options`);
+  } else if (s?.kind === "parts") {
+    t(`${f}.show.start`, s.start, { max: 15 }); t(`${f}.show.done`, s.done, { max: 30 });
+    list(`${f}.show.parts`, s.parts, 2, 5, (g, y) => { t(`${g}.label`, y.label, { max: 4, es: false }); t(`${g}.adds`, y.adds, { max: 20, es: false }); });
+    list(`${f}.show.out`, s.out, 2, 5, (g, y) => {
+      if (!(y.part >= 0 && y.part < s.parts?.length)) E(`${g}.part: no such part`);
+      t(`${g}.off`, y.off, { max: 20, es: false }); if (y.on) t(`${g}.on`, y.on, { max: 20, es: false });
+    });
+    if (new Set((s.out || []).map((y) => y.part)).size !== s.parts?.length) E(`${f}.show: every part must fix something`);
+  } else if (s?.kind === "order") {
+    list(`${f}.show.blocks`, s.blocks, 3, 5, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); if (!(y.tokens > 0)) E(`${g}.tokens: want a number`); });
+    if (!s.blocks?.[0]?.changes || !s.blocks.some((b) => !b.changes)) E(`${f}.show: order starts with a block that changes, so there is something to fix`);
+  } else if (s?.kind === "recall") {
+    list(`${f}.show.words`, s.words, 9, 15, (g, y) => t(g, y, { max: 1, es: false }));
+    list(`${f}.show.decoys`, s.decoys, 3, 8, (g, y) => t(g, y, { max: 1, es: false }));
+    if (s.words?.length % 3) E(`${f}.show.words: want a multiple of 3`);
   } else if (s?.kind === "pick") {
     t(`${f}.show.q`, s.q, { max: 25 });
     list(`${f}.show.options`, s.options, 2, 4, (g, y) => {
@@ -151,6 +166,7 @@ export function validateConcept(c, file, domains) {
     if (n > max) E(`${field}: ${n} words > ${max}`);
     if (es && n >= 12 && v.en.trim() === v.es.trim()) E(`${field}: es is identical to en`);
     if (es && !looksSpanish(v.es)) E(`${field}: es does not read as Spanish`);
+    if (/\.show\b/.test(field) && /`[^`]+`|\*\*|\[\[/.test(v.en + v.es)) E(`${field}: games show plain text, so no backticks, ** or [[links]]`);
     for (const m of (v.en + " " + v.es).matchAll(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g)) if (!ids.has(m[1])) E(`${field}: [[${m[1]}]] is not a concept id`);
   };
   const list = (field, arr, min, max, each) => {

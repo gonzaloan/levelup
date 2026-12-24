@@ -42,6 +42,9 @@ export interface LessonStep {
     | { kind: "look"; words: I18n[]; rows: { weights: number[]; note: I18n }[] }
     | { kind: "desk"; size: number; fixed: { label: I18n; tokens: number }[]; turn: { label: I18n; tokens: number }; summary: number }
     | { kind: "chances"; text: I18n; words: I18n[]; scores: number[]; by: "temperature" | "top-p"; options: number[] }
+    | { kind: "parts"; start: I18n; parts: { label: I18n; adds: I18n }[]; out: { part: number; off: I18n; on?: I18n }[]; done: I18n }
+    | { kind: "order"; blocks: { label: I18n; tokens: number; changes?: boolean }[] }
+    | { kind: "recall"; words: I18n[]; decoys: I18n[] }
     | { kind: "pick"; q: I18n; options: { label: I18n; rows?: { label: I18n; value: string | I18n; size: number; bad?: boolean }[]; text?: I18n; note: I18n }[] }
     | { kind: "frames"; shape?: "chain" | "tree" | "chips"; values: Cell[]; tray?: I18n; frames: LessonFrame[] }
     | { kind: "spans"; max: number; frames: LessonSpan[] }

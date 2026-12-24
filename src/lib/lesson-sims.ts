@@ -43,3 +43,15 @@ export function picks(probs: number[], n: number, seed: number): number[] {
   const rnd = mulberry32(seed);
   return Array.from({ length: n }, () => { let r = rnd(); const k = probs.findIndex((p) => (r -= p) < 0); return k < 0 ? probs.indexOf(Math.max(...probs)) : k; });
 }
+
+/** A saved start is reused only up to the first block that changes. */
+export function reused(blocks: { tokens: number; changes?: boolean }[]): number {
+  const cut = blocks.findIndex((b) => b.changes);
+  return blocks.slice(0, cut < 0 ? undefined : cut).reduce((a, b) => a + b.tokens, 0);
+}
+
+/** How many of the words you remember from the start, the middle and the end of a list. */
+export function remembered(n: number, chosen: number[]): number[] {
+  const third = n / 3;
+  return [0, 1, 2].map((k) => chosen.filter((i) => i < n && Math.floor(i / third) === k).length);
+}

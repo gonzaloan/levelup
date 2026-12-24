@@ -57,7 +57,9 @@ before its diagram.
 - **Don't show the answer to the page's own "Code it" problem** when another example teaches the same.
 - **About models:** `merge` (be the tokenizer), `map` (what lands close), `look` (where a word looks),
   `desk` (fill the context window), `chances` (temperature, top-p, draw ten times), and `pick` (choose
-  an option, see bars or what a model would answer). Say in the text which numbers are toys.
+  an option, see bars or what a model would answer), `parts` (add pieces to a prompt, each fixes a line
+  of the answer), `order` (move blocks so the start can be reused), `recall` (a memory test on the
+  reader). Say in the text which numbers and answers are toys.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.
 - A new kind of `show` goes in `src/components/lesson/`, `types.ts` and the validator. The numbers a
   run shows are checked against the real algorithm in `tests/lesson.test.ts`.

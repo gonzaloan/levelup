@@ -7,7 +7,7 @@ import { CodeBlock } from "../CodeBlock";
 import { Markdown } from "../Markdown";
 import { Frames, Spans } from "./Frames";
 import { Ask, Growth, Hunt, Pair, Slide } from "./Games";
-import { Chances, Desk, Look, MeaningMap, Merge, Pick } from "./Models";
+import { Chances, Desk, Look, MeaningMap, Merge, Order, Parts, Pick, Recall } from "./Models";
 import s from "./lesson.module.css";
 
 export function Lesson({ steps, locale }: { steps: LessonStep[]; locale: Locale }) {
@@ -41,6 +41,9 @@ function Show({ show, locale }: { show: NonNullable<LessonStep["show"]>; locale:
     case "look": return <Look words={show.words.map((w) => t(w, locale))} rows={show.rows.map(say)} locale={locale} />;
     case "desk": return <Desk size={show.size} fixed={show.fixed.map(named)} turn={named(show.turn)} summary={show.summary} locale={locale} />;
     case "chances": return <Chances text={t(show.text, locale)} words={show.words.map((w) => t(w, locale))} scores={show.scores} by={show.by} options={show.options} locale={locale} />;
+    case "parts": return <Parts start={t(show.start, locale)} parts={show.parts.map((p) => ({ ...named(p), adds: t(p.adds, locale) }))} out={show.out.map((o) => ({ part: o.part, off: t(o.off, locale), on: o.on && t(o.on, locale) }))} done={t(show.done, locale)} locale={locale} />;
+    case "order": return <Order blocks={show.blocks.map(named)} locale={locale} />;
+    case "recall": return <Recall words={show.words.map((w) => t(w, locale))} decoys={show.decoys.map((w) => t(w, locale))} locale={locale} />;
     case "pick": return <Pick q={t(show.q, locale)} options={show.options.map((o) => ({ ...named(say(o)), text: o.text && t(o.text, locale), rows: o.rows?.map((r) => ({ ...named(r), value: cell(r.value) })) }))} locale={locale} />;
     case "code": return <CodeBlock code={show.source} lang={show.lang} title={t(show.title, locale)} copyLabel={locale === "es" ? "Copiar" : "Copy"} copiedLabel={locale === "es" ? "Copiado" : "Copied"} />;
   }

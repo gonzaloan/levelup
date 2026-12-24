@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { chances, mergePair, nearest, pairCounts, picks, topP } from "@/lib/lesson-sims";
+import { chances, mergePair, nearest, pairCounts, picks, remembered, reused, topP } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -234,6 +234,41 @@ describe("lessons about language models", () => {
     expect(picks([0, 1, 0], 50, 3)).toEqual(Array(50).fill(1));
   });
 
+  it("chain of thought: the scratch paper adds up", () => {
+    const [run] = shows("chain-of-thought", "frames"), month = 240 / 12, left = 12 - 5;
+    const last = run.frames.at(-1)!.items!.map((x) => (typeof x === "object" ? x.en : x));
+    expect(last).toEqual([`$${month} a month`, `${left} months`, `$${month * left}`, `$${month * left - 20}`]);
+    run.frames.forEach((f, i) => expect(f.items!.length).toBe(i + 1));
+    expect(lessons.find((c) => c.id === "chain-of-thought")!.lesson![0].ask!.options[0].en).toBe(last.at(-1));
+  });
+
+  it("structured outputs: only what fits is picked, and it spells the form", () => {
+    const [run] = shows("structured-outputs", "frames");
+    run.frames.forEach((f, i) => { const row = f.values ?? run.values; expect(f.items!.at(-1)).toBe(row[f.at![0]]); expect(f.items!.length).toBe(i + 1); expect(f.out).not.toContain(f.at![0]); });
+    expect(JSON.parse(run.frames.at(-1)!.items!.join(""))).toEqual({ total: 1200 });
+  });
+
+  it("prompt caching: reuse stops at the first change, and saving pays off from the second call", () => {
+    const [{ blocks }] = shows("prompt-caching", "order");
+    expect(reused(blocks)).toBe(0);
+    expect(reused([...blocks].sort((a, b) => Number(!!a.changes) - Number(!!b.changes)))).toBe(52000);
+    expect(reused([blocks[1], blocks[0], blocks[3]])).toBe(2000);
+    expect(reused([{ tokens: 5 }, { tokens: 7 }])).toBe(12);
+    bars("prompt-caching").forEach(([plain, saved], k) => { const n = [1, 2, 10][k]; expect([Number(plain), Number(saved)]).toEqual([n, Math.round(100 * (1.25 + 0.1 * (n - 1))) / 100]); });
+  });
+
+  it("context rot: the best pieces end up at both ends, and the memory test counts by thirds", () => {
+    const [run] = shows("context-rot", "frames"), r = nums(run.values);
+    expect(run.frames.at(-1)!.values).toEqual([...r.filter((_, k) => k % 2 === 0), ...r.filter((_, k) => k % 2).reverse()]);
+    expect(remembered(12, [0, 1, 3, 5, 11, 12, 14])).toEqual([3, 1, 1]);
+    const [test] = shows("context-rot", "recall"), all = [...test.words, ...test.decoys].map((w) => w.es);
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it("every prompt you build ends with nothing left to fix", () => {
+    for (const id of ["prompt-anatomy", "prompt-patterns"]) for (const show of shows(id, "parts")) expect(show.out.some((o) => o.on), id).toBe(true);
+  });
+
   it("hallucinations: the exam scores and the two models add up", () => {
     const right = 100 / 4, [free, fined] = bars("hallucinations");
     expect([free[0], fined[0]]).toEqual([`${right} points`, `−${100 - right - right} points`]);
@@ -268,6 +303,13 @@ describe("the code in a lesson runs and does what the lesson says", () => {
     "kv-cache": "tokens_read(4, 3, False) == 15 and tokens_read(4, 3, True) == 6 and tokens_read(2000, 300, False) == 644850 and tokens_read(2000, 300, True) == 2299",
     "llm-training-pipeline": "[reward(t, '3/4') for t in tries] == [0, 1]",
     hallucinations: "is_real('within 30 days', policy) and not is_real('shipping is free', policy)",
+    "prompt-anatomy": "(lambda m: [x['role'] for x in m] == ['system', 'user'] and m[1]['content'].endswith('</contract>\\n\\nQ') and m[0]['content'] == RULES)(build('C', 'Q'))",
+    "few-shot": "build('R', [('a', 'x'), ('b', 'y')], 'm') == [('system', 'R'), ('user', 'a'), ('assistant', 'x'), ('user', 'b'), ('assistant', 'y'), ('user', 'm')]",
+    "chain-of-thought": "only_answer('<steps>1</steps><answer>$120</answer>') == '$120' and only_answer('no tag') is None",
+    "structured-outputs": "fits('true', '{\"paid\": ', forms) and not fits('maybe', '{\"paid\": ', forms)",
+    "prompt-patterns": "(lambda p: p.index('<data>D') < p.index('<sample>E') < p.index('Task: T') < p.index('Why: W') < p.index('S'))(brief('D', 'E', 'T', 'W', 'zS'))",
+    "prompt-caching": "cost(2, False) == 2 and cost(2, True) == 1.35 and cost(1, True) == 1.25",
+    "context-rot": "edges([1, 2, 3, 4, 5, 6]) == [1, 3, 5, 6, 4, 2] and edges([1, 2, 3]) == [1, 3, 2]",
     "intervals": "merge([[8, 10], [2, 6], [9, 12], [1, 3]]) == [[1, 6], [8, 12]] and merge([[1, 9], [4, 5]]) == [[1, 9]]",
   };
   it.each(Object.entries(CHECKS))("%s", (id, check) => {

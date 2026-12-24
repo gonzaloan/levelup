@@ -130,6 +130,26 @@ test("the lessons about models can be played: glue letters, fill the window, mov
   await expect(step(0).locator("[class*=chips] > span")).toHaveCount(10);
 });
 
+test("the lessons about prompts can be played: build one, order its blocks, test your memory", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string) => step(i).getByRole("button", { name, exact: true }).click();
+  await page.goto("/en/c/prompt-anatomy/");
+  await expect(step(0)).toContainText("It's usually 30 days.");
+  for (const p of ["Rules", "Mark the data", "Format"]) await press(0, p);
+  await expect(step(0)).toContainText("60 days (clause 8).");
+  await expect(step(0)).not.toContainText("Of course!");
+  await page.goto("/en/c/prompt-caching/");
+  await expect(step(2)).toContainText("“Date and name” is first and it changes");
+  for (const name of ["Move down: Date and name", "Move up: Handbook", "Move up: Handbook"]) await press(2, name);
+  await expect(step(2)).toContainText("Everything that never changes is reused.");
+  await page.goto("/en/c/context-rot/");
+  await press(0, "Start");
+  await expect(step(0)).toContainText("Which ones did you see?", { timeout: 20_000 });
+  for (const w of ["lamp", "river", "moon"]) await press(0, w);
+  await press(0, "See my result");
+  await expect(step(0)).toContainText("You lost more in the middle.");
+});
+
 test("check yourself grades on the concept page and marks it read", async ({ page }) => {
   await page.goto("/en/c/reranking/");
   const check = page.locator("#check .qc");

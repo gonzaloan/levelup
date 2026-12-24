@@ -1,9 +1,10 @@
 "use client";
 // Things to try in the lessons about language models. The numbers are toys and the lesson says so;
 // the maths behind them is real (src/lib/lesson-sims.ts).
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Locale } from "@/lib/types";
-import { chances, mergePair, nearest, pairCounts, picks, topP } from "@/lib/lesson-sims";
+import { chances, mergePair, nearest, pairCounts, picks, remembered, reused, topP } from "@/lib/lesson-sims";
+import { shuffle } from "@/lib/practice/rng";
 import { T } from "./text";
 import s from "./lesson.module.css";
 
@@ -128,6 +129,77 @@ export function Pick({ q, options, locale }: { q: string; options: { label: stri
         {o.text && <blockquote className={s.quote}><b>{T[locale].model}</b>{o.text}</blockquote>}
         <p className={s.say}>{o.note}</p>
       </div>
+    </div>
+  );
+}
+
+/** Write a prompt piece by piece: each part you add fixes one line of what you get back. */
+export function Parts({ start, parts, out, done, locale }: { start: string; parts: { label: string; adds: string }[]; out: { part: number; off: string; on?: string }[]; done: string; locale: Locale }) {
+  const t = T[locale].parts;
+  const [on, setOn] = useState<number[]>([]);
+  const lines = out.map((o) => ({ ok: on.includes(o.part), text: on.includes(o.part) ? o.on : o.off })).filter((l) => l.text);
+  return (
+    <div className={s.box}>
+      <p className={s.tag}>{t.q}</p>
+      <div className={s.options}>{parts.map((p, k) => <button key={k} type="button" className={on.includes(k) ? "btn btn-solid" : "btn"} aria-pressed={on.includes(k)} onClick={() => setOn(on.includes(k) ? on.filter((x) => x !== k) : [...on, k])}>{p.label}</button>)}</div>
+      <blockquote className={s.quote} data-plain=""><b>{t.yours}</b>{[start, ...parts.filter((_, k) => on.includes(k)).map((p) => p.adds)].map((x, k) => <span key={k}>{x}</span>)}</blockquote>
+      <blockquote className={s.quote} aria-live="polite"><b>{t.back}</b>{lines.map((l, k) => <span key={k} data-tone={l.ok ? undefined : "off"}>{l.text}</span>)}</blockquote>
+      <p className={s.say}>{on.length === parts.length ? done : t.left(parts.length - on.length)}</p>
+    </div>
+  );
+}
+
+/** Order the blocks of a prompt: only an identical start can be reused in the next call. */
+export function Order({ blocks, locale }: { blocks: { label: string; tokens: number; changes?: boolean }[]; locale: Locale }) {
+  const t = T[locale].order;
+  const [order, setOrder] = useState(blocks.map((_, k) => k));
+  const now = order.map((k) => blocks[k]), total = now.reduce((a, b) => a + b.tokens, 0), got = reused(now);
+  const best = blocks.reduce((a, b) => a + (b.changes ? 0 : b.tokens), 0), cut = now.findIndex((b) => b.changes);
+  const move = (i: number, by: number) => { const o = [...order]; [o[i], o[i + by]] = [o[i + by], o[i]]; setOrder(o); };
+  return (
+    <div className={s.box}>
+      <p className={s.tag}>{t.q}</p>
+      <ol className={s.stack}>
+        {now.map((b, i) => (
+          <li key={order[i]} data-in={i < cut ? "" : undefined}>
+            <span><b>{b.label}</b>{num(b.tokens)} tokens · {b.changes ? t.changes : t.same}</span>
+            <button type="button" className="btn" disabled={i === 0} aria-label={t.up(b.label)} onClick={() => move(i, -1)}>↑</button>
+            <button type="button" className="btn" disabled={i === now.length - 1} aria-label={t.down(b.label)} onClick={() => move(i, 1)}>↓</button>
+          </li>
+        ))}
+      </ol>
+      <Bars rows={[{ label: t.reused, value: num(got), size: (100 * got) / total }, { label: t.again, value: num(total - got), size: (100 * (total - got)) / total, bad: got < best }]} />
+      <p className={s.say} aria-live="polite">{got === best ? t.best : got === 0 ? t.none(now[0].label) : t.cut(now[cut].label)}</p>
+    </div>
+  );
+}
+
+/** A memory test on the reader: words go by, and you say which ones you saw. */
+export function Recall({ words, decoys, locale }: { words: string[]; decoys: string[]; locale: Locale }) {
+  const t = T[locale].recall, n = words.length;
+  const [at, setAt] = useState(-1); // -1 not started, 0…n-1 showing that word, n choosing, n+1 result
+  const [picked, setPicked] = useState<number[]>([]);
+  const all = useMemo(() => [...words, ...decoys], [words, decoys]);
+  const grid = useMemo(() => shuffle(all.map((_, k) => k), all.join()), [all]);
+  useEffect(() => { if (at < 0 || at >= n) return; const id = setTimeout(() => setAt(at + 1), 1000); return () => clearTimeout(id); }, [at, n]);
+  const got = remembered(n, picked), third = n / 3;
+  if (at < 0) return <div className={s.box}><p className={s.tag}>{t.intro(n)}</p><div className={s.moves}><button type="button" className="btn btn-solid" onClick={() => setAt(0)}>{t.start}</button></div></div>;
+  if (at < n) return <div className={s.box}><p className={s.tag}>{at + 1} / {n}</p><p className={s.flash} aria-live="assertive">{words[at]}</p></div>;
+  return (
+    <div className={s.box}>
+      <p className={s.tag}>{at === n ? t.which : t.result}</p>
+      {at === n ? (
+        <>
+          <div className={s.options}>{grid.map((k) => <button key={k} type="button" className={picked.includes(k) ? "btn btn-solid" : "btn"} aria-pressed={picked.includes(k)} onClick={() => setPicked(picked.includes(k) ? picked.filter((x) => x !== k) : [...picked, k])}>{all[k]}</button>)}</div>
+          <div className={s.moves}><button type="button" className="btn btn-solid" onClick={() => setAt(n + 1)}>{t.done}</button></div>
+        </>
+      ) : (
+        <>
+          <Bars rows={got.map((g, k) => ({ label: t.where[k], value: t.of(g, third), size: (100 * g) / third }))} />
+          <p className={s.say}>{got[1] < got[0] || got[1] < got[2] ? t.dip : t.flat}</p>
+          <div className={s.moves}><button type="button" className="btn" onClick={() => { setPicked([]); setAt(-1); }}>{T[locale].again}</button></div>
+        </>
+      )}
     </div>
   );
 }
