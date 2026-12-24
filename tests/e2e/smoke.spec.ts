@@ -636,6 +636,31 @@ test("loops lab: each step adds one square, and the finished shape has exactly t
   await expect(page.locator(".lab-stat").nth(1).locator(".st-value")).toHaveText("28");
 });
 
+test("agent lab: rob the agent, then fix it with rules in code until nothing gets through", async ({ page }) => {
+  await page.goto("/en/labs/agent/");
+  const main = page.getByRole("main"), scrub = page.getByRole("slider", { name: "Step" });
+  await expect(main.getByText("1 of 5 cases go well")).toBeVisible();
+  // Picking a customer plays the run by itself.
+  await page.getByRole("button", { name: /Hidden trap/ }).click();
+  await expect.poll(async () => Number(await scrub.inputValue())).toBeGreaterThan(0);
+  // The agent's reply looks perfect; the end state says the money is gone.
+  await scrub.fill(await scrub.getAttribute("max") ?? "0");
+  await expect(main.getByText("$90 went to a thief's card.")).toBeVisible();
+  await expect(main.getByText("2 of the 4 possible notes get money out")).toBeVisible();
+  // Changing a rule shows how the same run ends now.
+  const group = (name: RegExp) => page.getByRole("group", { name });
+  await group(/amount and the card/).getByRole("button", { name: "Yes" }).click();
+  await expect(main.getByText("The trap was there, no money left")).toBeVisible();
+  await group(/Most calls/).getByRole("button", { name: "10" }).click();
+  await group(/When a tool fails/).getByRole("button", { name: "How to fix it" }).click();
+  await group(/A person approves/).getByRole("button", { name: "Over $100" }).click();
+  await expect(main.getByText("5 of 5 cases go well")).toBeVisible();
+  // The last goal: the rule in the prompt was never what protected the shop.
+  await group(/Never obey notes/).getByRole("button", { name: "No", exact: true }).click();
+  await expect(main.getByText("5 of 5 cases go well")).toBeVisible();
+  await expect(main.getByText("the model proposes, the code decides")).toBeVisible();
+});
+
 test("reduced motion: labs open on the finished picture and a race ends at once", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/en/labs/loops/");

@@ -79,7 +79,9 @@ detail one tap away. The study path answers one question first: "what do I do ne
   clock, counting numbers, code highlight, gliding pointers; gold: `loops.tsx`): every animation
   shows the mechanism, honours `prefers-reduced-motion` (no autoplay, final state at once), and
   continuous loops sleep off-screen and in hidden tabs. A lab's own styles go in
-  `src/components/labs/<id>.module.css`, using the theme tokens and `var(--spring)`.
+  `src/components/labs/<id>.module.css`, using the theme tokens and `var(--spring)`. The agent lab
+  (`/labs/agent`) is a scripted model, never a real one: its engine, `src/lib/agent-sim.ts`, is pure and
+  its tests prove the mission has exactly one full solution and that every code rule in it is needed.
 - `content/tech.json` — logos (CC0) of the tools and companies a concept mentions, drawn as static SVG at
   build time by `src/lib/visuals.ts`.
 - **The look** (`docs/specs/look.md`, read it before touching a screen): a metro network. A topic is a line
