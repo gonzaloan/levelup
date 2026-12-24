@@ -56,6 +56,41 @@ function lessonStep(f, x, t, list, E) {
     if (sums.filter((y) => y === s.target).length !== 1) E(`${f}.show: pair needs ≤ 8 rising numbers and exactly one pair that adds up to the target`);
   } else if (s?.kind === "growth") {
     if (!nums(s.sizes, 4) || !rising(s.sizes)) E(`${f}.show: growth needs 3-4 rising sizes`);
+  } else if (s?.kind === "merge") {
+    if (!Array.isArray(s.words) || s.words.length < 1 || s.words.length > 3 || !s.words.every((w) => /^\p{L}{3,10}$/u.test(w))) E(`${f}.show: merge needs 1-3 words of 3-10 letters`);
+  } else if (s?.kind === "map") {
+    list(`${f}.show.points`, s.points, 4, 10, (g, y) => {
+      t(`${g}.label`, y.label, { max: 2, es: false });
+      if (!(y.x >= 1 && y.x <= 9 && y.y >= 1 && y.y <= 9)) E(`${g}: want x and y from 1 to 9`);
+    });
+    if (!(s.near >= 1 && s.near <= 3)) E(`${f}.show.near: want 1-3`);
+  } else if (s?.kind === "look") {
+    list(`${f}.show.words`, s.words, 3, 9, (g, y) => t(g, y, { max: 2, es: false }));
+    if (s.rows?.length !== s.words?.length) E(`${f}.show: look needs one row of weights per word`);
+    (s.rows || []).forEach((y, i) => {
+      if (y.weights?.length !== i + 1 || y.weights.reduce((p, q) => p + q, 0) !== 100) E(`${f}.show.rows[${i}]: want ${i + 1} weights that add up to 100`);
+      t(`${f}.show.rows[${i}].note`, y.note, { max: 25 });
+    });
+  } else if (s?.kind === "desk") {
+    list(`${f}.show.fixed`, s.fixed, 3, 3, (g, y) => t(`${g}.label`, y.label, { max: 5, es: false }));
+    t(`${f}.show.turn.label`, s.turn?.label, { max: 3, es: false });
+    if (!(s.size > (s.fixed || []).reduce((p, q) => p + q.tokens, 0) + 3 * s.turn?.tokens) || !(s.summary > 0 && s.summary < 2 * s.turn?.tokens)) E(`${f}.show: the desk must hold its fixed parts, 3 messages and a short summary`);
+  } else if (s?.kind === "chances") {
+    t(`${f}.show.text`, s.text, { max: 8, es: false });
+    list(`${f}.show.words`, s.words, 3, 5, (g, y) => t(g, y, { max: 3, es: false }));
+    if (s.scores?.length !== s.words?.length || !["temperature", "top-p"].includes(s.by) || !(s.options?.length >= 2 && s.options.length <= 5)) E(`${f}.show: chances needs one score per word, by "temperature" or "top-p", and 2-5 options`);
+  } else if (s?.kind === "pick") {
+    t(`${f}.show.q`, s.q, { max: 25 });
+    list(`${f}.show.options`, s.options, 2, 4, (g, y) => {
+      t(`${g}.label`, y.label, { max: 6, es: false }); t(`${g}.note`, y.note, { max: 40 });
+      if (!y.rows === !y.text) E(`${g}: want rows or text, one of the two`);
+      if (y.text) t(`${g}.text`, y.text, { max: 45 });
+      if (y.rows) list(`${g}.rows`, y.rows, 1, 5, (h, r) => {
+        t(`${h}.label`, r.label, { max: 9, es: false });
+        if (!(r.size >= 0 && r.size <= 100)) E(`${h}.size: want 0-100`);
+        if (typeof r.value !== "string") t(`${h}.value`, r.value, { max: 6, es: false });
+      });
+    });
   } else if (s?.kind === "spans") {
     list(`${f}.show.frames`, s.frames, 2, 12, (g, y) => {
       const n = y.bars?.length ?? 0;
@@ -65,12 +100,12 @@ function lessonStep(f, x, t, list, E) {
       t(`${g}.note`, y.note, { max: 30 });
     });
   } else if (s?.kind === "frames") {
-    if (s.shape !== undefined && !["chain", "tree"].includes(s.shape)) E(`${f}.show: unknown shape "${s.shape}"`);
-    const most = { chain: 5, tree: 7 }[s.shape] ?? 10;
+    if (s.shape !== undefined && !["chain", "tree", "chips"].includes(s.shape)) E(`${f}.show: unknown shape "${s.shape}"`);
+    const most = { chain: 5, tree: 7, chips: 14 }[s.shape] ?? 10, least = s.shape === "chips" ? 1 : 2;
     if (s.tray) t(`${f}.show.tray`, s.tray, { max: 5, es: false });
     list(`${f}.show.frames`, s.frames, 2, 12, (g, y) => {
       const v = y.values ?? s.values, n = v?.length ?? 0, ok = (k) => k >= 0 && k < n && v[k] !== null;
-      if (n < 2 || n > most) E(`${g}: want 2-${most} values`);
+      if (n < least || n > most) E(`${g}: want ${least}-${most} values`);
       if (s.shape !== "tree" && v?.includes(null)) E(`${g}: only a tree has empty places`);
       if ((y.from === undefined) !== (y.to === undefined) || (y.from !== undefined && !(y.from >= 0 && y.from <= y.to && y.to < n))) E(`${g}: the window is outside the row`);
       for (const k of [...(y.at ?? []), ...(y.out ?? []), ...(y.mark ?? []), ...(y.on ?? [])]) if (!ok(k)) E(`${g}: there is nothing at ${k}`);

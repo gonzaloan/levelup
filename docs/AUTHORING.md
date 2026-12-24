@@ -51,10 +51,14 @@ before its diagram.
 - **Something to try in most steps**, at most one `show` and one `ask` each. Games: `slide` (move a
   fixed window and see its sum), `hunt` (sorted cards face down), `pair` (two ends that must add up),
   `growth` (how long each cost takes). `frames`: a prepared run, one move and one sentence at a time,
-  over a row, a `chain` or a `tree`, with a named `tray` for what is being remembered (a stack, a
+  over a row, a `chain`, a `tree` or `chips` (words), with a named `tray` for what is being remembered (a stack, a
   queue, what was seen). `spans`: the same with ranges on a timeline. `code`: ≤ 14 lines, short
   comments that fit a phone, only what was just done by hand. `ask`: one question, 2–4 options.
 - **Don't show the answer to the page's own "Code it" problem** when another example teaches the same.
+- **About models:** `merge` (be the tokenizer), `map` (what lands close), `look` (where a word looks),
+  `desk` (fill the context window), `chances` (temperature, top-p, draw ten times), and `pick` (choose
+  an option, see bars or what a model would answer). Say in the text which numbers are toys.
+- A box, a tray item or a label can be one text for both languages or `{ en, es }`.
 - A new kind of `show` goes in `src/components/lesson/`, `types.ts` and the validator. The numbers a
   run shows are checked against the real algorithm in `tests/lesson.test.ts`.
 - **Small numbers you can check in your head**, all different, so nobody wonders which 5 is which.

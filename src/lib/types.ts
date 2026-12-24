@@ -10,17 +10,20 @@ export interface Domain {
   concepts: string[];
 }
 
+/** What a box holds: the same in both languages, or one text for each. */
+export type Cell = string | number | null | I18n;
+
 /** One picture of a prepared run. Every list holds positions; `values` replaces the row from here. */
 export interface LessonFrame {
   /** the stretch still in play, drawn as a frame */
   from?: number; to?: number;
   /** where you are, what just broke the rule, what is out of play, what already answered (trees) */
   at?: number[]; mark?: number[]; out?: number[]; on?: number[];
-  values?: (string | number | null)[];
+  values?: Cell[];
   /** chains: what joins node k to node k + 1 ("→", "←" or "") */
   arrows?: string[];
   /** what the tray holds now (a stack, a queue, what was seen) */
-  items?: (string | number)[];
+  items?: Exclude<Cell, null>[];
   note: I18n;
 }
 export interface LessonSpan { bars: [number, number][]; at?: number[]; mark?: number[]; out?: number[]; now?: number; note: I18n }
@@ -34,7 +37,13 @@ export interface LessonStep {
     | { kind: "hunt"; values: number[]; target: number }
     | { kind: "pair"; values: number[]; target: number }
     | { kind: "growth"; sizes: number[] }
-    | { kind: "frames"; shape?: "chain" | "tree"; values: (string | number | null)[]; tray?: I18n; frames: LessonFrame[] }
+    | { kind: "merge"; words: string[] }
+    | { kind: "map"; points: { label: I18n; x: number; y: number }[]; near: number }
+    | { kind: "look"; words: I18n[]; rows: { weights: number[]; note: I18n }[] }
+    | { kind: "desk"; size: number; fixed: { label: I18n; tokens: number }[]; turn: { label: I18n; tokens: number }; summary: number }
+    | { kind: "chances"; text: I18n; words: I18n[]; scores: number[]; by: "temperature" | "top-p"; options: number[] }
+    | { kind: "pick"; q: I18n; options: { label: I18n; rows?: { label: I18n; value: string | I18n; size: number; bad?: boolean }[]; text?: I18n; note: I18n }[] }
+    | { kind: "frames"; shape?: "chain" | "tree" | "chips"; values: Cell[]; tray?: I18n; frames: LessonFrame[] }
     | { kind: "spans"; max: number; frames: LessonSpan[] }
     | { kind: "code"; lang: string; title: I18n; source: string };
   ask?: { q: I18n; options: I18n[]; answer: number; why: I18n };

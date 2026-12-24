@@ -8,7 +8,7 @@ import { eq, T } from "./text";
 import s from "./lesson.module.css";
 
 type Val = string | number | null;
-type Frame = Omit<LessonFrame, "note"> & { note: string };
+type Frame = Omit<LessonFrame, "note" | "values" | "items"> & { note: string; values?: Val[]; items?: (string | number)[] };
 type Span = Omit<LessonSpan, "note"> & { note: string };
 
 const tone = (k: number, f: { at?: number[]; mark?: number[]; out?: number[] }) => (f.mark?.includes(k) ? "mark" : f.at?.includes(k) ? "at" : f.out?.includes(k) ? "out" : undefined);
@@ -46,6 +46,15 @@ function Chain({ values, f, n, label }: { values: Val[]; f: Frame; n: number; la
   );
 }
 
+/** Words and pieces of words, which need more room than a square box. */
+function Chips({ values, f, label }: { values: Val[]; f: Frame; label: string }) {
+  return (
+    <div className={s.chips} role="img" aria-label={`${label}: ${values.join(" ")}`}>
+      {values.map((v, k) => <span key={k} data-in={f.on?.includes(k) || (f.from !== undefined && k >= f.from && k <= f.to!) ? "" : undefined} data-tone={tone(k, f)}>{v}</span>)}
+    </div>
+  );
+}
+
 /** A binary tree in level order (`null` where there is no node), at most three levels deep. */
 function Tree({ values, f, label }: { values: Val[]; f: Frame; label: string }) {
   const spot = (k: number) => { const row = Math.floor(Math.log2(k + 1)), col = k + 1 - 2 ** row; return [((col + 0.5) / 2 ** row) * 320, 30 + row * 74]; };
@@ -57,13 +66,13 @@ function Tree({ values, f, label }: { values: Val[]; f: Frame; label: string }) 
   );
 }
 
-export function Frames({ shape, values, tray, frames, locale }: { shape?: "chain" | "tree"; values: Val[]; tray?: string; frames: Frame[]; locale: Locale }) {
+export function Frames({ shape, values, tray, frames, locale }: { shape?: "chain" | "tree" | "chips"; values: Val[]; tray?: string; frames: Frame[]; locale: Locale }) {
   const [i, setI] = useState(0);
   const f = frames[i], now = f.values ?? values, label = T[locale].row;
   const most = Math.max(...frames.map((x) => (x.values ?? values).length));
   return (
     <Player i={i} n={frames.length} set={setI} note={f.note} locale={locale}>
-      {shape === "tree" ? <Tree values={now} f={f} label={label} /> : shape === "chain" ? <Chain values={now} f={f} n={most} label={label} /> : <Row values={now} f={f} label={label} />}
+      {shape === "tree" ? <Tree values={now} f={f} label={label} /> : shape === "chain" ? <Chain values={now} f={f} n={most} label={label} /> : shape === "chips" ? <Chips values={now} f={f} label={label} /> : <Row values={now} f={f} label={label} />}
       {tray && (
         <div className={s.tray}>
           <span>{tray}</span>

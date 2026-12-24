@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
+import { chances, mergePair, nearest, pairCounts, picks, topP } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -156,6 +157,90 @@ describe("lessons", () => {
   });
 });
 
+describe("lessons about language models", () => {
+  const pct = (x: number) => `${Math.round(100 * x)}%`;
+  const bars = (id: string, nth = 0) => shows(id, "pick")[nth].options.map((o) => o.rows!.map((r) => (typeof r.value === "string" ? r.value : r.value.en)));
+
+  it("tokens: gluing the most frequent pair leaves the pieces the lesson then shows", () => {
+    const [game] = shows("tokens", "merge");
+    let words = game.words.map((w) => [...w]); const learned: string[] = [];
+    for (let top = pairCounts(words)[0]; top[2] > 1; top = pairCounts(words)[0]) { words = words.map((w) => mergePair(w, top[0], top[1])); learned.push(top[0] + top[1]); if (!pairCounts(words).length) break; }
+    expect(words.map((w) => w.join(""))).toEqual(game.words);
+    expect(words[0].length).toBeLessThan(game.words[0].length); expect(learned.length).toBeGreaterThanOrEqual(2);
+    expect(mergePair([..."aaa"], "a", "a")).toEqual(["aa", "a"]);
+  });
+
+  it("tokens: every split puts the word back together", () => {
+    const [real, berry] = shows("tokens", "frames");
+    for (const f of real.frames.slice(1)) expect(f.items!.length).toBe(f.values!.length);
+    expect(berry.frames[1].values!.join("")).toBe(berry.values.join(""));
+    expect(berry.frames[0].at!.map((k) => berry.values[k])).toEqual(["r", "r", "r"]);
+    expect(berry.values.filter((x) => x === "r")).toHaveLength(3);
+    const [, , dog] = shows("tokens", "frames");
+    expect([dog.values.length, ...dog.frames.slice(1).map((f) => f.values!.length)]).toEqual([7, 8, 11]);
+    expect(dog.frames[1].values!.join("")).toBe(dog.frames[2].values!.join(""));
+  });
+
+  it("embeddings: on the map, everything lands next to its own kind", () => {
+    const [map] = shows("embeddings", "map");
+    map.points.forEach((_, k) => expect(nearest(map.points, k, 2).map((j) => Math.floor(j / 3)), map.points[k].label.en).toEqual(Array(2).fill(Math.floor(k / 3))));
+  });
+
+  it("transformer and KV cache: each run reads what it says", () => {
+    const [write] = shows("transformer", "frames");
+    write.frames.slice(1).forEach((f) => { expect(f.at).toEqual([f.values!.length - 1]); expect(f.on).toEqual(f.values!.slice(0, -1).map((_, k) => k)); });
+    const [, , sum] = shows("transformer", "frames");
+    expect(nums(sum.frames[1].values!).map((x, k) => x - nums(sum.values)[k])).toEqual([0, 1, 0, 3]);
+    expect(nums(sum.frames[2].values!).map((x, k) => x - nums(sum.frames[1].values!)[k])).toEqual([1, 0, -1, 0]);
+    const [slow, fast] = shows("kv-cache", "frames"), add = (v: unknown[]) => nums(v).reduce((a, b) => a + b);
+    slow.frames.forEach((f, i) => expect(f.items).toEqual([4, 5, 6].slice(0, i + 1)));
+    fast.frames.forEach((f, i) => { expect(f.items).toEqual([4, 1, 1].slice(0, i + 1)); expect(f.at!.length).toBe(f.items!.at(-1)); });
+    expect(slow.frames.at(-1)!.note.en).toContain(`${add(slow.frames.at(-1)!.items!)} readings`);
+    expect(fast.frames.at(-1)!.note.en).toContain(`${add(fast.frames.at(-1)!.items!)} readings instead of ${add(slow.frames.at(-1)!.items!)}`);
+  });
+
+  it("KV cache: the memory table is the real sum", () => {
+    bars("kv-cache").forEach(([notes, users], k) => {
+      const gib = ([8, 32, 128][k] * 1024 * 128) / 1024 ** 2;
+      expect(notes).toBe(`${gib} GiB`);
+      expect(Math.abs(Number(users.slice(1)) - 55e9 / 1024 ** 3 / gib)).toBeLessThan(1.5);
+    });
+  });
+
+  it("attention: the percentages come from the points, and the table grows with the square", () => {
+    const [run] = shows("attention", "frames");
+    expect(run.frames.at(-1)!.items).toEqual(chances(nums(run.frames.at(-2)!.items!)).map(pct));
+    const [look] = shows("attention", "look");
+    for (const [w, seen] of [[4, 1], [6, 1]]) expect(look.rows[w].weights.indexOf(Math.max(...look.rows[w].weights))).toBe(seen);
+    expect(look.words[1]).toEqual({ en: "dog", es: "perro" });
+    bars("attention").forEach(([v], k) => expect(Number(v.split(" ")[0])).toBe((1000 * 2 ** k) ** 2 / 1e6));
+  });
+
+  it("context window: what you send and what you've paid for", () => {
+    bars("context-window").forEach(([now, paid], k) => {
+      const m = [1, 10, 40][k], n = (x: number) => x.toLocaleString("en-US");
+      expect([now, paid]).toEqual([n(3000 + 600 * m), n(3000 * m + (600 * m * (m + 1)) / 2)]);
+    });
+  });
+
+  it("sampling: temperature sharpens or spreads, top-p cuts, and the draw follows", () => {
+    const [temp, top] = shows("sampling", "chances");
+    expect(chances(temp.scores).map((x) => Math.round(1000 * x) / 1000)).toEqual([0.652, 0.24, 0.088, 0.02]);
+    expect(temp.options.map((t) => Math.round(1000 * chances(temp.scores, t)[0]) / 1000)).toEqual([0.993, 0.767, 0.652, 0.534]);
+    expect(top.options.map((p) => topP(chances(top.scores), p).filter(Boolean).length)).toEqual([4, 3, 2, 1]);
+    topP([0.5, 0.3, 0.2], 0.8).forEach((x, k) => expect(x).toBeCloseTo([0.625, 0.375, 0][k], 9));
+    const p = chances(temp.scores), got = picks(p, 4000, 1);
+    p.forEach((x, k) => expect(Math.abs(got.filter((g) => g === k).length / 4000 - x)).toBeLessThan(0.03));
+    expect(picks([0, 1, 0], 50, 3)).toEqual(Array(50).fill(1));
+  });
+
+  it("hallucinations: the exam scores and the two models add up", () => {
+    const right = 100 / 4, [free, fined] = bars("hallucinations");
+    expect([free[0], fined[0]]).toEqual([`${right} points`, `−${100 - right - right} points`]);
+    for (const m of bars("hallucinations", 1)) expect(m.map(parseFloat).reduce((a, b) => a + b)).toBe(100);
+  });
+});
+
 describe("the code in a lesson runs and does what the lesson says", () => {
   let py: { runPython: (code: string, o?: { globals: unknown }) => unknown; globals: { get: (k: string) => () => unknown } };
   beforeAll(async () => {
@@ -174,6 +259,15 @@ describe("the code in a lesson runs and does what the lesson says", () => {
     "binary-trees": "count(N(8, left=N(3, left=N(1), right=N(6)), right=N(10, left=N(9), right=N(14)))) == 7",
     "monotonic-stack": "days_to_warmer([73, 71, 69, 72, 76]) == [4, 2, 1, 1, 0]",
     "heaps-top-k": "sorted(top_k([62, 80, 45, 71, 90, 58], 3)) == [71, 80, 90]",
+    tokens: "month(2700, 0, 500_000) == 3375 and month(0, 1, 1) == 4 * month(1, 0, 1)",
+    embeddings: "abs(alike(question, laptop) - 0.96) < 1e-9 and abs(alike(question, password)) < 1e-9 and all(abs(alike(a, a) - 1) < 1e-9 for a in (question, laptop, password))",
+    transformer: "(lambda B, M: next_token([1], M()))(None, type('M', (), {'embed': lambda s, t: 1, 'blocks': [type('B', (), {'look': lambda s, x: 2 * x, 'think': lambda s, x: x})()] * 2, 'scores': lambda s, x: x, 'pick': lambda s, x: x})) == 36",
+    attention: "[round(x, 2) for x in percents([2, 1, 0])] == [.67, .24, .09] and mix([.5, .5], [2, 4]) == 3",
+    "context-window": "chat_tokens(3000, 600, 40) == 612000 and 3.4 < chat_tokens(3000, 600, 80) / 612000 < 4",
+    sampling: "chances([4, 3, 2, 0.5], 1) == [65, 24, 9, 2] and chances([4, 3, 2, 0.5], 0.2) == [99, 1, 0, 0]",
+    "kv-cache": "tokens_read(4, 3, False) == 15 and tokens_read(4, 3, True) == 6 and tokens_read(2000, 300, False) == 644850 and tokens_read(2000, 300, True) == 2299",
+    "llm-training-pipeline": "[reward(t, '3/4') for t in tries] == [0, 1]",
+    hallucinations: "is_real('within 30 days', policy) and not is_real('shipping is free', policy)",
     "intervals": "merge([[8, 10], [2, 6], [9, 12], [1, 3]]) == [[1, 6], [8, 12]] and merge([[1, 9], [4, 5]]) == [[1, 9]]",
   };
   it.each(Object.entries(CHECKS))("%s", (id, check) => {

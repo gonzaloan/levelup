@@ -106,6 +106,30 @@ test("the games inside a lesson explain each move", async ({ page }) => {
   await expect(step(3).getByRole("list")).toHaveText("310");
 });
 
+test("the lessons about models can be played: glue letters, fill the window, move the temperature", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string) => step(i).getByRole("button", { name, exact: true }).click();
+  await page.goto("/en/c/tokens/");
+  await press(0, "n + a");
+  await expect(step(0)).toContainText("Another pair appears more");
+  for (const p of ["a + n", "an + a", "b + an"]) await press(0, p);
+  await expect(step(0)).toContainText("banana is 2 pieces. bandana is 3 pieces.");
+  await page.goto("/en/c/embeddings/");
+  await press(1, "dog");
+  await expect(step(1)).toContainText("Closest: cat and puppy.");
+  await page.goto("/en/c/context-window/");
+  for (let k = 0; k < 5; k++) await press(0, "Add a message");
+  await expect(step(0)).toContainText("It doesn't fit");
+  await press(0, "Summarize");
+  await expect(step(0)).toContainText("5,600 of 8,000");
+  await page.goto("/en/c/sampling/");
+  await expect(step(0)).toContainText("65%");
+  await press(0, "0.2");
+  await expect(step(0)).toContainText("99%");
+  await press(0, "Pick 10 times");
+  await expect(step(0).locator("[class*=chips] > span")).toHaveCount(10);
+});
+
 test("check yourself grades on the concept page and marks it read", async ({ page }) => {
   await page.goto("/en/c/reranking/");
   const check = page.locator("#check .qc");

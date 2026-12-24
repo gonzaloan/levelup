@@ -10,7 +10,20 @@ export const T = {
     lower: "That would add up to even less, and you're already short. Try the other side.", higher: "That would add up to even more, and you're already over. Try the other side.",
     pairFound: (n: number, all: number): string => `Found it in ${n} moves. There were ${all} pairs to check one by one.`,
     size: "How many items?", grow: { log: "Halve what's left each time", n: "Go through the list once", nlogn: "Sort the list", n2: "Compare each one with all the rest" }, steps: "steps",
-    speed: "Assuming 200 million steps per second. The cross means: more than 1 second.", less: "under 1 ms", units: { ms: "ms", s: "s", min: "min", h: "h" }, fits: "fits in 1 second", not: "doesn't fit in 1 second",
+    speed: "Assuming 200 million steps per second. The cross means: more than 1 second.", less: "under 1 ms", units: { ms: "ms", s: "s", min: "min", h: "h" }, fits: "fits in 1 second", not: "doesn't fit in 1 second", model: "The model answers",
+    merge: {
+      start: "Count them in both words.", q: "Which pair appears the most?", again: "Now look again.", learned: "Pieces learned",
+      less: (p: string, n: number): string => `“${p}” appears ${n === 1 ? "once" : `${n} times`}. Another pair appears more.`, glued: (p: string, n: number): string => `“${p}” appears ${n} times. From now on it's a single piece.`,
+      done: (x: string): string => `No pair repeats anymore. ${x}`, count: (w: string, n: number): string => `${w} is ${n === 1 ? "1 piece" : `${n} pieces`}.`,
+    },
+    map: { start: "Tap a word to see what's close to it.", near: (x: string[]): string => `Closest: ${x.join(" and ")}.` },
+    look: { start: "Tap a word to see where it looks.", later: "It can't see the words that come after." },
+    desk: {
+      used: (a: string, b: string): string => `${a} of ${b} tokens used`, summary: "Summary", add: "Add a message", drop: "Drop the oldest", sum: "Summarize", start: "Add messages until it's full.",
+      added: (left: string): string => `${left} left.`, full: (left: string, need: string): string => `It doesn't fit: ${left} left and the message needs ${need}. Make room.`,
+      cut: "The oldest message is gone. For the model, it never existed.", summed: (n: number, a: string, b: string): string => `${n} messages went from ${a} tokens to ${b}. A detail, such as a number, may have been lost.`,
+    },
+    chances: { temperature: "Temperature", "top-p": "Top-p", draw: "Pick 10 times", redraw: "Another 10", out: "out" },
   },
   es: {
     back: "Atrás", next: "Avanzar", again: "Otra vez", of: (i: number, n: number) => `${i} de ${n}`, row: "Fila", empty: "nada", try: "Pruébalo", right: "Eso es.", wrong: "Esa no. Prueba otra vez.",
@@ -22,7 +35,20 @@ export const T = {
     lower: "Así sumaría menos todavía, y ya te falta. Prueba el otro lado.", higher: "Así sumaría más todavía, y ya te pasaste. Prueba el otro lado.",
     pairFound: (n: number, all: number): string => `Lo encontraste en ${n} movimientos. Había ${all} pares para revisar uno por uno.`,
     size: "¿Cuántos datos?", grow: { log: "Descartar la mitad cada vez", n: "Recorrer la lista una vez", nlogn: "Ordenar la lista", n2: "Comparar cada uno con todos los demás" }, steps: "pasos",
-    speed: "Suponiendo 200 millones de pasos por segundo. La cruz quiere decir: más de 1 segundo.", less: "menos de 1 ms", units: { ms: "ms", s: "s", min: "min", h: "h" }, fits: "cabe en 1 segundo", not: "no cabe en 1 segundo",
+    speed: "Suponiendo 200 millones de pasos por segundo. La cruz quiere decir: más de 1 segundo.", less: "menos de 1 ms", units: { ms: "ms", s: "s", min: "min", h: "h" }, fits: "cabe en 1 segundo", not: "no cabe en 1 segundo", model: "El modelo responde",
+    merge: {
+      start: "Cuenta en las dos palabras.", q: "¿Qué par aparece más veces?", again: "Ahora mira de nuevo.", learned: "Trozos aprendidos",
+      less: (p: string, n: number): string => `«${p}» aparece ${n === 1 ? "1 vez" : `${n} veces`}. Hay otro par que aparece más.`, glued: (p: string, n: number): string => `«${p}» aparece ${n} veces. Desde ahora es un solo trozo.`,
+      done: (x: string): string => `Ya no se repite ningún par. ${x}`, count: (w: string, n: number): string => `${w} queda en ${n === 1 ? "1 trozo" : `${n} trozos`}.`,
+    },
+    map: { start: "Toca una palabra para ver qué le queda cerca.", near: (x: string[]): string => `Lo más cercano: ${x.join(" y ")}.` },
+    look: { start: "Toca una palabra para ver a cuáles mira.", later: "No puede ver las que vienen después." },
+    desk: {
+      used: (a: string, b: string): string => `${a} de ${b} tokens ocupados`, summary: "Resumen", add: "Agregar un mensaje", drop: "Borrar el más viejo", sum: "Resumir", start: "Agrega mensajes hasta llenarla.",
+      added: (left: string): string => `Quedan ${left}.`, full: (left: string, need: string): string => `No cabe: quedan ${left} y el mensaje necesita ${need}. Haz espacio.`,
+      cut: "Se fue el mensaje más viejo. Para el modelo, nunca existió.", summed: (n: number, a: string, b: string): string => `${n} mensajes pasaron de ${a} tokens a ${b}. Puede haberse perdido un detalle, como un número.`,
+    },
+    chances: { temperature: "Temperatura", "top-p": "Top-p", draw: "Elegir 10 veces", redraw: "Otras 10", out: "fuera" },
   },
 };
 
