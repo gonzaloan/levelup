@@ -43,15 +43,20 @@ export function Talk({ people, runs, locale }: { people: string[]; runs: { label
   );
 }
 
-/** One request at a time: where does it go? */
-export function Sort({ q, bins, items, locale }: { q: string; bins: string[]; items: { text: string; bin: number; why: string }[]; locale: Locale }) {
+/** One request at a time: where does it go? With `count`, the end shows how many went to each place. */
+export function Sort({ q, bins, items, count, locale }: { q: string; bins: string[]; items: { text: string; bin: number; why: string }[]; count?: boolean; locale: Locale }) {
   const t = T[locale];
   const [at, setAt] = useState(0), [mine, setMine] = useState<number | null>(null), [good, setGood] = useState(0);
   const over = at >= items.length, x = items[Math.min(at, items.length - 1)];
   const say = (k: number) => { setMine(k); if (k === x.bin) setGood(good + 1); };
+  const totals = bins.map((label, k) => ({ label, n: items.filter((i) => i.bin === k).length })).sort((a, b) => b.n - a.n);
   if (over) return (
     <div className={s.box}>
       <p className={s.tag}>{t.sort.over(good, items.length)}</p>
+      {count && <>
+        <ul className={s.bars}>{totals.map((b) => <li key={b.label}><span>{b.label}</span><b>{b.n}</b><i><i style={{ width: `${(100 * b.n) / items.length}%` }} /></i></li>)}</ul>
+        <p className={s.say}>{t.sort.most(totals[0].label, totals[0].n, items.length)}</p>
+      </>}
       <div className={s.moves}><button type="button" className="btn" onClick={() => { setAt(0); setGood(0); }}>{t.again}</button></div>
     </div>
   );

@@ -174,3 +174,23 @@ export const flagged = (votes: boolean[], rule: "any" | "most" | "all"): boolean
 
 /** Connectors to build: one per pair, or one per app and one per system. */
 export const connectors = (apps: number, systems: number, shared: boolean): number => (shared ? apps + systems : apps * systems);
+
+// ---- Measuring quality ----
+
+/** `n` out of `of`, as a whole percentage. */
+export const share = (n: number, of: number): number => Math.round((100 * n) / of);
+
+/** What a filter gets right when it acts from `cut` points up: hits, everything it flagged, everything there was. */
+export function atCut(items: { score: number; bad: boolean }[], cut: number): { hits: number; flagged: number; real: number } {
+  const on = items.filter((x) => x.score >= cut);
+  return { hits: on.filter((x) => x.bad).length, flagged: on.length, real: items.filter((x) => x.bad).length };
+}
+
+/** One measurement with `n` questions: how many come out right when each one does `rate`% of the time. */
+export function sample(rate: number, n: number, seed: number): number {
+  const rnd = mulberry32(seed * 7919 + n);
+  return Array.from({ length: n }, rnd).filter((x) => x < rate / 100).length;
+}
+
+/** The chance that a task works in all of `k` tries, or in at least one of them. */
+export const inARow = (rate: number, k: number, all: boolean): number => (all ? (rate / 100) ** k : 1 - (1 - rate / 100) ** k);

@@ -58,7 +58,23 @@ export const T = {
       dropped: (keep: number, out: number, got: number): string => `It took the ${keep} closest and removed ${out === 0 ? "none" : out}. ${got === 0 ? "Nothing is left." : `${got} left.`}`, skipped: (out: number, got: number): string => out === 0 ? `It didn't have to skip any: it has ${got}.` : `It skipped ${out} on the way and kept going until it had ${got}.`,
     },
     quest: { start: "Tap what you would do first.", next: "And now?", again: "You already did that. It says the same.", over: (n: number, few: number): string => (n === few ? `Done in ${n} steps, the fewest possible.` : `Done in ${n} steps. ${few} were enough.`) },
-    sort: { look: (x: string): string => `It goes in “${x}”.`, over: (n: number, all: number): string => `${n} of ${all} on the first try.` },
+    slices: {
+      q: "How do you look at it?", all: "All together", group: "By group", total: "Every case", cases: (n: number): string => `${n} cases`,
+      up: (n: number): string => (n > 0 ? `It goes up ${n} points. It looks better.` : `It goes down ${-n} points.`), down: (x: string[]): string => (x.length ? `But it got worse in: ${x.join(", ")}.` : "Nothing got worse."),
+    },
+    cutoff: {
+      q: "From how many points does it act?", of: (n: number, all: number): string => `${n} of ${all}`, caught: "Caught", fuss: "False alarm", missed: "It got through", fine: "Left alone",
+      right: (x: string): string => `Of what it flagged, was ${x}`, got: (x: string): string => `Of all the ${x}, it caught`, precision: "Precision", recall: "Recall",
+    },
+    luck: {
+      q: "How many questions?", go: "Measure again", first: (n: number): string => `It got ${n}%. Measure it again: nothing has changed.`, range: (k: number, a: number, b: number): string => `Measured ${k} times: from ${a}% to ${b}%.`,
+      more: "And it's the same assistant.", truth: (n: number): string => `The real figure was always ${n}%.`,
+    },
+    tries: {
+      rate: "How often does one try work?", of: (n: number): string => `${n} of 10`, tries: "How many tries?", need: "What do you need?", one: "That one works", all: "That all of them work",
+      say: (n: number): string => `About ${n} of 100 tasks turn out well.`,
+    },
+    sort: { most: (x: string, n: number, all: number): string => `The biggest group is “${x}”: ${n} of ${all}. Start there.`, look: (x: string): string => `It goes in “${x}”.`, over: (n: number, all: number): string => `${n} of ${all} on the first try.` },
     odds: {
       rate: "How often does one step work?", steps: "How many steps?", check: "A check after each step?", no: "No check", yes: "Check and one more try",
       say: (n: number): string => `${n} of 100 reach the end.`,
@@ -138,7 +154,23 @@ export const T = {
       dropped: (keep: number, out: number, got: number): string => `Tomó los ${keep} más parecidos y ${out === 0 ? "no quitó ninguno" : `quitó ${out}`}. ${got === 0 ? "No queda nada." : `${got === 1 ? "Queda" : "Quedan"} ${got}.`}`, skipped: (out: number, got: number): string => out === 0 ? `No tuvo que saltar ninguno: ya juntó ${got}.` : `Saltó ${out} en el camino y siguió hasta juntar ${got}.`,
     },
     quest: { start: "Toca lo que harías primero.", next: "¿Y ahora?", again: "Ya hiciste eso. Dice lo mismo.", over: (n: number, few: number): string => (n === few ? `Listo en ${n} pasos, los menos posibles.` : `Listo en ${n} pasos. Alcanzaban ${few}.`) },
-    sort: { look: (x: string): string => `Va en «${x}».`, over: (n: number, all: number): string => `${n} de ${all} a la primera.` },
+    slices: {
+      q: "¿Cómo lo miras?", all: "Todo junto", group: "Por grupo", total: "Todos los casos", cases: (n: number): string => `${n} casos`,
+      up: (n: number): string => (n > 0 ? `Sube ${n} puntos. Parece mejor.` : `Baja ${-n} puntos.`), down: (x: string[]): string => (x.length ? `Pero empeoró en: ${x.join(", ")}.` : "Nada empeoró."),
+    },
+    cutoff: {
+      q: "¿Desde cuántos puntos actúa?", of: (n: number, all: number): string => `${n} de ${all}`, caught: "Atrapado", fuss: "Falsa alarma", missed: "Se escapó", fine: "No lo tocó",
+      right: (x: string): string => `De lo que marcó, era ${x}`, got: (x: string): string => `De todo el ${x}, atrapó`, precision: "Precisión", recall: "Recall",
+    },
+    luck: {
+      q: "¿Cuántas preguntas?", go: "Medir otra vez", first: (n: number): string => `Sacó ${n}%. Mídelo otra vez: nada cambió.`, range: (k: number, a: number, b: number): string => `En ${k} veces: entre ${a}% y ${b}%.`,
+      more: "Y es el mismo asistente.", truth: (n: number): string => `Lo real siempre fue ${n}%.`,
+    },
+    tries: {
+      rate: "¿Cuántas veces sale bien un intento?", of: (n: number): string => `${n} de 10`, tries: "¿Cuántos intentos?", need: "¿Qué necesitas?", one: "Que salga una vez", all: "Que salga siempre",
+      say: (n: number): string => `Unas ${n} de 100 tareas terminan bien.`,
+    },
+    sort: { most: (x: string, n: number, all: number): string => `El grupo más grande es «${x}»: ${n} de ${all}. Empieza por ahí.`, look: (x: string): string => `Va en «${x}».`, over: (n: number, all: number): string => `${n} de ${all} a la primera.` },
     odds: {
       rate: "¿Cuántas veces sale bien un paso?", steps: "¿Cuántos pasos?", check: "¿Una revisión después de cada paso?", no: "Sin revisión", yes: "Revisión y otro intento",
       say: (n: number): string => `${n} de 100 ${n === 1 ? "llega" : "llegan"} al final.`,

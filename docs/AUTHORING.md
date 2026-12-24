@@ -69,6 +69,10 @@ before its diagram.
   line by line; `people` in order, the model or agent third, which is the one highlighted), `sort` (requests into
   2–5 places), `odds` (100 runs when every step can fail, with an optional check), `clock` (one after another, at
   once, or with a limit that cuts one), `vote` (one is enough, most or all of them), `plugs` (a connector per pair or shared).
+- **About measuring quality:** `slices` (two versions, all together or by group: the total must go up while a group goes
+  down), `checks` (the same answers under 2–4 checks: `stops` lists the ones each check stops), `cutoff` (items with
+  points; the reader moves the cut and sees precision and recall), `luck` (measure the same thing again and again),
+  `tries` (one good try is enough, or all of them). `sort` with `count` ends with how many went to each place.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.
 - A new kind of `show` goes in `src/components/lesson/`, `types.ts` and the validator. The numbers a

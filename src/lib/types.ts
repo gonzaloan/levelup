@@ -53,7 +53,12 @@ export interface LessonStep {
     | { kind: "verify"; sources: { id: string; text: I18n }[]; claims: { text: I18n; id: string; quote: I18n; backs: boolean }[] }
     | { kind: "quest"; goal: I18n; actions: { label: I18n; needs: number[]; got: I18n; early?: I18n }[]; end: number; done: I18n }
     | { kind: "talk"; people: I18n[]; runs: { label?: I18n; lines: { who: number; text: I18n }[]; note: I18n }[] }
-    | { kind: "sort"; q: I18n; bins: I18n[]; items: { text: I18n; bin: number; why: I18n }[] }
+    | { kind: "sort"; q: I18n; bins: I18n[]; items: { text: I18n; bin: number; why: I18n }[]; count?: boolean }
+    | { kind: "slices"; versions: [I18n, I18n]; groups: { label: I18n; n: number; pass: [number, number] }[] }
+    | { kind: "checks"; q: I18n; cases: { text: I18n; bad: boolean }[]; checks: { label: I18n; stops: number[]; note: I18n }[] }
+    | { kind: "cutoff"; what: I18n; items: { text: I18n; score: number; bad: boolean }[]; cuts: number[]; names?: boolean }
+    | { kind: "luck"; rate: number; sizes: number[] }
+    | { kind: "tries"; rates: number[]; tries: number[] }
     | { kind: "odds"; rates: number[]; steps: number[]; again?: boolean }
     | { kind: "clock"; tasks: { label: I18n; time: number }[]; unit: string; limit?: number }
     | { kind: "vote"; voters: I18n[]; cases: { text: I18n; bad: boolean; votes: boolean[] }[] }

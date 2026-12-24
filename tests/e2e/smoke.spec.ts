@@ -223,6 +223,32 @@ test("the lessons about agents can be played: act, talk, sort, vote, connect", a
   await expect(step(0)).toContainText("36 of 100 reach the end.");
 });
 
+test("the lessons about measuring quality can be played: groups, checks, the cut, luck", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string) => step(i).getByRole("button", { name, exact: true }).click();
+  await page.goto("/en/c/eval-driven-development/");
+  await expect(step(1)).toContainText("It goes up 7 points.");
+  await press(1, "By group");
+  await expect(step(1)).toContainText("But it got worse in: Refunds.");
+  await page.goto("/en/c/error-analysis/");
+  for (let k = 0; k < 7; k++) { await press(2, "Old data"); await press(2, "Next"); }
+  await expect(step(2)).toContainText("The biggest group is “Old data”: 3 of 7.");
+  await page.goto("/en/c/deterministic-graders/");
+  await press(2, "That it's the same text");
+  await expect(step(2)).toContainText("It catches 3 of 3 problems, with 1 false alarm.");
+  await page.goto("/en/c/classification-metrics/");
+  await expect(step(1)).toContainText("4 of 7");
+  await press(1, "80");
+  await expect(step(1)).toContainText("2 of 2");
+  await expect(step(1)).toContainText("2 of 4");
+  await page.goto("/en/c/nondeterminism/");
+  for (let k = 0; k < 4; k++) await press(0, "Measure again");
+  await expect(step(0)).toContainText("Measured 5 times");
+  await expect(step(0)).toContainText("The real figure was always 80%.");
+  await press(4, "9 of 10"); await press(4, "3"); await press(4, "That all of them work");
+  await expect(step(4)).toContainText("About 73 of 100 tasks turn out well.");
+});
+
 test("check yourself grades on the concept page and marks it read", async ({ page }) => {
   await page.goto("/en/c/reranking/");
   const check = page.locator("#check .qc");

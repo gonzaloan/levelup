@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { arrive, bm25, chances, checkQuote, connectors, explore, fewest, flagged, gate, marked, mergePair, nearest, pairCounts, picks, pieces, ranking, readPage, remembered, repeats, rerank, reused, rrf, schedule, terms, topP } from "@/lib/lesson-sims";
+import { arrive, atCut, bm25, chances, checkQuote, connectors, explore, fewest, flagged, gate, inARow, marked, mergePair, nearest, pairCounts, picks, pieces, ranking, readPage, remembered, repeats, rerank, reused, rrf, sample, schedule, share, terms, topP } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -417,6 +417,60 @@ describe("lessons about agents", () => {
   });
 });
 
+describe("lessons about measuring quality", () => {
+  const total = (id: string) => { const [x] = shows(id, "slices"), n = x.groups.reduce((a, g) => a + g.n, 0); return [0, 1].map((v) => share(x.groups.reduce((a, g) => a + g.pass[v], 0), n)); };
+  const caught = (id: string) => { const [x] = shows(id, "checks"); return x.checks.map(({ stops }) => [true, false].map((bad) => x.cases.filter((c, k) => c.bad === bad && stops.includes(k)).length)); };
+
+  it("the total goes up while a group goes down, by the numbers the example gives", () => {
+    const by = (id: string) => shows(id, "slices")[0].groups.map((g) => g.pass.map((p) => share(p, g.n)));
+    expect(total("eval-driven-development")).toEqual([82, 89]); expect(by("eval-driven-development").slice(0, 2)).toEqual([[52, 96], [91, 78]]);
+    expect(total("golden-datasets")).toEqual([83, 87]); expect(by("golden-datasets").slice(1)).toEqual([[90, 70], [90, 60]]);
+    expect(shows("golden-datasets", "slices")[0].groups.reduce((a, g) => a + g.n, 0)).toBe(204);
+  });
+
+  it("a whole turn: read, write tests, change, measure, publish", () => {
+    const [q] = shows("eval-driven-development", "quest"), needs = q.actions.map((a) => a.needs), way = [4, 2, 0, 3, 1];
+    expect(explore(needs, way).every((x) => x === "got")).toBe(true); expect(way.at(-1)).toBe(q.end); expect(fewest(needs, q.end)).toBe(5);
+    for (const skip of way.slice(0, -1)) expect(explore(needs, way.filter((x) => x !== skip)).at(-1)).toBe("early");
+  });
+
+  it("each check stops what a program would stop, and only the amount is right", () => {
+    const [x] = shows("deterministic-graders", "checks");
+    const read = (s: string) => { try { return JSON.parse(s) as { amount?: number }; } catch { return null; } };
+    const stop: ((s: string) => boolean)[] = [(s) => !read(s), (s) => read(s)?.amount === undefined, (s) => s !== '{"amount": 50}', (s) => read(s)?.amount !== 50];
+    for (const l of ["en", "es"] as const) x.checks.forEach((c, i) => expect(c.stops, c.label.en).toEqual(x.cases.flatMap((y, k) => (stop[i](y.text[l]) ? [k] : []))));
+    expect(caught("deterministic-graders")).toEqual([[1, 0], [2, 0], [3, 1], [3, 0]]);
+    expect(caught("llm-as-judge")).toEqual([[2, 0], [3, 0]]);
+  });
+
+  it("the spam filter: raise the cut, and precision goes up while recall goes down", () => {
+    const [x] = shows("classification-metrics", "cutoff"), at = x.cuts.map((c) => atCut(x.items, c));
+    expect(at.map((r) => [r.hits, r.flagged, r.real])).toEqual([[4, 7, 4], [3, 5, 4], [3, 4, 4], [2, 2, 4]]);
+    const p = at.map((r) => r.hits / r.flagged), r = at.map((y) => y.hits / y.real);
+    expect(p).toEqual([...p].sort((a, b) => a - b)); expect(r).toEqual([...r].sort((a, b) => b - a));
+    expect(share(90, 490)).toBe(18); expect(Math.round(9900 * 0.04)).toBe(396);
+  });
+
+  it("luck: few questions jump a lot, many hardly move, and both sit around the real figure", () => {
+    const [x] = shows("nondeterminism", "luck"), five = (n: number) => Array.from({ length: 5 }, (_, k) => share(sample(x.rate, n, k + 1), n)), width = (n: number) => Math.max(...five(n)) - Math.min(...five(n));
+    expect(width(20)).toBeGreaterThanOrEqual(15); expect(width(400)).toBeLessThanOrEqual(6); expect(width(100)).toBeLessThan(width(20)); expect(width(400)).toBeLessThan(width(100));
+    for (const n of x.sizes) { expect(Math.min(...five(n)), String(n)).toBeLessThanOrEqual(x.rate); expect(Math.max(...five(n)), String(n)).toBeGreaterThanOrEqual(x.rate); }
+  });
+
+  it("tries: one good one is easy, all of them is hard; and the margins are the real ones", () => {
+    const pct = (rate: number, k: number, all: boolean) => Math.round(100 * inARow(rate, k, all));
+    expect([pct(90, 3, true), pct(90, 7, true), pct(70, 3, false), pct(50, 1, true)]).toEqual([73, 48, 97, 50]);
+    const margin = (p: number, n: number) => 196 * Math.sqrt((p * (1 - p)) / n), shown = (id: string, lesson: number) => (lessons.find((c) => c.id === id)!.lesson![lesson].show as { options: { label: { en: string }; rows: { value: string | { en: string } }[] }[] }).options.map((o) => [Number(o.label.en.replace(",", "")), Number((typeof o.rows[0].value === "string" ? o.rows[0].value : o.rows[0].value.en).match(/\d+/)![0])]);
+    for (const [n, m] of shown("nondeterminism", 3)) expect(Math.round(margin(0.5, n))).toBe(m);
+    for (const [n, m] of shown("golden-datasets", 6)) expect(Math.round(margin(0.8, n))).toBe(m);
+  });
+
+  it("a canary finds the same problem with twenty times fewer people", () => {
+    const [who] = shows("offline-online-evals", "pick").filter((p) => p.options[0].rows?.[0].value === "300");
+    expect(who.options.map((o) => Number(o.rows![0].value))).toEqual([10_000 * 0.03, 10_000 * 0.05 * 0.03]);
+  });
+});
+
 describe("the code in a lesson runs and does what the lesson says", () => {
   let py: { runPython: (code: string, o?: { globals: unknown }) => unknown; globals: { get: (k: string) => () => unknown } };
   beforeAll(async () => {
@@ -427,6 +481,13 @@ describe("the code in a lesson runs and does what the lesson says", () => {
 
   const NODE = "class N:\n    def __init__(self, val=0, next=None, left=None, right=None):\n        self.val, self.next, self.left, self.right = val, next, left, right\n";
   const CHECKS: Record<string, string> = {
+    "eval-driven-development": 'worse(before, now) == ["refunds"] and worse({"a": 80}, {"a": 78}) == [] and worse({"a": 80}, {"a": 76}) == ["a"]',
+    "golden-datasets": 'cs = [{"q": 1, "want": 1, "group": "es"}, {"q": 2, "want": 0, "group": "es"}, {"q": 3, "want": 3, "group": "en"}]\nby_group(cs, lambda q: q) == {"es": 0.5, "en": 1.0}',
+    "deterministic-graders": `right('{ "amount": 50.0 }', 50) and not right('{"amount": 5000}', 50) and not right("Of course!", 50) and not right('{"total": 50}', 50)`,
+    "llm-as-judge": 'cs = [("ok", 0), ("vague", 1), ("refund", 1), ("fine", 0)]\ncheck(lambda t: t == "refund", cs) == (0.5, 1.0) and check(lambda t: True, cs) == (1.0, 0.0)',
+    "classification-metrics": 'measure([98, 72, 41], [1, 0, 1], 50) == (0.5, 0.5) and measure([98, 91, 72, 66, 55, 41, 30, 12], [1, 1, 0, 1, 0, 1, 0, 0], cut=60) == (0.75, 0.75)',
+    nondeterminism: 'summary([[1, 1], [1, 0], [0, 1], [0, 0]]) == (0.75, 0.25, [1, 2])',
+    "offline-online-evals": 'people = [f"p{i}" for i in range(4000)]; new = sum(version(p) == "new" for p in people)\n150 < new < 250 and version("ana") == version("ana") and all(version(p, 25) == "new" for p in people if version(p) == "new")',
     "agents-vs-workflows": 'ups = str.upper; steps = iter([("add", 2), ("finish", "done")])\nworkflow("hi", ups) == "TRANSLATE: SUMMARIZE: HI" and agent("t", lambda log: next(steps), {"add": lambda x: x + 1}) == "done" and agent("t", lambda log: ("add", 1), {"add": lambda x: x}) == "out of steps"',
     "tool-calling": 't = {"my_order": my_order}; a = {"order": "A-123"}\nrun(("my_order", a), t, "ana") == "on its way" and run(("my_order", a), t, "bob") == "Error: not found" and run(("drop", {}), t, "ana") == "Error: no such tool"',
     react: 'plan = iter([("search", "maker"), ("search", "head"), ("finish", "1972")]); seen = []\ndef think(log):\n    seen.append(len(log)); return next(plan)\nagent("q", think, {"search": str.title}) == "1972" and seen == [1, 2, 3] and agent("q", lambda log: ("search", "x"), {"search": str.title}) == "out of steps"',

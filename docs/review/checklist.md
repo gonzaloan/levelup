@@ -689,7 +689,7 @@ Generado con `node tools/review-checklist.mjs`. Prioridad: nivel `core` primero.
 - Regla práctica: ~10–20% de casos sin respuesta o fuera de alcance, para que negarse realmente se pruebe.
 - Fuentes: [Hamel Husain — Your AI Product Needs Evals](https://hamel.dev/blog/posts/evals/) · [Anthropic — Define success criteria and build evaluations](https://platform.claude.com/docs/en/test-and-evaluate/develop-tests) · [Hamel Husain & Shreya Shankar — Frequently Asked Questions About AI Evals](https://hamel.dev/blog/posts/evals-faq/)
 
-### [ ] Graders basados en código y aserciones — `core`
+### [ ] Graders con código — `core`
 [Ver página](https://levelup.skillrealm.dev/es/c/deterministic-graders/) · `content/concepts/evals/deterministic-graders.json`
 
 - [ ] R  - [ ] C  - [ ] F  - [ ] E
@@ -737,7 +737,7 @@ Generado con `node tools/review-checklist.mjs`. Prioridad: nivel `core` primero.
 - τ-bench (2024): GPT-4o resolvió <50% de las tareas y su pass^8 cayó por debajo de 25% en el dominio retail.
 - Fuentes: [Chen et al. — Evaluating Large Language Models Trained on Code (pass@k)](https://arxiv.org/abs/2107.03374) · [Yao et al. — τ-bench: tool-agent-user interaction benchmark (pass^k)](https://arxiv.org/abs/2406.12045) · [Miller — Adding Error Bars to Evals](https://arxiv.org/abs/2411.00640) · [Thinking Machines — Defeating Nondeterminism in LLM Inference](https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/)
 
-### [ ] Evaluación offline vs. online — `core`
+### [ ] Evaluación offline y online — `core`
 [Ver página](https://levelup.skillrealm.dev/es/c/offline-online-evals/) · `content/concepts/evals/offline-online-evals.json`
 
 - [ ] R  - [ ] C  - [ ] F  - [ ] E

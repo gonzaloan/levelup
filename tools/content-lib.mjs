@@ -146,6 +146,27 @@ function lessonStep(f, x, t, list, E) {
     list(`${f}.show.bins`, s.bins, 2, 5, (g, y) => t(g, y, { max: 5, es: false }));
     list(`${f}.show.items`, s.items, 4, 7, (g, y) => { t(`${g}.text`, y.text, { max: 16, es: false }); t(`${g}.why`, y.why, { max: 22 }); if (!s.bins?.[y.bin]) E(`${g}.bin: no such place`); });
     if (s.bins?.some((_, k) => !s.items?.some((y) => y.bin === k))) E(`${f}.show: every place needs something that goes there`);
+    if (s.count && s.bins?.map((_, k) => s.items.filter((y) => y.bin === k).length).sort((p, q) => q - p).slice(0, 2).reduce((p, q) => p - q) < 1) E(`${f}.show: counting needs one group bigger than the rest`);
+  } else if (s?.kind === "slices") {
+    list(`${f}.show.versions`, s.versions, 2, 2, (g, y) => t(g, y, { max: 3, es: false }));
+    list(`${f}.show.groups`, s.groups, 2, 5, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); if (y.pass?.length !== 2 || !y.pass.every((x) => Number.isInteger(x) && x >= 0 && x <= y.n)) E(`${g}.pass: want two whole counts up to n`); });
+    const at = (v) => s.groups?.reduce((p, y) => p + y.pass[v], 0);
+    if (!(at(1) > at(0)) || !s.groups.some((y) => y.pass[1] < y.pass[0])) E(`${f}.show: the total must go up while a group goes down`);
+  } else if (s?.kind === "checks") {
+    t(`${f}.show.q`, s.q, { max: 14 });
+    list(`${f}.show.cases`, s.cases, 4, 7, (g, y) => t(`${g}.text`, y.text, { max: 16, es: false }));
+    list(`${f}.show.checks`, s.checks, 2, 4, (g, y) => { t(`${g}.label`, y.label, { max: 6, es: false }); t(`${g}.note`, y.note, { max: 25 }); if (!Array.isArray(y.stops) || !y.stops.every((k) => s.cases?.[k])) E(`${g}.stops: no such answer`); });
+    if (!s.cases?.some((y) => y.bad) || s.cases.every((y) => y.bad)) E(`${f}.show.cases: want some bad and some fine`);
+  } else if (s?.kind === "cutoff") {
+    t(`${f}.show.what`, s.what, { max: 2, es: false });
+    list(`${f}.show.items`, s.items, 6, 10, (g, y) => { t(`${g}.text`, y.text, { max: 8, es: false }); if (!(y.score >= 0 && y.score <= 100)) E(`${g}.score: want 0 to 100`); });
+    if (new Set(s.items?.map((y) => y.score)).size !== s.items?.length) E(`${f}.show.items: two with the same score`);
+    if (!nums(s.cuts, 5) || !rising(s.cuts) || s.cuts.length < 3 || !s.cuts.every((c) => s.items?.some((y) => y.score >= c))) E(`${f}.show.cuts: want 3-5 rising cuts that flag something`);
+  } else if (s?.kind === "luck") {
+    if (!(s.rate > 0 && s.rate < 100) || !nums(s.sizes, 4) || !rising(s.sizes) || s.sizes.length < 2) E(`${f}.show: luck needs a rate and 2-4 rising sizes`);
+  } else if (s?.kind === "tries") {
+    if (!nums(s.rates, 4) || !rising(s.rates) || !s.rates.every((x) => x > 0 && x < 100 && x % 10 === 0)) E(`${f}.show.rates: want 2-4 rising tens`);
+    if (!nums(s.tries, 4) || !rising(s.tries) || s.tries[0] !== 1) E(`${f}.show.tries: want 2-4 rising counts from 1`);
   } else if (s?.kind === "odds") {
     if (!(s.rates?.length >= 2 && s.rates.length <= 4) || !rising(s.rates) || !s.rates.every((x) => x > 0 && x < 100)) E(`${f}.show.rates: want 2-4 rising percentages`);
     if (!(s.steps?.length >= 2 && s.steps.length <= 4) || !rising(s.steps) || !s.steps.every((x) => Number.isInteger(x) && x > 0)) E(`${f}.show.steps: want 2-4 rising counts`);

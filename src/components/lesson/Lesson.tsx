@@ -9,6 +9,7 @@ import { Frames, Spans } from "./Frames";
 import { Ask, Growth, Hunt, Pair, Slide } from "./Games";
 import { Chances, Desk, Look, MeaningMap, Merge, Order, Parts, Pick, Recall } from "./Models";
 import { Clock, Odds, Plugs, Quest, Sort, Talk, Vote } from "./Agents";
+import { Checks, Cutoff, Luck, Slices, Tries } from "./Quality";
 import { Cut, Filter, Page, Rerank, Search, Verify } from "./Rag";
 import s from "./lesson.module.css";
 
@@ -54,7 +55,12 @@ function Show({ show, locale }: { show: NonNullable<LessonStep["show"]>; locale:
     case "verify": return <Verify sources={show.sources.map((x) => ({ ...x, text: t(x.text, locale) }))} claims={show.claims.map((c) => ({ ...c, text: t(c.text, locale), quote: t(c.quote, locale) }))} locale={locale} />;
     case "quest": return <Quest goal={t(show.goal, locale)} actions={show.actions.map((a) => ({ ...named(a), got: t(a.got, locale), early: a.early && t(a.early, locale) }))} end={show.end} done={t(show.done, locale)} locale={locale} />;
     case "talk": return <Talk people={show.people.map((p) => t(p, locale))} runs={show.runs.map((r) => ({ ...say(r), label: r.label && t(r.label, locale), lines: r.lines.map((l) => ({ ...l, text: t(l.text, locale) })) }))} locale={locale} />;
-    case "sort": return <Sort q={t(show.q, locale)} bins={show.bins.map((b) => t(b, locale))} items={show.items.map((x) => ({ bin: x.bin, text: t(x.text, locale), why: t(x.why, locale) }))} locale={locale} />;
+    case "sort": return <Sort q={t(show.q, locale)} bins={show.bins.map((b) => t(b, locale))} items={show.items.map((x) => ({ bin: x.bin, text: t(x.text, locale), why: t(x.why, locale) }))} count={show.count} locale={locale} />;
+    case "slices": return <Slices versions={show.versions.map((v) => t(v, locale))} groups={show.groups.map(named)} locale={locale} />;
+    case "checks": return <Checks q={t(show.q, locale)} cases={show.cases.map((c) => ({ ...c, text: t(c.text, locale) }))} checks={show.checks.map((c) => named(say(c)))} locale={locale} />;
+    case "cutoff": return <Cutoff what={t(show.what, locale)} items={show.items.map((x) => ({ ...x, text: t(x.text, locale) }))} cuts={show.cuts} names={show.names} locale={locale} />;
+    case "luck": return <Luck rate={show.rate} sizes={show.sizes} locale={locale} />;
+    case "tries": return <Tries rates={show.rates} tries={show.tries} locale={locale} />;
     case "odds": return <Odds rates={show.rates} steps={show.steps} again={show.again} locale={locale} />;
     case "clock": return <Clock tasks={show.tasks.map(named)} unit={show.unit} limit={show.limit} locale={locale} />;
     case "vote": return <Vote voters={show.voters.map((v) => t(v, locale))} cases={show.cases.map((c) => ({ ...c, text: t(c.text, locale) }))} locale={locale} />;
