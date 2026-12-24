@@ -77,6 +77,11 @@ before its diagram.
   `waits` (20 people, and what the average, p50 or p95 leaves out), `stall` (a long text freezes the others, or is read
   in pieces), `bill` (a monthly bill and the savings to switch on), `versus` (two ways to pay: the first starts cheaper
   and ends more expensive), `trace` (open each step of something that went wrong and say which one it was).
+- **About security:** `mixed` (who said what, and the same thing as the model reads it: one text), `legs` (connect tools
+  until the three legs of a data theft are there: 0 private data, 1 strangers' text, 2 a way out), `sneak` (a real word
+  filter to get past, on the way in or out; keep the secret harmless), `mask` (cover personal data, then look as the
+  model, the log and the person; `as` names the ticket), `copies` (someone asked to be deleted: the first place is done,
+  the others aren't).
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.
 - A new kind of `show` goes in `src/components/lesson/`, `types.ts` and the validator. The numbers a

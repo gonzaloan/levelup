@@ -192,6 +192,22 @@ function lessonStep(f, x, t, list, E) {
     t(`${f}.show.q`, s.q, { max: 16 }); t(`${f}.show.why`, s.why, { max: 35 });
     list(`${f}.show.spans`, s.spans, 3, 5, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); t(`${g}.saw`, y.saw, { max: 30, es: false }); if (y.takes !== undefined && !(y.takes > 0)) E(`${g}.takes: want seconds`); });
     if (!s.spans?.[s.guilty]) E(`${f}.show.guilty: no such step`);
+  } else if (s?.kind === "mixed") {
+    list(`${f}.show.pieces`, s.pieces, 2, 4, (g, y) => { t(`${g}.who`, y.who, { max: 5, es: false }); t(`${g}.text`, y.text, { max: 22, es: false }); });
+  } else if (s?.kind === "legs") {
+    list(`${f}.show.tools`, s.tools, 4, 7, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); if (!y.has?.length || !y.has.every((k) => [0, 1, 2].includes(k))) E(`${g}.has: want 0 (private data), 1 (strangers' text), 2 (a way out)`); });
+    if (![0, 1, 2].every((k) => s.tools?.some((y) => y.has.length === 1 && y.has[0] === k))) E(`${f}.show.tools: want one tool with just each leg`);
+  } else if (s?.kind === "sneak") {
+    t(`${f}.show.ask`, s.ask, { max: 10, es: false }); t(`${f}.show.word`, s.word, { max: 1, es: false }); t(`${f}.show.story`, s.story, { max: 25, es: false }); t(`${f}.show.reply`, s.reply, { max: 20, es: false });
+    for (const l of ["en", "es"]) { const has = (x) => String(x?.[l]).toLowerCase().includes(String(s.word?.[l]).toLowerCase()); if (!has(s.ask) || !has(s.reply) || has(s.story)) E(`${f}.show: the word must be in the request and the answer, and not in the story (${l})`); }
+  } else if (s?.kind === "mask") {
+    list(`${f}.show.parts`, s.parts, 5, 10, (g, y) => { t(`${g}.text`, y.text, { max: 8, es: false }); if (y.as !== undefined && !/^[A-Z]+$/.test(y.as)) E(`${g}.as: want a kind in capitals, such as PERSON`); });
+    t(`${f}.show.reply`, s.reply, { max: 25, es: false });
+    const real = (s.parts ?? []).filter((y) => y.as).map((y, k) => `[${y.as}_${k}]`);
+    if (real.length < 2 || real.length > 4) E(`${f}.show.parts: want 2-4 that point to a person`);
+    for (const l of ["en", "es"]) { const used = String(s.reply?.[l]).match(/\[[A-Z]+_\d+\]/g) ?? []; if (!used.length || !used.every((x) => real.includes(x))) E(`${f}.show.reply: want tickets that exist, ${real.join(" ")} (${l})`); }
+  } else if (s?.kind === "copies") {
+    list(`${f}.show.places`, s.places, 3, 7, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); t(`${g}.found`, y.found, { max: 16, es: false }); });
   } else if (s?.kind === "odds") {
     if (!(s.rates?.length >= 2 && s.rates.length <= 4) || !rising(s.rates) || !s.rates.every((x) => x > 0 && x < 100)) E(`${f}.show.rates: want 2-4 rising percentages`);
     if (!(s.steps?.length >= 2 && s.steps.length <= 4) || !rising(s.steps) || !s.steps.every((x) => Number.isInteger(x) && x > 0)) E(`${f}.show.steps: want 2-4 rising counts`);

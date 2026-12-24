@@ -65,6 +65,11 @@ export interface LessonStep {
     | { kind: "bill"; parts: { label: I18n; tokens: number; out?: boolean }[]; price: [number, number]; times: number; saves: { label: I18n; part: number; by: number; note: I18n }[] }
     | { kind: "versus"; q: I18n; amounts: I18n[]; options: { label: I18n; costs: number[] }[] }
     | { kind: "trace"; q: I18n; spans: { label: I18n; takes?: number; saw: I18n }[]; guilty: number; why: I18n }
+    | { kind: "mixed"; pieces: { who: I18n; text: I18n }[] }
+    | { kind: "legs"; tools: { label: I18n; has: number[] }[] }
+    | { kind: "sneak"; ask: I18n; word: I18n; story: I18n; reply: I18n }
+    | { kind: "mask"; parts: { text: I18n; as?: string }[]; reply: I18n }
+    | { kind: "copies"; places: { label: I18n; found: I18n }[] }
     | { kind: "odds"; rates: number[]; steps: number[]; again?: boolean }
     | { kind: "clock"; tasks: { label: I18n; time: number }[]; unit: string; limit?: number }
     | { kind: "vote"; voters: I18n[]; cases: { text: I18n; bad: boolean; votes: boolean[] }[] }

@@ -1176,7 +1176,7 @@ Generado con `node tools/review-checklist.mjs`. Prioridad: nivel `core` primero.
 - El endpoint de moderación de OpenAI es gratuito.
 - Fuentes: [Inan et al. — Llama Guard: LLM-based Input-Output Safeguard for Human-AI Conversations](https://arxiv.org/abs/2312.06674) · [NVIDIA NeMo Guardrails (GitHub)](https://github.com/NVIDIA/NeMo-Guardrails) · [Guardrails AI (GitHub)](https://github.com/guardrails-ai/guardrails) · [OpenAI Cookbook — How to use guardrails](https://developers.openai.com/cookbook/examples/how_to_use_guardrails)
 
-### [ ] PII y privacidad de datos — `core`
+### [ ] Datos personales y privacidad (PII) — `core`
 [Ver página](https://levelup.skillrealm.dev/es/c/pii-privacy/) · `content/concepts/security/pii-privacy.json`
 
 - [ ] R  - [ ] C  - [ ] F  - [ ] E

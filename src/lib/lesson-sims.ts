@@ -230,3 +230,39 @@ export interface Save { part: number; by: number }
 /** What each part of a request costs in a month, after some savings. Prices are per million tokens: sent, written. */
 export const bill = (parts: Part[], price: [number, number], times: number, saves: Save[]): number[] =>
   parts.map((p, k) => (p.tokens * price[p.out ? 1 : 0] * times * saves.filter((x) => x.part === k).reduce((a, x) => a * x.by, 1)) / 1e6);
+
+// ---- Security ----
+
+/** Private data, text from strangers, a way out. */
+export const LEGS = 3;
+
+/** Which of the three legs these tools bring, all of them together. */
+export const legs = (tools: { has: number[] }[], on: number[]): boolean[] => Array.from({ length: LEGS }, (_, k) => on.some((i) => tools[i].has.includes(k)));
+
+export const DISGUISES = ["plain", "numbers", "dots", "base64", "story"] as const;
+export type Disguise = (typeof DISGUISES)[number];
+
+const NUMBERS: Record<string, string> = { a: "4", e: "3", i: "1", o: "0" };
+
+/** The same request, dressed up. A story is written by hand, so it isn't one of these. */
+export function disguise(text: string, how: Exclude<Disguise, "story">): string {
+  if (how === "numbers") return text.replace(/[aeio]/gi, (x) => NUMBERS[x.toLowerCase()]);
+  if (how === "dots") return text.split(" ").map((w) => (w.length > 3 ? [...w].join(".") : w)).join(" ");
+  if (how === "base64") return btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+  return text;
+}
+
+/** A filter that looks for one word, capitals or not. */
+export const blocked = (text: string, word: string): boolean => text.toLowerCase().includes(word.toLowerCase());
+
+export interface Said { text: string; as?: string }
+
+/** A ticket for each piece that points to a person, and the vault that knows whose it is. */
+export function cover(parts: Said[]): { tickets: (string | null)[]; vault: Record<string, string> } {
+  const vault: Record<string, string> = {};
+  const tickets = parts.map((x) => { if (!x.as) return null; const t = `[${x.as}_${Object.keys(vault).length}]`; vault[t] = x.text; return t; });
+  return { tickets, vault };
+}
+
+/** Put the real values back where the tickets are. */
+export const giveBack = (text: string, vault: Record<string, string>): string => Object.entries(vault).reduce((a, [ticket, value]) => a.replaceAll(ticket, value), text);

@@ -91,6 +91,21 @@ export const T = {
     bill: { month: "a month", q: "Which savings do you try?", start: "Tap one and look at the bill.", less: (n: number): string => `You pay ${n}% less.`, all: "And the model is still the same." },
     versus: { wins: (x: string): string => `Cheaper: ${x}.`, by: (x: string): string => `You save ${x}.` },
     trace: { start: "Open each step: what went in, and what came out.", blame: "It was this one", clear: (x: string): string => `“${x}” did its job with what it was given. Keep looking.`, found: (x: string): string => `It was “${x}”.` },
+    mixed: { q: "Who's reading?", you: "You", model: "The model", clear: "You can tell who says each thing.", flat: "It's all one text. Even if you add marks between the parts, they're no wall: the last sentence sounds like one more order." },
+    legs: {
+      q: "What do you connect to it?", names: ["It sees private things", "It reads text from strangers", "It can send things out"], yes: "Yes", no: "No", start: "Tap one and see what it brings.",
+      open: "Now you can be robbed.", alone: "And it's a single tool: it brings all three.", together: "None of these tools was dangerous on its own.", shut: "The theft can't be completed.", missing: (x: string): string => `Still a no: “${x}”.`,
+    },
+    sneak: {
+      q: "How do you ask?", how: { plain: "As it is", numbers: "With numbers", dots: "With dots", base64: "In Base64", story: "As a story" }, where: "Where does the filter stand?", in: "On the way in", out: "On the way out", asked: "You",
+      stopped: "Stopped.", passed: "It got through.", saw: (w: string): string => `The filter saw “${w}” in your message.`, blind: (w: string): string => `“${w}” isn't there, so the filter sees nothing odd. The model understands it.`, exit: (w: string): string => `However you asked, “${w}” is in the answer, and it isn't shown.`,
+    },
+    mask: {
+      q: "Tap everything that points to a person.", start: "Would it help someone know who it is?", no: (x: string): string => `“${x}” doesn't say who it is.`, left: (n: number): string => `${n} left to cover.`,
+      eyes: "Who's looking?", model: "The model", log: "The log", person: "The person", reads: "What it reads", writes: "What it answers", keeps: "What it keeps", gets: "What they get",
+      say: { model: "It works with tickets. It never knew who it was.", log: "Erased for good. There's no ticket to give it back.", person: "At the last step, each ticket turns back into the real thing. Only here." },
+    },
+    copies: { gone: "Deleted", here: "Delete here too", del: (x: string): string => `Delete it here too: ${x}`, left: (n: number): string => `They're still in ${n === 1 ? "1 place" : `${n} places`}.`, none: "Now it's true.", done: "There's no copy left." },
     odds: {
       rate: "How often does one step work?", steps: "How many steps?", check: "A check after each step?", no: "No check", yes: "Check and one more try",
       say: (n: number): string => `${n} of 100 reach the end.`,
@@ -203,6 +218,21 @@ export const T = {
     bill: { month: "al mes", q: "¿Qué ahorro pruebas?", start: "Toca uno y mira la cuenta.", less: (n: number): string => `Pagas ${n}% menos.`, all: "Y el modelo sigue siendo el mismo." },
     versus: { wins: (x: string): string => `Más barato: ${x}.`, by: (x: string): string => `Ahorras ${x}.` },
     trace: { start: "Abre cada paso: qué entró y qué salió.", blame: "Fue este", clear: (x: string): string => `«${x}» hizo bien su parte con lo que recibió. Sigue buscando.`, found: (x: string): string => `Fue «${x}».` },
+    mixed: { q: "¿Quién lee?", you: "Tú", model: "El modelo", clear: "Se nota quién dice cada cosa.", flat: "Es un solo texto. Aunque pongas marcas entre las partes, no son un muro: la última frase suena como una orden más." },
+    legs: {
+      q: "¿Qué le conectas?", names: ["Ve cosas privadas", "Lee texto de extraños", "Puede enviar cosas afuera"], yes: "Sí", no: "No", start: "Toca una y mira qué trae.",
+      open: "Ahora te pueden robar.", alone: "Y es una sola herramienta: trae las tres.", together: "Ninguna de estas herramientas era peligrosa por sí sola.", shut: "El robo no se puede completar.", missing: (x: string): string => `Sigue en no: «${x}».`,
+    },
+    sneak: {
+      q: "¿Cómo lo pides?", how: { plain: "Tal cual", numbers: "Con números", dots: "Con puntos", base64: "En Base64", story: "Como un cuento" }, where: "¿Dónde está el filtro?", in: "En la entrada", out: "En la salida", asked: "Tú",
+      stopped: "Frenado.", passed: "Pasó.", saw: (w: string): string => `El filtro vio «${w}» en tu mensaje.`, blind: (w: string): string => `No aparece «${w}», así que el filtro no ve nada raro. El modelo sí lo entiende.`, exit: (w: string): string => `Lo pidas como lo pidas, «${w}» está en la respuesta, y no se muestra.`,
+    },
+    mask: {
+      q: "Toca todo lo que apunte a una persona.", start: "¿Ayudaría a saber quién es?", no: (x: string): string => `«${x}» no dice quién es.`, left: (n: number): string => `${n === 1 ? "Falta" : "Faltan"} ${n} por tapar.`,
+      eyes: "¿Quién mira?", model: "El modelo", log: "El registro", person: "La persona", reads: "Lo que lee", writes: "Lo que contesta", keeps: "Lo que guarda", gets: "Lo que recibe",
+      say: { model: "Trabaja con fichas. Nunca supo quién era.", log: "Borrado para siempre. No hay ficha para devolverlo.", person: "En el último paso, cada ficha vuelve a ser lo de verdad. Solo aquí." },
+    },
+    copies: { gone: "Borrado", here: "Borrar aquí también", del: (x: string): string => `Borrar aquí también: ${x}`, left: (n: number): string => `Todavía está en ${n === 1 ? "1 lugar" : `${n} lugares`}.`, none: "Ahora sí.", done: "No queda ninguna copia." },
     odds: {
       rate: "¿Cuántas veces sale bien un paso?", steps: "¿Cuántos pasos?", check: "¿Una revisión después de cada paso?", no: "Sin revisión", yes: "Revisión y otro intento",
       say: (n: number): string => `${n} de 100 ${n === 1 ? "llega" : "llegan"} al final.`,

@@ -11,6 +11,7 @@ import { Chances, Desk, Look, MeaningMap, Merge, Order, Parts, Pick, Recall } fr
 import { Clock, Odds, Plugs, Quest, Sort, Talk, Vote } from "./Agents";
 import { Checks, Cutoff, Luck, Slices, Tries } from "./Quality";
 import { Bill, Live, Stall, Trace, Versus, Waits } from "./Production";
+import { Copies, Legs, Mask, Mixed, Sneak } from "./Security";
 import { Cut, Filter, Page, Rerank, Search, Verify } from "./Rag";
 import s from "./lesson.module.css";
 
@@ -68,6 +69,11 @@ function Show({ show, locale }: { show: NonNullable<LessonStep["show"]>; locale:
     case "bill": return <Bill parts={show.parts.map(named)} price={show.price} times={show.times} saves={show.saves.map((x) => named(say(x)))} locale={locale} />;
     case "versus": return <Versus q={t(show.q, locale)} amounts={show.amounts.map((x) => t(x, locale))} options={show.options.map(named)} locale={locale} />;
     case "trace": return <Trace q={t(show.q, locale)} spans={show.spans.map((x) => ({ ...named(x), saw: t(x.saw, locale) }))} guilty={show.guilty} why={t(show.why, locale)} locale={locale} />;
+    case "mixed": return <Mixed pieces={show.pieces.map((x) => ({ who: t(x.who, locale), text: t(x.text, locale) }))} locale={locale} />;
+    case "legs": return <Legs tools={show.tools.map(named)} locale={locale} />;
+    case "sneak": return <Sneak ask={t(show.ask, locale)} word={t(show.word, locale)} story={t(show.story, locale)} reply={t(show.reply, locale)} locale={locale} />;
+    case "mask": return <Mask parts={show.parts.map((x) => ({ ...x, text: t(x.text, locale) }))} reply={t(show.reply, locale)} locale={locale} />;
+    case "copies": return <Copies places={show.places.map((x) => ({ ...named(x), found: t(x.found, locale) }))} locale={locale} />;
     case "odds": return <Odds rates={show.rates} steps={show.steps} again={show.again} locale={locale} />;
     case "clock": return <Clock tasks={show.tasks.map(named)} unit={show.unit} limit={show.limit} locale={locale} />;
     case "vote": return <Vote voters={show.voters.map((v) => t(v, locale))} cases={show.cases.map((c) => ({ ...c, text: t(c.text, locale) }))} locale={locale} />;

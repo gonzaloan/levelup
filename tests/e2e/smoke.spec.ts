@@ -279,6 +279,40 @@ test("the lessons about running a model for real can be played: the wait, the bi
   await expect(step(1)).toContainText("It was “Search the documents”.");
 });
 
+test("the lessons about security can be played: one text, three legs, the filter, the tickets, the copies", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string) => step(i).getByRole("button", { name, exact: true }).click();
+  await page.goto("/en/c/prompt-injection/");
+  await press(0, "The model");
+  await expect(step(0)).toContainText("It's all one text.");
+  await expect(step(0)).not.toContainText("An email from a stranger");
+  await press(3, "And a person approves");
+  await expect(step(3)).toContainText("It catches 3 of 3 problems, with no false alarms.");
+  await page.goto("/en/c/lethal-trifecta/");
+  await press(3, "Customer records"); await press(3, "Read the web");
+  await expect(step(3)).toContainText("Still a no: “It can send things out”.");
+  await press(3, "Send messages");
+  await expect(step(3)).toContainText("Now you can be robbed.");
+  await press(3, "Read the web");
+  await expect(step(3)).toContainText("The theft can't be completed.");
+  await page.goto("/en/c/jailbreaks/");
+  await expect(step(2)).toContainText("Stopped.");
+  await press(2, "In Base64");
+  await expect(step(2)).toContainText("It got through."); await expect(step(2)).toContainText("tomato");
+  await press(2, "On the way out");
+  await expect(step(2)).toContainText("Stopped.");
+  await page.goto("/en/c/pii-privacy/");
+  await press(0, "to Friday at 10.");
+  await expect(step(0)).toContainText("“to Friday at 10” doesn't say who it is.");
+  for (const x of ["Maria Lopez", "555-0134", "maria@mail.example"]) await press(0, x);
+  await expect(step(0)).toContainText("Hi, I'm [PERSON_0]"); await expect(step(0)).not.toContainText("Maria Lopez");
+  await press(0, "The person");
+  await expect(step(0)).toContainText("Done, Maria Lopez: Friday at 10.");
+  await expect(step(3)).toContainText("They're still in 4 places.");
+  for (let left = 4; left; left--) await step(3).getByRole("button", { name: /^Delete it here too/ }).first().click();
+  await expect(step(3)).toContainText("There's no copy left.");
+});
+
 test("check yourself grades on the concept page and marks it read", async ({ page }) => {
   await page.goto("/en/c/reranking/");
   const check = page.locator("#check .qc");
