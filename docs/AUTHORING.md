@@ -35,6 +35,27 @@ on the first read:
 - **`tldr`** says what it does and why it matters, with no term the reader must look up.
 - Gold: `content/concepts/inference/speculative-decoding.json`.
 
+## The lesson (2026-12-24)
+
+The owner opened a concept and met a diagram with no context. A concept is now told from zero, like
+a good course: one small idea at a time, each one resting on the one before, with something to try.
+`lesson` is that story; the page opens with it, then "In short" (`keyPoints`), then the diagram.
+Gold: `content/concepts/coding/sliding-window.json`. A concept without one still shows its key points
+before its diagram.
+
+- **3–8 steps, one idea each.** A concrete case from daily life → do it by hand → what hurts → the
+  trick → the same thing in code or in a real system → a harder case → when it doesn't work.
+- **Do first, name later.** The reader moves the frame, *then* reads "that frame is the window".
+- **Words you'd use out loud.** Short sentences. No symbol, acronym or O(…) before the sentence that
+  explains it. If a word needs a dictionary, use another one.
+- **Something to try in most steps**, at most one `show` and one `ask` each: `slide` (move a fixed
+  window over ≤ 10 numbers and see its sum), `frames` (a prepared run, one move and one sentence at a
+  time), `code` (≤ 14 lines, only what was just done by hand), `ask` (one question, 2–4 options).
+  A new kind of `show` goes in `src/components/lesson/Widgets.tsx`, `types.ts` and the validator.
+- **Small numbers you can check in your head**, all different, so nobody wonders which 5 is which.
+- **The diagram's caption goes above it** and says what the reader is about to see, in terms of the
+  case they just did: where to start, what the arrows mean.
+
 ## Fields
 
 | field | required | limit | notes |
@@ -46,6 +67,7 @@ on the first read:
 | `aliases` | yes | 2–8 | search synonyms & acronyms, plain strings (e.g. `"RRF"`, `"HNSW"`) |
 | `tldr` | yes | ≤ 35 words | the one sentence you'd say out loud in an interview |
 | `analogy` | no | ≤ 40 words | everyday analogy; skip it rather than force a bad one |
+| `lesson` | new concepts: yes | 3–8 steps, body ≤ 75 words | `[{title, body, show?, ask?}]`, see "The lesson" |
 | `explain` | yes | 90–230 words (EN) | markdown. What it is → how it works. Design cases may go to 420 |
 | `keyPoints` | yes | 3–5 items, ≤ 20 words each (EN) | `[{en, es}]`. "How it works" in 20 seconds; the page shows these and folds `explain` |
 | `diagram` | strongly encouraged | ≤ 14 nodes | `{code, caption{en,es}}`, Mermaid (rules below) |

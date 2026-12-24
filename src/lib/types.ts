@@ -10,6 +10,17 @@ export interface Domain {
   concepts: string[];
 }
 
+/** One stop of a lesson: a small idea in plain words, something to look at or try, maybe a question. */
+export interface LessonStep {
+  title: I18n;
+  body: I18n;
+  show?:
+    | { kind: "slide"; values: number[]; size: number }
+    | { kind: "frames"; values: (string | number)[]; frames: { from: number; to: number; out?: number[]; mark?: number[]; note: I18n }[] }
+    | { kind: "code"; lang: string; title: I18n; source: string };
+  ask?: { q: I18n; options: I18n[]; answer: number; why: I18n };
+}
+
 export interface Concept {
   id: string;
   domain: string;
@@ -18,6 +29,7 @@ export interface Concept {
   aliases: string[];
   tldr: I18n;
   analogy?: I18n;
+  lesson?: LessonStep[];
   explain: I18n;
   keyPoints?: I18n[];
   diagram?: { code: string; caption: I18n };

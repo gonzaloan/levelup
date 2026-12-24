@@ -13,5 +13,7 @@ export async function highlight(code: string, lang: string): Promise<string> {
     lang: l,
     themes: { dark: "github-dark-default", light: "github-light-default" },
     defaultColor: false,
+    // The light theme's grey for comments misses WCAG AA on our paper, and the comments teach.
+    colorReplacements: { "github-light-default": { "#6e7781": "#57606a" } },
   });
 }

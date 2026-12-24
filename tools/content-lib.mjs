@@ -39,6 +39,36 @@ function looksSpanish(s) {
   return words(s) < 8 || es >= en;
 }
 
+/** One stop of a lesson (docs/AUTHORING.md, "The lesson"): short, with at most one thing to look at. */
+function lessonStep(f, x, t, list, E) {
+  for (const k of Object.keys(x ?? {})) if (!["title", "body", "show", "ask"].includes(k)) E(`${f}: unknown field "${k}"`);
+  t(`${f}.title`, x?.title, { max: 9, es: false });
+  t(`${f}.body`, x?.body, { min: 8, max: 75 });
+  const s = x?.show, a = x?.ask;
+  if (s?.kind === "slide") {
+    if (!Array.isArray(s.values) || s.values.length > 10 || !s.values.every(Number.isFinite) || !(s.size >= 2 && s.size < s.values.length)) E(`${f}.show: slide needs ≤ 10 numbers and a size smaller than the row`);
+  } else if (s?.kind === "frames") {
+    const n = s.values?.length ?? 0;
+    if (n < 2 || n > 10) E(`${f}.show: frames need 2-10 values`);
+    list(`${f}.show.frames`, s.frames, 2, 12, (g, y) => {
+      if (!(y.from >= 0 && y.from <= y.to && y.to < n)) E(`${g}: the window is outside the row`);
+      for (const k of [...(y.out ?? []), ...(y.mark ?? [])]) if (!(k >= 0 && k < n)) E(`${g}: ${k} is outside the row`);
+      if ((y.mark ?? []).some((k) => k < y.from || k > y.to)) E(`${g}: a marked item must be in the window`);
+      if ((y.out ?? []).some((k) => k >= y.from && k <= y.to)) E(`${g}: an item that left can't be in the window`);
+      t(`${g}.note`, y.note, { max: 25 });
+    });
+  } else if (s?.kind === "code") {
+    if (!LANGS.includes(s.lang) || typeof s.source !== "string" || !s.source.trim() || s.source.split("\n").length > 14) E(`${f}.show: code needs a known lang and at most 14 lines`);
+    t(`${f}.show.title`, s.title, { max: 10, es: false });
+  } else if (s) E(`${f}.show: unknown kind "${s.kind}"`);
+  if (a) {
+    t(`${f}.ask.q`, a.q, { max: 35 });
+    list(`${f}.ask.options`, a.options, 2, 4, (g, y) => t(g, y, { max: 14, es: false }));
+    if (!(Number.isInteger(a.answer) && a.options?.[a.answer])) E(`${f}.ask.answer must be the index of an option`);
+    t(`${f}.ask.why`, a.why, { max: 40 });
+  }
+}
+
 /** Validate one concept object. Returns {errors, warnings}. */
 export function validateConcept(c, file, domains) {
   const errors = [], warnings = [];
@@ -76,6 +106,7 @@ export function validateConcept(c, file, domains) {
   list("aliases", c.aliases, 1, 12, (f, x) => { if (typeof x !== "string" || !x.trim()) E(`${f} must be a string`); });
   t("tldr", c.tldr, { min: 8, max: 45 });
   t("analogy", c.analogy, { req: false, max: 50 });
+  if (c.lesson !== undefined) list("lesson", c.lesson, 3, 8, (f, x) => lessonStep(f, x, t, list, E));
   t("explain", c.explain, { min: 60, max: isCase ? 460 : 270 });
   // The page leads with these; `explain` is the folded "full explanation".
   if (c.keyPoints !== undefined || REQUIRE_KEY_POINTS) list("keyPoints", c.keyPoints, 3, 5, (f, x) => t(f, x, { min: 4, max: 20 }));
@@ -105,7 +136,7 @@ export function validateConcept(c, file, domains) {
     else if (c.code.source.split("\n").length > 40) E(`code.source: ${c.code.source.split("\n").length} lines > 40`);
     t("code.title", c.code.title, { max: 14, es: false });
   }
-  const known = new Set(["id","domain","level","title","aliases","tldr","analogy","explain","keyPoints","diagram","code","example","deepDive","pros","cons","whenToUse","whenNotToUse","numbers","pitfalls","interview","related","sources"]);
+  const known = new Set(["id","domain","level","title","aliases","tldr","analogy","lesson","explain","keyPoints","diagram","code","example","deepDive","pros","cons","whenToUse","whenNotToUse","numbers","pitfalls","interview","related","sources"]);
   for (const k of Object.keys(c)) if (!known.has(k)) E(`unknown field "${k}"`);
   return { errors, warnings };
 }

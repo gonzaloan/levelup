@@ -5,8 +5,9 @@ AI Architects: coding patterns, system design, distributed systems, AI systems, 
 Static Next.js export, content-as-data, no backend, no tracking. Read this before changing anything.
 
 ## The product, in one line
-Every concept on one page, in the same order: one-sentence TL;DR → diagram → **key points** (3–5
-bullets, "how it works") → **check yourself** (its exercises, inline) → everything else folded
+Every concept on one page, in the same order: one-sentence TL;DR → **lesson** (step by step from a
+small case, with things to try; `docs/AUTHORING.md`, gold: `sliding-window`; the rest are being
+written) → **key points** (3–5 bullets) → diagram, its caption first → **check yourself** (its exercises, inline) → everything else folded
 (full explanation, code, example, trade-offs, numbers, pitfalls, interview Q&A, deep dive) →
 related → sources. The owner wants it **concise, scannable and interactive**: essentials first,
 detail one tap away. The study path answers one question first: "what do I do next?".

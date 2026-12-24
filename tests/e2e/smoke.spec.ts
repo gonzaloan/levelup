@@ -63,6 +63,24 @@ test("concept page has every section and a rendered diagram", async ({ page }, i
   await expect(page.locator(".qa-a").first()).toBeVisible();
 });
 
+test("a lesson is told step by step, with things to try, and no picture comes before its words", async ({ page }) => {
+  await page.goto("/en/c/sliding-window/");
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  await expect(step(0)).toContainText("3 + 6 + 2 = 11");
+  for (let i = 0; i < 4; i++) await step(0).getByRole("button", { name: "Next" }).click();
+  await expect(step(0)).toContainText("You checked all 5 stretches. The best one is 9 + 4 + 5 = 18.");
+  await step(2).getByRole("button", { name: "21" }).click();
+  await expect(step(2)).toContainText("Not that one. Try again.");
+  await step(2).getByRole("button", { name: "15" }).click();
+  await expect(step(2)).toContainText("17 − 6 + 4 = 15");
+  for (const id of ["sliding-window", "reranking"]) {
+    await page.goto(`/en/c/${id}/`);
+    const y = async (sel: string) => (await page.locator(sel).boundingBox())!.y;
+    expect(await y("#how")).toBeLessThan(await y("#diagram"));
+    expect(await y("#diagram figcaption")).toBeLessThan(await y("#diagram .dg:visible"));
+  }
+});
+
 test("check yourself grades on the concept page and marks it read", async ({ page }) => {
   await page.goto("/en/c/reranking/");
   const check = page.locator("#check .qc");
@@ -331,7 +349,7 @@ test("python coding: brute force passes the tests but misses the large input's t
   await expect(page.locator(".problem-perf")).toContainText("brute force won't pass");
   await page.locator(".code-runner textarea").fill("def pair_indices(nums, target):\n    for i in range(len(nums)):\n        for j in range(i + 1, len(nums)):\n            if nums[i] + nums[j] == target:\n                return [i, j]\n    return []\n");
   await page.getByRole("button", { name: "Run tests" }).click();
-  await expect(page.locator(".cr-perf.bad")).toContainText("too slow at scale", { timeout: 60_000 });
+  await expect(page.locator(".cr-perf.bad")).toContainText(/too slow at scale|far too slow/, { timeout: 60_000 }); // finished late, or cut off on a slow machine
   await expect(page.locator(".cr-summary")).toHaveText("All tests pass, but too slow on the large input");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("fg.code.v1") ?? "{}").solved?.["pair-indices-for-target"])).toBeFalsy();
 });

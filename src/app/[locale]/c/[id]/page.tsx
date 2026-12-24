@@ -8,6 +8,7 @@ import { designCases } from "@/components/practice/designCase";
 import { allConcepts, checkItemsFor, conceptsOf, getConcept, getDomain, labsFor, neighbors, pathPosition, problemsFor, stationOf } from "@/lib/content";
 import type { Concept } from "@/lib/types";
 import { Icon } from "@/components/Icon";
+import { Lesson } from "@/components/lesson/Lesson";
 import { Markdown } from "@/components/Markdown";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Diagram } from "@/components/Diagram";
@@ -58,12 +59,14 @@ export default async function ConceptPage({ params }: P) {
   // Design cases lead with the building blocks they use (their related concepts), like a course.
   const isCase = designCases().some((x) => x.id === id); // the domain also holds the method itself, which has no round
 
-  // Essentials first (one idea, one picture, how it works, a check); the rest is folded, one tap away.
+  // Essentials first (one idea, the lesson, how it works, a picture, a check); the rest is folded.
+  // A picture never comes before the words that explain it.
   // The table of contents names the page's sections, not every fold inside "Go deeper".
   const toc = [
     { id: "tldr", label: L("tldr") },
-    c.diagram && { id: "diagram", label: L("diagram") },
-    { id: "how", label: L("howItWorks") },
+    c.lesson && { id: "lesson", label: L("lesson") },
+    { id: "how", label: L(c.lesson ? "inShort" : "howItWorks") },
+    c.diagram && { id: "diagram", label: L("picture") },
     checks.length && { id: "check", label: L("checkTitle") },
     codeIt && { id: "code-it", label: L("codeIt") },
     { id: "deeper", label: L("goDeeper") },
@@ -119,18 +122,26 @@ export default async function ConceptPage({ params }: P) {
           </section>
         )}
 
-        {c.diagram && (
-          <section id="diagram" className="diagram-top">
-            <Diagram id={c.id} caption={t(c.diagram.caption, locale)} zoomLabel={locale === "es" ? "Ampliar" : "Expand"} closeLabel={locale === "es" ? "Cerrar" : "Close"} walk={locale} />
+        {c.lesson && (
+          <section id="lesson">
+            <h2>{L("lesson")}</h2>
+            <Lesson steps={c.lesson} locale={locale} />
           </section>
         )}
 
         <section id="how">
-          <h2>{L("howItWorks")}</h2>
+          <h2>{L(c.lesson ? "inShort" : "howItWorks")}</h2>
           {c.keyPoints?.length
             ? <ul className="keypoints">{c.keyPoints.map((p, i) => <li key={i}><Markdown inline src={t(p, locale)} locale={locale} /></li>)}</ul>
             : <Markdown src={t(c.explain, locale)} locale={locale} />}
         </section>
+
+        {c.diagram && (
+          <section id="diagram">
+            <h2>{L("picture")}</h2>
+            <Diagram id={c.id} caption={t(c.diagram.caption, locale)} zoomLabel={locale === "es" ? "Ampliar" : "Expand"} closeLabel={locale === "es" ? "Cerrar" : "Close"} walk={locale} lead />
+          </section>
+        )}
 
         {checks.length > 0 && (
           <section id="check" className="check">
