@@ -136,3 +136,41 @@ export function checkQuote(sources: { id: string; text: string }[], id: string, 
   const s = sources.find((x) => x.id === id);
   return !s ? "no-source" : s.text.toLowerCase().includes(quote.toLowerCase()) ? "ok" : "no-quote";
 }
+
+/** The share of runs that arrive when each step works `rate`% of the time. With `again`, code notices every failure and the step gets one more try. */
+export const arrive = (rate: number, steps: number, again = false): number => (again ? 1 - (1 - rate / 100) ** 2 : rate / 100) ** steps;
+
+/** What each action of an agent finds: it needs earlier results, and doing it twice finds nothing new. */
+export function explore(needs: number[][], log: number[]): ("got" | "early" | "again")[] {
+  const have = new Set<number>();
+  return log.map((a) => {
+    if (have.has(a)) return "again";
+    if (!needs[a].every((n) => have.has(n))) return "early";
+    have.add(a); return "got";
+  });
+}
+
+/** The fewest actions that reach `end`: that one and everything it rests on. */
+export function fewest(needs: number[][], end: number): number {
+  const all = new Set([end]);
+  for (const a of all) needs[a].forEach((n) => all.add(n));
+  return all.size;
+}
+
+/** When each task starts and ends, one after another or all at once. A limit cuts the ones that take longer. */
+export function schedule(lengths: number[], atOnce: boolean, limit = Infinity): { start: number; end: number; cut: boolean }[] {
+  let now = 0;
+  return lengths.map((n) => {
+    const start = atOnce ? 0 : now, end = start + Math.min(n, limit);
+    now = end; return { start, end, cut: n > limit };
+  });
+}
+
+/** Does this vote raise the flag? */
+export const flagged = (votes: boolean[], rule: "any" | "most" | "all"): boolean => {
+  const n = votes.filter(Boolean).length;
+  return rule === "any" ? n > 0 : rule === "all" ? n === votes.length : n > votes.length / 2;
+};
+
+/** Connectors to build: one per pair, or one per app and one per system. */
+export const connectors = (apps: number, systems: number, shared: boolean): number => (shared ? apps + systems : apps * systems);

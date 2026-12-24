@@ -65,6 +65,10 @@ before its diagram.
   (split a manual, one topic per piece), `page` (what comes out of two columns), `filter` (who is asking,
   and dropping before or after), `verify` (leave or remove each claim of an answer). In a `pick`, `out`
   names the result box when it isn't a model's answer.
+- **About agents:** `quest` (the reader is the agent: actions that need earlier results), `talk` (a conversation
+  line by line; `people` in order, the model or agent third, which is the one highlighted), `sort` (requests into
+  2–5 places), `odds` (100 runs when every step can fail, with an optional check), `clock` (one after another, at
+  once, or with a limit that cuts one), `vote` (one is enough, most or all of them), `plugs` (a connector per pair or shared).
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.
 - A new kind of `show` goes in `src/components/lesson/`, `types.ts` and the validator. The numbers a

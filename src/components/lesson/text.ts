@@ -57,6 +57,25 @@ export const T = {
       who: "Who is asking?", when: "When are the ones they can't read removed?", after: "After choosing", before: "While searching", in: "goes to the model", drop: "removed", skip: "skipped", unseen: "not looked at",
       dropped: (keep: number, out: number, got: number): string => `It took the ${keep} closest and removed ${out === 0 ? "none" : out}. ${got === 0 ? "Nothing is left." : `${got} left.`}`, skipped: (out: number, got: number): string => out === 0 ? `It didn't have to skip any: it has ${got}.` : `It skipped ${out} on the way and kept going until it had ${got}.`,
     },
+    quest: { start: "Tap what you would do first.", next: "And now?", again: "You already did that. It says the same.", over: (n: number, few: number): string => (n === few ? `Done in ${n} steps, the fewest possible.` : `Done in ${n} steps. ${few} were enough.`) },
+    sort: { look: (x: string): string => `It goes in “${x}”.`, over: (n: number, all: number): string => `${n} of ${all} on the first try.` },
+    odds: {
+      rate: "How often does one step work?", steps: "How many steps?", check: "A check after each step?", no: "No check", yes: "Check and one more try",
+      say: (n: number): string => `${n} of 100 reach the end.`,
+    },
+    clock: {
+      q: "In what order?", line: "One after another", once: "All at once", limit: (n: number, u: string): string => `At once, ${n} ${u} at most`, cut: "cut", total: (n: number, u: string): string => `You wait ${n} ${u}.`,
+      sum: "It's the sum of all of them.", slowest: (x: string): string => `That's what the slowest one takes: ${x}.`, missing: (x: string): string => `But you're missing one: ${x}.`,
+    },
+    vote: {
+      q: "How many have to warn?", any: "One is enough", most: "Most of them", all: "All of them", quiet: "Nobody warned", warn: (x: string[]): string => `Warned: ${x.join(", ")}`,
+      caught: "Stopped, and it was bad", fuss: "Stopped, and it was fine", missed: "It got through, and it was bad", fine: "It went through, and it was fine",
+      say: (got: number, bad: number, fuss: number): string => `It catches ${got} of ${bad} problems, with ${fuss === 0 ? "no false alarms" : fuss === 1 ? "1 false alarm" : `${fuss} false alarms`}.`,
+    },
+    plugs: {
+      size: "What do you connect?", of: (a: number, b: number): string => `${a} apps, ${b} systems`, how: "How?", pairs: "One per pair", shared: "With MCP",
+      say: (n: number): string => `${n} connectors to build.`, times: (a: number, b: number): string => `${a} × ${b}: one for each pair.`, sum: (a: number, b: number): string => `${a} + ${b}: one for each app and each system.`,
+    },
     verify: {
       sources: "The sources", answer: "The answer", keep: "Leave it", drop: "Remove it", quote: (x: string): string => `Quote: “${x}”`, look: "Look again.",
       fine: (id: string): string => `${id} exists, the sentence is there, and it says that.`, "no-source": (id: string): string => `${id} doesn't exist. A program catches this one.`, "no-quote": (id: string): string => `That sentence isn't in ${id}. A program catches this one.`,
@@ -117,6 +136,25 @@ export const T = {
     filter: {
       who: "¿Quién pregunta?", when: "¿Cuándo se quitan los que no puede leer?", after: "Después de elegir", before: "Mientras busca", in: "va al modelo", drop: "quitado", skip: "saltado", unseen: "sin mirar",
       dropped: (keep: number, out: number, got: number): string => `Tomó los ${keep} más parecidos y ${out === 0 ? "no quitó ninguno" : `quitó ${out}`}. ${got === 0 ? "No queda nada." : `${got === 1 ? "Queda" : "Quedan"} ${got}.`}`, skipped: (out: number, got: number): string => out === 0 ? `No tuvo que saltar ninguno: ya juntó ${got}.` : `Saltó ${out} en el camino y siguió hasta juntar ${got}.`,
+    },
+    quest: { start: "Toca lo que harías primero.", next: "¿Y ahora?", again: "Ya hiciste eso. Dice lo mismo.", over: (n: number, few: number): string => (n === few ? `Listo en ${n} pasos, los menos posibles.` : `Listo en ${n} pasos. Alcanzaban ${few}.`) },
+    sort: { look: (x: string): string => `Va en «${x}».`, over: (n: number, all: number): string => `${n} de ${all} a la primera.` },
+    odds: {
+      rate: "¿Cuántas veces sale bien un paso?", steps: "¿Cuántos pasos?", check: "¿Una revisión después de cada paso?", no: "Sin revisión", yes: "Revisión y otro intento",
+      say: (n: number): string => `${n} de 100 ${n === 1 ? "llega" : "llegan"} al final.`,
+    },
+    clock: {
+      q: "¿En qué orden?", line: "Una tras otra", once: "Todas a la vez", limit: (n: number, u: string): string => `A la vez, ${n} ${u} como máximo`, cut: "cortada", total: (n: number, u: string): string => `Esperas ${n} ${u}.`,
+      sum: "Es la suma de todas.", slowest: (x: string): string => `Es lo que tarda la más lenta: ${x}.`, missing: (x: string): string => `Pero te falta una: ${x}.`,
+    },
+    vote: {
+      q: "¿Cuántos tienen que avisar?", any: "Basta uno", most: "La mayoría", all: "Todos", quiet: "Nadie avisó", warn: (x: string[]): string => `${x.length === 1 ? "Avisó" : "Avisaron"}: ${x.join(", ")}`,
+      caught: "Frenado, y estaba mal", fuss: "Frenado, y estaba bien", missed: "Pasó, y estaba mal", fine: "Pasó, y estaba bien",
+      say: (got: number, bad: number, fuss: number): string => `Atrapa ${got} de ${bad} problemas, ${fuss === 0 ? "sin falsas alarmas" : fuss === 1 ? "con 1 falsa alarma" : `con ${fuss} falsas alarmas`}.`,
+    },
+    plugs: {
+      size: "¿Qué conectas?", of: (a: number, b: number): string => `${a} apps, ${b} sistemas`, how: "¿Cómo?", pairs: "Uno por cada par", shared: "Con MCP",
+      say: (n: number): string => `${n} conectores por hacer.`, times: (a: number, b: number): string => `${a} × ${b}: uno para cada par.`, sum: (a: number, b: number): string => `${a} + ${b}: uno por cada app y por cada sistema.`,
     },
     verify: {
       sources: "Las fuentes", answer: "La respuesta", keep: "Dejarla", drop: "Quitarla", quote: (x: string): string => `Cita: «${x}»`, look: "Mira de nuevo.",

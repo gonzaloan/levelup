@@ -8,6 +8,7 @@ import { Markdown } from "../Markdown";
 import { Frames, Spans } from "./Frames";
 import { Ask, Growth, Hunt, Pair, Slide } from "./Games";
 import { Chances, Desk, Look, MeaningMap, Merge, Order, Parts, Pick, Recall } from "./Models";
+import { Clock, Odds, Plugs, Quest, Sort, Talk, Vote } from "./Agents";
 import { Cut, Filter, Page, Rerank, Search, Verify } from "./Rag";
 import s from "./lesson.module.css";
 
@@ -51,6 +52,13 @@ function Show({ show, locale }: { show: NonNullable<LessonStep["show"]>; locale:
     case "page": return <Page head={t(show.head, locale)} left={show.left.map((x) => t(x, locale))} right={show.right.map((x) => t(x, locale))} foot={t(show.foot, locale)} locale={locale} />;
     case "filter": return <Filter people={show.people.map(named)} docs={show.docs.map((d) => t(d, locale))} keep={show.keep} locale={locale} />;
     case "verify": return <Verify sources={show.sources.map((x) => ({ ...x, text: t(x.text, locale) }))} claims={show.claims.map((c) => ({ ...c, text: t(c.text, locale), quote: t(c.quote, locale) }))} locale={locale} />;
+    case "quest": return <Quest goal={t(show.goal, locale)} actions={show.actions.map((a) => ({ ...named(a), got: t(a.got, locale), early: a.early && t(a.early, locale) }))} end={show.end} done={t(show.done, locale)} locale={locale} />;
+    case "talk": return <Talk people={show.people.map((p) => t(p, locale))} runs={show.runs.map((r) => ({ ...say(r), label: r.label && t(r.label, locale), lines: r.lines.map((l) => ({ ...l, text: t(l.text, locale) })) }))} locale={locale} />;
+    case "sort": return <Sort q={t(show.q, locale)} bins={show.bins.map((b) => t(b, locale))} items={show.items.map((x) => ({ bin: x.bin, text: t(x.text, locale), why: t(x.why, locale) }))} locale={locale} />;
+    case "odds": return <Odds rates={show.rates} steps={show.steps} again={show.again} locale={locale} />;
+    case "clock": return <Clock tasks={show.tasks.map(named)} unit={show.unit} limit={show.limit} locale={locale} />;
+    case "vote": return <Vote voters={show.voters.map((v) => t(v, locale))} cases={show.cases.map((c) => ({ ...c, text: t(c.text, locale) }))} locale={locale} />;
+    case "plugs": return <Plugs apps={show.apps.map((x) => t(x, locale))} systems={show.systems.map((x) => t(x, locale))} sizes={show.sizes} locale={locale} />;
     case "pick": return <Pick q={t(show.q, locale)} out={show.out && t(show.out, locale)} options={show.options.map((o) => ({ ...named(say(o)), text: o.text && t(o.text, locale), rows: o.rows?.map((r) => ({ ...named(r), value: cell(r.value) })) }))} locale={locale} />;
     case "code": return <CodeBlock code={show.source} lang={show.lang} title={t(show.title, locale)} copyLabel={locale === "es" ? "Copiar" : "Copy"} copiedLabel={locale === "es" ? "Copiado" : "Copied"} />;
   }

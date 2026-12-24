@@ -126,6 +126,40 @@ function lessonStep(f, x, t, list, E) {
       if (hit[0] !== hit[1]) E(`${g}.quote: it is in the source in one language only`);
       if (y.backs && !hit[0]) E(`${g}: it can't back the claim if the sentence isn't there`);
     });
+  } else if (s?.kind === "quest") {
+    t(`${f}.show.goal`, s.goal, { max: 20 }); t(`${f}.show.done`, s.done, { max: 30 });
+    list(`${f}.show.actions`, s.actions, 3, 6, (g, y) => {
+      t(`${g}.label`, y.label, { max: 8, es: false }); t(`${g}.got`, y.got, { max: 14, es: false }); if (y.early) t(`${g}.early`, y.early, { max: 14, es: false });
+      if (!Array.isArray(y.needs) || !y.needs.every((k) => s.actions[k])) E(`${g}.needs: no such action`);
+      if (!y.needs?.length === !!y.early) E(`${g}: say what happens too early if, and only if, it needs something first`);
+    });
+    if (!s.actions?.[s.end]) E(`${f}.show.end: no such action`);
+  } else if (s?.kind === "talk") {
+    list(`${f}.show.people`, s.people, 2, 4, (g, y) => t(g, y, { max: 4, es: false }));
+    list(`${f}.show.runs`, s.runs, 1, 3, (g, y) => {
+      if (s.runs.length > 1) t(`${g}.label`, y.label, { max: 4, es: false });
+      t(`${g}.note`, y.note, { max: 35 });
+      list(`${g}.lines`, y.lines, 3, 9, (h, l) => { t(`${h}.text`, l.text, { max: 20, es: false }); if (!s.people?.[l.who]) E(`${h}.who: nobody there`); });
+    });
+  } else if (s?.kind === "sort") {
+    t(`${f}.show.q`, s.q, { max: 14 });
+    list(`${f}.show.bins`, s.bins, 2, 5, (g, y) => t(g, y, { max: 5, es: false }));
+    list(`${f}.show.items`, s.items, 4, 7, (g, y) => { t(`${g}.text`, y.text, { max: 16, es: false }); t(`${g}.why`, y.why, { max: 22 }); if (!s.bins?.[y.bin]) E(`${g}.bin: no such place`); });
+    if (s.bins?.some((_, k) => !s.items?.some((y) => y.bin === k))) E(`${f}.show: every place needs something that goes there`);
+  } else if (s?.kind === "odds") {
+    if (!(s.rates?.length >= 2 && s.rates.length <= 4) || !rising(s.rates) || !s.rates.every((x) => x > 0 && x < 100)) E(`${f}.show.rates: want 2-4 rising percentages`);
+    if (!(s.steps?.length >= 2 && s.steps.length <= 4) || !rising(s.steps) || !s.steps.every((x) => Number.isInteger(x) && x > 0)) E(`${f}.show.steps: want 2-4 rising counts`);
+  } else if (s?.kind === "clock") {
+    list(`${f}.show.tasks`, s.tasks, 2, 5, (g, y) => { t(`${g}.label`, y.label, { max: 4, es: false }); if (!(y.time > 0)) E(`${g}.time: want a number`); });
+    if (!["s", "min"].includes(s.unit)) E(`${f}.show.unit: want "s" or "min"`);
+    if (s.limit !== undefined && s.tasks?.filter((y) => y.time > s.limit).length !== 1) E(`${f}.show.limit: want it to cut exactly one task`);
+  } else if (s?.kind === "vote") {
+    list(`${f}.show.voters`, s.voters, 3, 5, (g, y) => t(g, y, { max: 3, es: false }));
+    list(`${f}.show.cases`, s.cases, 4, 7, (g, y) => { t(`${g}.text`, y.text, { max: 10, es: false }); if (y.votes?.length !== s.voters?.length) E(`${g}.votes: want one per reviewer`); });
+    if (!s.cases?.some((y) => y.bad) || s.cases.every((y) => y.bad)) E(`${f}.show.cases: want some bad and some fine`);
+  } else if (s?.kind === "plugs") {
+    for (const k of ["apps", "systems"]) list(`${f}.show.${k}`, s[k], 2, 6, (g, y) => t(g, y, { max: 2, es: false }));
+    list(`${f}.show.sizes`, s.sizes, 2, 3, (g, y) => { if (!(y?.[0] >= 2 && y[0] <= s.apps?.length && y[1] >= 2 && y[1] <= s.systems?.length)) E(`${g}: bigger than the lists`); });
   } else if (s?.kind === "pick") {
     t(`${f}.show.q`, s.q, { max: 25 }); if (s.out) t(`${f}.show.out`, s.out, { max: 5, es: false });
     list(`${f}.show.options`, s.options, 2, 4, (g, y) => {

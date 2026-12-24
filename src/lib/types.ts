@@ -51,6 +51,13 @@ export interface LessonStep {
     | { kind: "page"; head: I18n; left: I18n[]; right: I18n[]; foot: I18n }
     | { kind: "filter"; people: { label: I18n; can: number[] }[]; docs: I18n[]; keep: number }
     | { kind: "verify"; sources: { id: string; text: I18n }[]; claims: { text: I18n; id: string; quote: I18n; backs: boolean }[] }
+    | { kind: "quest"; goal: I18n; actions: { label: I18n; needs: number[]; got: I18n; early?: I18n }[]; end: number; done: I18n }
+    | { kind: "talk"; people: I18n[]; runs: { label?: I18n; lines: { who: number; text: I18n }[]; note: I18n }[] }
+    | { kind: "sort"; q: I18n; bins: I18n[]; items: { text: I18n; bin: number; why: I18n }[] }
+    | { kind: "odds"; rates: number[]; steps: number[]; again?: boolean }
+    | { kind: "clock"; tasks: { label: I18n; time: number }[]; unit: string; limit?: number }
+    | { kind: "vote"; voters: I18n[]; cases: { text: I18n; bad: boolean; votes: boolean[] }[] }
+    | { kind: "plugs"; apps: I18n[]; systems: I18n[]; sizes: [number, number][] }
     | { kind: "pick"; q: I18n; out?: I18n; options: { label: I18n; rows?: { label: I18n; value: string | I18n; size: number; bad?: boolean }[]; text?: I18n; note: I18n }[] }
     | { kind: "frames"; shape?: "chain" | "tree" | "chips"; values: Cell[]; tray?: I18n; frames: LessonFrame[] }
     | { kind: "spans"; max: number; frames: LessonSpan[] }

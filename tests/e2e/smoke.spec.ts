@@ -191,6 +191,38 @@ test("the lessons about searching documents can be played: search, cut, filter, 
   await expect(step(0)).toContainText("Look again. The sentence is in S3, so a program lets it through.");
 });
 
+test("the lessons about agents can be played: act, talk, sort, vote, connect", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string) => step(i).getByRole("button", { name, exact: true }).click();
+  await page.goto("/en/c/react/");
+  await press(0, "Answer");
+  await expect(step(0)).toContainText("You would have to make up a year.");
+  for (const x of ["Search for who makes the Pixel", "Search for who runs that company", "Search for the year of birth", "Answer"]) await press(0, x);
+  await expect(step(0)).toContainText("Done in 5 steps. 4 were enough.");
+  await press(3, "With a brake");
+  for (let k = 0; k < 5; k++) await press(3, "Next");
+  await expect(step(3)).toContainText("A clear warning got it out.");
+  await page.goto("/en/c/routing/");
+  await press(0, "Fraud");
+  await expect(step(0)).toContainText("It goes in “Common question”.");
+  for (const x of ["Refund", "Fraud", "App problem", "Other"]) { await press(0, "Next"); await press(0, x); }
+  await press(0, "Next");
+  await expect(step(0)).toContainText("4 of 5 on the first try.");
+  await page.goto("/en/c/parallelization/");
+  await press(0, "All at once");
+  await expect(step(0)).toContainText("You wait 12 min.");
+  await press(2, "Most of them");
+  await expect(step(2)).toContainText("It catches 2 of 3 problems, with no false alarms.");
+  await page.goto("/en/c/mcp/");
+  await press(0, "4 apps, 6 systems");
+  await expect(step(0)).toContainText("24 connectors to build.");
+  await press(0, "With MCP");
+  await expect(step(0)).toContainText("10 connectors to build.");
+  await page.goto("/en/c/agent-reliability/");
+  await press(0, "20");
+  await expect(step(0)).toContainText("36 of 100 reach the end.");
+});
+
 test("check yourself grades on the concept page and marks it read", async ({ page }) => {
   await page.goto("/en/c/reranking/");
   const check = page.locator("#check .qc");

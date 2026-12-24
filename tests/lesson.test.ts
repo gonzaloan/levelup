@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { bm25, chances, checkQuote, gate, marked, mergePair, nearest, pairCounts, picks, pieces, ranking, readPage, remembered, repeats, rerank, reused, rrf, terms, topP } from "@/lib/lesson-sims";
+import { arrive, bm25, chances, checkQuote, connectors, explore, fewest, flagged, gate, marked, mergePair, nearest, pairCounts, picks, pieces, ranking, readPage, remembered, repeats, rerank, reused, rrf, schedule, terms, topP } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -367,6 +367,56 @@ describe("lessons about searching your documents", () => {
   });
 });
 
+describe("lessons about agents", () => {
+  const rows = (id: string, nth = 0) => shows(id, "pick").filter((p) => p.options[0].rows)[nth].options.map((o) => o.rows!.map((r) => r.value as string));
+  const pct = (rate: number, steps: number, again = false) => Math.round(100 * arrive(rate, steps, again));
+
+  it("be the agent: the shortest way works, and nothing can be skipped", () => {
+    const [q] = shows("react", "quest"), needs = q.actions.map((a) => a.needs), way = [3, 2, 0, 1];
+    expect(explore(needs, way)).toEqual(["got", "got", "got", "got"]); expect(way.at(-1)).toBe(q.end); expect(fewest(needs, q.end)).toBe(way.length);
+    for (const skip of way.slice(0, -1)) expect(explore(needs, way.filter((x) => x !== skip)).at(-1)).toBe("early");
+    expect(explore(needs, [3, 3])).toEqual(["got", "again"]);
+    expect(q.actions[0].needs, "the first button is not the answer").not.toEqual([]);
+  });
+
+  it("errors pile up by the numbers the lessons say", () => {
+    expect([pct(95, 10), pct(95, 20), pct(99, 20), pct(95, 5), pct(95, 1)]).toEqual([60, 36, 82, 77, 95]);
+    expect(pct(95, 5, true)).toBe(99);
+    for (const [id, pairs] of Object.entries({ "agent-reliability": [[95, 10], [95, 20], [99, 20]], "agents-vs-workflows": [[95, 10]], "prompt-chaining": [[95, 5]] })) {
+      const [o] = shows(id, "odds"); for (const [r, n] of pairs) { expect(o.rates).toContain(r); expect(o.steps).toContain(n); }
+    }
+  });
+
+  it("each step reads the ones before it again; sorting first costs less than half", () => {
+    const read = (n: number) => ((n * (n - 1)) / 2) * 1000;
+    expect(rows("react").map(([v]) => v)).toEqual([5, 10, 20].map((n) => read(n).toLocaleString("en-US")));
+    expect(rows("routing")).toEqual([["100"], [100 * 0.05, 60 * 0.05, 40].map(String)]);
+    expect([100 * 0.05, 60 * 0.05, 40].reduce((x, y) => x + y)).toBe(48);
+    expect(rows("mcp").map(([v]) => v)).toEqual(["~55,000", `~${(55_000 / 5).toLocaleString("en-US")}`]);
+  });
+
+  it("the kitchen waits for the slowest, and a limit leaves one out", () => {
+    const [kitchen, checks] = shows("parallelization", "clock"), wait = (c: typeof kitchen, once: boolean, limit?: number) => Math.max(...schedule(c.tasks.map((x) => x.time), once, limit).map((x) => x.end));
+    expect([wait(kitchen, false), wait(kitchen, true)]).toEqual([25, 12]);
+    expect([wait(checks, false), wait(checks, true), wait(checks, true, checks.limit)]).toEqual([39, 30, 10]);
+    expect(schedule([4, 5, 30], true, 10).map((x) => x.cut)).toEqual([false, false, true]);
+  });
+
+  it("votes: one is enough catches all with false alarms, all of them catches one", () => {
+    const [v] = shows("parallelization", "vote"), count = (rule: "any" | "most" | "all") => [true, false].map((bad) => v.cases.filter((c) => c.bad === bad && flagged(c.votes, rule)).length);
+    expect([count("any"), count("most"), count("all")]).toEqual([[3, 2], [2, 0], [1, 0]]);
+  });
+
+  it("cables: per pair or shared, by the numbers in the key points", () => {
+    const [p] = shows("mcp", "plugs");
+    expect(p.sizes.map(([a, b]) => [connectors(a, b, false), connectors(a, b, true)])).toEqual([[6, 5], [24, 10]]);
+  });
+
+  it("no sorting game can be won by always tapping the same place", () => {
+    for (const c of lessons) for (const x of shows(c.id, "sort")) for (const k of x.bins.keys()) expect(x.items.filter((i) => i.bin === k).length, c.id).toBeLessThan(x.items.length / 2);
+  });
+});
+
 describe("the code in a lesson runs and does what the lesson says", () => {
   let py: { runPython: (code: string, o?: { globals: unknown }) => unknown; globals: { get: (k: string) => () => unknown } };
   beforeAll(async () => {
@@ -377,6 +427,22 @@ describe("the code in a lesson runs and does what the lesson says", () => {
 
   const NODE = "class N:\n    def __init__(self, val=0, next=None, left=None, right=None):\n        self.val, self.next, self.left, self.right = val, next, left, right\n";
   const CHECKS: Record<string, string> = {
+    "agents-vs-workflows": 'ups = str.upper; steps = iter([("add", 2), ("finish", "done")])\nworkflow("hi", ups) == "TRANSLATE: SUMMARIZE: HI" and agent("t", lambda log: next(steps), {"add": lambda x: x + 1}) == "done" and agent("t", lambda log: ("add", 1), {"add": lambda x: x}) == "out of steps"',
+    "tool-calling": 't = {"my_order": my_order}; a = {"order": "A-123"}\nrun(("my_order", a), t, "ana") == "on its way" and run(("my_order", a), t, "bob") == "Error: not found" and run(("drop", {}), t, "ana") == "Error: no such tool"',
+    react: 'plan = iter([("search", "maker"), ("search", "head"), ("finish", "1972")]); seen = []\ndef think(log):\n    seen.append(len(log)); return next(plan)\nagent("q", think, {"search": str.title}) == "1972" and seen == [1, 2, 3] and agent("q", lambda log: ("search", "x"), {"search": str.title}) == "out of steps"',
+    "prompt-chaining": 'gate(["#12", "#15"], "New search (#12)") == "wrong count: #15" and gate(["#12"], "New (#12), JIRA-4") == "internal number" and gate(["#12"], "New (#12)") == "ok"',
+    routing: 'log = []; paths = {"faq": lambda m: "ready", "other": lambda m: "person"}\nroute("card?", lambda m: ("faq", 0.9), paths, log) == "ready" and route("hm", lambda m: ("faq", 0.4), paths, log) == "person" and route("poem", lambda m: ("art", 0.9), paths, log) == "person" and [k for _, k in log] == ["faq", "other", "other"]',
+    parallelization: `async def one_by_one(*c): return [await x for x in c]
+asyncio.gather = one_by_one
+async def yes(c): return True
+async def no(c): return False
+def finish(co):
+    try: co.send(None)
+    except StopIteration as e: return e.value
+finish(review("x", [no, yes, no])) is True and finish(review("x", [no, no])) is False`,
+    mcp: 'server("tools/list") == ["find_ticket"] and server("tools/call", "find_ticket", "482") == "open" and server("tools/call", "find_ticket", "1") == "?"',
+    "human-in-the-loop": 'q = []; do = lambda n, a: "did"\nrun("search", 1, q, do) == "did" and run("refund", 90, q, do) == "waiting" and run("new_tool", 1, q, do) == "waiting" and [r for r, _, _ in q] == ["confirm", "confirm"]',
+    "agent-reliability": 'guard(["a", "b", "a", "c", "a", "d"]) == "repeats itself" and guard(range(99)) == "out of steps" and guard(["a", "b", "a"]) == "finished"',
     "hash-maps": "two_sum([8, 3, 5, 11, 4], 15) == (3, 4) and two_sum([5, 1], 10) is None",
     "prefix-sums": "build([3, 6, 2, 9, 4]) == [0, 3, 9, 11, 20, 24] and stretch(build([3, 6, 2, 9, 4]), 2, 4) == 11",
     "two-pointers": "pair_with_sum([5, 12, 18, 22, 32, 41], 50) == (2, 4)",
