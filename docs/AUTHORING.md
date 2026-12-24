@@ -48,10 +48,15 @@ before its diagram.
 - **Do first, name later.** The reader moves the frame, *then* reads "that frame is the window".
 - **Words you'd use out loud.** Short sentences. No symbol, acronym or O(…) before the sentence that
   explains it. If a word needs a dictionary, use another one.
-- **Something to try in most steps**, at most one `show` and one `ask` each: `slide` (move a fixed
-  window over ≤ 10 numbers and see its sum), `frames` (a prepared run, one move and one sentence at a
-  time), `code` (≤ 14 lines, only what was just done by hand), `ask` (one question, 2–4 options).
-  A new kind of `show` goes in `src/components/lesson/Widgets.tsx`, `types.ts` and the validator.
+- **Something to try in most steps**, at most one `show` and one `ask` each. Games: `slide` (move a
+  fixed window and see its sum), `hunt` (sorted cards face down), `pair` (two ends that must add up),
+  `growth` (how long each cost takes). `frames`: a prepared run, one move and one sentence at a time,
+  over a row, a `chain` or a `tree`, with a named `tray` for what is being remembered (a stack, a
+  queue, what was seen). `spans`: the same with ranges on a timeline. `code`: ≤ 14 lines, short
+  comments that fit a phone, only what was just done by hand. `ask`: one question, 2–4 options.
+- **Don't show the answer to the page's own "Code it" problem** when another example teaches the same.
+- A new kind of `show` goes in `src/components/lesson/`, `types.ts` and the validator. The numbers a
+  run shows are checked against the real algorithm in `tests/lesson.test.ts`.
 - **Small numbers you can check in your head**, all different, so nobody wonders which 5 is which.
 - **The diagram's caption goes above it** and says what the reader is about to see, in terms of the
   case they just did: where to start, what the arrows mean.
@@ -88,7 +93,8 @@ Every learner-facing text is `{ "en": "...", "es": "..." }`. `code.source`, `dia
 ## Markdown allowed
 
 `**bold**`, `*italic*`, `` `code` ``, `- bullets`, `1. numbered`, `[text](url)`, and
-`[[concept-id]]` to link another concept (renders with its title; must be a real id).
+`[[concept-id]]` to link another concept (renders with its title; must be a real id), or
+`[[concept-id|words]]` when the title would break the sentence.
 In `explain` of design cases you may use `### Subheadings`. No tables, no HTML, no images.
 
 ## Spanish

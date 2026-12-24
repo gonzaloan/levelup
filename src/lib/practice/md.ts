@@ -9,7 +9,7 @@ export function inlineMd(src: string): string {
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
       .replace(/`([^`]+)`/g, "<code>$1</code>")
       .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
-      .replace(/\[\[([a-z0-9-]+)\]\]/g, "$1")
+      .replace(/\[\[(?:[a-z0-9-]+\|)?([^\]]+)\]\]/g, "$1")
       .replace(/\n/g, "<br/>");
     return quote ? `<blockquote>${body}</blockquote>` : `<p>${body}</p>`;
   }).join("");

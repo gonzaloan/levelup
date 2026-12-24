@@ -1,0 +1,30 @@
+// The words the lesson's widgets share.
+export const T = {
+  en: {
+    back: "Back", next: "Next", again: "Again", of: (i: number, n: number) => `${i} of ${n}`, row: "Row", empty: "nothing", try: "Try it", right: "That's it.", wrong: "Not that one. Try again.",
+    sum: "This stretch adds up to", best: "Best so far", more: "Keep going to the end to be sure.", all: (n: number, b: string): string => `You checked all ${n} stretches. The best one is ${b}.`,
+    find: (x: number): string => `Find the ${x}`, card: (k: number, v?: number): string => (v === undefined ? `Card ${k}, face down` : `Card ${k}: ${v}`), start: "Tap a card to turn it over.",
+    low: (v: number, x: number): string => `${v} is less than ${x}. Nothing to its left can be the one.`, high: (v: number, x: number): string => `${v} is more than ${x}. Nothing to its right can be the one.`,
+    found: (n: number, most: number): string => `Found it in ${n === 1 ? "1 look" : `${n} looks`}. Always turning over the middle one, it never takes more than ${most}.`,
+    pair: (x: number): string => `Two that add up to ${x}`, swap: (a: number, b: number): string => `Swap the ${a} for the ${b}`, short: (n: number): string => `${n} short.`, over: (n: number): string => `${n} over.`,
+    lower: "That would add up to even less, and you're already short. Try the other side.", higher: "That would add up to even more, and you're already over. Try the other side.",
+    pairFound: (n: number, all: number): string => `Found it in ${n} moves. There were ${all} pairs to check one by one.`,
+    size: "How many items?", grow: { log: "Halve what's left each time", n: "Go through the list once", nlogn: "Sort the list", n2: "Compare each one with all the rest" }, steps: "steps",
+    speed: "Assuming 200 million steps per second. The cross means: more than 1 second.", less: "under 1 ms", units: { ms: "ms", s: "s", min: "min", h: "h" }, fits: "fits in 1 second", not: "doesn't fit in 1 second",
+  },
+  es: {
+    back: "Atrás", next: "Avanzar", again: "Otra vez", of: (i: number, n: number) => `${i} de ${n}`, row: "Fila", empty: "nada", try: "Pruébalo", right: "Eso es.", wrong: "Esa no. Prueba otra vez.",
+    sum: "Este tramo suma", best: "Mejor hasta ahora", more: "Sigue hasta el final para estar seguro.", all: (n: number, b: string): string => `Revisaste los ${n} tramos. El mejor es ${b}.`,
+    find: (x: number): string => `Encuentra el ${x}`, card: (k: number, v?: number): string => (v === undefined ? `Carta ${k}, boca abajo` : `Carta ${k}: ${v}`), start: "Toca una carta para voltearla.",
+    low: (v: number, x: number): string => `${v} es menor que ${x}. Nada a su izquierda puede ser.`, high: (v: number, x: number): string => `${v} es mayor que ${x}. Nada a su derecha puede ser.`,
+    found: (n: number, most: number): string => `Lo encontraste en ${n === 1 ? "1 mirada" : `${n} miradas`}. Si siempre volteas la del medio, nunca son más de ${most}.`,
+    pair: (x: number): string => `Dos que sumen ${x}`, swap: (a: number, b: number): string => `Cambiar el ${a} por el ${b}`, short: (n: number): string => `Faltan ${n}.`, over: (n: number): string => `Sobran ${n}.`,
+    lower: "Así sumaría menos todavía, y ya te falta. Prueba el otro lado.", higher: "Así sumaría más todavía, y ya te pasaste. Prueba el otro lado.",
+    pairFound: (n: number, all: number): string => `Lo encontraste en ${n} movimientos. Había ${all} pares para revisar uno por uno.`,
+    size: "¿Cuántos datos?", grow: { log: "Descartar la mitad cada vez", n: "Recorrer la lista una vez", nlogn: "Ordenar la lista", n2: "Comparar cada uno con todos los demás" }, steps: "pasos",
+    speed: "Suponiendo 200 millones de pasos por segundo. La cruz quiere decir: más de 1 segundo.", less: "menos de 1 ms", units: { ms: "ms", s: "s", min: "min", h: "h" }, fits: "cabe en 1 segundo", not: "no cabe en 1 segundo",
+  },
+};
+
+/** Keeps a sum such as "11 − 3 + 9 = 17", or a cost such as "O(n log n)", on one line. */
+export const eq = (x: string) => x.replace(/O\([^()]*\)/g, (o) => o.replace(/ /g, "\u00a0")).replace(/(\d) ([+−=]) (?=\d)/g, "$1\u00a0$2\u00a0");

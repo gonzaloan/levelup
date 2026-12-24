@@ -1,4 +1,5 @@
-// Server-side markdown → HTML for authored content. Supports [[concept-id]] links.
+// Server-side markdown → HTML for authored content. [[concept-id]] links a concept by its title and
+// [[concept-id|words]] by the words that fit the sentence.
 import { Marked } from "marked";
 import type { Locale } from "./types";
 import { getConcept } from "./content";
@@ -26,9 +27,11 @@ marked.use({
 });
 
 export function md(src: string, locale: Locale, inline = false): string {
-  const withLinks = src.replace(/\[\[([a-z0-9-]+)\]\]/g, (_, id: string) => {
+  // A cost reads as one word: "O(n log n)" never breaks across two lines.
+  const costs = src.replace(/O\([^()\n]*\)/g, (o) => o.replace(/ /g, "\u00a0"));
+  const withLinks = costs.replace(/\[\[([a-z0-9-]+)(?:\|([^\]]+))?\]\]/g, (_, id: string, words?: string) => {
     const c = getConcept(id);
-    const label = c ? c.title[locale] : id;
+    const label = words ?? (c ? c.title[locale] : id);
     return c ? `[${label}](/${locale}/c/${id}/)` : label;
   });
   return (inline ? marked.parseInline(withLinks) : marked.parse(withLinks)) as string;

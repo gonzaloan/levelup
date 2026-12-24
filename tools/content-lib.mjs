@@ -29,7 +29,7 @@ export function listConceptFiles() {
   return out.sort();
 }
 
-const words = (s) => String(s || "").replace(/```[\s\S]*?```/g, " ").replace(/\[\[([a-z0-9-]+)\]\]/g, "x").replace(/[*_`#>\[\]()]/g, " ").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length; // punctuation alone is not a word
+const words = (s) => String(s || "").replace(/```[\s\S]*?```/g, " ").replace(/\[\[[a-z0-9-]+\|([^\]]+)\]\]/g, "$1").replace(/\[\[([a-z0-9-]+)\]\]/g, "x").replace(/[*_`#>\[\]()]/g, " ").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length; // punctuation alone is not a word
 
 // Function words that are (nearly) exclusive to one language — a cheap "is this really Spanish" probe.
 const EN_FW = /\b(the|and|with|which|that|this|of|is|are|you|your|for|when|it)\b/gi;
@@ -45,17 +45,39 @@ function lessonStep(f, x, t, list, E) {
   t(`${f}.title`, x?.title, { max: 9, es: false });
   t(`${f}.body`, x?.body, { min: 8, max: 75 });
   const s = x?.show, a = x?.ask;
+  const nums = (v, max) => Array.isArray(v) && v.length >= 3 && v.length <= max && v.every(Number.isFinite);
+  const rising = (v) => v.every((y, i) => !i || y > v[i - 1]);
   if (s?.kind === "slide") {
-    if (!Array.isArray(s.values) || s.values.length > 10 || !s.values.every(Number.isFinite) || !(s.size >= 2 && s.size < s.values.length)) E(`${f}.show: slide needs ≤ 10 numbers and a size smaller than the row`);
-  } else if (s?.kind === "frames") {
-    const n = s.values?.length ?? 0;
-    if (n < 2 || n > 10) E(`${f}.show: frames need 2-10 values`);
+    if (!nums(s.values, 10) || !(s.size >= 2 && s.size < s.values.length)) E(`${f}.show: slide needs ≤ 10 numbers and a size smaller than the row`);
+  } else if (s?.kind === "hunt") {
+    if (!nums(s.values, 15) || !rising(s.values) || !s.values.includes(s.target)) E(`${f}.show: hunt needs ≤ 15 rising numbers that hold the target`);
+  } else if (s?.kind === "pair") {
+    const sums = nums(s.values, 8) && rising(s.values) ? s.values.flatMap((y, i) => s.values.slice(i + 1).map((z) => y + z)) : [];
+    if (sums.filter((y) => y === s.target).length !== 1) E(`${f}.show: pair needs ≤ 8 rising numbers and exactly one pair that adds up to the target`);
+  } else if (s?.kind === "growth") {
+    if (!nums(s.sizes, 4) || !rising(s.sizes)) E(`${f}.show: growth needs 3-4 rising sizes`);
+  } else if (s?.kind === "spans") {
     list(`${f}.show.frames`, s.frames, 2, 12, (g, y) => {
-      if (!(y.from >= 0 && y.from <= y.to && y.to < n)) E(`${g}: the window is outside the row`);
-      for (const k of [...(y.out ?? []), ...(y.mark ?? [])]) if (!(k >= 0 && k < n)) E(`${g}: ${k} is outside the row`);
-      if ((y.mark ?? []).some((k) => k < y.from || k > y.to)) E(`${g}: a marked item must be in the window`);
-      if ((y.out ?? []).some((k) => k >= y.from && k <= y.to)) E(`${g}: an item that left can't be in the window`);
-      t(`${g}.note`, y.note, { max: 25 });
+      const n = y.bars?.length ?? 0;
+      if (!n || n > 6 || !y.bars.every(([p, q]) => p >= 0 && p < q && q <= s.max)) E(`${g}: want 1-6 bars [start, end] inside 0-${s.max}`);
+      for (const k of [...(y.at ?? []), ...(y.mark ?? []), ...(y.out ?? [])]) if (!(k >= 0 && k < n)) E(`${g}: ${k} is not a bar`);
+      if (y.now !== undefined && !(y.now >= 0 && y.now <= s.max)) E(`${g}: now is outside 0-${s.max}`);
+      t(`${g}.note`, y.note, { max: 30 });
+    });
+  } else if (s?.kind === "frames") {
+    if (s.shape !== undefined && !["chain", "tree"].includes(s.shape)) E(`${f}.show: unknown shape "${s.shape}"`);
+    const most = { chain: 5, tree: 7 }[s.shape] ?? 10;
+    if (s.tray) t(`${f}.show.tray`, s.tray, { max: 5, es: false });
+    list(`${f}.show.frames`, s.frames, 2, 12, (g, y) => {
+      const v = y.values ?? s.values, n = v?.length ?? 0, ok = (k) => k >= 0 && k < n && v[k] !== null;
+      if (n < 2 || n > most) E(`${g}: want 2-${most} values`);
+      if (s.shape !== "tree" && v?.includes(null)) E(`${g}: only a tree has empty places`);
+      if ((y.from === undefined) !== (y.to === undefined) || (y.from !== undefined && !(y.from >= 0 && y.from <= y.to && y.to < n))) E(`${g}: the window is outside the row`);
+      for (const k of [...(y.at ?? []), ...(y.out ?? []), ...(y.mark ?? []), ...(y.on ?? [])]) if (!ok(k)) E(`${g}: there is nothing at ${k}`);
+      if (y.from !== undefined && (y.out ?? []).some((k) => k >= y.from && k <= y.to)) E(`${g}: an item that left can't be in the window`);
+      if (y.arrows && (s.shape !== "chain" || y.arrows.length !== n - 1 || !y.arrows.every((x) => ["→", "←", ""].includes(x)))) E(`${g}: a chain of ${n} has ${n - 1} arrows ("→", "←" or "")`);
+      if (y.items && !s.tray) E(`${g}: items need a tray with a name`);
+      t(`${g}.note`, y.note, { max: 30 });
     });
   } else if (s?.kind === "code") {
     if (!LANGS.includes(s.lang) || typeof s.source !== "string" || !s.source.trim() || s.source.split("\n").length > 14) E(`${f}.show: code needs a known lang and at most 14 lines`);
@@ -94,7 +116,7 @@ export function validateConcept(c, file, domains) {
     if (n > max) E(`${field}: ${n} words > ${max}`);
     if (es && n >= 12 && v.en.trim() === v.es.trim()) E(`${field}: es is identical to en`);
     if (es && !looksSpanish(v.es)) E(`${field}: es does not read as Spanish`);
-    for (const m of (v.en + " " + v.es).matchAll(/\[\[([^\]]+)\]\]/g)) if (!ids.has(m[1])) E(`${field}: [[${m[1]}]] is not a concept id`);
+    for (const m of (v.en + " " + v.es).matchAll(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g)) if (!ids.has(m[1])) E(`${field}: [[${m[1]}]] is not a concept id`);
   };
   const list = (field, arr, min, max, each) => {
     if (!Array.isArray(arr)) return E(`${field} must be an array`);
@@ -203,7 +225,7 @@ export function validateExercises(x, file, domains) {
     if (n > max) E(`${f}: ${n} words > ${max}`);
     if (n >= 10 && v.en.trim() === v.es.trim()) E(`${f}: es is identical to en`);
     if (n >= 8 && !looksSpanish(v.es)) E(`${f}: es does not read as Spanish`);
-    for (const m of (v.en + " " + v.es).matchAll(/\[\[([^\]]+)\]\]/g)) if (!ids.has(m[1])) E(`${f}: [[${m[1]}]] is not a concept id`);
+    for (const m of (v.en + " " + v.es).matchAll(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g)) if (!ids.has(m[1])) E(`${f}: [[${m[1]}]] is not a concept id`);
   };
   const seen = new Set();
   (x.items || []).forEach((it, i) => {

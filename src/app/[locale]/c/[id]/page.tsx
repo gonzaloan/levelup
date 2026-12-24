@@ -106,7 +106,7 @@ export default async function ConceptPage({ params }: P) {
       </aside>
 
       <article className="concept">
-        {c.analogy && <p className="analogy"><span>{L("analogy")}:</span> {t(c.analogy, locale)}</p>}
+        {c.analogy && !c.lesson && <p className="analogy"><span>{L("analogy")}:</span> {t(c.analogy, locale)}</p>}
 
         {isCase && related.length > 0 && (
           <section className="fundamentals" aria-label={locale === "es" ? "Fundamentos que vas a usar" : "Fundamentals you'll use"}>

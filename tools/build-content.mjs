@@ -114,7 +114,7 @@ if (fs.existsSync(mapFile)) {
   }
 }
 
-const plain = (s) => String(s || "").replace(/\[\[([a-z0-9-]+)\]\]/g, (_, id) => concepts.get(id)?.title?.en || id).replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[*_`#>]/g, "").replace(/\s+/g, " ").trim();
+const plain = (s) => String(s || "").replace(/\[\[[a-z0-9-]+\|([^\]]+)\]\]/g, "$1").replace(/\[\[([a-z0-9-]+)\]\]/g, (_, id) => concepts.get(id)?.title?.en || id).replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[*_`#>]/g, "").replace(/\s+/g, " ").trim();
 const domainOf = new Map();
 domains.forEach((d) => d.concepts.forEach((id) => domainOf.set(id, d.id)));
 

@@ -81,6 +81,31 @@ test("a lesson is told step by step, with things to try, and no picture comes be
   }
 });
 
+test("the games inside a lesson explain each move", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  await page.goto("/en/c/binary-search/"); // cards face down
+  const card = (n: number) => step(0).getByRole("button", { name: new RegExp(`^Card ${n}\\b`) });
+  await card(8).click();
+  await expect(step(0)).toContainText("42 is less than 61. Nothing to its left can be the one.");
+  for (const n of [12, 10, 11]) await card(n).click();
+  await expect(step(0)).toContainText("Found it in 4 looks.");
+  await page.goto("/en/c/two-pointers/"); // which one do you drop?
+  await step(0).getByRole("button", { name: "Swap the 41 for the 32" }).click();
+  await expect(step(0)).toContainText("Try the other side.");
+  for (const name of ["Swap the 5 for the 12", "Swap the 41 for the 32", "Swap the 12 for the 18"]) await step(0).getByRole("button", { name }).click();
+  await expect(step(0)).toContainText("18 + 32 = 50. Found it in 3 moves.");
+  await page.goto("/en/c/big-o/"); // how each cost grows
+  await step(2).getByRole("button", { name: "1,000,000" }).click();
+  await expect(step(2).getByRole("listitem").nth(3)).toContainText("doesn't fit in 1 second");
+  await expect(step(2).getByRole("listitem").nth(1)).toContainText("5 ms");
+  await page.goto("/en/c/intervals/"); // bars on a timeline
+  for (let i = 0; i < 5; i++) await step(1).getByRole("button", { name: "Next" }).click();
+  await expect(step(1).getByRole("img")).toHaveAccessibleName("1–6, 8–12");
+  await page.goto("/en/c/binary-trees/"); // a tree and its queue
+  await step(3).getByRole("button", { name: "Next" }).click();
+  await expect(step(3).getByRole("list")).toHaveText("310");
+});
+
 test("check yourself grades on the concept page and marks it read", async ({ page }) => {
   await page.goto("/en/c/reranking/");
   const check = page.locator("#check .qc");
