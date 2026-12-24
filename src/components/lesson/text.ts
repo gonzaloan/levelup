@@ -75,6 +75,22 @@ export const T = {
       say: (n: number): string => `About ${n} of 100 tasks turn out well.`,
     },
     sort: { most: (x: string, n: number, all: number): string => `The biggest group is “${x}”: ${n} of ${all}. Start there.`, look: (x: string): string => `It goes in “${x}”.`, over: (n: number, all: number): string => `${n} of ${all} on the first try.` },
+    live: {
+      q: "Which one do you ask?", ask: "Ask", again: "Ask again", model: "The assistant", start: "Ask, and wait.", waiting: "Waiting…", writing: "Writing…",
+      say: (a: string, b: string): string => `First word: ${a}. Finished: ${b}.`,
+    },
+    waits: {
+      q: "Which number do you use?", by: { mean: "The average", p50: "Half of them (p50)", p95: "Almost all (p95)" }, chart: (n: number, max: string): string => `How long ${n} people waited. The slowest one, ${max}.`,
+      mean: (x: string, k: number, max: string): string => `${x} on average. It sounds fine. But ${k} people waited much longer, up to ${max}.`, p50: (x: string): string => `Half of them waited ${x} or less. It says nothing about the other half.`,
+      p95: (n: number, all: number, x: string): string => `${n} of ${all} waited ${x} or less. Now you can see that someone waits a lot.`,
+    },
+    stall: {
+      q: "How does it read the long one?", whole: "All at once", parts: (n: number): string => `In ${n} pieces`, axis: (x: string): string => `Each line is a new word. From left to right, ${x}.`, pause: (x: string): string => `The longest silence: ~${x}.`,
+      frozen: "Everyone stops while it reads.", flowing: (x: string): string => `Everyone goes a bit slower, and nobody stops. The long one gets its first word after ~${x}.`,
+    },
+    bill: { month: "a month", q: "Which savings do you try?", start: "Tap one and look at the bill.", less: (n: number): string => `You pay ${n}% less.`, all: "And the model is still the same." },
+    versus: { wins: (x: string): string => `Cheaper: ${x}.`, by: (x: string): string => `You save ${x}.` },
+    trace: { start: "Open each step: what went in, and what came out.", blame: "It was this one", clear: (x: string): string => `“${x}” did its job with what it was given. Keep looking.`, found: (x: string): string => `It was “${x}”.` },
     odds: {
       rate: "How often does one step work?", steps: "How many steps?", check: "A check after each step?", no: "No check", yes: "Check and one more try",
       say: (n: number): string => `${n} of 100 reach the end.`,
@@ -171,6 +187,22 @@ export const T = {
       say: (n: number): string => `Unas ${n} de 100 tareas terminan bien.`,
     },
     sort: { most: (x: string, n: number, all: number): string => `El grupo más grande es «${x}»: ${n} de ${all}. Empieza por ahí.`, look: (x: string): string => `Va en «${x}».`, over: (n: number, all: number): string => `${n} de ${all} a la primera.` },
+    live: {
+      q: "¿A cuál le preguntas?", ask: "Preguntar", again: "Preguntar otra vez", model: "El asistente", start: "Pregunta, y espera.", waiting: "Esperando…", writing: "Escribiendo…",
+      say: (a: string, b: string): string => `Primera palabra: ${a}. Terminó: ${b}.`,
+    },
+    waits: {
+      q: "¿Qué número usas?", by: { mean: "El promedio", p50: "La mitad (p50)", p95: "Casi todas (p95)" }, chart: (n: number, max: string): string => `Cuánto esperaron ${n} personas. La que más, ${max}.`,
+      mean: (x: string, k: number, max: string): string => `${x} en promedio. Suena bien. Pero ${k} personas esperaron mucho más, hasta ${max}.`, p50: (x: string): string => `La mitad esperó ${x} o menos. De la otra mitad no dice nada.`,
+      p95: (n: number, all: number, x: string): string => `${n} de ${all} esperaron ${x} o menos. Ahora sí se nota que alguien espera mucho.`,
+    },
+    stall: {
+      q: "¿Cómo lee el texto largo?", whole: "De una vez", parts: (n: number): string => `En ${n} partes`, axis: (x: string): string => `Cada raya es una palabra nueva. De izquierda a derecha, ${x}.`, pause: (x: string): string => `El silencio más largo: ~${x}.`,
+      frozen: "Todas las respuestas se detienen mientras lee.", flowing: (x: string): string => `Todas van algo más lento, y ninguna se detiene. El texto largo recibe su primera palabra a los ~${x}.`,
+    },
+    bill: { month: "al mes", q: "¿Qué ahorro pruebas?", start: "Toca uno y mira la cuenta.", less: (n: number): string => `Pagas ${n}% menos.`, all: "Y el modelo sigue siendo el mismo." },
+    versus: { wins: (x: string): string => `Más barato: ${x}.`, by: (x: string): string => `Ahorras ${x}.` },
+    trace: { start: "Abre cada paso: qué entró y qué salió.", blame: "Fue este", clear: (x: string): string => `«${x}» hizo bien su parte con lo que recibió. Sigue buscando.`, found: (x: string): string => `Fue «${x}».` },
     odds: {
       rate: "¿Cuántas veces sale bien un paso?", steps: "¿Cuántos pasos?", check: "¿Una revisión después de cada paso?", no: "Sin revisión", yes: "Revisión y otro intento",
       say: (n: number): string => `${n} de 100 ${n === 1 ? "llega" : "llegan"} al final.`,

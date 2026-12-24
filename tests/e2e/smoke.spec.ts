@@ -249,6 +249,36 @@ test("the lessons about measuring quality can be played: groups, checks, the cut
   await expect(step(4)).toContainText("About 73 of 100 tasks turn out well.");
 });
 
+test("the lessons about running a model for real can be played: the wait, the bill, the guilty step", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string) => step(i).getByRole("button", { name, exact: true }).click();
+  await page.goto("/en/c/inference-metrics/");
+  await press(0, "It starts late"); await press(0, "Ask");
+  await expect(step(0)).toContainText("Waiting…");
+  await expect(step(0).getByRole("button", { name: "Ask", exact: true })).toBeDisabled();
+  await expect(step(0)).toContainText("First word: 4 s. Finished:", { timeout: 15_000 });
+  await press(3, "Almost all (p95)");
+  await expect(step(3)).toContainText("19 of 20 waited 6.2 s or less.");
+  await page.goto("/en/c/prefill-decode/");
+  await expect(step(4)).toContainText("The longest silence: ~1 s.");
+  await press(4, "In 16 pieces");
+  await expect(step(4)).toContainText("The longest silence: ~0.09 s.");
+  await page.goto("/en/c/token-economics/");
+  await expect(step(2)).toContainText("$18,000");
+  await press(2, "Don't read the same thing twice"); await press(2, "Send half the documents");
+  await expect(step(2)).toContainText("$10,161");
+  await expect(step(2)).toContainText("You pay 44% less.");
+  await page.goto("/en/c/api-vs-self-host/");
+  await expect(step(2)).toContainText("Cheaper: The API.");
+  await press(2, "100 billion");
+  await expect(step(2)).toContainText("Cheaper: Your own GPUs. You save $5,760.");
+  await page.goto("/en/c/llm-observability/");
+  await step(1).getByRole("button", { name: /^The model writes/ }).click(); await press(1, "It was this one");
+  await expect(step(1)).toContainText("Keep looking.");
+  await step(1).getByRole("button", { name: /^Search the documents/ }).click(); await press(1, "It was this one");
+  await expect(step(1)).toContainText("It was “Search the documents”.");
+});
+
 test("check yourself grades on the concept page and marks it read", async ({ page }) => {
   await page.goto("/en/c/reranking/");
   const check = page.locator("#check .qc");

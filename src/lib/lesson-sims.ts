@@ -194,3 +194,39 @@ export function sample(rate: number, n: number, seed: number): number {
 
 /** The chance that a task works in all of `k` tries, or in at least one of them. */
 export const inARow = (rate: number, k: number, all: boolean): number => (all ? (rate / 100) ** k : 1 - (1 - rate / 100) ** k);
+
+// ---- In production ----
+
+/** Seconds until the last of `n` words, when the first one takes `first` seconds and the others come every `gap` ms. */
+export const lasts = (n: number, first: number, gap: number): number => first + ((n - 1) * gap) / 1000;
+
+/** Words on the screen `at` seconds after asking. With `whole`, nothing shows until all of them are ready. */
+export function written(n: number, first: number, gap: number, at: number, whole = false): number {
+  if (at + 1e-9 < (whole ? lasts(n, first, gap) : first)) return 0;
+  return whole ? n : Math.min(n, 1 + Math.floor(((at - first) * 1000) / gap + 1e-6));
+}
+
+/** One number for many waits: the average, or what half (p50) or 95% (p95) of them don't go over. */
+export function typical(waits: number[], by: "mean" | "p50" | "p95"): number {
+  if (by === "mean") return waits.reduce((a, b) => a + b, 0) / waits.length;
+  return [...waits].sort((a, b) => a - b)[Math.ceil((by === "p50" ? 0.5 : 0.95) * waits.length - 1e-9) - 1];
+}
+
+/** A word every `gap` ms, and after `lead` ms something long to read (`read` ms) in one piece or several: each piece rides with one word. */
+export function stall(gap: number, read: number, pieces: number, lead: number, total: number): { ticks: number[]; blocks: [number, number][]; longest: number; first: number; lead: number } {
+  const ticks: number[] = [], blocks: [number, number][] = [];
+  let now = 0;
+  while (now + gap <= lead) ticks.push((now += gap));
+  const from = now;
+  for (let k = 0; k < pieces; k++) { blocks.push([now, now + read / pieces]); ticks.push((now += read / pieces + gap)); }
+  const first = now;
+  while (now + gap <= total) ticks.push((now += gap));
+  return { ticks, blocks, longest: Math.max(...ticks.map((x, k) => x - (ticks[k - 1] ?? 0))), first, lead: from };
+}
+
+export interface Part { tokens: number; out?: boolean }
+export interface Save { part: number; by: number }
+
+/** What each part of a request costs in a month, after some savings. Prices are per million tokens: sent, written. */
+export const bill = (parts: Part[], price: [number, number], times: number, saves: Save[]): number[] =>
+  parts.map((p, k) => (p.tokens * price[p.out ? 1 : 0] * times * saves.filter((x) => x.part === k).reduce((a, x) => a * x.by, 1)) / 1e6);

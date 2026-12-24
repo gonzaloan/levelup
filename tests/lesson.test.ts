@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { arrive, atCut, bm25, chances, checkQuote, connectors, explore, fewest, flagged, gate, inARow, marked, mergePair, nearest, pairCounts, picks, pieces, ranking, readPage, remembered, repeats, rerank, reused, rrf, sample, schedule, share, terms, topP } from "@/lib/lesson-sims";
+import { arrive, atCut, bill, bm25, chances, checkQuote, connectors, explore, fewest, flagged, gate, inARow, lasts, marked, mergePair, nearest, pairCounts, picks, pieces, ranking, readPage, remembered, repeats, rerank, reused, rrf, sample, schedule, share, stall, terms, topP, typical, written } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -471,6 +471,58 @@ describe("lessons about measuring quality", () => {
   });
 });
 
+describe("lessons about running a model for real", () => {
+  const rows = (id: string, nth: number) => shows(id, "pick")[nth].options.map((o) => (o.rows ?? []).map((r) => (typeof r.value === "string" ? r.value : r.value.en)));
+  const num = (x: string) => Number(x.replace(/[^0-9.]/g, ""));
+
+  it("the wait: words come at their pace, and a whole answer shows only at the end", () => {
+    expect([0.39, 0.4, 0.9, 99].map((at) => written(10, 0.4, 250, at))).toEqual([0, 1, 3, 10]);
+    expect([2, lasts(10, 0.4, 250)].map((at) => written(10, 0.4, 250, at, true))).toEqual([0, 10]);
+    for (const c of lessons) for (const x of shows(c.id, "live")) for (const l of ["en", "es"] as const) for (const o of x.options) { const n = x.answer[l].split(" ").length; expect(written(n, o.first, o.gap, lasts(n, o.first, o.gap), o.whole)).toBe(n); }
+    const [a] = shows("inference-metrics", "live"); for (const l of ["en", "es"] as const) { const n = a.answer[l].split(" ").length, [soon, late] = a.options.map((o) => lasts(n, o.first, o.gap)); expect(late).toBeLessThan(soon); }
+    const [st] = shows("streaming", "live"); expect(lasts(24, st.options[0].first, st.options[0].gap)).toBe(lasts(24, st.options[1].first, st.options[1].gap)); expect(st.options.map((o) => !!o.whole)).toEqual([true, false]);
+  });
+
+  it("20 waits: the average looks fine, and p95 shows who waits", () => {
+    const [{ waits }] = shows("inference-metrics", "waits");
+    expect(typical(waits, "mean")).toBeCloseTo(1.25, 1); expect(typical(waits, "p50")).toBe(0.6); expect(typical(waits, "p95")).toBe(6.2); expect(waits.filter((w) => w <= 6.2)).toHaveLength(19);
+    expect(waits.filter((w) => w > 2 * typical(waits, "mean"))).toEqual([6.2, 8]);
+  });
+
+  it("a contract freezes everyone for a second, and in pieces nobody notices", () => {
+    const [x] = shows("prefill-decode", "stall"), run = (n: number) => stall(x.gap, x.read, n, x.read * 0.2, x.read * 2), whole = run(1), parts = run(x.pieces);
+    expect(whole.longest).toBe(1025); expect(parts.longest).toBeCloseTo(87.5); expect(32_000 / x.pieces).toBe(2000);
+    for (const r of [whole, parts]) { expect(r.blocks.reduce((a, [p, q]) => a + q - p, 0)).toBeCloseTo(x.read); expect(r.ticks.every((t) => t <= x.read * 2)).toBe(true); }
+    expect(parts.first).toBeGreaterThan(whole.first); expect(parts.ticks.length).toBeGreaterThan(20);
+  });
+
+  it("the bill adds up to the example's figures, saving by saving", () => {
+    const [b] = shows("token-economics", "bill"), total = (...k: number[]) => Math.round(bill(b.parts, b.price, b.times, k.map((i) => b.saves[i])).reduce((x, y) => x + y, 0));
+    expect(total()).toBe(18_000); expect(total(0)).toBe(13_761); expect(total(0, 1)).toBe(10_161); expect(total(2)).toBe(16_200); expect(b.saves[0].by).toBeCloseTo(0.9 * 0.1 + 0.1 * 1.25);
+    expect(rows("token-economics", 0)[1].slice(0, 3).map(num).reduce((x, y) => x + y, 0)).toBe(8000);
+    for (const [k, n] of [10, 20, 40].entries()) expect(num(rows("token-economics", 1)[k][0])).toBe((200 * n * (n + 1)) / 2);
+  });
+
+  it("taxi or car, API or your own GPUs: where they cross", () => {
+    const [taxi, ai] = shows("api-vs-self-host", "versus");
+    const rides = taxi.amounts.map((x) => num(x.en)); expect(taxi.options.map((o) => o.costs)).toEqual([rides.map((n) => 10 * n), rides.map((n) => 600 + 2 * n)]);
+    const m = ai.amounts.map((x) => num(x.en) * 1000); expect(ai.options.map((o) => o.costs)).toEqual([m.map((n) => n * 0.8), m.map((n) => Math.max(2, Math.ceil(n / 9461)) * 5840 + 10_000)]);
+    for (const [k, busy] of [1, 0.6, 0.3].entries()) expect(num(rows("api-vs-self-host", 0)[k][0])).toBeCloseTo((8 / (6000 * 3600 * busy)) * 1e6, 2);
+  });
+
+  it("from a complaint to a fix: look at the bad ones, open them, repeat them, keep them as tests", () => {
+    const [q] = shows("llm-observability", "quest"), needs = q.actions.map((a) => a.needs), way = [3, 2, 4, 1];
+    expect(explore(needs, way)).toEqual(["got", "got", "got", "got"]); expect(way.at(-1)).toBe(q.end); expect(fewest(needs, q.end)).toBe(4);
+    for (const [k, a] of way.entries()) if (k) expect(explore(needs, [a])).toEqual(["early"]);
+  });
+
+  it("the step to blame is the first one that hands on something wrong", () => {
+    const [door] = shows("streaming", "trace"), [doc] = shows("llm-observability", "trace");
+    expect(door.spans.findIndex((x) => /together/.test(x.saw.en))).toBe(door.guilty); expect(doc.spans.findIndex((x) => /Out:.*Old account/.test(x.saw.en))).toBe(doc.guilty);
+    expect(doc.spans.reduce((a, x) => a + x.takes!, 0)).toBeCloseTo(num(rows("llm-observability", 0)[0][0]));
+  });
+});
+
 describe("the code in a lesson runs and does what the lesson says", () => {
   let py: { runPython: (code: string, o?: { globals: unknown }) => unknown; globals: { get: (k: string) => () => unknown } };
   beforeAll(async () => {
@@ -480,7 +532,15 @@ describe("the code in a lesson runs and does what the lesson says", () => {
   }, 120_000);
 
   const NODE = "class N:\n    def __init__(self, val=0, next=None, left=None, right=None):\n        self.val, self.next, self.left, self.right = val, next, left, right\n";
+  /** What a lesson's code takes for granted. */
+  const BEFORE: Record<string, string> = { "llm-observability": 'q = "hi"\nsearch = lambda q: f"page of {q}"\nwrite = lambda q, page: f"{q} / {page}"\n' };
   const CHECKS: Record<string, string> = {
+    "inference-metrics": 'speed(0, [0.5, 0.75, 1.0]) == (0.5, 0.25) and p95([0.5] * 18 + [6.2, 8]) == 6.2',
+    "prefill-decode": '[slow(n) for n in (2000, 1, 64, 294, 296)] == ["sums", "memory", "memory", "memory", "sums"]',
+    streaming: 'out = list(stream(["Hi", " Ana"]))\nout[0] == \'data: {"text": "Hi"}\\n\\n\' and out[-1] == "data: [DONE]\\n\\n" and len(out) == 3',
+    "token-economics": 'round(month(8_000, 400, 20_000), 6) == 18000 and round(month(60_000, 400, 1_000), 6) == 5580',
+    "api-vs-self-host": '(api(10_000), own(10_000)) == (8000.0, 21680) and (api(100_000), own(100_000)) == (80000.0, 74240)',
+    "llm-observability": '[x[:3] for x in trace] == [["search", ("hi",), "page of hi"], ["write", ("hi", "page of hi"), "hi / page of hi"]] and all(x[3] >= 0 for x in trace)',
     "eval-driven-development": 'worse(before, now) == ["refunds"] and worse({"a": 80}, {"a": 78}) == [] and worse({"a": 80}, {"a": 76}) == ["a"]',
     "golden-datasets": 'cs = [{"q": 1, "want": 1, "group": "es"}, {"q": 2, "want": 0, "group": "es"}, {"q": 3, "want": 3, "group": "en"}]\nby_group(cs, lambda q: q) == {"es": 0.5, "en": 1.0}',
     "deterministic-graders": `right('{ "amount": 50.0 }', 50) and not right('{"amount": 5000}', 50) and not right("Of course!", 50) and not right('{"total": 50}', 50)`,
@@ -540,6 +600,6 @@ finish(review("x", [no, yes, no])) is True and finish(review("x", [no, no])) is 
   };
   it.each(Object.entries(CHECKS))("%s", (id, check) => {
     const code = shows(id, "code").map((x) => x.source).join("\n");
-    expect(py.runPython(`${NODE}${code}\n${check}`, { globals: py.globals.get("dict")() })).toBe(true);
+    expect(py.runPython(`${NODE}${BEFORE[id] ?? ""}${code}\n${check}`, { globals: py.globals.get("dict")() })).toBe(true);
   });
 });

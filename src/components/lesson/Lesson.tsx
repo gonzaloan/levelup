@@ -10,6 +10,7 @@ import { Ask, Growth, Hunt, Pair, Slide } from "./Games";
 import { Chances, Desk, Look, MeaningMap, Merge, Order, Parts, Pick, Recall } from "./Models";
 import { Clock, Odds, Plugs, Quest, Sort, Talk, Vote } from "./Agents";
 import { Checks, Cutoff, Luck, Slices, Tries } from "./Quality";
+import { Bill, Live, Stall, Trace, Versus, Waits } from "./Production";
 import { Cut, Filter, Page, Rerank, Search, Verify } from "./Rag";
 import s from "./lesson.module.css";
 
@@ -61,6 +62,12 @@ function Show({ show, locale }: { show: NonNullable<LessonStep["show"]>; locale:
     case "cutoff": return <Cutoff what={t(show.what, locale)} items={show.items.map((x) => ({ ...x, text: t(x.text, locale) }))} cuts={show.cuts} names={show.names} locale={locale} />;
     case "luck": return <Luck rate={show.rate} sizes={show.sizes} locale={locale} />;
     case "tries": return <Tries rates={show.rates} tries={show.tries} locale={locale} />;
+    case "live": return <Live answer={t(show.answer, locale)} options={show.options.map((o) => named(say(o)))} locale={locale} />;
+    case "waits": return <Waits waits={show.waits} locale={locale} />;
+    case "stall": return <Stall people={show.people.map((p) => t(p, locale))} long={t(show.long, locale)} gap={show.gap} read={show.read} pieces={show.pieces} locale={locale} />;
+    case "bill": return <Bill parts={show.parts.map(named)} price={show.price} times={show.times} saves={show.saves.map((x) => named(say(x)))} locale={locale} />;
+    case "versus": return <Versus q={t(show.q, locale)} amounts={show.amounts.map((x) => t(x, locale))} options={show.options.map(named)} locale={locale} />;
+    case "trace": return <Trace q={t(show.q, locale)} spans={show.spans.map((x) => ({ ...named(x), saw: t(x.saw, locale) }))} guilty={show.guilty} why={t(show.why, locale)} locale={locale} />;
     case "odds": return <Odds rates={show.rates} steps={show.steps} again={show.again} locale={locale} />;
     case "clock": return <Clock tasks={show.tasks.map(named)} unit={show.unit} limit={show.limit} locale={locale} />;
     case "vote": return <Vote voters={show.voters.map((v) => t(v, locale))} cases={show.cases.map((c) => ({ ...c, text: t(c.text, locale) }))} locale={locale} />;

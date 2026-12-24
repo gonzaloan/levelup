@@ -167,6 +167,31 @@ function lessonStep(f, x, t, list, E) {
   } else if (s?.kind === "tries") {
     if (!nums(s.rates, 4) || !rising(s.rates) || !s.rates.every((x) => x > 0 && x < 100 && x % 10 === 0)) E(`${f}.show.rates: want 2-4 rising tens`);
     if (!nums(s.tries, 4) || !rising(s.tries) || s.tries[0] !== 1) E(`${f}.show.tries: want 2-4 rising counts from 1`);
+  } else if (s?.kind === "live") {
+    t(`${f}.show.answer`, s.answer, { min: 8, max: 30 });
+    list(`${f}.show.options`, s.options, 2, 3, (g, y) => {
+      t(`${g}.label`, y.label, { max: 6, es: false }); t(`${g}.note`, y.note, { max: 30 });
+      if (!(y.first > 0 && y.gap >= 20 && y.gap <= 600)) E(`${g}: want first in seconds and gap from 20 to 600 ms`);
+      for (const l of ["en", "es"]) if (y.first + (String(s.answer?.[l]).split(" ").length * y.gap) / 1000 > 9) E(`${g}: more than 9 seconds of waiting`);
+    });
+  } else if (s?.kind === "waits") {
+    const w = [...(s.waits || [])].sort((p, q) => p - q);
+    if (w.length !== 20 || !w.every((x) => x > 0) || !(w.reduce((p, q) => p + q, 0) / 20 > w[9] && w[18] > 3 * w[9])) E(`${f}.show.waits: want 20 waits, with a slow end that the average hides`);
+  } else if (s?.kind === "stall") {
+    list(`${f}.show.people`, s.people, 2, 4, (g, y) => t(g, y, { max: 2, es: false })); t(`${f}.show.long`, s.long, { max: 4, es: false });
+    if (!(s.gap > 0 && s.read > 10 * s.gap && s.pieces >= 4)) E(`${f}.show: stall needs a long read, over ten times the gap, in 4 pieces or more`);
+  } else if (s?.kind === "bill") {
+    list(`${f}.show.parts`, s.parts, 3, 5, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); if (!(y.tokens > 0)) E(`${g}.tokens: want a number`); });
+    if (s.price?.length !== 2 || !(s.price[1] > s.price[0]) || !(s.times > 0) || s.parts?.filter((y) => y.out).length !== 1) E(`${f}.show: want two prices, how many times, and one part the model writes`);
+    list(`${f}.show.saves`, s.saves, 2, 4, (g, y) => { t(`${g}.label`, y.label, { max: 7, es: false }); t(`${g}.note`, y.note, { max: 25 }); if (!s.parts?.[y.part] || !(y.by > 0 && y.by < 1)) E(`${g}: want a part and a factor under 1`); });
+  } else if (s?.kind === "versus") {
+    t(`${f}.show.q`, s.q, { max: 14, es: false }); list(`${f}.show.amounts`, s.amounts, 3, 5, (g, y) => t(g, y, { max: 4, es: false }));
+    list(`${f}.show.options`, s.options, 2, 2, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); if (y.costs?.length !== s.amounts?.length || !y.costs.every((x) => x > 0)) E(`${g}.costs: want one per amount`); });
+    if (!(s.options?.[0]?.costs?.[0] < s.options?.[1]?.costs?.[0] && s.options[0].costs.at(-1) > s.options[1].costs.at(-1))) E(`${f}.show: the first way must start cheaper and end more expensive`);
+  } else if (s?.kind === "trace") {
+    t(`${f}.show.q`, s.q, { max: 16 }); t(`${f}.show.why`, s.why, { max: 35 });
+    list(`${f}.show.spans`, s.spans, 3, 5, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); t(`${g}.saw`, y.saw, { max: 30, es: false }); if (y.takes !== undefined && !(y.takes > 0)) E(`${g}.takes: want seconds`); });
+    if (!s.spans?.[s.guilty]) E(`${f}.show.guilty: no such step`);
   } else if (s?.kind === "odds") {
     if (!(s.rates?.length >= 2 && s.rates.length <= 4) || !rising(s.rates) || !s.rates.every((x) => x > 0 && x < 100)) E(`${f}.show.rates: want 2-4 rising percentages`);
     if (!(s.steps?.length >= 2 && s.steps.length <= 4) || !rising(s.steps) || !s.steps.every((x) => Number.isInteger(x) && x > 0)) E(`${f}.show.steps: want 2-4 rising counts`);

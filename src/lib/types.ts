@@ -59,6 +59,12 @@ export interface LessonStep {
     | { kind: "cutoff"; what: I18n; items: { text: I18n; score: number; bad: boolean }[]; cuts: number[]; names?: boolean }
     | { kind: "luck"; rate: number; sizes: number[] }
     | { kind: "tries"; rates: number[]; tries: number[] }
+    | { kind: "live"; answer: I18n; options: { label: I18n; first: number; gap: number; whole?: boolean; note: I18n }[] }
+    | { kind: "waits"; waits: number[] }
+    | { kind: "stall"; people: I18n[]; long: I18n; gap: number; read: number; pieces: number }
+    | { kind: "bill"; parts: { label: I18n; tokens: number; out?: boolean }[]; price: [number, number]; times: number; saves: { label: I18n; part: number; by: number; note: I18n }[] }
+    | { kind: "versus"; q: I18n; amounts: I18n[]; options: { label: I18n; costs: number[] }[] }
+    | { kind: "trace"; q: I18n; spans: { label: I18n; takes?: number; saw: I18n }[]; guilty: number; why: I18n }
     | { kind: "odds"; rates: number[]; steps: number[]; again?: boolean }
     | { kind: "clock"; tasks: { label: I18n; time: number }[]; unit: string; limit?: number }
     | { kind: "vote"; voters: I18n[]; cases: { text: I18n; bad: boolean; votes: boolean[] }[] }

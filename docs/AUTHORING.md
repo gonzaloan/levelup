@@ -73,6 +73,10 @@ before its diagram.
   down), `checks` (the same answers under 2–4 checks: `stops` lists the ones each check stops), `cutoff` (items with
   points; the reader moves the cut and sees precision and recall), `luck` (measure the same thing again and again),
   `tries` (one good try is enough, or all of them). `sort` with `count` ends with how many went to each place.
+- **About running a model for real:** `live` (ask and wait in real time: another first wait, another pace, or all at the end),
+  `waits` (20 people, and what the average, p50 or p95 leaves out), `stall` (a long text freezes the others, or is read
+  in pieces), `bill` (a monthly bill and the savings to switch on), `versus` (two ways to pay: the first starts cheaper
+  and ends more expensive), `trace` (open each step of something that went wrong and say which one it was).
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.
 - A new kind of `show` goes in `src/components/lesson/`, `types.ts` and the validator. The numbers a

@@ -959,7 +959,7 @@ Generado con `node tools/review-checklist.mjs`. Prioridad: nivel `core` primero.
 - Regla práctica para chat: TTFT p95 por debajo de ~1 s y TPOT por debajo de ~50 ms (20+ tokens/s).
 - Fuentes: [Databricks — LLM Inference Performance Engineering: Best Practices](https://www.databricks.com/blog/llm-inference-performance-engineering-best-practices) · [Zhong et al. — DistServe: Disaggregating Prefill and Decoding for Goodput-optimized LLM Serving](https://arxiv.org/abs/2401.09670) · [MLCommons — MLPerf Inference: Datacenter](https://mlcommons.org/benchmarks/inference-datacenter/) · [vLLM — Benchmark CLI (vllm bench serve)](https://docs.vllm.ai/en/latest/benchmarking/cli/)
 
-### [ ] Prefill vs. decode — `core`
+### [ ] Leer y escribir: prefill y decode — `core`
 [Ver página](https://levelup.skillrealm.dev/es/c/prefill-decode/) · `content/concepts/inference/prefill-decode.json`
 
 - [ ] R  - [ ] C  - [ ] F  - [ ] E
@@ -990,7 +990,7 @@ Generado con `node tools/review-checklist.mjs`. Prioridad: nivel `core` primero.
 - La doble cuantización de QLoRA (cuantizar también las escalas) ahorra ~0.37 bits por parámetro (~3 GB en un modelo de 65B).
 - Fuentes: [Frantar et al. — GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers](https://arxiv.org/abs/2210.17323) · [Lin et al. — AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration](https://arxiv.org/abs/2306.00978) · [Dettmers et al. — QLoRA: Efficient Finetuning of Quantized LLMs](https://arxiv.org/abs/2305.14314) · [Dettmers et al. — LLM.int8(): 8-bit Matrix Multiplication for Transformers at Scale](https://arxiv.org/abs/2208.07339)
 
-### [ ] API vs self-hosting — `core`
+### [ ] API o servidores propios — `core`
 [Ver página](https://levelup.skillrealm.dev/es/c/api-vs-self-host/) · `content/concepts/inference/api-vs-self-host.json`
 
 - [ ] R  - [ ] C  - [ ] F  - [ ] E
@@ -1000,7 +1000,7 @@ Generado con `node tools/review-checklist.mjs`. Prioridad: nivel `core` primero.
 - Ejemplo resuelto (supuestos en el código): ~$0.62/M al 60% de utilización vs $0.80/M por API → equilibrio en ~60–90B tokens al mes al contar la operación.
 - Fuentes: [OpenAI — Data controls in the OpenAI platform](https://developers.openai.com/api/docs/guides/your-data) · [Amazon Bedrock — Data protection](https://docs.aws.amazon.com/bedrock/latest/userguide/data-protection.html) · [OpenAI — Batch API guide](https://developers.openai.com/api/docs/guides/batch) · [vLLM documentation](https://docs.vllm.ai/en/latest/)
 
-### [ ] Economía de tokens y estimación de costos — `core`
+### [ ] Cuánto cuesta una IA: economía de tokens — `core`
 [Ver página](https://levelup.skillrealm.dev/es/c/token-economics/) · `content/concepts/inference/token-economics.json`
 
 - [ ] R  - [ ] C  - [ ] F  - [ ] E
@@ -1031,7 +1031,7 @@ Generado con `node tools/review-checklist.mjs`. Prioridad: nivel `core` primero.
 - Cálculo de costo: ítems × (tokens de entrada × precio de entrada + tokens de salida × precio de salida) × 0.5. Los tokens de salida suelen costar ~4–8× los de entrada.
 - Fuentes: [OpenAI — Batch API guide](https://developers.openai.com/api/docs/guides/batch) · [Anthropic — Batch processing (Message Batches API)](https://platform.claude.com/docs/en/build-with-claude/batch-processing) · [vLLM — GitHub repository (offline batched inference)](https://github.com/vllm-project/vllm)
 
-### [ ] Observabilidad y tracing de LLMs — `core`
+### [ ] Ver qué pasó: observabilidad de LLMs — `core`
 [Ver página](https://levelup.skillrealm.dev/es/c/llm-observability/) · `content/concepts/inference/llm-observability.json`
 
 - [ ] R  - [ ] C  - [ ] F  - [ ] E
