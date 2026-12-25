@@ -135,6 +135,29 @@ export const T = {
       q: "Ask a model for questions to test your assistant.", who: "Vary who writes", how: "Vary how they write", last: "The last three", written: "Written", different: "Really different", go: (n: number): string => `Write ${n} more`,
       say: (made: number, different: number, all: number): string => (different === all ? `It has run out of ideas: it only knows ${all}, and the rest are copies.` : different > made * 0.7 ? "Most of them are different. This does cover more cases." : `${made - different} are copies. With this recipe there are ${all} possible.`),
     },
+    notes: { asks: "Someone looks for", q: "How do you store the pieces?", ways: ["Alone", "With the title", "With a note"], first: "It's the first one. Now it says who and when." },
+    hops: {
+      q: "How many do you keep in mind?", keep: (n: number): string => (n === 1 ? "Only the closest" : `The ${n} closest`), drawn: "A map of points joined by roads, with a star", looked: "Points you looked at", of: (n: number, all: number): string => `${n} of ${all}`, go: "Ask the next one",
+      start: "You're at the big point. You only know its neighbours.", step: (n: number): string => (n ? `It introduces you to ${n === 1 ? "1 more" : `${n} more`}. You go to the closest to the star that you haven't asked yet.` : "It doesn't introduce you to anyone new."),
+      stuck: "None of the ones you have in mind takes you any closer, so you stop. But the closest was another one: the one with the circle.", found: (n: number, all: number): string => `You arrived, and it really is the closest. You looked at ${n} of ${all}.`,
+    },
+    zones: {
+      q: "How many zones do you open?", n: (n: number): string => (n === 1 ? "Only the closest" : `The ${n} closest`), all: "All of them", drawn: "A map cut into zones, with a star near a border",
+      missed: "It gave you the best one of that zone. But the closest was on the other side of the border: the one with the circle.", found: "Now it did find the closest one, without opening the rest.", whole: "It never misses. But you looked at all of them, and that's what you wanted to avoid.",
+    },
+    ranks: {
+      q: (n: number): string => `The search brings 10. The model only reads the first ${n}. Move the right page.`, up: "Up", down: "Down", place: (n: number): string => `Place ${n}`, none: "It isn't there", found: "It's among the 10", read: "The model reads it", mrr: "How high up (MRR)", of: (n: number, all: number): string => `${n} of ${all}`,
+      lost: "There's a page that the search didn't even bring. No model can answer that one: you have to fix the search.", low: "They're all there, but some too low down: the model never reads them. It's enough to sort them better.", good: "The model gets them all. If it answers badly now, the fault is in the writing.", top: "Perfect: always the first one.",
+    },
+    web: { docs: "Documents you can read", start: "Tap a document to read it.", some: (n: number): string => `${n === 1 ? "1 thread" : `${n} threads`}. You can't get from one to the other yet.` },
+    match: {
+      which: "Which text do you look at?", ask: "The question, word by word", text: "The text, and what each word found", total: (n: number): string => `Added up: ${n}.`,
+      one: (x: string, [a, b]: number[]): string => `With a single point for each text, “${x}” won (${a} to ${b}).`, many: (x: string): string => `Word by word, “${x}” wins.`,
+    },
+    replica: {
+      q: "How do you update the copy?", ways: { none: "Not yet", all: "All of it again", changed: "Only what changed", both: "What changed and what was deleted" }, original: "Original", copy: "Copy", deleted: "Deleted", redone: "Pieces done again", of: (n: number, all: number): string => `${n} of ${all}`,
+      say: { none: "The assistant reads the copy. It answers with old things, and very sure of itself.", all: "It's all right. But you did everything again because of a few changes.", changed: "Almost free. But nobody told the copy that a page was deleted, and it's still there.", both: "The same work, and nothing is left over. This is how it's done." },
+    },
     odds: {
       rate: "How often does one step work?", steps: "How many steps?", check: "A check after each step?", no: "No check", yes: "Check and one more try",
       say: (n: number): string => `${n} of 100 reach the end.`,
@@ -290,6 +313,29 @@ export const T = {
     factory: {
       q: "Pídele a un modelo preguntas para probar tu asistente.", who: "Variar quién escribe", how: "Variar cómo escribe", last: "Las últimas tres", written: "Escritas", different: "Distintas de verdad", go: (n: number): string => `Escribir ${n} más`,
       say: (made: number, different: number, all: number): string => (different === all ? `Se quedó sin ideas: solo conoce ${all}, y el resto son copias.` : different > made * 0.7 ? "La mayoría son distintas. Esto sí cubre más casos." : `${made - different} son copias. Con esta receta hay ${all} posibles.`),
+    },
+    notes: { asks: "Alguien busca", q: "¿Cómo guardas los trozos?", ways: ["Solos", "Con el título", "Con una nota"], first: "Sale primero. Ahora dice quién y cuándo." },
+    hops: {
+      q: "¿Cuántos recuerdas a la vez?", keep: (n: number): string => (n === 1 ? "Solo el más cercano" : `Los ${n} más cercanos`), drawn: "Un mapa de puntos unidos por caminos, con una estrella", looked: "Puntos que miraste", of: (n: number, all: number): string => `${n} de ${all}`, go: "Preguntar al siguiente",
+      start: "Estás en el punto grande. Solo conoces a sus vecinos.", step: (n: number): string => (n ? `Te presenta a ${n === 1 ? "1 más" : `${n} más`}. Vas al más cercano a la estrella entre los que todavía no preguntaste.` : "No te presenta a nadie nuevo."),
+      stuck: "Ninguno de los que recuerdas te acerca más, así que te detienes. Pero el más cercano era otro: el del círculo.", found: (n: number, all: number): string => `Llegaste, y de verdad es el más cercano. Miraste ${n} de ${all}.`,
+    },
+    zones: {
+      q: "¿Cuántas zonas abres?", n: (n: number): string => (n === 1 ? "Solo la más cercana" : `Las ${n} más cercanas`), all: "Todas", drawn: "Un mapa cortado en zonas, con una estrella cerca de un borde",
+      missed: "Te dio el mejor de esa zona. Pero el más cercano estaba al otro lado del borde: el del círculo.", found: "Ahora sí encontró el más cercano, sin abrir el resto.", whole: "Así nunca falla. Pero los miraste todos, y eso es lo que querías evitar.",
+    },
+    ranks: {
+      q: (n: number): string => `La búsqueda trae 10. El modelo solo lee los primeros ${n}. Mueve la página correcta.`, up: "Subir", down: "Bajar", place: (n: number): string => `Puesto ${n}`, none: "No está", found: "Está entre los 10", read: "El modelo la lee", mrr: "Qué tan arriba (MRR)", of: (n: number, all: number): string => `${n} de ${all}`,
+      lost: "Hay una página que la búsqueda ni siquiera trajo. Ningún modelo puede responder esa: hay que arreglar la búsqueda.", low: "Están todas, pero algunas muy abajo: el modelo nunca las lee. Alcanza con ordenarlas mejor.", good: "Al modelo le llegan todas. Si ahora responde mal, la falla está en la redacción.", top: "Perfecto: siempre la primera.",
+    },
+    web: { docs: "Documentos que puedes leer", start: "Toca un documento para leerlo.", some: (n: number): string => `${n === 1 ? "1 hilo" : `${n} hilos`}. Todavía no se puede llegar de uno al otro.` },
+    match: {
+      which: "¿Qué texto miras?", ask: "La pregunta, palabra por palabra", text: "El texto, y lo que encontró cada palabra", total: (n: number): string => `En total: ${n}.`,
+      one: (x: string, [a, b]: number[]): string => `Con un solo punto por texto, ganaba «${x}» (${a} a ${b}).`, many: (x: string): string => `Palabra por palabra, gana «${x}».`,
+    },
+    replica: {
+      q: "¿Cómo actualizas la copia?", ways: { none: "Todavía no", all: "Todo de nuevo", changed: "Solo lo que cambió", both: "Lo que cambió y lo que se borró" }, original: "Original", copy: "Copia", deleted: "Borrada", redone: "Trozos que rehaces", of: (n: number, all: number): string => `${n} de ${all}`,
+      say: { none: "El asistente lee la copia. Responde con cosas viejas, y con total seguridad.", all: "Quedó bien. Pero rehiciste todo por unos pocos cambios.", changed: "Casi gratis. Pero nadie le avisó a la copia que se borró una página, y sigue ahí.", both: "El mismo trabajo, y no sobra nada. Así se hace." },
     },
     odds: {
       rate: "¿Cuántas veces sale bien un paso?", steps: "¿Cuántos pasos?", check: "¿Una revisión después de cada paso?", no: "Sin revisión", yes: "Revisión y otro intento",

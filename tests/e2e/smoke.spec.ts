@@ -279,6 +279,35 @@ test("the lessons about running a model for real can be played: the wait, the bi
   await expect(step(1)).toContainText("It was “Search the documents”.");
 });
 
+test("the lessons about searching in depth can be played: notes, walk, zones, places, wall, words, copy", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string) => step(i).getByRole("button", { name, exact: true }).click();
+  const walk = async (i: number) => { const go = step(i).getByRole("button", { name: "Ask the next one", exact: true }); for (let k = 0; k < 30 && (await go.count()); k++) await go.click(); };
+  await page.goto("/en/c/contextual-retrieval/");
+  await expect(step(0)).not.toContainText("Now it says who and when.");
+  await press(0, "With a note");
+  await expect(step(0)).toContainText("Now it says who and when.");
+  await page.goto("/en/c/ann-indexes/");
+  await walk(0); await expect(step(0)).toContainText("But the closest was another one");
+  await press(1, "The 2 closest"); await walk(1); await expect(step(1)).toContainText("You arrived, and it really is the closest.");
+  await expect(step(3)).toContainText("on the other side of the border");
+  await press(3, "The 2 closest"); await expect(step(3)).toContainText("Now it did find the closest one");
+  await page.goto("/en/c/rag-evaluation/");
+  await expect(step(1)).toContainText("There's a page that the search didn't even bring.");
+  for (let q = 0; q < 3; q++) { const up = step(1).getByRole("button", { name: /^Up/ }).nth(q); for (let k = 0; k < 11 && (await up.isEnabled()); k++) await up.click(); }
+  await expect(step(1)).toContainText("Perfect: always the first one.");
+  await page.goto("/en/c/graphrag/");
+  for (const name of ["Marta bought: order 512.", "Order 512 left on truck 7."]) await press(0, name);
+  await expect(step(0)).toContainText("You can't get from one to the other yet.");
+  await press(0, "Truck 7 went into the repair shop."); await expect(step(0)).toContainText("The threads did.");
+  await page.goto("/en/c/late-interaction/");
+  await press(1, "Note on E-1043"); await press(1, "E-1043"); await expect(step(1)).toContainText("Word by word, “Note on E-1043” wins.");
+  await page.goto("/en/c/index-lifecycle/");
+  await expect(step(0)).toContainText("0 of 100");
+  await step(0).getByRole("button").nth(1).click(); await expect(step(0)).toContainText("70 of 100");
+  await step(0).getByRole("button").nth(3).click(); await expect(step(0)).toContainText("3 of 100");
+});
+
 test("the lessons about choosing and adapting a model can be played: paper, photo, gap, folder, strips, factory", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, name: string) => step(i).getByRole("button", { name, exact: true }).click();

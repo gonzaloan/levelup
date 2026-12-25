@@ -249,6 +249,34 @@ function lessonStep(f, x, t, list, E) {
   } else if (s?.kind === "factory") {
     for (const [k, max] of [["ideas", 12], ["who", 5], ["how", 5]]) list(`${f}.show.${k}`, s[k], 3, 6, (g, y) => t(g, y, { max, es: false }));
     if (!(s.batch >= 6 && s.batch <= 20)) E(`${f}.show.batch: want 6 to 20`);
+  } else if (s?.kind === "notes") {
+    t(`${f}.show.q`, s.q, { max: 12, es: false });
+    list(`${f}.show.pieces`, s.pieces, 3, 5, (g, y) => { t(`${g}.text`, y.text, { max: 14, es: false }); t(`${g}.title`, y.title, { max: 5, es: false }); t(`${g}.note`, y.note, { max: 14, es: false }); });
+    if (!s.pieces?.[s.want]) E(`${f}.show.want: no such piece`);
+  } else if (s?.kind === "hops" || s?.kind === "zones") {
+    const spot = (y) => y?.x >= 0 && y.x <= 10 && y.y >= 0 && y.y <= 10, opens = s.kind === "hops" ? s.keeps : s.opens;
+    if (!(s.points?.length >= 8 && s.points.length <= 30) || !s.points.every(spot) || !spot(s.star)) E(`${f}.show: want 8-30 points and a star, from 0 to 10`);
+    if (!Array.isArray(opens) || opens.length < 1 || opens.length > 4 || !rising(opens)) E(`${f}.show: want 1-4 rising options`);
+    if (s.kind === "hops" && (!s.points?.[s.start] || !(s.links || []).every(([a, b]) => a !== b && s.points[a] && s.points[b]))) E(`${f}.show.links: want pairs of points`);
+    if (s.kind === "zones" && (!(s.centers?.length >= 3 && s.centers.length <= 8) || !s.centers.every(spot) || opens.at(-1) !== s.centers.length)) E(`${f}.show.centers: want 3-8 centres, and a last option that opens them all`);
+  } else if (s?.kind === "ranks") {
+    list(`${f}.show.questions`, s.questions, 3, 5, (g, y) => { t(`${g}.text`, y.text, { max: 10, es: false }); if (!(Number.isInteger(y.place) && y.place >= 0 && y.place <= 10)) E(`${g}.place: want 0 (not found) to 10`); });
+    if (!(s.reads >= 2 && s.reads <= 8)) E(`${f}.show.reads: want 2 to 8`);
+  } else if (s?.kind === "web") {
+    t(`${f}.show.q`, s.q, { max: 15, es: false }); t(`${f}.show.answer`, s.answer, { max: 25 });
+    list(`${f}.show.names`, s.names, 5, 9, (g, y) => { t(`${g}.label`, y.label, { max: 3, es: false }); if (!(y.x >= 1 && y.x <= 9 && y.y >= 1 && y.y <= 9)) E(`${g}: want x and y from 1 to 9`); });
+    list(`${f}.show.docs`, s.docs, 4, 7, (g, y) => { t(`${g}.text`, y.text, { max: 14, es: false }); if (!y.links?.length || !y.links.every(([a, b]) => a !== b && s.names?.[a] && s.names[b])) E(`${g}.links: want pairs of names`); });
+    if (!s.names?.[s.from] || !s.names[s.to] || s.from === s.to) E(`${f}.show: want two names to join`);
+  } else if (s?.kind === "match") {
+    list(`${f}.show.words`, s.words, 2, 5, (g, y) => t(g, y, { max: 2, es: false }));
+    list(`${f}.show.texts`, s.texts, 2, 3, (g, y) => {
+      t(`${g}.label`, y.label, { max: 7, es: false }); list(`${g}.words`, y.words, 3, 8, (h, x) => t(h, x, { max: 2, es: false }));
+      if (y.close?.length !== s.words?.length || !y.close.every((r) => r.length === y.words?.length && r.every((x) => x >= 0 && x <= 100))) E(`${g}.close: want one row per word of the question, one 0-100 per word of the text`);
+      if (!(y.one > 0 && y.one <= 100)) E(`${g}.one: want 0 to 100`);
+    });
+  } else if (s?.kind === "replica") {
+    list(`${f}.show.pages`, s.pages, 3, 5, (g, y) => { t(`${g}.name`, y.name, { max: 5, es: false }); t(`${g}.was`, y.was, { max: 8, es: false }); if (y.now) t(`${g}.now`, y.now, { max: 8, es: false }); if (!(y.pieces > 0 && y.touched >= 0 && y.touched <= y.pieces)) E(`${g}: want its pieces, and how many changed`); });
+    if (!s.pages?.some((y) => !y.now) || !s.pages.some((y) => y.touched)) E(`${f}.show.pages: want one that changed and one that was deleted`);
   } else if (s?.kind === "odds") {
     if (!(s.rates?.length >= 2 && s.rates.length <= 4) || !rising(s.rates) || !s.rates.every((x) => x > 0 && x < 100)) E(`${f}.show.rates: want 2-4 rising percentages`);
     if (!(s.steps?.length >= 2 && s.steps.length <= 4) || !rising(s.steps) || !s.steps.every((x) => Number.isInteger(x) && x > 0)) E(`${f}.show.steps: want 2-4 rising counts`);

@@ -342,3 +342,71 @@ export function brew(sizes: number[], n: number): { made: number[][]; different:
   const rnd = mulberry32(11), made = Array.from({ length: n }, () => sizes.map((k) => { const r = rnd(); return Math.floor(r * k); }));
   return { made, different: new Set(made.map((x) => x.join("-"))).size };
 }
+
+// ---- Searching your documents, in depth ----
+
+export interface Spot { x: number; y: number }
+const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
+const closestTo = (target: Spot, points: Spot[], among = points.map((_, k) => k)): number[] => [...among].sort((a, b) => apart(points[a], target) - apart(points[b], target));
+
+/** Look for the point closest to the target without looking at them all: open the closest one you know, meet its neighbours, and keep only the
+ *  `keep` closest in mind; stop when all of those are open. It's how an HNSW index searches its lowest floor. */
+export function hop(points: Spot[], links: [number, number][], start: number, target: Spot, keep: number): { opened: number[]; met: number[][]; best: number } {
+  const opened: number[] = [], met = [[start]], known = new Set([start]);
+  let mind = [start];
+  for (let next: number | undefined = start; next !== undefined; next = mind.find((k) => !opened.includes(k))) {
+    const at = next, fresh = links.flatMap(([a, b]) => (a === at ? [b] : b === at ? [a] : [])).filter((k) => !known.has(k));
+    opened.push(at); met.push(fresh); fresh.forEach((k) => known.add(k));
+    mind = closestTo(target, points, [...mind, ...fresh]).slice(0, keep);
+  }
+  return { opened, met, best: mind[0] };
+}
+
+/** Points split into zones, each around its centre: open only the `open` zones closest to the target and look at what's inside (an IVF index). */
+export function zones(points: Spot[], centers: Spot[], target: Spot, open: number): { opened: number[]; seen: number[]; best: number } {
+  const opened = closestTo(target, centers).slice(0, open), seen = points.flatMap((p, k) => (opened.includes(closestTo(p, centers)[0]) ? [k] : []));
+  return { opened, seen, best: closestTo(target, points, seen)[0] };
+}
+
+/** The closest of all, comparing with every one. */
+export const truly = (points: Spot[], target: Spot): number => closestTo(target, points)[0];
+
+/** The border of a zone on a 10 × 10 map: what's closer to its centre than to any other. */
+export function border(centers: Spot[], k: number): Spot[] {
+  let shape: Spot[] = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }];
+  const a = centers[k];
+  for (const c of centers) if (c !== a) {
+    const side = (p: Spot) => (p.x - (a.x + c.x) / 2) * (c.x - a.x) + (p.y - (a.y + c.y) / 2) * (c.y - a.y); // over 0: closer to the other
+    shape = shape.flatMap((p, i) => { const q = shape[(i + 1) % shape.length], u = side(p), v = side(q), f = u / (u - v); return [...(u <= 0 ? [p] : []), ...(u * v < 0 ? [{ x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f }] : [])]; });
+  }
+  return shape;
+}
+
+/** The place where the right document came out for each question (0: it didn't): how many were found, how many the model reads, and the average of 1 / place (MRR). */
+export const grade = (places: number[], reads: number): { found: number; read: number; mrr: number } =>
+  ({ found: places.filter((p) => p > 0).length, read: places.filter((p) => p > 0 && p <= reads).length, mrr: places.reduce((a, p) => a + (p ? 1 / p : 0), 0) / places.length });
+
+/** The shortest way from one name to another through the links, if there is one. */
+export function route(links: [number, number][], from: number, to: number): number[] | null {
+  const ways = [[from]], been = new Set([from]);
+  for (const way of ways) {
+    const at = way.at(-1)!;
+    if (at === to) return way;
+    for (const [a, b] of links) { const next = a === at ? b : b === at ? a : null; if (next !== null && !been.has(next)) { been.add(next); ways.push([...way, next]); } }
+  }
+  return null;
+}
+
+/** Word by word: for each word of the question, its best match in the text; and all of them added up (MaxSim). */
+export function wordByWord(close: number[][]): { best: number[]; total: number } {
+  return { best: close.map((r) => r.indexOf(Math.max(...r))), total: close.reduce((a, r) => a + Math.max(...r), 0) };
+}
+
+export type Sync = "none" | "all" | "changed" | "both";
+/** A copy of some pages after one way of bringing it up to date: how each page is left, and how many pieces had to be done again. */
+export function resync(pages: { pieces: number; touched: number; gone?: boolean }[], how: Sync): { state: ("same" | "new" | "old" | "ghost" | "out")[]; redone: number } {
+  return {
+    state: pages.map((p) => (p.gone ? (how === "all" || how === "both" ? "out" : "ghost") : !p.touched ? "same" : how === "none" ? "old" : "new")),
+    redone: pages.reduce((a, p) => a + (p.gone || how === "none" ? 0 : how === "all" ? p.pieces : p.touched), 0),
+  };
+}

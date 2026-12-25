@@ -14,6 +14,7 @@ import { Bill, Live, Stall, Trace, Versus, Waits } from "./Production";
 import { Copies, Legs, Mask, Mixed, Sneak } from "./Security";
 import { Factory, Folder, Gap, Photo, Strips, Think } from "./Adapt";
 import { Fit, Napkin } from "./Design";
+import { Hops, Match, Notes, Ranks, Replica, Web, Zones } from "./Find";
 import { Cut, Filter, Page, Rerank, Search, Verify } from "./Rag";
 import s from "./lesson.module.css";
 
@@ -84,6 +85,13 @@ function Show({ show, locale }: { show: NonNullable<LessonStep["show"]>; locale:
     case "folder": return <Folder ask={t(show.ask, locale)} before={t(show.before, locale)} habits={show.habits.map((x) => ({ line: t(x.line, locale), bad: x.bad }))} examples={show.examples.map((x) => ({ text: t(x.text, locale), has: x.has }))} locale={locale} />;
     case "strips": return <Strips size={show.size} locale={locale} />;
     case "factory": return <Factory ideas={show.ideas.map((x) => t(x, locale))} who={show.who.map((x) => t(x, locale))} how={show.how.map((x) => t(x, locale))} batch={show.batch} locale={locale} />;
+    case "notes": return <Notes q={t(show.q, locale)} want={show.want} pieces={show.pieces.map((x) => ({ text: t(x.text, locale), title: t(x.title, locale), note: t(x.note, locale) }))} locale={locale} />;
+    case "hops": return <Hops points={show.points} links={show.links} start={show.start} star={show.star} keeps={show.keeps} locale={locale} />;
+    case "zones": return <Zones points={show.points} centers={show.centers} star={show.star} opens={show.opens} locale={locale} />;
+    case "ranks": return <Ranks questions={show.questions.map((x) => ({ ...x, text: t(x.text, locale) }))} reads={show.reads} locale={locale} />;
+    case "web": return <Web q={t(show.q, locale)} names={show.names.map(named)} docs={show.docs.map((x) => ({ ...x, text: t(x.text, locale) }))} from={show.from} to={show.to} answer={t(show.answer, locale)} locale={locale} />;
+    case "match": return <Match words={show.words.map((x) => t(x, locale))} texts={show.texts.map((x) => ({ ...named(x), words: x.words.map((y) => t(y, locale)) }))} locale={locale} />;
+    case "replica": return <Replica pages={show.pages.map((x) => ({ ...x, name: t(x.name, locale), was: t(x.was, locale), now: x.now && t(x.now, locale) }))} locale={locale} />;
     case "odds": return <Odds rates={show.rates} steps={show.steps} again={show.again} locale={locale} />;
     case "clock": return <Clock tasks={show.tasks.map(named)} unit={show.unit} limit={show.limit} locale={locale} />;
     case "vote": return <Vote voters={show.voters.map((v) => t(v, locale))} cases={show.cases.map((c) => ({ ...c, text: t(c.text, locale) }))} locale={locale} />;

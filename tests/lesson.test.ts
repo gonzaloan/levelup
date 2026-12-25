@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { DISGUISES, arrive, atCut, beaten, bill, blocked, bm25, brew, chances, checkQuote, choose, connectors, cover, disguise, explore, fewest, flagged, gate, giveBack, imitate, inARow, lasts, layout, legs, marked, mergePair, napkin, nearest, outer, pairCounts, picks, pieces, ranking, readPage, remembered, repeats, rerank, reused, rrf, sample, schedule, scribble, send, share, shrink, stall, terms, topP, typical, written } from "@/lib/lesson-sims";
+import { DISGUISES, arrive, atCut, beaten, bill, blocked, bm25, border, brew, chances, checkQuote, choose, connectors, cover, disguise, explore, fewest, flagged, gate, giveBack, grade, hop, imitate, inARow, lasts, layout, legs, marked, mergePair, napkin, nearest, outer, pairCounts, picks, pieces, ranking, readPage, remembered, repeats, rerank, resync, reused, route, rrf, sample, schedule, scribble, send, share, shrink, stall, terms, topP, truly, typical, wordByWord, written, zones, type Sync } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -678,6 +678,76 @@ describe("lessons about choosing a model and making it yours", () => {
   });
 });
 
+describe("lessons about searching in depth", () => {
+  const LANGS = ["en", "es"] as const;
+
+  it("a loose piece isn't found first, and with its note it is", () => {
+    const [{ q, want, pieces: loose }] = shows("contextual-retrieval", "notes");
+    for (const l of LANGS) {
+      const place = (label: (p: (typeof loose)[number]) => string) => ranking(bm25(loose.map((p) => label(p) + p.text[l]), q[l])).indexOf(want) + 1;
+      expect(place(() => ""), l).toBeGreaterThan(2); expect([place((p) => `${p.title[l]}. `), place((p) => `${p.note[l]} `)], l).toEqual([2, 1]);
+    }
+    const [cost] = shows("contextual-retrieval", "napkin"), total = (k: number) => napkin(cost.lines.map((x, i) => ({ op: x.op, n: x.options[i ? 0 : k].n }))).at(-1)!;
+    expect([0, 1, 2].map((k) => Number(total(k).toFixed(1)))).toEqual([0.8, 8.2, 81.6]); expect([0, 1, 2].map((k) => cost.says.findLastIndex((y) => total(k) >= y.from))).toEqual([0, 1, 2]);
+    expect([10 * 1.25, 1.25 + 9 * 0.1, Number((12.5 / 2.15).toFixed(1))]).toEqual([12.5, 2.15, 5.8]);
+  });
+
+  it("with a single path in mind it gets stuck next to the star; with two, it arrives without looking at them all", () => {
+    const [alone, several] = shows("ann-indexes", "hops"), { points, links, start, star } = several, real = truly(points, star);
+    expect(alone).toEqual({ ...several, keeps: [1] });
+    const run = (keep: number) => hop(points, links, start, star, keep), met = (keep: number) => run(keep).met.flat();
+    expect(run(1).best).not.toBe(real); for (const k of several.keeps.slice(1)) { expect(run(k).best).toBe(real); expect(met(k).length).toBeLessThan(points.length); }
+    for (const k of several.keeps) { expect(new Set(met(k)).size).toBe(met(k).length); expect(run(k).met.length).toBe(run(k).opened.length + 1); }
+    expect(new Set(links.flat()).size).toBe(points.length);
+  });
+
+  it("the closest one is across the border: one zone misses it, two find it", () => {
+    const [{ points, centers, star, opens }] = shows("ann-indexes", "zones"), real = truly(points, star), run = (n: number) => zones(points, centers, star, n);
+    expect(opens.map((n) => run(n).best === real)).toEqual([false, true, true]); expect(run(centers.length).seen.length).toBe(points.length); expect(run(2).seen.length).toBeLessThan(points.length / 2);
+    // the borders that are drawn are the real ones: together they fill the map, and each centre is inside its own
+    const area = (p: { x: number; y: number }[]) => Math.abs(p.reduce((a, q, i) => { const r = p[(i + 1) % p.length]; return a + q.x * r.y - r.x * q.y; }, 0)) / 2;
+    expect(centers.reduce((a, _, k) => a + area(border(centers, k)), 0)).toBeCloseTo(100, 6);
+    const [{ lines, says }] = shows("ann-indexes", "napkin"), gb = (a: number, b: number) => napkin([{ n: lines[0].options[a].n }, { op: "×", n: 768 }, { op: "×", n: lines[2].options[b].n }]).at(-1)!;
+    expect([gb(0, 0), gb(0, 1), gb(1, 0), gb(1, 1)].map((x) => Number(x.toFixed(2)))).toEqual([30.72, 0.48, 3072, 48]); expect([gb(0, 0), gb(0, 1), gb(1, 0), gb(1, 1)].map((x) => says.findLastIndex((y) => x >= y.from))).toEqual([1, 0, 2, 1]);
+  });
+
+  it("found, read and how high up are three different grades", () => {
+    expect(grade([1, 7, 0], 5)).toEqual({ found: 2, read: 1, mrr: (1 + 1 / 7) / 3 }); expect(grade([1, 2, 5, 0, 1], 5).mrr).toBeCloseTo(0.54, 6); expect(grade([1, 1], 5).mrr).toBe(1);
+    const [{ questions, reads }] = shows("rag-evaluation", "ranks"), at = grade(questions.map((x) => x.place), reads); expect([at.found, at.read]).toEqual([2, 1]);
+  });
+
+  it("no document joins Marta with the repair shop, and three of them together do", () => {
+    const [{ names, docs, from, to }] = shows("graphrag", "web"), all = docs.flatMap((d) => d.links);
+    expect(route(all, from, to)!.map((k) => names[k].label.en)).toEqual(["Marta", "Order 512", "Truck 7", "Repair shop"]);
+    const needed = docs.map((_, k) => route(docs.filter((__, j) => j !== k).flatMap((d) => d.links), from, to) === null); expect(needed).toEqual([false, true, false, true, true]);
+    for (const d of docs) for (const l of LANGS) for (const [a, b] of d.links) for (const k of [a, b]) expect(d.text[l].toLowerCase()).toContain(names[k].label[l].toLowerCase());
+    const [{ lines }] = shows("graphrag", "napkin"); expect(Math.round(napkin(lines.map((x) => ({ op: x.op, n: (x.options[1] ?? x.options[0]).n }))).at(-1)!)).toBe(6667); expect(Math.round(2e6 / 600) + 500).toBe(3833);
+  });
+
+  it("a single point prefers the general page; word by word, the one with the code wins", () => {
+    const [{ texts, words }] = shows("late-interaction", "match"), [general, exact] = texts, a = wordByWord(general.close), b = wordByWord(exact.close);
+    expect(general.one).toBeGreaterThan(exact.one); expect(a.total).toBeLessThan(b.total); expect(exact.words[b.best[words.findIndex((w) => w.en === "E-1043")]].en).toBe("E-1043");
+    const [{ queries }] = shows("late-interaction", "search"); expect(queries[0].close.slice(0, 2)).toEqual([general.one, exact.one]);
+    expect([Math.round((300 * 128 * 2) / 1000), (10e6 * 300 * 128 * 2) / 1e9, (10e6 * 4) / 1e6]).toEqual([77, 768, 40]);
+  });
+
+  it("copying only what changed is almost free, but leaves what was deleted", () => {
+    const [{ pages }] = shows("index-lifecycle", "replica"), run = (how: Sync) => resync(pages.map((p) => ({ ...p, gone: !p.now })), how);
+    expect(run("none")).toEqual({ state: ["old", "old", "same", "ghost"], redone: 0 }); expect(run("changed")).toEqual({ state: ["new", "new", "same", "ghost"], redone: 3 });
+    expect(run("both")).toEqual({ state: ["new", "new", "same", "out"], redone: 3 }); expect(run("all")).toEqual({ state: ["new", "new", "same", "out"], redone: 70 });
+    for (const p of pages) expect(p.touched > 0, p.name.en).toBe(!!p.now && p.now.en !== p.was.en);
+    const [{ lines, says }] = shows("index-lifecycle", "napkin"), out = lines[0].options.map((o) => Math.round(o.n * 500 * 2e-8)); expect(out).toEqual([1, 80, 800]); expect(out.map((x) => says.findLastIndex((y) => x >= y.from))).toEqual([0, 1, 2]);
+  });
+
+  it("each round reads everything again, and reading it all costs what the lesson says", () => {
+    const reads = (searches: number) => Array.from({ length: searches + 1 }, (_, k) => 500 + 1000 * k).reduce((a, b) => a + b);
+    expect(shows("agentic-rag", "pick")[0].options.map((o) => Number((o.rows![0].value as string).replace(",", "")))).toEqual([1, 2, 4].map(reads));
+    const [{ lines, says }] = shows("long-context-vs-rag", "napkin"), day = (a: number, b: number) => Math.round(napkin([{ n: lines[0].options[a].n }, { op: "×", n: 3e-6 }, { op: "×", n: lines[2].options[b].n }]).at(-1)!);
+    expect([day(0, 0), day(1, 0), day(0, 1), day(1, 1)]).toEqual([45, 2, 45_300, 1500]); expect([day(0, 0), day(1, 0), day(0, 1), day(1, 1)].map((x) => says.findLastIndex((y) => x >= y.from))).toEqual([0, 0, 2, 1]);
+    expect(Math.round((150_000 * 0.3e-6 + 1000 * 3e-6) * 100_000)).toBe(4800);
+  });
+});
+
 describe("the code in a lesson runs and does what the lesson says", () => {
   let py: { runPython: (code: string, o?: { globals: unknown }) => unknown; globals: { get: (k: string) => () => unknown } };
   beforeAll(async () => {
@@ -689,6 +759,22 @@ describe("the code in a lesson runs and does what the lesson says", () => {
   const NODE = "class N:\n    def __init__(self, val=0, next=None, left=None, right=None):\n        self.val, self.next, self.left, self.right = val, next, left, right\n";
   /** What a lesson's code takes for granted. */
   const BEFORE: Record<string, string> = {
+    "query-transformation": `from types import SimpleNamespace as Ways
+small_model = lambda chat, message: Ways(whole=chat + message, others=["x", "y"])
+asked = []
+def search(text, k):
+    asked.append((text, k))
+    return [text.lower()]
+merge = lambda lists: [d for l in lists for d in l]
+`,
+    "contextual-retrieval": 'small_ai = lambda document, piece: document[:4]\n',
+    "ann-indexes": 'compare_all = lambda q, k: [1, 2, 3, 4]\nclass Index:\n    def search(self, q, k): return [1, 2, 3, 9] if q == "a" else [4, 3, 2, 1]\n',
+    "agentic-rag": `from types import SimpleNamespace as Move
+search = lambda query: "found " + query
+model = lambda notes: Move(done=len(notes) > 3 and notes[0] != "never", answer=len(notes), query=str(len(notes)))
+`,
+    "late-interaction": "close = lambda a, b: 1 if a == b else 0.1\n",
+    "index-lifecycle": 'cut = lambda text: text.split()\n',
     "reasoning-models": `from types import SimpleNamespace as Reply
 got = []
 def model(question, effort, limit):
@@ -732,6 +818,15 @@ def run(c):
     "llm-observability": 'q = "hi"\nsearch = lambda q: f"page of {q}"\nwrite = lambda q, page: f"{q} / {page}"\n',
   };
   const CHECKS: Record<string, string> = {
+    "query-transformation": "find('Vacation ', 'in Mexico') == ['in mexico', 'vacation in mexico', 'x', 'y'] and {k for _, k in asked} == {50}",
+    "contextual-retrieval": "prepare('ACME report', ['a', 'b']) == [{'search': 'ACME a', 'show': 'a'}, {'search': 'ACME b', 'show': 'b'}]",
+    "ann-indexes": "recall(Index(), ['a', 'b'], k=4) == 7 / 8",
+    "rag-evaluation": "round(mrr([['a', 'b'], ['x', 'b'], ['q', 'q', 'q', 'q', 'z'], ['x'], ['a']], [{'a'}, {'b'}, {'z'}, {'b'}, {'a'}]), 2) == 0.54",
+    "long-context-vs-rag": "[start_with({'tokens': t, 'change': c, 'private': p}, k) for t, c, p, k in [(5000, 0, 0, 'fact'), (5000, 1, 0, 'fact'), (5000, 0, 1, 'fact'), (10**7, 0, 0, 'compare')]] == ['give it everything', 'search for pieces', 'search for pieces', 'search whole documents']",
+    "agentic-rag": "research('q') == 4 and research('never') == \"I couldn't find it.\"",
+    graphrag: "path({'Marta': ['512'], '512': ['Marta', 'T7'], 'T7': ['512', 'Luis', 'shop'], 'Luis': ['T7'], 'shop': ['T7'], 'x': []}, 'Marta', 'shop') == ['Marta', '512', 'T7', 'shop'] and path({'a': [], 'b': []}, 'a', 'b') is None",
+    "late-interaction": "round(score(['fix', 'E1'], ['E1', 'on', 'arm']), 1) == 1.1",
+    "index-lifecycle": "(ix := {('a', 0): 'x', ('a', 1): 'y', ('b', 0): 'z'}) and sync(ix, 'a', 'w') is None and ix == {('a', 0): 'w', ('b', 0): 'z'} and sync(ix, 'b', '') is None and ix == {('a', 0): 'w'}",
     "reasoning-models": "ask('plan', 'hi') == 'HI' and ask('classify', 'x') == 'X' and got == [('high', 25000), ('low', 25000)]",
     multimodal: "tokens(1000, 1000) == 1296 and tokens(300, 100) == 44 and tokens(3000, 3000) == 1568",
     "encoder-vs-decoder": "check('a bike') == 'ok' and check('something odd') == 'rule 7'",

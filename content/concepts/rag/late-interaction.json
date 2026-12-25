@@ -4,56 +4,218 @@
   "level": "advanced",
   "title": { "en": "Late interaction (ColBERT)", "es": "Late interaction (ColBERT)" },
   "aliases": ["ColBERT", "ColBERTv2", "PLAID", "ColPali", "MaxSim", "multi-vector retrieval", "token-level embeddings"],
-  "tldr": {
-    "en": "Store one vector per token instead of one per passage, and score with MaxSim at query time: precision close to a cross-encoder, with documents still pre-computed offline, paid for in storage.",
-    "es": "Guarda un vector por token en vez de uno por pasaje y puntúa con MaxSim al consultar: precisión cercana a un cross-encoder, con los documentos aún precalculados offline, a cambio de más almacenamiento."
-  },
+  "tldr": { "en": "The usual search squeezes a whole text into a single point, and rare words get lost there. This one keeps a point for each word, and compares word by word. It finds codes and details, and takes up much more space.", "es": "La búsqueda de siempre aprieta un texto entero en un solo punto, y ahí se pierden las palabras raras. Esta guarda un punto por palabra, y compara palabra por palabra. Encuentra códigos y detalles, y ocupa mucho más espacio." },
   "analogy": {
     "en": "A single vector is a one-line book blurb. Late interaction keeps a sticky note on every word, and at query time checks each of your keywords against its best-matching note.",
     "es": "Un solo vector es la reseña de una línea en la contraportada de un libro. Late interaction pega una nota en cada palabra y, al consultar, compara cada una de tus palabras clave con su nota más parecida."
   },
+  "lesson": [
+    {
+      "title": { "en": "The smoothie", "es": "El licuado" },
+      "body": { "en": "Blend ten fruits. Can you taste the only strawberry? Hardly.\n\nThe same thing happens to a text turned into **a single** point ([[embeddings|embedding]]): it keeps the general taste, and the rare word gets lost. Look at who wins. (Made-up closeness.)", "es": "Licúa diez frutas. ¿Se nota la única fresa? Casi nada.\n\nLo mismo le pasa a un texto convertido en **un solo** punto ([[embeddings|embedding]]): conserva el sabor general, y la palabra rara se pierde. Mira quién gana. (Cercanía inventada.)" },
+      "show": {
+        "kind": "search",
+        "by": ["meaning"],
+        "docs": [
+          { "en": "How to read errors when building, and fix the usual ones.", "es": "Cómo leer los errores al compilar, y arreglar los comunes." },
+          { "en": "E-1043 on ARM is solved by updating the image.", "es": "E-1043 en ARM se resuelve al actualizar la imagen." },
+          { "en": "How to speed up the build.", "es": "Cómo acelerar la compilación." },
+          { "en": "Which computers have ARM processors.", "es": "Qué computadoras tienen procesador ARM." }
+        ],
+        "queries": [
+          { "text": { "en": "fix E-1043 ARM", "es": "arreglar E-1043 ARM" }, "close": [78, 69, 58, 61], "want": 1 }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The trick: word by word", "es": "El truco: palabra por palabra" },
+      "body": { "en": "Don't blend. Keep **a point for each word** (to be exact, for each [[tokens|token]]). When a question arrives, each of its words looks for its best match in the text. Then you add up those matches.\n\nTap a word, and change the text:", "es": "No licúes. Guarda **un punto por palabra** (para ser exactos, por [[tokens|token]]). Cuando llega una pregunta, cada una de sus palabras busca su mejor pareja en el texto. Después sumas esas parejas.\n\nToca una palabra, y cambia de texto:" },
+      "show": {
+        "kind": "match",
+        "words": [
+          { "en": "fix", "es": "arreglar" },
+          { "en": "E-1043", "es": "E-1043" },
+          { "en": "ARM", "es": "ARM" }
+        ],
+        "texts": [
+          {
+            "label": { "en": "How to read errors", "es": "Cómo leer los errores" },
+            "words": [
+              { "en": "read", "es": "leer" },
+              { "en": "the errors", "es": "los errores" },
+              { "en": "when building", "es": "al compilar" },
+              { "en": "and fix", "es": "y arreglar" },
+              { "en": "usual ones", "es": "los comunes" }
+            ],
+            "close": [[30, 41, 20, 97, 12], [15, 46, 22, 25, 18], [6, 10, 31, 8, 9]],
+            "one": 78
+          },
+          {
+            "label": { "en": "Note on E-1043", "es": "Nota sobre E-1043" },
+            "words": [
+              { "en": "E-1043", "es": "E-1043" },
+              { "en": "on ARM", "es": "en ARM" },
+              { "en": "is solved", "es": "se resuelve" },
+              { "en": "by updating", "es": "al actualizar" },
+              { "en": "the image", "es": "la imagen" }
+            ],
+            "close": [[28, 11, 84, 47, 10], [99, 30, 12, 9, 14], [27, 96, 8, 12, 25]],
+            "one": 69
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Its name is MaxSim", "es": "Se llama MaxSim" },
+      "body": { "en": "The maximum similarity of each word, added up: that's **MaxSim**. The model that made it famous is **ColBERT**.\n\nEach word of the question has the same vote. So a rare code weighs as much as the general topic, and nobody can hide it.", "es": "La similitud máxima de cada palabra, sumada: eso es **MaxSim**. El modelo que lo hizo famoso es **ColBERT**.\n\nCada palabra de la pregunta tiene un voto igual. Así, un código raro pesa tanto como el tema general, y nadie lo puede esconder." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "The best match of each word", "es": "La mejor pareja de cada palabra" },
+        "source": "def score(question, text):\n    total = 0\n    for q in question:\n        total += max(close(q, word)\n                     for word in text)\n    return total"
+      }
+    },
+    {
+      "title": { "en": "Three ways of comparing", "es": "Tres formas de comparar" },
+      "body": { "en": "You already know two: a single point for each text, and the [[reranking|reranker]], which reads the question and the text together. This one is in the middle. Which one is it talking about?", "es": "Ya conoces dos: un solo punto por texto, y el [[reranking|reranker]], que lee la pregunta y el texto juntos. Esta queda al medio. ¿De cuál se habla?" },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Which one is it?", "es": "¿Cuál es?" },
+        "bins": [
+          { "en": "A single point", "es": "Un solo punto" },
+          { "en": "Word by word", "es": "Palabra por palabra" },
+          { "en": "Reading them together", "es": "Leerlos juntos" }
+        ],
+        "items": [
+          {
+            "text": { "en": "Each text takes up very little, and everything is ready beforehand.", "es": "Cada texto ocupa muy poco, y todo está listo de antes." },
+            "bin": 0,
+            "why": { "en": "It's the cheapest. That's why it goes first.", "es": "Es la más barata. Por eso va primero." }
+          },
+          {
+            "text": { "en": "The most precise and the slowest: nothing can be prepared.", "es": "La más precisa y la más lenta: nada se puede preparar." },
+            "bin": 2,
+            "why": { "en": "It needs to see the question to start reading.", "es": "Necesita ver la pregunta para empezar a leer." }
+          },
+          {
+            "text": { "en": "The texts are ready beforehand, with hundreds of points each.", "es": "Los textos están listos de antes, con cientos de puntos cada uno." },
+            "bin": 1,
+            "why": { "en": "Almost as precise, and with the heavy work already done.", "es": "Casi igual de precisa, y con el trabajo pesado ya hecho." }
+          },
+          {
+            "text": { "en": "It mixes everything: a rare code gets lost.", "es": "Lo mezcla todo: un código raro se pierde." },
+            "bin": 0,
+            "why": { "en": "It's the smoothie.", "es": "Es el licuado." }
+          },
+          {
+            "text": { "en": "Each word of the question looks for its match.", "es": "Cada palabra de la pregunta busca su pareja." },
+            "bin": 1,
+            "why": { "en": "That's MaxSim.", "es": "Eso es MaxSim." }
+          },
+          {
+            "text": { "en": "A model reads the question and the text at the same time.", "es": "Un modelo lee la pregunta y el texto a la vez." },
+            "bin": 2,
+            "why": { "en": "It's the reranker.", "es": "Es el reranker." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The price: space", "es": "El precio: el espacio" },
+      "body": { "en": "A piece of 300 tokens was one point. Now it's ~300. Each one is smaller (128 numbers), but look at the total:", "es": "Un trozo de 300 tokens era un punto. Ahora son ~300. Cada uno es más pequeño (128 números), pero mira el total:" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "How do you store a piece?", "es": "¿Cómo guardas un trozo?" },
+        "options": [
+          {
+            "label": { "en": "A single point", "es": "Un solo punto" },
+            "rows": [
+              { "label": { "en": "Each piece takes up", "es": "Cada trozo ocupa" }, "value": "~4 KB", "size": 5 }
+            ],
+            "note": { "en": "10 million pieces: ~40 GB.", "es": "10 millones de trozos: ~40 GB." }
+          },
+          {
+            "label": { "en": "One per word", "es": "Uno por palabra" },
+            "rows": [
+              { "label": { "en": "Each piece takes up", "es": "Cada trozo ocupa" }, "value": "~77 KB", "size": 100, "bad": true }
+            ],
+            "note": { "en": "10 million pieces: ~770 GB. Almost 20 times more.", "es": "10 millones de trozos: ~770 GB. Casi 20 veces más." }
+          },
+          {
+            "label": { "en": "One per word, compressed", "es": "Uno por palabra, comprimido" },
+            "rows": [
+              { "label": { "en": "Each piece takes up", "es": "Cada trozo ocupa" }, "value": "~8–13 KB", "size": 14 }
+            ],
+            "note": { "en": "ColBERTv2 makes it 6 to 10 times smaller. It's still more than a single point.", "es": "ColBERTv2 lo deja de 6 a 10 veces más pequeño. Sigue siendo más que un solo punto." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Where is it used?", "es": "¿Dónde se usa?" },
+      "body": { "en": "Almost never to search in everything. First a cheap search brings 200. Then this one sorts them, much faster than a reranker, because the points of the texts were already ready.\n\nIt also works with **images** (ColPali): a point for each little square of the page. It finds tables and charts without turning them into text.", "es": "Casi nunca para buscar en todo. Primero una búsqueda barata trae 200. Después esta los ordena, mucho más rápido que un reranker, porque los puntos de los textos ya estaban listos.\n\nTambién funciona con **imágenes** (ColPali): un punto por cada cuadrito de la página. Encuentra tablas y gráficos sin convertirlos en texto." },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": [
+          { "en": "10 million", "es": "10 millones" },
+          { "en": "200", "es": "200" },
+          { "en": "5", "es": "5" }
+        ],
+        "frames": [
+          {
+            "mark": [0],
+            "note": { "en": "All your pieces. Here you need something cheap.", "es": "Todos tus trozos. Aquí hace falta algo barato." }
+          },
+          {
+            "on": [0],
+            "mark": [1],
+            "note": { "en": "The usual search, by words and by meaning, brings the 200 best ones.", "es": "La búsqueda de siempre, por palabras y por significado, trae los 200 mejores." }
+          },
+          {
+            "on": [1],
+            "mark": [2],
+            "note": { "en": "Word by word, the one with the exact code goes up. The model reads the 5 first.", "es": "Palabra por palabra, sube el del código exacto. El modelo lee los 5 primeros." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "When isn't it needed?", "es": "¿Cuándo no hace falta?" },
+      "body": { "en": "If with a [[hybrid-search|hybrid search]] and a reranker you already find what you need, stay there. And check the language: a model trained only in English can fail in Spanish.", "es": "Si con una [[hybrid-search|búsqueda híbrida]] y un reranker ya encuentras lo que necesitas, quédate ahí. Y revisa el idioma: un modelo entrenado solo en inglés puede fallar en español." },
+      "ask": {
+        "q": { "en": "Your search brings 200 good ones, but the page with the exact code never makes it to the first 10. The reranker takes too long with 200. What do you try?", "es": "Tu búsqueda trae 200 buenos, pero la página con el código exacto nunca llega a los 10 primeros. El reranker tarda demasiado con 200. ¿Qué pruebas?" },
+        "options": [
+          { "en": "Sort those 200 word by word", "es": "Ordenar esos 200 palabra por palabra" },
+          { "en": "Search word by word in everything", "es": "Buscar palabra por palabra en todo" },
+          { "en": "A single point, but with more numbers", "es": "Un solo punto, pero con más números" }
+        ],
+        "answer": 0,
+        "why": { "en": "The 200 already have the right page. What's missing is sorting them well, and fast.", "es": "Entre los 200 ya está la página correcta. Falta ordenarlos bien, y rápido." }
+      }
+    }
+  ],
   "explain": {
     "en": "**Late interaction** keeps **one embedding per token** instead of squeezing a whole passage into one vector, and compares query and document token by token at search time.\n\nThe scoring rule is **MaxSim**: for each query token, find its most similar document token (dot product), then sum those maxima over the query. So \"rotate *API keys*\" can match \"key rotation for the *API*\" token by token, even when the passage's averaged meaning drifted elsewhere.\n\nIt sits between the two architectures you already know:\n\n- **Bi-encoder** (one vector): documents encoded offline, one dot product per document. Fast, but one vector blurs details.\n- **Cross-encoder** ([[reranking]]): query and document read together. Most precise, but nothing can be pre-computed.\n- **Late interaction**: document token vectors are pre-computed offline like a bi-encoder; only the cheap MaxSim runs at query time.\n\nThe catch is **storage**: a 300-token chunk becomes ~300 vectors of 128 dims instead of one. **ColBERTv2** stores each as a centroid id plus a 1–2-bit residual per dimension (6–10× smaller), and the **PLAID** engine prunes candidates through those centroids before full scoring. **ColPali** applies the same idea to page *images*: one vector per image patch, so PDFs with tables and charts are retrieved without OCR.",
     "es": "**Late interaction** guarda **un embedding por token** en vez de comprimir todo un pasaje en un solo vector, y compara consulta y documento token por token al momento de buscar.\n\nLa regla de puntaje es **MaxSim**: para cada token de la consulta busca el token del documento más parecido (producto punto) y luego suma esos máximos sobre toda la consulta. Así, \"rotar *claves de API*\" coincide token por token con \"rotación de *claves* para la *API*\", aunque el significado promedio del pasaje se haya ido por otro lado.\n\nQueda entre las dos arquitecturas que ya conoces:\n\n- **Bi-encoder** (un vector): documentos codificados offline, un producto punto por documento. Rápido, pero un solo vector difumina los detalles.\n- **Cross-encoder** ([[reranking]]): consulta y documento se leen juntos. El más preciso, pero no se puede precalcular nada.\n- **Late interaction**: los vectores por token del documento se precalculan offline como en un bi-encoder; al consultar solo corre el MaxSim, que es barato.\n\nLa trampa es el **almacenamiento**: un chunk de 300 tokens se vuelve ~300 vectores de 128 dimensiones en vez de uno. **ColBERTv2** guarda cada uno como un id de centroide más un residuo de 1–2 bits por dimensión (6–10× menos espacio), y el motor **PLAID** poda candidatos con esos centroides antes del puntaje completo. **ColPali** aplica la misma idea a *imágenes* de páginas: un vector por parche de imagen, así recuperas PDFs con tablas y gráficos sin OCR."
   },
   "keyPoints": [
-    {
-      "en": "**MaxSim** matches token by token: each query token takes its best document token, and the maxima are summed.",
-      "es": "**MaxSim** compara token por token: cada token de la consulta toma su token de documento más parecido y se suman esos máximos."
-    },
-    {
-      "en": "It works as a reranker: score a hybrid top 200 with ColBERT instead of 200 cross-encoder passes.",
-      "es": "Funciona como reranker: puntúas un top 200 híbrido con ColBERT en vez de hacer 200 pasadas de cross-encoder."
-    },
-    {
-      "en": "**Storage** is the catch: a 300-token chunk takes ~77 KB uncompressed, versus ~4 KB as one vector.",
-      "es": "El **almacenamiento** es el costo: un chunk de 300 tokens ocupa ~77 KB sin comprimir, frente a ~4 KB como un solo vector."
-    },
-    {
-      "en": "**ColBERTv2** shrinks the index 6–10× with residual compression, and PLAID prunes candidates before full scoring.",
-      "es": "**ColBERTv2** reduce el índice 6–10× con compresión residual, y PLAID poda candidatos antes del puntaje completo."
-    },
-    {
-      "en": "**ColPali** applies it to page images, one vector per patch, so tables and charts are retrieved without OCR.",
-      "es": "**ColPali** lo aplica a imágenes de página, un vector por parche, así que tablas y gráficos se recuperan sin OCR."
-    }
+    { "en": "**The problem:** a single point for a whole text blurs rare words and codes.", "es": "**El problema:** un solo punto para un texto entero borra las palabras raras y los códigos." },
+    { "en": "**The idea:** one point per word. Each word of the question finds its best match (MaxSim).", "es": "**La idea:** un punto por palabra. Cada palabra de la pregunta encuentra su mejor pareja (MaxSim)." },
+    { "en": "**In the middle:** almost as precise as a reranker, with the texts prepared beforehand.", "es": "**Al medio:** casi tan precisa como un reranker, con los textos preparados de antes." },
+    { "en": "**The price:** ~77 KB per piece against ~4 KB. Compressed, 6 to 10 times less.", "es": "**El precio:** ~77 KB por trozo contra ~4 KB. Comprimido, de 6 a 10 veces menos." },
+    { "en": "**Where:** to sort the 200 that a cheap search brings, not to search in everything.", "es": "**Dónde:** para ordenar los 200 que trae una búsqueda barata, no para buscar en todo." }
   ],
   "diagram": {
-    "code": "flowchart LR\n  D[Document] --> DE[\"Encode offline<br/>1 vector per token\"]\n  DE --> C[\"Compress<br/>centroid + residual\"]\n  C --> I[(Token index)]\n  Q[Query] --> QE[\"Encode query<br/>~32 token vectors\"]\n  QE --> M[\"MaxSim per<br/>query token\"]\n  I --> M\n  M --> S[\"Sum = score\"]\n  S --> K[Top-k passages]",
-    "caption": {
-      "en": "All the expensive encoding of documents happens offline; query time is one short encoder pass plus matrix products.",
-      "es": "Toda la codificación costosa de documentos ocurre offline; al consultar solo hay una pasada corta del encoder más productos de matrices."
-    }
+    "code": "flowchart TD\n  D[\"Your texts\"] --> DE[\"One point<br/>per word\"]\n  DE --> I[(\"Ready<br/>beforehand\")]\n  Q[\"The question\"] --> QE[\"One point<br/>per word\"]\n  I --> M[\"Each word finds<br/>its best match\"]\n  QE --> M\n  M --> S[\"Add them up\"]\n  S --> K[\"The best ones\"]",
+    "caption": { "en": "The left side is done once, before anyone asks. The right side, with each question, and it's short. They only meet at the end: that's why it's called late interaction.", "es": "El lado izquierdo se hace una vez, antes de que nadie pregunte. El derecho, con cada pregunta, y es corto. Solo se encuentran al final: por eso se llama late interaction (interacción tardía)." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "MaxSim by hand, then with a library", "es": "MaxSim a mano y luego con una librería" },
     "source": "import numpy as np\n\ndef maxsim(q: np.ndarray, d: np.ndarray) -> float:\n    \"\"\"q: (n_q, 128) query token vectors; d: (n_d, 128) doc token vectors; both L2-normalized.\"\"\"\n    sims = q @ d.T                        # every query token vs every doc token\n    return float(sims.max(axis=1).sum())  # best doc token per query token, summed\n\n# Common production shape: late interaction as a cheap reranker\ncandidates = hybrid_search(query, k=200)            # stage 1: recall\nq_vecs = encode_query(query)                        # ~32 vectors, one short pass\nscored = [(maxsim(q_vecs, token_store[c.id]), c) for c in candidates]  # doc vecs precomputed\ntop = [c for _, c in sorted(scored, key=lambda x: x[0], reverse=True)[:10]]\n\n# Or a full ColBERTv2 index (PLAID, compressed) via RAGatouille\nfrom ragatouille import RAGPretrainedModel\n\nRAG = RAGPretrainedModel.from_pretrained(\"colbert-ir/colbertv2.0\")\nRAG.index(collection=docs, index_name=\"kb\")\nresults = RAG.search(\"how do I rotate API keys?\", k=10)"
   },
-  "example": {
-    "en": "An internal code-docs search uses a single-vector embedder and keeps missing queries like *\"error E1043 on ARM builds\"*: the error code and the platform get averaged away into \"build problems\". The team keeps hybrid search as stage 1 (top 200) and reranks with a ColBERT model. Document token vectors were computed at ingestion, so query time is one encoder pass over ~32 query tokens plus 200 small matrix products, instead of 200 full transformer passes for a cross-encoder. The *E1043* token now finds a near-exact match and the right page moves into the top 3.",
-    "es": "Un buscador interno de documentación técnica usa un embedder de un solo vector y falla en consultas como *\"error E1043 en builds de ARM\"*: el código de error y la plataforma se diluyen en el promedio y quedan como \"problemas de build\". El equipo mantiene búsqueda híbrida como etapa 1 (top 200) y reordena con un modelo ColBERT. Los vectores por token de los documentos se calcularon al ingerir, así que al consultar hay una pasada del encoder sobre ~32 tokens más 200 productos de matrices pequeños, en vez de 200 pasadas completas de un cross-encoder. El token *E1043* ahora encuentra una coincidencia casi exacta y la página correcta sube al top 3."
-  },
+  "example": { "en": "**The case:** a team searches its technical documentation. With *\"error E1043 on ARM builds\"*, the usual search brings general pages about building. The code and the processor get lost in the mixture.\n\n**What they do:** the usual search still brings 200. Then a ColBERT model sorts them word by word. The points of the texts were already prepared.\n\n**Result:** *E1043* finds its match, and the right page goes up to the first 3. Without having to read 200 texts with a reranker.\n\n**Watch out:** the index takes up much more space. They calculated it before starting.", "es": "**El caso:** un equipo busca en su documentación técnica. Con *«error E1043 al compilar en ARM»*, la búsqueda de siempre trae páginas generales sobre compilar. El código y el procesador se pierden en la mezcla.\n\n**Qué hacen:** la búsqueda de siempre sigue trayendo 200. Después, un modelo ColBERT los ordena palabra por palabra. Los puntos de los textos ya estaban preparados.\n\n**Resultado:** *E1043* encuentra su pareja, y la página correcta sube a los 3 primeros. Sin tener que leer 200 textos con un reranker.\n\n**Ojo:** el índice ocupa mucho más espacio. Lo calcularon antes de empezar." },
   "pros": [
     { "en": "Better retrieval than single-vector embeddings on exact terms, rare entities and out-of-domain text.", "es": "Mejor recuperación que los embeddings de un solo vector con términos exactos, entidades raras y texto fuera de dominio." },
     { "en": "Documents are encoded offline: query cost is one short encoder pass plus matrix products.", "es": "Los documentos se codifican offline: el costo por consulta es una pasada corta del encoder más productos de matrices." },

@@ -261,7 +261,7 @@ Generado con `node tools/review-checklist.mjs`. Prioridad: nivel `core` primero.
 - Anthropic reportó que borrar los resultados viejos de herramientas redujo 84% el uso de tokens en una eval de búsqueda web de 100 turnos.
 - Fuentes: [Anthropic — Effective context engineering for AI agents](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents) · [Anthropic — How we built our multi-agent research system](https://www.anthropic.com/research/multi-agent-research-system) · [Anthropic — Managing context on the Claude Developer Platform](https://claude.com/resources/articles/context-management) · [Chroma Research — Context Rot](https://www.trychroma.com/research/context-rot)
 
-### [ ] Contexto largo vs RAG — `advanced`
+### [ ] Contexto largo o RAG — `advanced`
 [Ver página](https://levelup.skillrealm.dev/es/c/long-context-vs-rag/) · `content/concepts/prompting/long-context-vs-rag.json`
 
 - [ ] R  - [ ] C  - [ ] F  - [ ] E
@@ -462,7 +462,7 @@ Generado con `node tools/review-checklist.mjs`. Prioridad: nivel `core` primero.
 - ColPali: ~1,000 vectores de parche de 128 dims por imagen de página.
 - Fuentes: [Khattab & Zaharia — ColBERT: Efficient and Effective Passage Search via Contextualized Late Interaction over BERT (2020)](https://arxiv.org/abs/2004.12832) · [Santhanam et al. — ColBERTv2: Effective and Efficient Retrieval via Lightweight Late Interaction (2021)](https://arxiv.org/abs/2112.01488) · [Santhanam et al. — PLAID: An Efficient Engine for Late Interaction Retrieval (2022)](https://arxiv.org/abs/2205.09707) · [Faysse et al. — ColPali: Efficient Document Retrieval with Vision Language Models (2024)](https://arxiv.org/abs/2407.01449)
 
-### [ ] Frescura y ciclo de vida del índice — `advanced`
+### [ ] Mantener el índice al día — `advanced`
 [Ver página](https://levelup.skillrealm.dev/es/c/index-lifecycle/) · `content/concepts/rag/index-lifecycle.json`
 
 - [ ] R  - [ ] C  - [ ] F  - [ ] E

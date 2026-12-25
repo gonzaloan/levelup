@@ -78,6 +78,13 @@ export interface LessonStep {
     | { kind: "folder"; ask: I18n; before: I18n; habits: { line: I18n; bad?: boolean }[]; examples: { text: I18n; has: number[] }[] }
     | { kind: "strips"; size: number }
     | { kind: "factory"; ideas: I18n[]; who: I18n[]; how: I18n[]; batch: number }
+    | { kind: "notes"; q: I18n; want: number; pieces: { text: I18n; title: I18n; note: I18n }[] }
+    | { kind: "hops"; points: { x: number; y: number }[]; links: [number, number][]; start: number; star: { x: number; y: number }; keeps: number[] }
+    | { kind: "zones"; points: { x: number; y: number }[]; centers: { x: number; y: number }[]; star: { x: number; y: number }; opens: number[] }
+    | { kind: "ranks"; questions: { text: I18n; place: number }[]; reads: number }
+    | { kind: "web"; q: I18n; names: { label: I18n; x: number; y: number }[]; docs: { text: I18n; links: [number, number][] }[]; from: number; to: number; answer: I18n }
+    | { kind: "match"; words: I18n[]; texts: { label: I18n; words: I18n[]; close: number[][]; one: number }[] }
+    | { kind: "replica"; pages: { name: I18n; was: I18n; now?: I18n; pieces: number; touched: number }[] }
     | { kind: "odds"; rates: number[]; steps: number[]; again?: boolean }
     | { kind: "clock"; tasks: { label: I18n; time: number }[]; unit: string; limit?: number }
     | { kind: "vote"; voters: I18n[]; cases: { text: I18n; bad: boolean; votes: boolean[] }[] }

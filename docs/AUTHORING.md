@@ -90,6 +90,12 @@ before its diagram.
   what comes before, then with both sides), `folder` (choose the examples it studies; it copies what most of them do),
   `strips` (two strips of switches that change a whole table), `factory` (ask for more and more examples: how many are
   really different).
+- **About searching in depth:** `notes` (stick a note on each loose piece; the points are real BM25), `hops` (walk a map of
+  neighbours toward the star, remembering one place or several: `keeps`), `zones` (open the nearest zones, and what is left
+  behind a border), `ranks` (move the right page up and down; three grades: found, read, how high), `web` (read documents
+  until the names are joined; none of them says the answer), `match` (word by word against one point for the whole text;
+  `close` is made up, say so), `replica` (originals and their copy: redo nothing, everything, what changed, or also what
+  was deleted). Walks, zones and joins are worked out in `src/lib/lesson-sims.ts`: never write a result by hand.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.
 - A new kind of `show` goes in `src/components/lesson/`, `types.ts` and the validator. The numbers a

@@ -2,58 +2,255 @@
   "id": "index-lifecycle",
   "domain": "rag",
   "level": "advanced",
-  "title": { "en": "Index freshness & lifecycle", "es": "Frescura y ciclo de vida del índice" },
+  "title": { "en": "Keeping the index up to date", "es": "Mantener el índice al día" },
   "aliases": ["incremental indexing", "re-indexing", "re-embedding", "blue/green index", "index alias swap", "tombstones", "CDC ingestion", "freshness SLA"],
-  "tldr": {
-    "en": "A RAG index is a replica of your sources: stream changes in, propagate every deletion, version each chunk, and migrate embedding models through a blue/green index and an alias swap, never in place.",
-    "es": "Un índice RAG es una réplica de tus fuentes: ingiere los cambios en streaming, propaga cada borrado, versiona cada chunk y migra de modelo de embeddings con un índice blue/green y un cambio de alias, nunca en el mismo índice."
-  },
+  "tldr": { "en": "What your assistant searches in is a copy of your documents, and copies get old. If something changes or is deleted, do it in the copy too. And if you change the embedding model, build a new copy next to the old one.", "es": "Donde busca tu asistente es una copia de tus documentos, y las copias envejecen. Si algo cambia o se borra, hazlo también en la copia. Y si cambias el modelo de embeddings, arma una copia nueva al lado de la vieja." },
   "analogy": {
     "en": "Like a store's shelf labels: if prices change in the back office and nobody updates the shelf, customers get confidently wrong answers, and recalled products must leave every shelf, not just the warehouse.",
     "es": "Como las etiquetas de precio de una tienda: si los precios cambian en el sistema y nadie actualiza el estante, el cliente recibe datos errados con toda seguridad, y un producto retirado debe salir de cada estante, no solo de la bodega."
   },
+  "lesson": [
+    {
+      "title": { "en": "The label on the shelf", "es": "La etiqueta del estante" },
+      "body": { "en": "In a shop, the price changes in the computer, and nobody changes the label on the shelf. The customer reads the label, and believes it.\n\nThe index is that label: a **copy** of your documents. Today two changed and one was deleted. Update the copy:", "es": "En una tienda, el precio cambia en la computadora, y nadie cambia la etiqueta del estante. El cliente lee la etiqueta, y le cree.\n\nEl índice es esa etiqueta: una **copia** de tus documentos. Hoy cambiaron dos y se borró uno. Actualiza la copia:" },
+      "show": {
+        "kind": "replica",
+        "pages": [
+          {
+            "name": { "en": "Vacation", "es": "Vacaciones" },
+            "was": { "en": "15 days a year", "es": "15 días al año" },
+            "now": { "en": "20 days a year", "es": "20 días al año" },
+            "pieces": 40,
+            "touched": 1
+          },
+          {
+            "name": { "en": "Prices", "es": "Precios" },
+            "was": { "en": "Basic plan: $10", "es": "Plan básico: $10" },
+            "now": { "en": "Basic plan: $12", "es": "Plan básico: $12" },
+            "pieces": 20,
+            "touched": 2
+          },
+          {
+            "name": { "en": "Offices", "es": "Oficinas" },
+            "was": { "en": "Third floor", "es": "Tercer piso" },
+            "now": { "en": "Third floor", "es": "Tercer piso" },
+            "pieces": 10,
+            "touched": 0
+          },
+          {
+            "name": { "en": "Meetings with Rosa", "es": "Reuniones con Rosa" },
+            "was": { "en": "Personal notes", "es": "Notas personales" },
+            "pieces": 30,
+            "touched": 0
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "How does it know what changed?", "es": "¿Cómo sabe qué cambió?" },
+      "body": { "en": "Each piece carries two things: the name of its document, and a **fingerprint** (hash) of its text. Same fingerprint, same text: nothing to redo. And with the name, deleting a document takes away all its pieces at once.", "es": "Cada trozo lleva dos cosas: el nombre de su documento, y una **huella** (hash) de su texto. Misma huella, mismo texto: no hay nada que rehacer. Y con el nombre, borrar un documento se lleva todos sus trozos de una vez." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "Bring one document up to date", "es": "Poner al día un documento" },
+        "source": "def sync(index, doc, text):\n    new = {(doc, i): piece for i, piece\n           in enumerate(cut(text))}\n    for key in list(index):\n        gone = key not in new\n        if key[0] == doc and gone:\n            del index[key]\n    for key, piece in new.items():\n        if index.get(key) != piece:\n            index[key] = piece"
+      }
+    },
+    {
+      "title": { "en": "Who tells the copy?", "es": "¿Quién le avisa a la copia?" },
+      "body": { "en": "There are two ways of finding out: going to look from time to time, or having each change send you a notice (a **webhook**). Each one fails in its own way.", "es": "Hay dos formas de enterarse: ir a mirar cada tanto, o que cada cambio te mande un aviso (un **webhook**). Cada una falla a su manera." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "How do you find out?", "es": "¿Cómo te enteras?" },
+        "options": [
+          {
+            "label": { "en": "Look every night", "es": "Mirar cada noche" },
+            "rows": [
+              {
+                "label": { "en": "It takes, at most", "es": "Tarda, como máximo" },
+                "value": { "en": "a day", "es": "un día" },
+                "size": 100,
+                "bad": true
+              },
+              {
+                "label": { "en": "If a notice is lost", "es": "Si se pierde un aviso" },
+                "value": { "en": "no notices", "es": "no hay avisos" },
+                "size": 0
+              }
+            ],
+            "note": { "en": "A rule changed at 9 in the morning is still old in the afternoon.", "es": "Una regla cambiada a las 9 de la mañana sigue vieja en la tarde." }
+          },
+          {
+            "label": { "en": "A notice for each change", "es": "Un aviso por cambio" },
+            "rows": [
+              {
+                "label": { "en": "It takes, at most", "es": "Tarda, como máximo" },
+                "value": { "en": "minutes", "es": "minutos" },
+                "size": 4
+              },
+              {
+                "label": { "en": "If a notice is lost", "es": "Si se pierde un aviso" },
+                "value": { "en": "old forever", "es": "vieja para siempre" },
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "Very fast. But if one notice is lost, that page is left old and nobody knows.", "es": "Muy rápido. Pero si se pierde un aviso, esa página queda vieja y nadie lo sabe." }
+          },
+          {
+            "label": { "en": "Notices, and a weekly look", "es": "Avisos, y mirar cada semana" },
+            "rows": [
+              {
+                "label": { "en": "It takes, at most", "es": "Tarda, como máximo" },
+                "value": { "en": "minutes", "es": "minutos" },
+                "size": 4
+              },
+              {
+                "label": { "en": "If a notice is lost", "es": "Si se pierde un aviso" },
+                "value": { "en": "a week", "es": "una semana" },
+                "size": 20
+              }
+            ],
+            "note": { "en": "Both together: fast, and what slips through gets fixed on its own.", "es": "Los dos juntos: rápido, y lo que se escapa se arregla solo." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Deleting means everywhere", "es": "Borrar es en todas partes" },
+      "body": { "en": "Someone leaves the company and asks for their data to be deleted. In Europe the law gives you a month, normally. The text was in the documents, in the index and in saved answers.\n\nAnd the numbers? With short texts, a study recovered 92% of them exactly from their embedding.", "es": "Alguien deja la empresa y pide que borren sus datos. En Europa, la ley te da un mes, normalmente. El texto estaba en los documentos, en el índice y en respuestas guardadas.\n\n¿Y los números? Con textos cortos, un estudio recuperó 92% de ellos exactos a partir de su embedding." },
+      "ask": {
+        "q": { "en": "You deleted the text, but its embedding is still in the index. \"They're only numbers\", someone says. Is it done?", "es": "Borraste el texto, pero su embedding sigue en el índice. «Son solo números», dice alguien. ¿Está listo?" },
+        "options": [
+          { "en": "No: from the numbers you can get back to the text", "es": "No: de los números se puede volver al texto" },
+          { "en": "Yes: nobody can read them", "es": "Sí: nadie los puede leer" },
+          { "en": "Yes, if the index has a password", "es": "Sí, si el índice tiene contraseña" }
+        ],
+        "answer": 0,
+        "why": { "en": "Treat them as personal data. The numbers get deleted too.", "es": "Trátalos como datos personales. Los números también se borran." }
+      }
+    },
+    {
+      "title": { "en": "Changing the map", "es": "Cambiar de mapa" },
+      "body": { "en": "A new embedding model comes out, and you want to use it. Each model draws its own map, and the points of one don't work in the other. **Never mix them.** You have to redo everything, without the assistant stopping. It's your turn:", "es": "Sale un modelo de embeddings nuevo, y lo quieres usar. Cada modelo dibuja su propio mapa, y los puntos de uno no sirven en el otro. **Nunca los mezcles.** Hay que rehacer todo, sin que el asistente se detenga. Te toca:" },
+      "show": {
+        "kind": "quest",
+        "goal": { "en": "Change to the new model without anyone noticing.", "es": "Cambia al modelo nuevo sin que nadie lo note." },
+        "actions": [
+          {
+            "label": { "en": "Make everyone use the new one", "es": "Que todos usen el nuevo" },
+            "needs": [2],
+            "got": { "en": "One name changes, and it's done in an instant.", "es": "Cambia un nombre, y queda listo en un instante." },
+            "early": { "en": "You don't know if it's complete, or if it's better.", "es": "No sabes si está completo, ni si es mejor." }
+          },
+          {
+            "label": { "en": "Build a new index next to it", "es": "Armar un índice nuevo al lado" },
+            "needs": [],
+            "got": { "en": "Now there are two. Everyone is still using the old one.", "es": "Ahora hay dos. Todos siguen usando el viejo." }
+          },
+          {
+            "label": { "en": "Compare them with your test", "es": "Compararlos con tu prueba" },
+            "needs": [1, 3],
+            "got": { "en": "The new one finds more. Go ahead.", "es": "El nuevo encuentra más. Adelante." },
+            "early": { "en": "There's nothing complete to compare yet.", "es": "Todavía no hay nada completo que comparar." }
+          },
+          {
+            "label": { "en": "Send each change to both", "es": "Enviar cada cambio a los dos" },
+            "needs": [1],
+            "got": { "en": "While you copy, neither of them gets old.", "es": "Mientras copias, ninguno envejece." },
+            "early": { "en": "To both? There's only one.", "es": "¿A los dos? Solo hay uno." }
+          },
+          {
+            "label": { "en": "Delete the old one", "es": "Borrar el viejo" },
+            "needs": [0],
+            "got": { "en": "Wait a few days. If something goes wrong, you go back.", "es": "Espera unos días. Si algo sale mal, vuelves atrás." },
+            "early": { "en": "Everyone is using it!", "es": "¡Todos lo están usando!" }
+          }
+        ],
+        "end": 0,
+        "done": { "en": "The old one stays there for a few days, in case you have to go back. This is called blue/green.", "es": "El viejo se queda ahí unos días, por si hay que volver atrás. Esto se llama blue/green." }
+      }
+    },
+    {
+      "title": { "en": "Is it expensive to redo everything?", "es": "¿Es caro rehacer todo?" },
+      "body": { "en": "In money, much less than it seems. An example with 500 tokens for each piece and $0.02 per million tokens (price of text-embedding-3-small in 2026):", "es": "En dinero, mucho menos de lo que parece. Un ejemplo con 500 tokens por trozo y $0.02 por millón de tokens (precio de text-embedding-3-small en 2026):" },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "Pieces", "es": "Trozos" },
+            "options": [
+              { "n": 100000, "text": { "en": "100,000", "es": "100,000" } },
+              { "n": 8000000, "text": { "en": "8 million", "es": "8 millones" } },
+              { "n": 80000000, "text": { "en": "80 million", "es": "80 millones" } }
+            ]
+          },
+          {
+            "label": { "en": "Tokens in each one", "es": "Tokens de cada uno" },
+            "op": "×",
+            "options": [
+              { "n": 500, "text": "500" }
+            ],
+            "gives": { "en": "{} tokens", "es": "{} tokens" }
+          },
+          {
+            "label": { "en": "Price", "es": "Precio" },
+            "op": "×",
+            "options": [
+              { "n": 2e-08, "text": { "en": "$0.02 per million", "es": "$0.02 por millón" } }
+            ],
+            "gives": { "en": "${}", "es": "${}" }
+          }
+        ],
+        "says": [
+          { "from": 0, "text": { "en": "A coffee.", "es": "Un café." } },
+          {
+            "from": 50,
+            "text": { "en": "Money isn't the problem. The work is copying for two days, and checking before the change.", "es": "El dinero no es el problema. El trabajo es copiar durante dos días, y comprobar antes del cambio." }
+          },
+          {
+            "from": 500,
+            "text": { "en": "Still less than a week of anyone's salary. What takes time is the rest.", "es": "Todavía es menos que una semana de sueldo de cualquiera. Lo que toma tiempo es el resto." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "How old can it be?", "es": "¿Qué tan vieja puede estar?" },
+      "body": { "en": "Decide it with a number, and measure it. For example: 95 of every 100 changes can be found in less than 15 minutes, and what's deleted disappears in less than an hour. If it takes longer, let an alarm go off.\n\nIf your documents never change, forget all this: redo the whole index when it's needed.", "es": "Decídelo con un número, y mídelo. Por ejemplo: 95 de cada 100 cambios se encuentran en menos de 15 minutos, y lo borrado desaparece en menos de una hora. Si tarda más, que suene una alarma.\n\nSi tus documentos nunca cambian, olvida todo esto: rehaz el índice completo cuando haga falta." },
+      "ask": {
+        "q": { "en": "On Monday the model that turns the **questions** into points was changed. There are no errors, but the search brings anything. What happened?", "es": "El lunes cambiaron el modelo que convierte las **preguntas** en puntos. No hay errores, pero la búsqueda trae cualquier cosa. ¿Qué pasó?" },
+        "options": [
+          { "en": "The questions are on one map, and the documents on another", "es": "Las preguntas están en un mapa, y los documentos en otro" },
+          { "en": "A notice was lost", "es": "Se perdió un aviso" },
+          { "en": "The new model is worse", "es": "El modelo nuevo es peor" }
+        ],
+        "answer": 0,
+        "why": { "en": "Questions and documents always have to go through the same model.", "es": "Las preguntas y los documentos siempre tienen que pasar por el mismo modelo." }
+      }
+    }
+  ],
   "explain": {
     "en": "An index is not built once: it is a **replica of your sources** that drifts the moment a document changes. Lifecycle is everything that keeps it correct.\n\n- **Incremental ingestion** — consume changes instead of re-crawling: CDC from the database log (e.g. Debezium), webhooks or change APIs from Drive, Confluence or SharePoint, plus a periodic reconciliation crawl for missed events. Upsert by a stable `doc_id`; hash each chunk and skip re-embedding unchanged ones.\n- **Deletions** — every chunk carries its `doc_id`, so one delete removes *all* its chunks. Many ANN indexes only tombstone deletes until compaction. A GDPR erasure must reach the index, caches and derived stores; embeddings can be inverted back toward the text, so treat them as personal data.\n- **Versioning** — store `doc_version`, `chunker_version`, `embedding_model` and `content_hash` per chunk, so staleness is queryable.\n- **Model changes** — vectors from two models live in incompatible spaces: **never mix them in one index**. Build a new (green) index, backfill, dual-write live changes, evaluate, then **swap an alias** atomically and keep the old (blue) one for rollback.\n- **Freshness SLA** — e.g. p95 edit-to-searchable under 15 min, deletions under 1 h; measure the lag and alert on it.\n- **Dedup** — exact hashes plus near-duplicate detection, or the top-k fills with five copies of one page.",
     "es": "Un índice no se construye una sola vez: es una **réplica de tus fuentes** que se desfasa en cuanto cambia un documento. El ciclo de vida es todo lo que lo mantiene correcto.\n\n- **Ingesta incremental**: consume cambios en vez de volver a rastrear todo: CDC desde el log de la base de datos (p. ej. Debezium), webhooks o APIs de cambios de Drive, Confluence o SharePoint, más un rastreo periódico de conciliación para eventos perdidos. Haz upsert por un `doc_id` estable; calcula un hash por chunk y no vuelvas a generar el embedding de los que no cambiaron.\n- **Borrados**: cada chunk lleva su `doc_id`, así un borrado elimina *todos* sus chunks. Muchos índices ANN solo marcan los borrados (tombstones) hasta la compactación. Una solicitud de borrado bajo GDPR debe llegar al índice, a los caches y a los almacenes derivados; los embeddings se pueden invertir para aproximar el texto, así que trátalos como datos personales.\n- **Versionado**: guarda `doc_version`, `chunker_version`, `embedding_model` y `content_hash` por chunk, para poder consultar qué está desactualizado.\n- **Cambio de modelo**: los vectores de dos modelos viven en espacios incompatibles: **nunca los mezcles en un mismo índice**. Construye un índice nuevo (green), haz el backfill, escribe los cambios en vivo en ambos, evalúa y luego **cambia el alias** de forma atómica, conservando el viejo (blue) para hacer rollback.\n- **SLA de frescura**: p. ej. p95 de edición a búsqueda menor a 15 min y borrados en menos de 1 h; mide el desfase y alerta sobre él.\n- **Deduplicación**: hashes exactos más detección de casi duplicados, o el top-k se llena con cinco copias de la misma página."
   },
   "keyPoints": [
-    {
-      "en": "**Ingest incrementally**: CDC or webhooks for changes, plus a periodic reconciliation crawl for missed events.",
-      "es": "**Ingiere de forma incremental**: CDC o webhooks para los cambios, más un rastreo periódico de reconciliación para los eventos perdidos."
-    },
-    {
-      "en": "Upsert by a stable `doc_id` and hash each chunk, so unchanged chunks skip re-embedding.",
-      "es": "Haz upsert por un `doc_id` estable y calcula un hash por chunk, así los chunks sin cambios no regeneran su embedding."
-    },
-    {
-      "en": "Deletes must reach every chunk, cache and copy; embeddings can be inverted, so treat them as **personal data**.",
-      "es": "Los borrados deben llegar a cada chunk, caché y copia; los embeddings se pueden invertir, así que trátalos como **datos personales**."
-    },
-    {
-      "en": "Re-embedding is cheap; the real work is the backfill, dual-writes and an eval gate before the alias swap.",
-      "es": "Regenerar los embeddings es barato; el trabajo real es el backfill, la doble escritura y una evaluación antes de cambiar el alias."
-    },
-    {
-      "en": "Set a **freshness SLA**, e.g. p95 edit-to-searchable under 15 min, and alert on the measured lag.",
-      "es": "Define un **SLA de frescura**, p. ej. p95 de edición a búsqueda menor a 15 min, y alerta sobre el desfase medido."
-    }
+    { "en": "**The problem:** the index is a copy. If it gets old, the assistant answers wrong, and very sure of itself.", "es": "**El problema:** el índice es una copia. Si envejece, el asistente responde mal, y con total seguridad." },
+    { "en": "**Changes:** redo only the pieces that changed, by comparing their fingerprint (hash).", "es": "**Cambios:** rehaz solo los trozos que cambiaron, comparando su huella (hash)." },
+    { "en": "**Notices and a review:** each change sends a notice, and from time to time you look at everything.", "es": "**Avisos y revisión:** cada cambio manda un aviso, y cada tanto miras todo." },
+    { "en": "**Deleting:** in the documents, the index and the saved answers. The embeddings are personal data too.", "es": "**Borrar:** en los documentos, el índice y las respuestas guardadas. Los embeddings también son datos personales." },
+    { "en": "**New model:** a new index next to the old one, compare, and only then change over.", "es": "**Modelo nuevo:** un índice nuevo al lado del viejo, comparar, y solo entonces cambiar." }
   ],
   "diagram": {
-    "code": "flowchart LR\n  S[Sources] -->|\"CDC, webhooks\"| Q[Change queue]\n  Q --> P[\"Parse, chunk,<br/>hash, dedup\"]\n  P -->|changed chunks| E1[\"Embed v1\"]\n  P -->|changed chunks| E2[\"Embed v2\"]\n  P -->|tombstones| D[\"Delete by doc_id\"]\n  E1 --> B[(Blue index v1)]\n  E2 --> G[(Green index v2)]\n  D --> B\n  D --> G\n  R[Retriever] --> A{Alias kb}\n  A -->|live| B\n  A -.->|swap after eval| G",
-    "caption": {
-      "en": "During a model migration, changes and deletions are dual-written to both indexes; readers only see the alias, which flips to green once it passes eval.",
-      "es": "Durante una migración de modelo, cambios y borrados se escriben en ambos índices; los lectores solo ven el alias, que pasa a green cuando aprueba la evaluación."
-    }
+    "code": "flowchart TD\n  S[\"Your documents\"] -->|\"notice\"| P[\"What changed?<br/>What was deleted?\"]\n  P --> B[(\"Old index\")]\n  P --> G[(\"New index\")]\n  R[\"The assistant\"] --> A{\"Which one<br/>do we use?\"}\n  A -->|\"today\"| B\n  A -.->|\"after testing\"| G",
+    "caption": { "en": "What happens during a change of model. Each change of your documents goes to both indexes, so that neither gets old. The assistant only uses one, and you decide when it goes over to the other.", "es": "Lo que pasa durante un cambio de modelo. Cada cambio de tus documentos va a los dos índices, para que ninguno envejezca. El asistente usa solo uno, y tú decides cuándo pasa al otro." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "Per-document sync and an atomic alias swap (Qdrant)", "es": "Sincronización por documento y cambio atómico de alias (Qdrant)" },
     "source": "import hashlib, uuid\nfrom qdrant_client import QdrantClient, models\n\nclient = QdrantClient(\"http://localhost:6333\")\nEMBED_MODEL = \"text-embedding-3-small\"  # pinned: queries must use the same model\nALIAS = \"kb\"                            # readers only ever query the alias\n\ndef match(key, value):\n    return models.FieldCondition(key=key, match=models.MatchValue(value=value))\n\ndef sync_document(coll: str, doc_id: str, version: int, text: str | None) -> None:\n    if text is not None:  # write the new version first: no gap where the doc vanishes\n        chunks = chunk(text)\n        vectors = embed_cached(chunks, model=EMBED_MODEL)  # cache keyed by content hash\n        client.upsert(coll, points=[models.PointStruct(\n            id=str(uuid.uuid5(uuid.NAMESPACE_URL, f\"{doc_id}:{version}:{i}\")), vector=v,\n            payload={\"doc_id\": doc_id, \"doc_version\": version, \"chunk_index\": i,\n                     \"content_hash\": hashlib.sha256(c.encode()).hexdigest(),\n                     \"embedding_model\": EMBED_MODEL, \"text\": c})\n            for i, (c, v) in enumerate(zip(chunks, vectors))])\n    # Then drop older versions; text=None is a tombstone (delete or GDPR erasure)\n    stale = models.Filter(must=[match(\"doc_id\", doc_id)],\n                          must_not=None if text is None else [match(\"doc_version\", version)])\n    client.delete(coll, points_selector=models.FilterSelector(filter=stale))\n\ndef swap_alias(new_coll: str) -> None:\n    # Atomic flip once the green index passes eval; keep the old one for rollback\n    client.update_collection_aliases(change_aliases_operations=[\n        models.DeleteAliasOperation(delete_alias=models.DeleteAlias(alias_name=ALIAS)),\n        models.CreateAliasOperation(create_alias=models.CreateAlias(\n            collection_name=new_coll, alias_name=ALIAS)),\n    ])"
   },
-  "example": {
-    "en": "A company indexes 400k Confluence pages (~8M chunks) with a nightly crawl. Two incidents in month one: a policy edited at 9:00 still served the old text at 17:00, and an ex-employee's erasure request cleared the HR system while their 1:1 notes stayed retrievable. Fix: webhooks → queue → per-document sync with version-based cleanup, deletes as audited tombstones, a weekly reconciliation crawl. Six months later they switch embedding models: ~4B tokens to re-embed cost ~$80 at $0.02 per 1M tokens. The real work was the two-day backfill, dual-writes and an eval gate before the alias swap.",
-    "es": "Una empresa indexa 400 mil páginas de Confluence (~8M chunks) con un rastreo nocturno. Dos incidentes en el primer mes: una política editada a las 9:00 seguía mostrando el texto viejo a las 17:00, y la solicitud de borrado de un ex empleado limpió el sistema de RRHH, pero sus notas de 1:1 seguían recuperables. Solución: webhooks → cola → sincronización por documento con limpieza por versión, borrados como tombstones auditados y un rastreo semanal de conciliación. Seis meses después cambian de modelo de embeddings: volver a generar los embeddings de ~4 mil millones de tokens cuesta ~US$80 a US$0.02 por millón de tokens. El trabajo real fue el backfill de dos días, la doble escritura y una evaluación obligatoria antes del cambio de alias."
-  },
+  "example": { "en": "**The case:** a company searches 400,000 internal pages (~8 million pieces), copied every night. In the first month two things go wrong: a rule changed at 9:00 was still old at 17:00, and the notes about someone who had asked to be deleted could still be found.\n\n**What they do:** each change sends a notice, each deletion too, and once a week they review everything.\n\n**Six months later** they change the embedding model. Redoing everything costs ~$80. The real work is copying for two days, keeping both up to date, and testing before the change.", "es": "**El caso:** una empresa busca en 400,000 páginas internas (~8 millones de trozos), copiadas cada noche. El primer mes fallan dos cosas: una regla cambiada a las 9:00 seguía vieja a las 17:00, y todavía se podían encontrar las notas sobre alguien que había pedido que lo borraran todo.\n\n**Qué hacen:** cada cambio manda un aviso, cada borrado también, y una vez por semana revisan todo.\n\n**Seis meses después** cambian el modelo de embeddings. Rehacer todo cuesta ~$80. El trabajo de verdad es copiar durante dos días, mantener los dos al día, y probar antes del cambio." },
   "pros": [
     { "en": "Answers reflect the current source, edits and deletions included, within a measured SLA.", "es": "Las respuestas reflejan la fuente actual, con ediciones y borrados incluidos, dentro de un SLA medido." },
     { "en": "Model upgrades become routine and reversible instead of a risky big-bang re-index.", "es": "Cambiar de modelo se vuelve rutina y es reversible, en vez de una reindexación riesgosa de una sola vez." },

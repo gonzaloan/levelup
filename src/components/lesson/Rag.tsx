@@ -10,7 +10,7 @@ import s from "./lesson.module.css";
 
 type Hit = { key: number; text: ReactNode; side?: string; tag?: string; tone?: "want" | "in" | "off" };
 
-function Hits({ rows }: { rows: Hit[] }) {
+export function Hits({ rows }: { rows: Hit[] }) {
   return <ol className={s.hits}>{rows.map((r) => <li key={r.key} data-tone={r.tone}><span>{r.text}{r.tag && <b><Mark ok />{r.tag}</b>}</span>{r.side && <i>{r.side}</i>}</li>)}</ol>;
 }
 
