@@ -18,6 +18,7 @@ import { Hops, Match, Notes, Ranks, Replica, Web, Zones } from "./Find";
 import { Bridge, Crash, Crew, Notebook, Replan, Rounds, Screen, Table } from "./Team";
 import { Binder, Guess, Ledger, Load, Picture, Quota, Resend, Ride, Rulers, Rush, Seating, Triage } from "./Serve";
 import { Cut, Filter, Page, Rerank, Search, Verify } from "./Rag";
+import { Boost, Clues, Curve, Develop, Downhill, Duel, Fences, Nights, Party, Shelf, Stalls, Stencil, Umbrella } from "./Learn";
 import { Gate, Highlight, Inspect, League, Pages, Peek, Sift, Streak, Tally, Tune } from "./Trust";
 import s from "./lesson.module.css";
 
@@ -103,6 +104,19 @@ function Show({ show, locale }: { show: NonNullable<LessonStep["show"]>; locale:
     case "bridge": return <Bridge locale={locale} />;
     case "crash": return <Crash steps={show.steps.map(named)} locale={locale} />;
     case "screen": return <Screen goal={t(show.goal, locale)} shots={show.shots.map((x) => ({ ...x, items: x.items.map(named) }))} done={t(show.done, locale)} locale={locale} />;
+    case "curve": return <Curve known={show.known} fresh={show.fresh} bends={show.bends} locale={locale} />;
+    case "downhill": return <Downhill start={show.start} strides={show.strides} locale={locale} />;
+    case "nights": return <Nights practice={show.practice} exam={show.exam} locale={locale} />;
+    case "fences": return <Fences sheep={show.sheep} others={show.others} fences={show.fences} locale={locale} />;
+    case "boost": return <Boost rows={show.rows.map((x) => ({ ...x, label: x.label[locale] }))} questions={show.questions.map((x) => x[locale])} rate={show.rate} enough={show.enough} locale={locale} />;
+    case "clues": return <Clues base={show.base} clues={show.clues.map((x) => ({ ...x, label: x.label[locale], note: x.note[locale] }))} locale={locale} />;
+    case "umbrella": return <Umbrella days={show.days} wets={show.wets.map((x) => ({ ...x, label: x.label[locale] }))} locale={locale} />;
+    case "duel": return <Duel items={show.items.map((x) => x[locale])} locale={locale} />;
+    case "shelf": return <Shelf items={show.items.map((x) => ({ ...x, label: x.label[locale] }))} seen={show.seen} locale={locale} />;
+    case "stalls": return <Stalls names={show.names.map((x) => x[locale])} rates={show.rates} visits={show.visits} seed={show.seed} locale={locale} />;
+    case "stencil": return <Stencil drawing={show.drawing} stencils={show.stencils.map((x) => ({ ...x, label: x.label[locale], note: x.note[locale] }))} locale={locale} />;
+    case "party": return <Party pairs={show.pairs.map((x) => ({ ...x, text: x.text[locale] }))} start={show.start} asks={show.asks.map((x) => ({ ...x, text: x.text[locale] }))} rounds={show.rounds} locale={locale} />;
+    case "develop": return <Develop drawings={show.drawings.map((x) => ({ ...x, label: x.label[locale] }))} steps={show.steps} seeds={show.seeds} locale={locale} />;
     case "inspect": return <Inspect people={show.people} first={show.first.map((x) => ({ ...x, text: x.text[locale] }))} rule={show.rule[locale]} then={show.then.map((x) => ({ ...x, text: x.text[locale] }))} locale={locale} />;
     case "highlight": return <Highlight notes={show.notes.map((x) => x[locale])} claims={show.claims.map((x) => ({ text: x.text[locale], line: x.line, twist: x.twist?.[locale] }))} locale={locale} />;
     case "streak": return <Streak tries={show.tries} looks={show.looks} locale={locale} />;

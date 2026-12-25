@@ -291,6 +291,59 @@ export const T = {
       q: "Out of 200 people, how many are hiding something?", nobody: "Nobody", drawn: (a: number, b: number, c: number): string => `200 people: ${a} beeps that are right, ${b} false alarms and ${c} that got away`, caught: (n: number): string => `Beeped, and it was right: ${n}`, alarms: (n: number): string => `Beeped for nothing: ${n}`, missed: (n: number): string => `Got away: ${n}`,
       beeps: "How many it beeps at", truth: "How many are really hiding something", none: (n: number): string => `Nobody is hiding anything, and it beeps ${n} times.`, more: (a: number, b: number): string => `Of ${b} beeps, ${a} are for nothing. If you count beeps, you think there are more than there are.`, less: "Now it's the other way round: more get away than false alarms go off.",
     },
+    curve: {
+      q: "Which curve do you draw?", bends: ["The same time for all", "A straight line", "One that touches every dot"], drawn: (a: number, b: number): string => `${a} deliveries as dots${b ? `, and ${b} new ones as squares` : ""}, with the curve you chose`, near: "near", far: "far",
+      off: ["It misses the ones you knew by", "It misses the new ones by"], min: (v: number): string => `${v < 0.05 ? 0 : v.toFixed(1)} min`, start: "Each dot is one of last week's deliveries: how far it was, and how long it took. Choose a curve.", go: "Bring this week's deliveries",
+      notes: ["It doesn't even look at the distance. It misses the old ones and the new ones.", "It doesn't touch every dot, but it understood the idea: further away, later.", "It learned last week by heart, even its accidents. With new ones, it gets lost."],
+    },
+    downhill: {
+      q: "How long is your stride?", strides: ["Tiny", "Normal", "Huge"], drawn: (n: number, open: boolean): string => `A valley ${open ? "without fog" : "in the fog"}, after ${n} steps`, step: "Take a step", n: (n: number): string => (n === 1 ? "1 step" : `${n} steps`),
+      start: "You only see the ground under your feet. It slopes: you know which way is down.", feel: (right: boolean, worse: boolean): string => (worse ? "You jumped over the valley, and now you're higher up!" : `The slope says: go ${right ? "left" : "right"}. And it's less steep than before.`),
+      home: (n: number): string => `You're at the bottom, in ${n} steps. And you never saw the whole valley.`, lost: (n: number): string => `In ${n} jumps you've left the map. Each one took you higher.`, slow: (n: number): string => `${n} steps, and you're still not even halfway. You'd get there, but tomorrow.`,
+    },
+    nights: {
+      practice: "The 20 questions you repeat", exam: "New questions", drawn: (n: number, a: number, b: number): string => `Night ${n}: ${a} on the questions you repeat, ${b} on new ones`, night: (n: number): string => `Night ${n}`, more: "Study another night", stop: "Stop here",
+      start: "Two marks out of 100 each night. Which one do you look at?", up: "You're still learning: the new ones go up too.", down: "The ones you repeat go up, and the new ones go down. A bad night, or are you learning them by heart?", right: (n: number): string => `Night ${n}: it was the best one!`, off: (n: number, a: number, k: number, b: number): string => `On night ${n} you had ${a} on the new ones. The best was night ${k}, with ${b}.`,
+      why: "From there on, you only learned those 20 questions by heart. That's why you keep a copy of the best night.",
+    },
+    fences: {
+      sheep: "Sheep", wolf: "Wolf", q: "Which fences do you put up?", fence: (n: number): string => `Fence ${n}`, drawn: (a: number, b: number): string => `The field with ${a} sheep and ${b} wolves inside`, start: "Leave the sheep inside and the wolves outside. The fences are straight.",
+      state: (a: number, b: number): string => `${a === 1 ? "There's 1 wolf inside" : `There are ${a} wolves inside`}${b ? `, and ${b} sheep outside` : ""}.`, done: (n: number): string => `Done, with ${n} fences! None of them could do it alone.`,
+    },
+    boost: {
+      says: (a: number, b: number): string => `you say $${a}, it's $${b}`, off: "You're off by, on average", q: "What do you ask about, to correct?", start: (n: number): string => `You start by saying the same for all of them: $${n}, the average.`, after: (x: string, a: number, b: number): string => `“${x}” took you from $${a} to $${b}.${b >= a - 1 ? " It hardly helps now: try another one." : ""}`,
+      done: (n: number, off: number): string => `With ${n} small corrections, you're only off by $${off}.`, many: "Let the machine make 20 more", n: (n: number): string => (n === 1 ? "1 correction" : `${n} corrections`),
+    },
+    clues: {
+      q: "Which clues do you use?", old: "With last month's orders", now: "With an order that comes in now", of: (n: number): string => `${n} of 100`, start: "With no clues, it's like tossing a coin. Choose the ones that help.", late: "Careful: you don't have that clue yet.", done: "That's the best you can do with what you know when the order comes in.",
+    },
+    umbrella: {
+      bag: "What are you carrying today?", q: "When do you take the umbrella?", from: (n: number): string => `With ${n}% or more`, says: (n: number): string => `It said ${n}%`, rained: (a: number, b: number): string => `it rained on ${a} of ${b} days`, with: "with umbrella", without: "without", rain: "It rained",
+      extra: "Days carrying it for nothing", soaked: "Days you got soaked", cost: "Total nuisance", points: (n: number): string => `${n} points`, best: (n: number): string => (n === 1 ? "That's the best cut, if getting wet bothers you as much as carrying it." : `That's the best cut, if getting wet is ${n} times worse than carrying it.`),
+      wet: (n: number, c: number): string => `You got soaked on ${n} days${c > 1 ? `, and each one hurts ${c} times as much` : ""}. Try a lower number.`, heavy: (n: number): string => `You carried it ${n} times for nothing. Try a higher number.`,
+    },
+    duel: {
+      q: "Which one do you like more?", end: "Your list", list: "What's in order so far", start: "You don't have to give marks. Just choose.", so: (n: number): string => `There are already ${n} in order.`, done: (n: number): string => `With ${n} questions, all five are in order.`, why: "Would it have been as easy to give each one a mark out of 100?", n: (n: number): string => (n === 1 ? "1 question" : `${n} questions`),
+    },
+    shelf: {
+      seen: (n: number): string => `${n} of 100 see it`, sold: (n: number): string => `${n} sold`, total: (n: number): string => `Sold in week ${n}, for every 100 people`, start: "Top to bottom: from eye level to the floor. How do you order them next week?", sales: "The best sellers first", fair: "The most bought by those who saw it",
+      same: "Exactly the same order. What was on top sold more because it was on top.", better: (n: number): string => `Now ${n} are sold.`, why: "People's favourites were on the floor, where almost nobody looked.", kept: "It stays the same, and now it's true: the best ones are on top.",
+    },
+    stalls: {
+      start: (n: number): string => `You have ${n} lunches, and you don't know any of the three. Where do you go?`, never: "you haven't been", tally: (a: number, b: number): string => `${a} good of ${b}`, truth: (n: number): string => `really: ${n} of 100`, good: "It was good!", bad: "Not a good day.",
+      end: (a: number, b: number): string => `${a} good lunches of ${b}.`, why: "Always going to the best one was impossible: to know which one it was, you had to try the others.", you: "You", even: "Going the same to all three", machine: "The machine, on average", always: "If you'd known from day one",
+    },
+    stencil: {
+      q: "Which stencil do you slide over it?", photo: "The photo", map: "Where it lights up", found: (n: number): string => (n === 1 ? "It lights up in 1 place." : `It lights up in ${n} places.`), move: "Move the drawing", back: "Move it back", still: "The drawing moved, and the same stencil found it again. It didn't have to learn anything.",
+    },
+    party: {
+      drawn: (n: number): string => `Photos and words, after ${n} rounds`, start: "Four photos and four words, all mixed up. Each line joins a photo with its word.", going: "Each photo moves closer to its word, and away from the others.", round: "Another round", end: "Now each photo is next to its word. Look for something that nobody had written:", q: "What are you looking for?",
+      found: (x: string): string => `The closest photo is ${x}.`, why: "Nobody put a label on it: it's enough to look at which one is nearest.",
+    },
+    develop: {
+      q: "What do you ask for?", any: "Nothing", steps: "In how many steps?", n: (n: number): string => (n === 1 ? "1 step" : `${n} steps`), noise: (n: number): string => `Dots, after removing noise ${n} times`, start: "This is pure noise, like a TV with no signal. There's no drawing hidden in it.", going: "It removes a bit of noise, looks again, and corrects.", clean: "Remove noise", other: "Start from other noise",
+      is: (x: string): string => `Out came: ${x.toLowerCase()}.`, free: "You didn't ask for anything: with other noise, another one may come out.", asked: "With the same noise, but asking for something, it goes that way.", blur: "It's a blur.", mix: "In a single step it can't decide, so it draws the average of all the ones it knows.",
+    },
     verify: {
       sources: "The sources", answer: "The answer", keep: "Leave it", drop: "Remove it", quote: (x: string): string => `Quote: “${x}”`, look: "Look again.",
       fine: (id: string): string => `${id} exists, the sentence is there, and it says that.`, "no-source": (id: string): string => `${id} doesn't exist. A program catches this one.`, "no-quote": (id: string): string => `That sentence isn't in ${id}. A program catches this one.`,
@@ -585,6 +638,59 @@ export const T = {
     sift: {
       q: "De 200 personas, ¿cuántas esconden algo?", nobody: "Nadie", drawn: (a: number, b: number, c: number): string => `200 personas: ${a} pitidos acertados, ${b} falsas alarmas y ${c} que se escaparon`, caught: (n: number): string => `Pitó, y tenía razón: ${n}`, alarms: (n: number): string => `Pitó por nada: ${n}`, missed: (n: number): string => `Se escapó: ${n}`,
       beeps: "A cuántas les pita", truth: "Cuántas esconden algo de verdad", none: (n: number): string => `Nadie esconde nada, y pita ${n} veces.`, more: (a: number, b: number): string => `De ${b} pitidos, ${a} son por nada. Si cuentas pitidos, crees que hay más de las que hay.`, less: "Ahora es al revés: se escapan más de las que pitan por nada.",
+    },
+    curve: {
+      q: "¿Qué curva dibujas?", bends: ["El mismo tiempo para todos", "Una línea recta", "Una que toque todos los puntos"], drawn: (a: number, b: number): string => `${a} entregas como puntos${b ? `, y ${b} nuevas como cuadrados` : ""}, con la curva que elegiste`, near: "cerca", far: "lejos",
+      off: ["En las que conocía falla por", "En las nuevas falla por"], min: (v: number): string => `${v < 0.05 ? 0 : v.toFixed(1)} min`, start: "Cada punto es una entrega de la semana pasada: qué tan lejos era y cuánto tardó. Elige una curva.", go: "Traer las entregas de esta semana",
+      notes: ["Ni siquiera mira la distancia. Falla en las viejas y en las nuevas.", "No toca todos los puntos, pero entendió la idea: más lejos, más tarde.", "Se aprendió de memoria la semana pasada, hasta sus accidentes. Con las nuevas, se pierde."],
+    },
+    downhill: {
+      q: "¿Qué tan largo es tu paso?", strides: ["Muy corto", "Normal", "Enorme"], drawn: (n: number, open: boolean): string => `Un valle ${open ? "sin niebla" : "con niebla"}, después de ${n} pasos`, step: "Dar un paso", n: (n: number): string => (n === 1 ? "1 paso" : `${n} pasos`),
+      start: "Solo ves el suelo bajo tus pies. Está inclinado: sabes hacia dónde se baja.", feel: (right: boolean, worse: boolean): string => (worse ? "Saltaste por encima del valle, ¡y ahora estás más arriba!" : `La pendiente dice: ve a la ${right ? "izquierda" : "derecha"}. Y es menos empinada que antes.`),
+      home: (n: number): string => `Llegaste al fondo en ${n} pasos. Y nunca viste el valle entero.`, lost: (n: number): string => `En ${n} saltos te saliste del mapa. Cada uno te llevó más arriba.`, slow: (n: number): string => `${n} pasos, y todavía no vas ni por la mitad. Llegarías, pero mañana.`,
+    },
+    nights: {
+      practice: "Las 20 preguntas que repites", exam: "Preguntas nuevas", drawn: (n: number, a: number, b: number): string => `Noche ${n}: ${a} en las preguntas que repites, ${b} en las nuevas`, night: (n: number): string => `Noche ${n}`, more: "Estudiar otra noche", stop: "Parar aquí",
+      start: "Dos notas de 0 a 100 cada noche. ¿Cuál miras?", up: "Sigues aprendiendo: las nuevas también suben.", down: "Las que repites suben, y las nuevas bajan. ¿Una mala noche, o te las estás aprendiendo de memoria?", right: (n: number): string => `Noche ${n}: ¡era la mejor!`, off: (n: number, a: number, k: number, b: number): string => `En la noche ${n} tenías ${a} en las nuevas. La mejor fue la noche ${k}, con ${b}.`,
+      why: "De ahí en adelante, solo te aprendiste esas 20 preguntas de memoria. Por eso se guarda una copia de la mejor noche.",
+    },
+    fences: {
+      sheep: "Oveja", wolf: "Lobo", q: "¿Qué cercas pones?", fence: (n: number): string => `Cerca ${n}`, drawn: (a: number, b: number): string => `El campo con ${a} ovejas y ${b} lobos adentro`, start: "Deja las ovejas adentro y los lobos afuera. Las cercas son rectas.",
+      state: (a: number, b: number): string => `${a === 1 ? "Hay 1 lobo adentro" : `Hay ${a} lobos adentro`}${b ? `, y ${b} ${b === 1 ? "oveja" : "ovejas"} afuera` : ""}.`, done: (n: number): string => `¡Listo, con ${n} cercas! Ninguna podía sola.`,
+    },
+    boost: {
+      says: (a: number, b: number): string => `dices $${a}, vale $${b}`, off: "Fallas, en promedio, por", q: "¿Qué preguntas, para corregir?", start: (n: number): string => `Empiezas diciendo lo mismo para todos: $${n}, el promedio.`, after: (x: string, a: number, b: number): string => `«${x}» te llevó de $${a} a $${b}.${b >= a - 1 ? " Ya casi no ayuda: prueba otra." : ""}`,
+      done: (n: number, off: number): string => `Con ${n} correcciones chicas, solo fallas por $${off}.`, many: "Que la máquina haga 20 más", n: (n: number): string => (n === 1 ? "1 corrección" : `${n} correcciones`),
+    },
+    clues: {
+      q: "¿Qué pistas usas?", old: "Con los pedidos del mes pasado", now: "Con un pedido que entra ahora", of: (n: number): string => `${n} de 100`, start: "Sin pistas, es como lanzar una moneda. Elige las que ayudan.", late: "Cuidado: esa pista todavía no la tienes.", done: "Es lo mejor que puedes hacer con lo que sabes cuando entra el pedido.",
+    },
+    umbrella: {
+      bag: "¿Qué llevas hoy?", q: "¿Cuándo sacas el paraguas?", from: (n: number): string => `Con ${n}% o más`, says: (n: number): string => `Dijo ${n}%`, rained: (a: number, b: number): string => `llovió ${a} de ${b} días`, with: "con paraguas", without: "sin paraguas", rain: "Llovió",
+      extra: "Días que lo cargaste por nada", soaked: "Días que te mojaste", cost: "Molestia total", points: (n: number): string => `${n} puntos`, best: (n: number): string => (n === 1 ? "Es el mejor corte, si mojarte te molesta tanto como cargarlo." : `Es el mejor corte, si mojarte es ${n} veces peor que cargarlo.`),
+      wet: (n: number, c: number): string => `Te mojaste ${n === 1 ? "1 día" : `${n} días`}${c > 1 ? `, y cada uno duele ${c} veces más` : ""}. Prueba con un número más bajo.`, heavy: (n: number): string => `Lo cargaste ${n} veces por nada. Prueba con un número más alto.`,
+    },
+    duel: {
+      q: "¿Cuál te gusta más?", end: "Tu lista", list: "Lo que ya está en orden", start: "No tienes que poner notas. Solo elige.", so: (n: number): string => `Ya hay ${n} en orden.`, done: (n: number): string => `Con ${n} preguntas, los cinco quedaron en orden.`, why: "¿Habría sido igual de fácil ponerle a cada uno una nota de 0 a 100?", n: (n: number): string => (n === 1 ? "1 pregunta" : `${n} preguntas`),
+    },
+    shelf: {
+      seen: (n: number): string => `las ven ${n} de 100`, sold: (n: number): string => `${n} vendidas`, total: (n: number): string => `Ventas de la semana ${n}, por cada 100 personas`, start: "De arriba abajo: desde la altura de los ojos hasta el suelo. ¿Cómo las ordenas la próxima semana?", sales: "Primero las más vendidas", fair: "Primero las que más compra la gente que las ve",
+      same: "El mismo orden de antes. Las de arriba se vendieron más porque estaban arriba.", better: (n: number): string => `Ahora se venden ${n}.`, why: "Las favoritas de la gente estaban en el suelo, donde casi nadie miraba.", kept: "Queda igual, y ahora es verdad: las mejores están arriba.",
+    },
+    stalls: {
+      start: (n: number): string => `Tienes ${n} almuerzos, y no conoces ninguno de los tres. ¿A dónde vas?`, never: "no has ido", tally: (a: number, b: number): string => `${a} ${a === 1 ? "bueno" : "buenos"} de ${b}`, truth: (n: number): string => `de verdad: ${n} de 100`, good: "¡Estaba rico!", bad: "Hoy no tuviste suerte.",
+      end: (a: number, b: number): string => `${a} almuerzos buenos de ${b}.`, why: "Ir siempre al mejor era imposible: para saber cuál era, tenías que probar los otros.", you: "Tú", even: "Ir lo mismo a los tres", machine: "La máquina, en promedio", always: "Si lo hubieras sabido desde el primer día",
+    },
+    stencil: {
+      q: "¿Qué plantilla pasas por encima?", photo: "La foto", map: "Dónde se enciende", found: (n: number): string => (n === 1 ? "Se enciende en 1 lugar." : `Se enciende en ${n} lugares.`), move: "Mover el dibujo", back: "Volver a su lugar", still: "El dibujo se movió, y la misma plantilla lo encontró otra vez. No tuvo que aprender nada.",
+    },
+    party: {
+      drawn: (n: number): string => `Fotos y palabras, después de ${n} rondas`, start: "Cuatro fotos y cuatro palabras, todas mezcladas. Cada línea une una foto con su palabra.", going: "Cada foto se acerca a su palabra, y se aleja de las demás.", round: "Otra ronda", end: "Ahora cada foto está junto a su palabra. Busca algo que nadie había escrito:", q: "¿Qué buscas?",
+      found: (x: string): string => `La foto más cercana es ${x}.`, why: "Nadie le puso una etiqueta: basta con mirar cuál está más cerca.",
+    },
+    develop: {
+      q: "¿Qué le pides?", any: "Nada", steps: "¿En cuántos pasos?", n: (n: number): string => (n === 1 ? "1 paso" : `${n} pasos`), noise: (n: number): string => `Puntos, después de quitar ruido ${n} veces`, start: "Esto es puro ruido, como una tele sin señal. No hay ningún dibujo escondido.", going: "Quita un poco de ruido, vuelve a mirar y corrige.", clean: "Quitar ruido", other: "Empezar desde otro ruido",
+      is: (x: string): string => `Salió: ${x.toLowerCase()}.`, free: "No pediste nada: con otro ruido, puede salir otro.", asked: "Con el mismo ruido, pero pidiendo algo, se va hacia ahí.", blur: "Es una mancha.", mix: "En un solo paso no puede decidirse, así que dibuja el promedio de todos los que conoce.",
     },
     verify: {
       sources: "Las fuentes", answer: "La respuesta", keep: "Dejarla", drop: "Quitarla", quote: (x: string): string => `Cita: «${x}»`, look: "Mira de nuevo.",

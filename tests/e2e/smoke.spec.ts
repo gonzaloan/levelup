@@ -346,6 +346,39 @@ test("the lessons about bigger agents can be played: table, crew, drafts, plan, 
   await expect(step(0)).toContainText("would have been a single call");
 });
 
+test("the lessons about how models learn can be played: pizza, fog, exam, sheep, rent, orders, umbrella, tastes, lunches, stencil, party, noise", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  await page.goto("/en/c/ml-fundamentals/");
+  await press(0, "One that touches every dot"); await expect(step(0)).toContainText("0 min"); await press(0, "Bring this week's deliveries"); await expect(step(0)).toContainText("5.2 min");
+  await press(0, "A straight line"); await expect(step(0)).toContainText("1.6 min");
+  await page.goto("/en/c/gradient-descent/");
+  await press(0, "Normal"); for (let k = 0; k < 3; k++) await press(0, "Take a step"); await expect(step(0)).toContainText("You're at the bottom, in 3 steps.");
+  await press(0, "Huge"); for (let k = 0; k < 4; k++) await press(0, "Take a step"); await expect(step(0)).toContainText("In 4 jumps you've left the map.");
+  await page.goto("/en/c/regularization/");
+  for (let k = 0; k < 5; k++) await press(0, "Study another night"); await press(0, "Stop here"); await expect(step(0)).toContainText("Night 6: it was the best one!");
+  await page.goto("/en/c/neural-networks/");
+  for (const n of [1, 3, 4]) await press(0, `Fence ${n}`); await expect(step(0)).toContainText("Done, with 3 fences!");
+  await page.goto("/en/c/gbdt/");
+  await press(0, "Is it big?"); await expect(step(0)).toContainText("took you from $184 to $125."); await press(0, "Let the machine make 20 more"); await expect(step(0)).toContainText("small corrections, you're only off by $");
+  await page.goto("/en/c/feature-engineering/");
+  await press(0, "The time it was delivered"); await expect(step(0)).toContainText("you don't have that clue yet");
+  await page.goto("/en/c/imbalance-calibration/");
+  await press(0, "Papers"); await press(0, "With 30% or more"); await expect(step(0)).toContainText("getting wet is 4 times worse than carrying it");
+  await page.goto("/en/c/learning-to-rank/");
+  const pair = step(0).locator("[class*=duel] button"); for (let k = 0; k < 8 && (await pair.count()); k++) await pair.first().click(); await expect(step(0)).toContainText("all five are in order.");
+  await press(4, "The best sellers first"); await expect(step(4)).toContainText("Exactly the same order."); await press(4, "The most bought by those who saw it"); await expect(step(4)).toContainText("85 are sold.");
+  await page.goto("/en/c/bandits/");
+  for (let k = 0; k < 20; k++) await press(0, k < 3 ? ["The corner café", "The blue truck", "The market"][k] : "The blue truck"); await expect(step(0)).toContainText("good lunches of 20."); await expect(step(0)).toContainText("really: 75 of 100");
+  await page.goto("/en/c/computer-vision/");
+  await press(0, /^Left edge/); await expect(step(0)).toContainText("It lights up in 6 places."); await press(0, "Move the drawing"); await expect(step(0)).toContainText("the same stencil found it again");
+  await page.goto("/en/c/contrastive-learning/");
+  for (let k = 0; k < 6; k++) await press(0, "Another round"); await press(0, "Something to eat"); await expect(step(0)).toContainText("The closest photo is 🍕.");
+  await page.goto("/en/c/diffusion-models/");
+  await press(0, "1 step"); await press(0, "Remove noise"); await expect(step(0)).toContainText("It's a blur.");
+  await press(0, "Boat"); await press(0, "4 steps"); for (let k = 0; k < 4; k++) await press(0, "Remove noise"); await expect(step(0)).toContainText("Out came: boat.");
+});
+
 test("the lessons about trusting a measurement can be played: hotel, highlighter, tries, signs, exam, door, recipe, bill, coffee, detector", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();

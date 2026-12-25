@@ -117,6 +117,13 @@ before its diagram.
   may be lost), `pages` (one sheet that gets erased, or a page for each change and a clip), `tally` (friends add up the
   same bill: agree, disagree, or all make the same mistake), `tune` (a few tries by hand, then the machine tries them all,
   then other people judge; exactly 3 columns), `sift` (a detector, 200 people and its false alarms).
+- **About how models learn:** `curve` (which curve goes through the dots, and what happens with next week's), `downhill`
+  (a valley in the fog and three strides), `nights` (study the same questions, and stop in time), `fences` (straight fences
+  that only work together), `boost` (say the average and correct half of what's missing with each question), `clues` (which
+  ones help, and which ones you don't have yet), `umbrella` (the same forecast, another cut for each cost), `duel` (which of
+  the two, until all five are in order), `shelf` (sales against how many people saw it), `stalls` (20 lunches in three
+  places), `stencil` (3 × 3 dots that slide over a drawing), `party` (photos and words that move closer), `develop` (a
+  drawing out of pure noise, in one step or in ten).
 - In a row of steps (`chips`), `at` is where you are now; `mark` is red, only for something that goes wrong.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.

@@ -115,6 +115,19 @@ export interface LessonStep {
     | { kind: "tally"; cases: { label: I18n; answers: string[]; right: string; note: I18n }[] }
     | { kind: "tune"; rows: I18n[]; cols: I18n[]; mine: number[][]; others: number[][]; tries: number }
     | { kind: "sift"; n: number; bad: number[]; catches: number; clears: number }
+    | { kind: "curve"; known: { x: number; y: number }[]; fresh: { x: number; y: number }[]; bends: number[] }
+    | { kind: "downhill"; start: number; strides: number[] }
+    | { kind: "nights"; practice: number[]; exam: number[] }
+    | { kind: "fences"; sheep: [number, number][]; others: [number, number][]; fences: { from: [number, number]; to: [number, number] }[] }
+    | { kind: "boost"; rows: { label: I18n; value: number; has: boolean[] }[]; questions: I18n[]; rate: number; enough: number }
+    | { kind: "clues"; base: number; clues: { label: I18n; old: number; now: number; note: I18n }[] }
+    | { kind: "umbrella"; days: { says: number; days: number; rain: number }[]; wets: { label: I18n; cost: number }[] }
+    | { kind: "duel"; items: I18n[] }
+    | { kind: "shelf"; items: { label: I18n; likes: number }[]; seen: number[] }
+    | { kind: "stalls"; names: I18n[]; rates: number[]; visits: number; seed: number }
+    | { kind: "stencil"; drawing: string[]; stencils: { label: I18n; cells: number[][]; note: I18n }[] }
+    | { kind: "party"; pairs: { photo: string; text: I18n }[]; start: { photos: { x: number; y: number }[]; texts: { x: number; y: number }[] }; asks: { text: I18n; at: number }[]; rounds: number }
+    | { kind: "develop"; drawings: { label: I18n; rows: string[] }[]; steps: number[]; seeds: number[] }
     | { kind: "odds"; rates: number[]; steps: number[]; again?: boolean }
     | { kind: "clock"; tasks: { label: I18n; time: number }[]; unit: string; limit?: number }
     | { kind: "vote"; voters: I18n[]; cases: { text: I18n; bad: boolean; votes: boolean[] }[] }

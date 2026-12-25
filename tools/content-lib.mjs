@@ -378,6 +378,44 @@ function lessonStep(f, x, t, list, E) {
     if (!(s.tries >= 3 && s.tries <= 6)) E(`${f}.show.tries: want 3-6`);
   } else if (s?.kind === "sift") {
     if (!(s.n === 200 && s.bad?.length === 3 && s.bad[0] === 0 && s.bad[2] <= 100 && s.catches > 50 && s.clears > 50) || !rising(s.bad)) E(`${f}.show: want 200 people, three rising counts from 0, and how often it's right`);
+  } else if (s?.kind === "curve") {
+    if (!(s.known?.length >= 6 && s.known.length <= 10 && s.fresh?.length >= 5 && s.fresh.length <= 10) || String(s.bends?.slice(0, 2)) !== "0,1" || s.bends.length !== 3 || s.bends[2] !== s.known.length - 1) E(`${f}.show: want 6-10 known dots, 5-10 new ones, and three bends: 0, 1 and one that touches every dot`);
+  } else if (s?.kind === "downhill") {
+    if (!(s.start > 0 && s.start < 5 && s.strides?.length === 3) || !rising(s.strides)) E(`${f}.show: want a start between 0 and 5, and three rising strides`);
+  } else if (s?.kind === "nights") {
+    if (!(s.practice?.length >= 7 && s.practice.length <= 12 && s.exam?.length === s.practice.length && [...s.practice, ...s.exam].every((n) => n >= 40 && n <= 100)) || !rising(s.practice)) E(`${f}.show: want 7-12 nights, both marks from 40 to 100, and the practice one always rising`);
+    else if (new Set(s.exam).size !== s.exam.length || s.exam.indexOf(Math.max(...s.exam)) >= s.exam.length - 2) E(`${f}.show.exam: the best night has to be a single one, and not among the last two`);
+  } else if (s?.kind === "fences") {
+    if (!(s.fences?.length >= 3 && s.fences.length <= 5 && s.sheep?.length >= 5 && s.others?.length >= 6)) E(`${f}.show: want 3-5 fences, 5 sheep and 6 wolves`);
+    else if ([...s.sheep, ...s.others].some(([x, y]) => !(x > 2 && x < 98 && y > 2 && y < 68))) E(`${f}.show: every animal inside a field of 100 × 70`);
+  } else if (s?.kind === "boost") {
+    list(`${f}.show.questions`, s.questions, 2, 4, (g, y) => t(g, y, { max: 5, es: false }));
+    list(`${f}.show.rows`, s.rows, 4, 6, (g, y) => { t(`${g}.label`, y.label, { max: 7, es: false }); if (!(y.value > 0) || y.has?.length !== s.questions?.length) E(`${g}: want a value and one yes or no per question`); });
+    if (!(s.rate > 0 && s.rate <= 1 && s.enough > 0)) E(`${f}.show: want a rate from 0 to 1, and when it's close enough`);
+  } else if (s?.kind === "clues") {
+    list(`${f}.show.clues`, s.clues, 4, 7, (g, y) => { t(`${g}.label`, y.label, { max: 8, es: false }); t(`${g}.note`, y.note, { max: 28 }); if (!Number.isFinite(y.old) || !Number.isFinite(y.now)) E(`${g}: want what it adds before and now`); });
+    if (!s.clues?.some((y) => y.old - y.now > 5) || !(s.clues.filter((y) => y.now > 0).length >= 2)) E(`${f}.show.clues: want one that comes too late, and two that help`);
+  } else if (s?.kind === "umbrella") {
+    list(`${f}.show.wets`, s.wets, 2, 3, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); if (!(y.cost >= 1)) E(`${g}.cost: want 1 or more`); });
+    if (!(s.days?.length === 4 && s.days.every((d) => d.days === 10 && d.rain >= 0 && d.rain <= 10)) || !rising(s.days.map((d) => d.says))) E(`${f}.show.days: want four rising forecasts of 10 days each`);
+  } else if (s?.kind === "duel") {
+    list(`${f}.show.items`, s.items, 5, 5, (g, y) => t(g, y, { max: 4, es: false }));
+  } else if (s?.kind === "shelf") {
+    list(`${f}.show.items`, s.items, 4, 5, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); if (!(y.likes > 0 && y.likes <= 100)) E(`${g}.likes: from 1 to 100`); });
+    if (s.seen?.length !== s.items?.length || !rising([...(s.seen ?? [])].reverse()) || !rising(s.items.map((y) => y.likes))) E(`${f}.show: want fewer eyes the lower the place, and the best one at the bottom`);
+  } else if (s?.kind === "stalls") {
+    list(`${f}.show.names`, s.names, 3, 3, (g, y) => t(g, y, { max: 4, es: false }));
+    if (!(s.rates?.length === 3 && s.rates.every((r) => r > 0 && r < 1) && s.visits >= 15 && s.visits <= 25 && Number.isInteger(s.seed))) E(`${f}.show: want three rates, 15-25 visits and a whole seed`);
+  } else if (s?.kind === "stencil") {
+    list(`${f}.show.stencils`, s.stencils, 2, 4, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); t(`${g}.note`, y.note, { max: 28 }); if (!(y.cells?.length === 3 && y.cells.every((r) => r.length === 3))) E(`${g}.cells: want 3 × 3`); });
+    if (!(s.drawing?.length >= 8 && s.drawing.length <= 14 && s.drawing.every((r) => /^[.#]+$/.test(r) && r.length === s.drawing[0].length))) E(`${f}.show.drawing: want 8-14 rows of "." and "#", all as wide`);
+  } else if (s?.kind === "party") {
+    list(`${f}.show.pairs`, s.pairs, 4, 4, (g, y) => { t(`${g}.text`, y.text, { max: 1, es: false }); if (!y.photo) E(`${g}.photo: missing`); });
+    list(`${f}.show.asks`, s.asks, 2, 4, (g, y) => { t(`${g}.text`, y.text, { max: 5, es: false }); if (!(y.at >= 0 && y.at < 4)) E(`${g}.at: no such pair`); });
+    if (s.start?.photos?.length !== 4 || s.start?.texts?.length !== 4 || !(s.rounds >= 4 && s.rounds <= 10)) E(`${f}.show: want a start for 4 photos and 4 texts, and 4-10 rounds`);
+  } else if (s?.kind === "develop") {
+    list(`${f}.show.drawings`, s.drawings, 2, 4, (g, y) => { t(`${g}.label`, y.label, { max: 2, es: false }); if (!(y.rows?.length === 10 && y.rows.every((r) => /^[.#]{10}$/.test(r)))) E(`${g}.rows: want 10 × 10 of "." and "#"`); });
+    if (!(s.steps?.length >= 2 && s.steps.length <= 3 && s.steps[0] === 1) || !rising(s.steps) || !(s.seeds?.length >= 3)) E(`${f}.show: want 2-3 rising step counts from 1, and at least 3 seeds`);
   } else if (s?.kind === "odds") {
     if (!(s.rates?.length >= 2 && s.rates.length <= 4) || !rising(s.rates) || !s.rates.every((x) => x > 0 && x < 100)) E(`${f}.show.rates: want 2-4 rising percentages`);
     if (!(s.steps?.length >= 2 && s.steps.length <= 4) || !rising(s.steps) || !s.steps.every((x) => Number.isInteger(x) && x > 0)) E(`${f}.show.steps: want 2-4 rising counts`);

@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { DISGUISES, agree, arrive, atCut, beaten, bestDraft, bill, binder, blocked, bm25, border, brew, chances, checkQuote, choose, connectors, cover, crew, disguise, enters, explore, fewest, flagged, flatten, fooled, gate, giveBack, grade, guesses, halves, hop, imitate, inARow, jot, lasts, layout, ledger, legs, load, marked, meets, mergePair, napkin, nearest, onTable, outer, pairCounts, picks, pieces, powerCuts, quota, ranking, readPage, remembered, repeats, replan, rerank, resend, resync, reused, ride, route, rrf, rush, sample, schedule, scribble, seating, send, shade, share, shrink, sift, squeeze, stall, streak, tally, terms, topP, triage, truly, typical, under, wander, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
+import { DISGUISES, agree, arrive, atCut, beaten, bestDraft, bestQuestion, bill, binder, blocked, bm25, boost, border, brew, chances, checkQuote, choose, connectors, cover, crew, curve, develop, disguise, downhill, duel, enters, explore, fewest, flagged, flatten, fooled, gate, giveBack, goodSide, grade, guesses, halves, hop, imitate, inARow, jot, lasts, layout, ledger, legs, load, lunches, marked, meets, mergePair, mingle, misses, napkin, nearest, offBy, onTable, outer, pairCounts, picks, pieces, powerCuts, quota, ranking, readPage, remembered, repeats, replan, rerank, resend, resync, reused, ride, route, rrf, rush, sample, schedule, scribble, seating, send, shade, share, shrink, sift, sold, squeeze, stall, stamp, streak, tally, terms, thompson, topP, triage, truly, typical, umbrella, under, wander, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -943,6 +943,83 @@ describe("lessons about trusting a measurement", () => {
   });
 });
 
+describe("lessons about how models learn", () => {
+  it("the curve that touches every dot is perfect at home and the worst outside, among the two that look at the distance", () => {
+    const [{ known, fresh, bends }] = shows("ml-fundamentals", "curve"), off = bends.map((d) => { const f = curve(known, d); return [misses(known, f), misses(fresh, f)]; });
+    expect(off.map((x) => x.map((v) => Math.round(v * 10) / 10))).toEqual([[8.1, 7.5], [2.3, 1.6], [0, 5.2]]);
+    const f = curve(known, 1); expect(f(5) - f(4)).toBeCloseTo(4, 0); // "4 minutes more for each kilometre"
+  });
+
+  it("tiny steps don't get halfway, normal ones arrive, and huge ones leave the map", () => {
+    const [{ start, strides }] = shows("gradient-descent", "downhill"), walk = strides.map((x) => downhill(start, x, 8));
+    expect(walk[0][8]).toBeGreaterThan(start / 2); expect(walk[1].findIndex((v) => Math.abs(v) < 0.15)).toBe(3); expect(walk[2].findIndex((v) => Math.abs(v) > 5.2)).toBe(4);
+    for (const [k, v] of walk[2].entries()) if (k) expect(Math.abs(v)).toBeGreaterThan(Math.abs(walk[2][k - 1]));
+    expect([0.99, 0.5, 0.01].map((p) => Math.round(-Math.log(p) * 100) / 100)).toEqual([0.01, 0.69, 4.61]); expect(1_000_000 / 64).toBe(15_625);
+  });
+
+  it("one bad night comes before the best one, and after it the mark only goes down", () => {
+    const [{ practice, exam }] = shows("regularization", "nights"), best = exam.indexOf(Math.max(...exam)); expect([best + 1, exam[3] < exam[2], practice.at(-1)]).toEqual([6, true, 100]);
+    for (let k = best + 1; k < exam.length; k++) expect(exam[k]).toBeLessThan(exam[k - 1]);
+  });
+
+  it("no two fences are enough, three are, and the fourth leaves sheep outside", () => {
+    const [{ sheep, others, fences }] = shows("neural-networks", "fences"), ok = (on: number[]) => { const kept = (p: [number, number]) => on.every((k) => goodSide(fences[k], ...p)); return sheep.every(kept) && !others.some(kept); };
+    const all = Array.from({ length: 16 }, (_, b) => [0, 1, 2, 3].filter((k) => b & (1 << k))); expect(all.filter(ok)).toEqual([[0, 2, 3]]);
+    expect([0.25 ** 5 * 100 < 0.11, Math.round(0.25 ** 10 * 1e7) / 1e7]).toEqual([true, 0.000001]);
+  });
+
+  it("small corrections take the mistake from 184 to 6 dollars", () => {
+    const [{ rows, questions, rate, enough }] = shows("gbdt", "boost"), asked: number[] = [], off = [offBy(rows, boost(rows, [], rate))];
+    for (let k = 0; k < 20; k++) { asked.push(bestQuestion(rows, asked, rate)); off.push(offBy(rows, boost(rows, asked, rate))); }
+    expect([0, 1, 4, 5, 20].map((k) => Math.round(off[k]))).toEqual([184, 125, 41, 35, 6]); expect(off.findIndex((x) => x <= enough)).toBe(5); expect(new Set(asked).size).toBe(questions.length);
+  });
+
+  it("two of the clues only exist after the order has arrived", () => {
+    const [{ clues, base }] = shows("feature-engineering", "clues"); expect(clues.flatMap((x, k) => (x.old - x.now > 5 ? [k] : []))).toEqual([1, 4]); expect(base + clues.reduce((a, x) => a + x.now, 0)).toBe(84);
+  });
+
+  it("the best cut is the one that the costs say", () => {
+    const [{ days, wets }] = shows("imbalance-calibration", "umbrella");
+    for (const { cost } of wets) { const all = days.map((d) => umbrella(days, d.says, cost).cost), best = days[all.indexOf(Math.min(...all))].says; expect(best).toBe(days.find((d) => d.says / 100 > 1 / (1 + cost))!.says); }
+    expect(Math.round(100 / (1 + 99 * 0.05))).toBe(17);
+  });
+
+  it("any taste comes out in order, with 8 questions at most", () => {
+    const [{ items }] = shows("learning-to-rank", "duel"), perms = (v: number[]): number[][] => (v.length < 2 ? [v] : v.flatMap((x, k) => perms([...v.slice(0, k), ...v.slice(k + 1)]).map((r) => [x, ...r]))); let most = 0;
+    for (const taste of perms(items.map((_, k) => k))) { const a: boolean[] = []; for (;;) { const { order, ask } = duel(items.length, a); if (!ask) { expect(order).toEqual([...order].sort((x, y) => taste[x] - taste[y])); break; } a.push(taste[ask[0]] < taste[ask[1]]); } most = Math.max(most, a.length); }
+    expect(most).toBe(8);
+  });
+
+  it("ordering by sales repeats the shelf; dividing by who saw it turns it round", () => {
+    const [{ items, seen }] = shows("learning-to-rank", "shelf"), likes = items.map((x) => x.likes), week = sold([0, 1, 2, 3], likes, seen); expect(week).toEqual([18, 15, 9, 5]);
+    const fair = week.map((x, k) => x / seen[k]); expect([...fair].sort((a, b) => a - b)).toEqual(fair); expect(sold([3, 2, 1, 0], likes, seen).reduce((a, b) => a + b)).toBe(85);
+  });
+
+  it("the best stall looks the best, and the machine does better than going the same to all three", () => {
+    const [{ rates, visits, seed }] = shows("bandits", "stalls"), luck = lunches(rates, visits, seed).map((r) => r.filter(Boolean).length); expect(luck.indexOf(Math.max(...luck))).toBe(1);
+    const avg = (rates.reduce((a, b) => a + b) / 3) * visits, m = thompson(rates, visits, 2000, 1); expect(m).toBeGreaterThan(avg + 1); expect(m).toBeLessThan(rates[1] * visits); expect(0.25 ** 2).toBe(1 / 16);
+    expect(50_000 * (0.06 - (0.04 + 0.045 + 0.05 + 0.06) / 4)).toBeCloseTo(562.5);
+  });
+
+  it("each stencil finds its own stroke, and finds it again when the drawing moves", () => {
+    const [{ drawing, stencils }] = shows("computer-vision", "stencil"), img = drawing.map((r) => [...r].map((c) => (c === "#" ? 1 : 0))), lit = (g: number[][], c: number[][]) => stamp(g, c).flat().filter((v) => v >= 3).length;
+    const moved = img.map((r) => r.map((_, x) => r[(x - 3 + r.length) % r.length])); for (const { cells } of stencils) { expect(lit(img, cells)).toBeGreaterThan(2); expect(lit(moved, cells)).toBe(lit(img, cells)); }
+    expect([224 * 224 * 3, 3 * 3 * 3, (224 / 16) ** 2, (224 / 16) ** 4, (384 / 16) ** 2, (384 / 16) ** 4]).toEqual([150_528, 27, 196, 38_416, 576, 331_776]);
+  });
+
+  it("after the party each photo's nearest text is its own", () => {
+    const [{ start, rounds, asks }] = shows("contrastive-learning", "party"); let p = start; for (let k = 0; k < rounds; k++) p = mingle(p.photos, p.texts);
+    p.photos.forEach((a, i) => { const d = p.texts.map((b) => Math.hypot(a.x - b.x, a.y - b.y)); expect(d.indexOf(Math.min(...d))).toBe(i); }); expect(new Set(asks.map((x) => x.at)).size).toBe(asks.length);
+  });
+
+  it("noise turns into one of the drawings with several steps, and into a blur with one", () => {
+    const [{ drawings, steps, seeds }] = shows("diffusion-models", "develop"), flat = drawings.map((d) => [...d.rows.join("")].map((c) => (c === "#" ? 1 : -1))), off = (x: number[]) => flat.map((d) => d.reduce((a, v, i) => a + Math.abs(v - x[i]), 0) / 100);
+    const out = seeds.map((x) => steps.map((n) => off(develop(flat, x, n)[n - 1].guess))); for (const [one, few, many] of out) { expect(Math.min(...one)).toBeGreaterThan(0.15); expect(Math.min(...few)).toBeLessThan(0.15); expect(Math.min(...many)).toBeLessThan(0.02); }
+    expect(new Set(out.map((o) => o[2].indexOf(Math.min(...o[2])))).size).toBeGreaterThan(1); for (const [k, d] of flat.entries()) expect(off(develop([d], seeds[0], 4)[3].guess)[k]).toBeLessThan(0.01);
+    expect((512 * 512 * 3) / (64 * 64 * 4)).toBe(48);
+  });
+});
+
 describe("the code in a lesson runs and does what the lesson says", () => {
   let py: { runPython: (code: string, o?: { globals: unknown }) => unknown; globals: { get: (k: string) => () => unknown } };
   beforeAll(async () => {
@@ -1153,6 +1230,18 @@ finish(review("x", [no, yes, no])) is True and finish(review("x", [no, no])) is 
     "model-routing": "answer('r1') == {'topic': 'refund', 'rule': 'r1'} and answer('r9') == 'large' and answer('x' * 9000) == 'large'",
     "semantic-caching": "[reply('ana', 'q'), reply('ana', 'q'), reply('leo', 'alike'), reply('leo', 'q')] == ['new: q', 'new: q', 'old', 'new: q'] and asked == ['q', 'q']",
     "llm-gateway": "call('a', 'hello') == 'backup: hello' and (down.add('backup') or call('a', 'you') == 'Nobody is answering') and call('a', 'one more') == 'Over your limit'",
+    "ml-fundamentals": "[miss(by_heart, known), round(miss(by_heart, new), 1), round(miss(rule, new), 1), miss(rule, known) > 0] == [0, 4.3, 0.5, True]",
+    "gradient-descent": "[round(train(0.01), 2), round(train(0.1), 6), round(train(0.25))] == [3.44, 4.0, -1257]",
+    regularization: "[best_night(marks, k) for k in (1, 2, 5)] == [3, 6, 6]",
+    "neural-networks": "(lambda w: [round(x, 2) for x in w] == [2.98, 0.38] and round(w[1] * w[0] * 2, 1) == 2.3)(step(3, 0.5)) and step(-1, 1) == (-1, 1)",
+    gbdt: "[round(x) for x in guess] == [690, 690, 507, 507, 507]",
+    "feature-engineering": "[last_24h('A', 26), last_24h('A', 5), last_24h('B', 40)] == [2, 0, 1] and sum(c == 'A' and h >= 2 for c, h in buys) == 4",
+    "imbalance-calibration": "[cut(1, 4), round(cut(5, 100), 3), round(undo(0.17, 0.05), 2), undo(0.3, 1)] == [0.2, 0.048, 0.01, 0.3]",
+    "learning-to-rank": "[ndcg([3, 1, 0]), round(ndcg([0, 3, 1]), 2), round(ndcg([1, 0, 4]), 3)] == [1.0, 0.64, 0.544]",
+    bandits: "(lambda n: 0.13 < n < 0.22)(sum(choose([30, 1], [10, 1]) for _ in range(4000)) / 4000)",
+    "computer-vision": "slide([[0, 0, 1, 1]] * 4, [[-1, 1, 0]] * 3) == [[0, 3], [0, 3]]",
+    "contrastive-learning": "[round(penalty([0.9, 0.2, 0.1], 0), 3), round(penalty([0.9, 0.8, 0.1], 0), 2)] == [0.001, 0.31]",
+    "diffusion-models": "dirty([1, 0], [5, 7], 0) == [1, 0] and [round(x, 6) for x in dirty([1, 0], [5, 7], 1)] == [5, 7] and penalty([1, 2], [1, 4]) == 2",
     "human-eval": "round(kappa([1, 1, 1, 0, 1, 0], [0, 1, 0, 0, 0, 0]), 2) == 0.18 and kappa([1, 0], [1, 0]) == 1",
     groundedness: "check('a b c', ['a', 'z', 'b', 'c'], lambda d, x: x in d) == (0.75, ['z']) and check('a', [], None) == (None, [])",
     "agent-evals": "[grade(1, 1, ['check who it is', 'pay']), grade(1, 1, ['pay', 'check who it is']), grade(0, 1, []), grade(1, 1, ['look'])] == ['Pass', 'It broke a rule', \"It didn't get there\", 'Pass']",

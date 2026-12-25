@@ -641,3 +641,105 @@ export function sift(n: number, bad: number, catches: number, clears: number): {
   const caught = Math.round((bad * catches) / 100), alarms = Math.round(((n - bad) * (100 - clears)) / 100);
   return { caught, missed: bad - caught, alarms };
 }
+
+// ---- Learning from examples -----------------------------------------------------------------------------------------------
+
+/** The curve of this degree that misses the points by the least (least squares): 0 is one number for all, 1 a straight line. */
+export function curve(points: Spot[], degree: number): (x: number) => number {
+  const lo = Math.min(...points.map((p) => p.x)), hi = Math.max(...points.map((p) => p.x)), u = (x: number) => (2 * (x - lo)) / (hi - lo) - 1, n = degree + 1;
+  const m = Array.from({ length: n }, (_, i) => [...Array.from({ length: n }, (_, j) => points.reduce((a, p) => a + u(p.x) ** (i + j), 0)), points.reduce((a, p) => a + p.y * u(p.x) ** i, 0)]);
+  for (let i = 0; i < n; i++) {
+    const top = m.slice(i).reduce((a, r, k) => (Math.abs(r[i]) > Math.abs(m[a][i]) ? k + i : a), i); [m[i], m[top]] = [m[top], m[i]];
+    for (let r = 0; r < n; r++) if (r !== i) { const f = m[r][i] / m[i][i]; for (let c = i; c <= n; c++) m[r][c] -= f * m[i][c]; }
+  }
+  return (x) => m.reduce((a, r, i) => a + (r[n] / r[i]) * u(x) ** i, 0);
+}
+
+/** By how much a curve misses these points, on average. */
+export const misses = (points: Spot[], f: (x: number) => number): number => points.reduce((a, p) => a + Math.abs(p.y - f(p.x)), 0) / points.length;
+
+/** Down a valley whose floor is at 0, feeling only the slope under your feet: every place you stand on. */
+export function downhill(start: number, stride: number, steps: number): number[] {
+  const at = [start]; for (let k = 0; k < steps; k++) at.push(at[k] - stride * at[k]); return at;
+}
+
+export interface Fence { from: [number, number]; to: [number, number] }
+/** Which side of a straight fence a point is on: the good side is on the left, walking from one end to the other. */
+export const goodSide = ({ from: [ax, ay], to: [bx, by] }: Fence, x: number, y: number): boolean => (bx - ax) * (y - ay) - (by - ay) * (x - ax) <= 0;
+
+/** What's left of a field once every fence cuts off its bad side. */
+export function field(corners: [number, number][], fences: Fence[]): [number, number][] {
+  const far = ({ from: [ax, ay], to: [bx, by] }: Fence, [x, y]: [number, number]) => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+  return fences.reduce((shape, f) => shape.flatMap((p, k) => {
+    const q = shape[(k + 1) % shape.length], a = far(f, p), b = far(f, q), cut: [number, number][] = a * b < 0 ? [[p[0] + ((q[0] - p[0]) * a) / (a - b), p[1] + ((q[1] - p[1]) * a) / (a - b)]] : [];
+    return a <= 0 ? [p, ...cut] : cut;
+  }), corners);
+}
+
+/** Guess by small corrections: start from the mean and, at each question, move every row a part of what its group still lacks. */
+export function boost(rows: { value: number; has: boolean[] }[], asked: number[], rate: number): number[] {
+  const mean = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0), start = mean(rows.map((r) => r.value));
+  return asked.reduce((guess, q) => { const lack = (yes: boolean) => mean(rows.flatMap((r, k) => (r.has[q] === yes ? [r.value - guess[k]] : []))); return guess.map((g, k) => g + rate * lack(rows[k].has[q])); }, rows.map(() => start));
+}
+export const offBy = (rows: { value: number }[], guess: number[]): number => rows.reduce((a, r, k) => a + Math.abs(r.value - guess[k]), 0) / rows.length;
+/** The question that leaves the smallest mistakes, right now. */
+export function bestQuestion(rows: { value: number; has: boolean[] }[], asked: number[], rate: number): number {
+  const err = rows[0].has.map((_, q) => { const g = boost(rows, [...asked, q], rate); return rows.reduce((a, r, k) => a + (r.value - g[k]) ** 2, 0); }); return err.indexOf(Math.min(...err));
+}
+
+/** Days with a forecast: how many you carry the umbrella for nothing, how many you get wet, and what it costs. */
+export function umbrella(days: { says: number; days: number; rain: number }[], cut: number, wet: number): { extra: number; soaked: number; cost: number } {
+  const extra = days.reduce((a, d) => a + (d.says >= cut ? d.days - d.rain : 0), 0), soaked = days.reduce((a, d) => a + (d.says >= cut ? 0 : d.rain), 0);
+  return { extra, soaked, cost: extra + wet * soaked };
+}
+
+/** Put things in order only by asking which of two is better: what's known so far, and the next pair to ask about. */
+export function duel(n: number, answers: boolean[]): { order: number[]; ask: [number, number] | null } {
+  const order = [0]; let used = 0;
+  for (let k = 1; k < n; k++) {
+    let lo = 0, hi = order.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (used === answers.length) return { order, ask: [k, order[mid]] }; if (answers[used++]) hi = mid; else lo = mid + 1; }
+    order.splice(lo, 0, k);
+  }
+  return { order, ask: null };
+}
+
+/** A shelf for a week: how many see each place, and how many of those take what's there. */
+export const sold = (order: number[], likes: number[], seen: number[]): number[] => order.map((item, place) => Math.round((seen[place] * likes[item]) / 100));
+
+/** A hidden list of good and bad lunches for each stall, so that every visit has its own luck. */
+export function lunches(rates: number[], visits: number, seed: number): boolean[][] {
+  return rates.map((r, k) => { const rnd = mulberry32(seed + 101 * k); return Array.from({ length: visits }, () => rnd() < r); });
+}
+/** Thompson sampling: imagine how good each stall could be, given what's been seen, and go to the best one. Good lunches, on average. */
+export function thompson(rates: number[], visits: number, runs: number, seed: number): number {
+  const rnd = mulberry32(seed), could = (good: number, bad: number) => Array.from({ length: good + bad + 1 }, rnd).sort((a, b) => a - b)[good]; let all = 0;
+  for (let r = 0; r < runs; r++) { const seen = rates.map(() => [0, 0]); for (let v = 0; v < visits; v++) { const x = seen.map(([g, b]) => could(g, b)), k = x.indexOf(Math.max(...x)), good = rnd() < rates[k]; seen[k][good ? 0 : 1]++; if (good) all++; } }
+  return all / runs;
+}
+
+/** Slide a small stencil over a drawing of 0s and 1s: the sum at each place. */
+export function stamp(image: number[][], stencil: number[][]): number[][] {
+  const n = stencil.length; return Array.from({ length: image.length - n + 1 }, (_, y) => Array.from({ length: image[0].length - n + 1 }, (_, x) => stencil.reduce((a, row, j) => a + row.reduce((b, w, i) => b + w * image[y + j][x + i], 0), 0)));
+}
+
+/** One round of the party: each photo and its own caption move closer, and away from everyone else's. */
+export function mingle(photos: Spot[], texts: Spot[]): { photos: Spot[]; texts: Spot[] } {
+  const all = [...photos, ...texts], n = photos.length, keep = (v: number) => Math.min(94, Math.max(6, v));
+  const moved = all.map((p, i) => { const mate = all[(i + n) % (2 * n)]; let dx = 0.35 * (mate.x - p.x), dy = 0.35 * (mate.y - p.y);
+    all.forEach((q, j) => { if (j % n === i % n) return; const ex = p.x - q.x, ey = p.y - q.y, d2 = ex * ex + ey * ey + 1, f = 130 / d2; dx += f * ex; dy += f * ey; }); return { x: keep(p.x + dx), y: keep(p.y + dy) }; });
+  return { photos: moved.slice(0, n), texts: moved.slice(n) };
+}
+
+/** From pure noise to a picture. This "model" knows a few drawings by heart, so its guess is exact: the average of the drawings,
+ *  each one weighing what the noise suggests. Every step, it removes a part of the noise that it thinks there is. */
+export function develop(drawings: number[][], seed: number, steps: number): { noisy: number[]; guess: number[] }[] {
+  const rnd = mulberry32(seed), size = drawings[0].length, level = (t: number) => Math.cos((t * Math.PI) / 2), loud = (t: number) => Math.sin((t * Math.PI) / 2);
+  let x = Array.from({ length: size }, () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd())); const out: { noisy: number[]; guess: number[] }[] = [];
+  for (let k = 0; k <= steps; k++) {
+    const t = Math.max(0.02, 0.98 * (1 - k / steps)), a = level(t), s = loud(t), logs = drawings.map((d) => -d.reduce((sum, v, i) => sum + (x[i] - a * v) ** 2, 0) / (2 * s * s)), top = Math.max(...logs), w = logs.map((l) => Math.exp(l - top)), total = w.reduce((p, q) => p + q, 0);
+    const guess = x.map((_, i) => drawings.reduce((sum, d, j) => sum + (w[j] / total) * d[i], 0)); out.push({ noisy: x, guess });
+    const u = Math.max(0.02, 0.98 * (1 - (k + 1) / steps)); x = x.map((v, i) => level(u) * guess[i] + loud(u) * ((v - a * guess[i]) / s));
+  }
+  return out;
+}
