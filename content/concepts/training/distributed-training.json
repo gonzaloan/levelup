@@ -4,46 +4,258 @@
   "level": "advanced",
   "title": { "en": "Distributed training: DP, TP, PP, FSDP", "es": "Entrenamiento distribuido: DP, TP, PP, FSDP" },
   "aliases": ["data parallelism", "DDP", "FSDP", "ZeRO", "DeepSpeed", "tensor parallelism", "pipeline parallelism", "3D parallelism"],
-  "tldr": {
-    "en": "Split training across GPUs by data (replicate model, split batch), by state (FSDP/ZeRO shard weights, gradients, optimizer), inside layers (tensor) or across layers (pipeline). Mixed-precision Adam needs ~16 bytes per parameter.",
-    "es": "Reparte el entrenamiento entre GPUs por datos (replicas el modelo y divides el batch), por estado (FSDP/ZeRO particionan pesos, gradientes y optimizador), dentro de cada capa (tensor) o entre capas (pipeline). Adam en precisión mixta necesita ~16 bytes por parámetro."
-  },
+  "tldr": { "en": "To train a model, each number takes up about 8 times more than to use it, and soon it doesn't fit on one GPU. You can share out the examples, the model or its floors. Usually, sharing the model within one machine is enough.", "es": "Para entrenar un modelo, cada número ocupa unas 8 veces más que para usarlo, y pronto no cabe en una GPU. Puedes repartir los ejemplos, el modelo o sus pisos. Casi siempre basta con repartir el modelo en una sola máquina." },
   "analogy": {
     "en": "A restaurant kitchen: data parallel is identical stations cooking different orders; FSDP splits one pantry across stations; tensor parallel is four cooks plating one dish; pipeline is an assembly line, one step per cook.",
     "es": "Una cocina de restaurante: paralelismo de datos son estaciones idénticas cocinando pedidos distintos; FSDP reparte una sola despensa entre estaciones; tensor parallel son cuatro cocineros armando un mismo plato; pipeline es una línea de montaje, un paso por cocinero."
   },
+  "lesson": [
+    {
+      "title": { "en": "The puzzle that doesn't fit", "es": "El rompecabezas que no cabe" },
+      "body": { "en": "The puzzle has 112 pieces, and 80 fit on your table. Bring more tables. Try with a copy on each one, and then sharing out the pieces.", "es": "El rompecabezas tiene 112 piezas, y en tu mesa caben 80. Trae más mesas. Prueba con una copia en cada una, y después repartiendo las piezas." },
+      "show": { "kind": "tables", "need": 112, "room": 80, "counts": [1, 2, 4, 8] }
+    },
+    {
+      "title": { "en": "Why 112?", "es": "¿Por qué 112?" },
+      "body": { "en": "A model of 7 billion numbers takes up 14 GB if you only use it. To train it you need, for each number, where it is, where to move it and how it's been moving.", "es": "Un modelo de 7 mil millones de números ocupa 14 GB si solo lo usas. Para entrenarlo necesitas, por cada número, dónde está, hacia dónde moverlo y cómo se viene moviendo." },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "Numbers in the model, in billions", "es": "Números del modelo, en miles de millones" },
+            "options": [
+              { "n": 1, "text": { "en": "1", "es": "1" } },
+              { "n": 7, "text": { "en": "7", "es": "7" } },
+              { "n": 70, "text": { "en": "70", "es": "70" } }
+            ]
+          },
+          {
+            "label": { "en": "Bytes for each number", "es": "Bytes por cada número" },
+            "op": "×",
+            "options": [
+              { "n": 2, "text": { "en": "2: only to use it", "es": "2: solo para usarlo" } },
+              { "n": 16, "text": { "en": "16: to train it", "es": "16: para entrenarlo" } }
+            ],
+            "gives": { "en": "{} GB in all", "es": "{} GB en total" }
+          },
+          {
+            "label": { "en": "GPUs that share it out", "es": "GPUs que se lo reparten" },
+            "op": "÷",
+            "options": [
+              { "n": 1, "text": { "en": "1", "es": "1" } },
+              { "n": 8, "text": { "en": "8", "es": "8" } },
+              { "n": 32, "text": { "en": "32", "es": "32" } }
+            ],
+            "gives": { "en": "{} GB on each one", "es": "{} GB en cada una" }
+          }
+        ],
+        "says": [
+          {
+            "from": 0,
+            "text": { "en": "It fits on a GPU of 80 GB, and there's room left.", "es": "Cabe en una GPU de 80 GB, y sobra lugar." }
+          },
+          {
+            "from": 80,
+            "text": { "en": "It doesn't fit on a GPU of 80 GB. Share it out among more.", "es": "No cabe en una GPU de 80 GB. Repártelo entre más." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Three ways of sharing out", "es": "Tres formas de repartir" },
+      "body": { "en": "In a kitchen you can share out the customers, the pots or the recipe. What's shared out here?", "es": "En una cocina puedes repartir los clientes, las ollas o la receta. ¿Qué se reparte aquí?" },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "What does each GPU have?", "es": "¿Qué tiene cada GPU?" },
+        "bins": [
+          { "en": "Other examples (DDP)", "es": "Otros ejemplos (DDP)" },
+          { "en": "Part of the model (FSDP)", "es": "Parte del modelo (FSDP)" },
+          { "en": "Some floors (pipeline)", "es": "Unos pisos (pipeline)" }
+        ],
+        "items": [
+          {
+            "text": { "en": "The whole model, and customers 1 to 50", "es": "El modelo entero, y los clientes 1 a 50" },
+            "bin": 0,
+            "why": { "en": "Everyone cooks the same menu for different people. It's faster, and it doesn't save room.", "es": "Todas cocinan el mismo menú para gente distinta. Va más rápido, y no ahorra lugar." }
+          },
+          {
+            "text": { "en": "An eighth of each thing, and it asks for the rest", "es": "Un octavo de cada cosa, y pide el resto" },
+            "bin": 1,
+            "why": { "en": "It borrows each part just before using it, and gives it back.", "es": "Pide cada parte justo antes de usarla, y la devuelve." }
+          },
+          {
+            "text": { "en": "Floors 1 to 20, and it passes the result on", "es": "Los pisos 1 a 20, y pasa el resultado" },
+            "bin": 2,
+            "why": { "en": "Like an assembly line.", "es": "Como una línea de montaje." }
+          },
+          {
+            "text": { "en": "The same as the others, but it reads other pages", "es": "Lo mismo que las demás, pero lee otras páginas" },
+            "bin": 0,
+            "why": { "en": "At the end of each step they agree on what they've learned.", "es": "Al final de cada paso se ponen de acuerdo en lo que aprendieron." }
+          },
+          {
+            "text": { "en": "Floors 21 to 40, and it waits for the first lot", "es": "Los pisos 21 a 40, y espera a los primeros" },
+            "bin": 2,
+            "why": { "en": "While it waits, it does nothing.", "es": "Mientras espera, no hace nada." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The one at the end waits", "es": "Quien está al final espera" },
+      "body": { "en": "Four people on an assembly line. At the start, the fourth one has nothing to do. At the end, the first one doesn't. How much time is lost?", "es": "Cuatro personas en una línea de montaje. Al principio, la cuarta no tiene nada que hacer. Al final, la primera tampoco. ¿Cuánto tiempo se pierde?" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "In each round, you put through…", "es": "En cada vuelta, pasas…" },
+        "options": [
+          {
+            "label": { "en": "1 big piece", "es": "1 pedazo grande" },
+            "rows": [
+              { "label": { "en": "Time lost", "es": "Tiempo perdido" }, "value": "75%", "size": 75, "bad": true }
+            ],
+            "note": { "en": "Three of every four are always waiting.", "es": "Siempre hay tres de cuatro esperando." }
+          },
+          {
+            "label": { "en": "4 pieces", "es": "4 pedazos" },
+            "rows": [
+              { "label": { "en": "Time lost", "es": "Tiempo perdido" }, "value": "43%", "size": 43, "bad": true }
+            ],
+            "note": { "en": "Better. They overlap.", "es": "Mejor. Se solapan." }
+          },
+          {
+            "label": { "en": "16 small pieces", "es": "16 pedazos chicos" },
+            "rows": [
+              { "label": { "en": "Time lost", "es": "Tiempo perdido" }, "value": "16%", "size": 16 }
+            ],
+            "note": { "en": "The wait at both ends is shared out among many.", "es": "La espera de las puntas se reparte entre muchos." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "The two sums you do before asking for machines.", "es": "Las dos cuentas que haces antes de pedir máquinas." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "Does it fit? How much is lost?", "es": "¿Cabe? ¿Cuánto se pierde?" },
+        "source": "def on_each(billions, gpus):\n    return 16 * billions / gpus  # GB\n\ndef waiting(stages, pieces):\n    return ((stages - 1)\n            / (pieces + stages - 1))\n\nprint(on_each(8, 1))    # 128.0\nprint(on_each(8, 8))    # 16.0\nprint(on_each(70, 32))  # 35.0\nprint(waiting(4, 16))   # ~0.16"
+      },
+      "ask": {
+        "q": { "en": "16 GB on each GPU of 80. Is there far too much room left?", "es": "16 GB en cada GPU de 80. ¿Sobra muchísimo lugar?" },
+        "options": [
+          { "en": "No: what it's working out takes up room too, and sometimes a lot", "es": "No: lo que va calculando también ocupa, y a veces mucho" },
+          { "en": "Yes: use only two GPUs", "es": "Sí: usa solo dos GPUs" },
+          { "en": "Yes: it could have five times more numbers", "es": "Sí: podría tener cinco veces más números" }
+        ],
+        "answer": 0,
+        "why": { "en": "They're your hands on the table. Those 16 bytes are only the pieces.", "es": "Son tus manos en la mesa. Esos 16 bytes son solo las piezas." }
+      }
+    },
+    {
+      "title": { "en": "The fast cable and the slow one", "es": "El cable rápido y el lento" },
+      "body": { "en": "The GPUs of one machine talk to each other some 9 times faster than those of two machines. So who goes with whom matters.", "es": "Las GPUs de una misma máquina se hablan unas 9 veces más rápido que las de dos máquinas. Entonces importa quién va con quién." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Where do you put them?", "es": "¿Dónde las pones?" },
+        "bins": [
+          { "en": "In the same machine", "es": "En la misma máquina" },
+          { "en": "They can be far apart", "es": "Pueden estar lejos" }
+        ],
+        "items": [
+          {
+            "text": { "en": "Two that do half of each multiplication (tensor)", "es": "Dos que hacen media multiplicación cada una (tensor)" },
+            "bin": 0,
+            "why": { "en": "They talk on every floor, many times a second.", "es": "Se hablan en cada piso, muchas veces por segundo." }
+          },
+          {
+            "text": { "en": "One with floors 1 to 40, and another with 41 to 80", "es": "Una con los pisos 1 a 40, y otra con 41 a 80" },
+            "bin": 1,
+            "why": { "en": "They pass on one result every so often.", "es": "Se pasan un resultado cada tanto." }
+          },
+          {
+            "text": { "en": "Two whole teams that read different texts", "es": "Dos equipos enteros que leen textos distintos" },
+            "bin": 1,
+            "why": { "en": "They agree at the end of each step.", "es": "Se ponen de acuerdo al final de cada paso." }
+          },
+          {
+            "text": { "en": "Two that share out one same floor", "es": "Dos que se reparten un mismo piso" },
+            "bin": 0,
+            "why": { "en": "Neither one can go on without the other.", "es": "Ninguna puede seguir sin la otra." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Which one do you ask for?", "es": "¿Cuál pides?" },
+      "body": { "en": "You want to train three models. You have machines with 8 GPUs of 80 GB. What do you need for each one? (Example.)", "es": "Quieres entrenar tres modelos. Tienes máquinas con 8 GPUs de 80 GB. ¿Qué necesitas para cada uno? (Ejemplo.)" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "The model…", "es": "El modelo…" },
+        "options": [
+          {
+            "label": { "en": "8 billion, all of it", "es": "De 8 mil millones, entero" },
+            "rows": [
+              { "label": { "en": "On each GPU", "es": "En cada GPU" }, "value": "16 GB", "size": 20 }
+            ],
+            "note": { "en": "One machine, sharing out the model (FSDP). Room is left for long texts.", "es": "Una máquina, repartiendo el modelo (FSDP). Queda lugar para textos largos." }
+          },
+          {
+            "label": { "en": "70 billion, all of it", "es": "De 70 mil millones, entero" },
+            "rows": [
+              { "label": { "en": "On each GPU", "es": "En cada GPU" }, "value": "35 GB", "size": 44 }
+            ],
+            "note": { "en": "1,120 GB in all: four machines, 32 GPUs.", "es": "1,120 GB en total: cuatro máquinas, 32 GPUs." }
+          },
+          {
+            "label": { "en": "A big one, only its tone", "es": "Uno grande, solo su tono" },
+            "rows": [
+              { "label": { "en": "GPUs", "es": "GPUs" }, "value": "1", "size": 3 }
+            ],
+            "note": { "en": "With QLoRA, one of 65 billion was trained on a single 48 GB GPU.", "es": "Con QLoRA, uno de 65 mil millones se entrenó en una sola GPU de 48 GB." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Your boss asks for four machines to change the tone of a model. What do you propose?", "es": "Te piden cuatro máquinas para cambiarle el tono a un modelo. ¿Qué propones?" },
+        "options": [
+          { "en": "One GPU with QLoRA, and measure whether it's enough", "es": "Una GPU con QLoRA, y medir si alcanza" },
+          { "en": "The four: better to have too many", "es": "Las cuatro: mejor que sobre" },
+          { "en": "Two, to save", "es": "Dos, para ahorrar" }
+        ],
+        "answer": 0,
+        "why": { "en": "The best sharing out is the one you don't need. See [[lora]].", "es": "El mejor reparto es el que no hace falta. Mira [[lora]]." }
+      }
+    },
+    {
+      "title": { "en": "When not to", "es": "Cuándo no" },
+      "body": { "en": "If it fits on one GPU, stay there: each new GPU brings cables, waiting and one more thing that can break. And this is for training. Sharing out a model to use it is something else: [[serving-stack]].", "es": "Si cabe en una GPU, quédate ahí: cada GPU nueva trae cables, esperas y una cosa más que se puede romper. Y esto es para entrenar. Repartir un modelo para usarlo es otra cosa: [[serving-stack]]." },
+      "ask": {
+        "q": { "en": "One GPU breaks down on the third day of a five-day training. What saves you?", "es": "Una GPU se rompe el tercer día de un entrenamiento de cinco. ¿Qué te salva?" },
+        "options": [
+          { "en": "Having saved its state every so often", "es": "Haber guardado el estado cada tanto" },
+          { "en": "Having more GPUs", "es": "Tener más GPUs" },
+          { "en": "Starting again faster", "es": "Empezar otra vez más rápido" }
+        ],
+        "answer": 0,
+        "why": { "en": "And let each GPU save its own part. If they all send it to one, it doesn't fit there.", "es": "Y que cada GPU guarde su parte. Si todas se la mandan a una, ahí no cabe." }
+      }
+    }
+  ],
   "explain": {
     "en": "When training outgrows one GPU's memory or speed, you split the work. Start from the memory math: mixed-precision Adam keeps **~16 bytes per parameter** (2 for bf16 weights, 2 for gradients, 12 for the fp32 master copy and two Adam moments) *before* activations. A 7B model needs ~112 GB: more than an 80 GB H100.\n\n- **Data parallelism (DDP)**: every GPU holds a full replica and a different slice of the batch; gradients are **all-reduced** each step. Scales throughput, saves no memory.\n- **FSDP / ZeRO**: still data parallel, but **shards** state across N GPUs: ZeRO-1 the optimizer states, ZeRO-2 also gradients, ZeRO-3/FSDP also parameters, all-gathered layer by layer just in time. Per-GPU state drops to ~16 × params / N for ~1.5× DDP's communication.\n- **Tensor parallelism (TP)**: splits each matrix multiply inside a layer across GPUs (Megatron-LM). It communicates inside every layer, so it needs NVLink and stays within a node.\n- **Pipeline parallelism (PP)**: places consecutive layers on different GPUs and streams micro-batches through. Light communication, but GPUs idle in **pipeline bubbles** while each step fills and drains.\n\n**3D parallelism** combines them: TP inside a node, PP across nodes, DP/FSDP across replicas; [[moe]] and long-context runs add expert and context parallelism. **Activation checkpointing** trades ~33% more compute for far less activation memory. For fine-tuning, one-node FSDP or [[lora]] covers most cases.",
     "es": "Cuando el entrenamiento supera la memoria o la velocidad de una GPU, divides el trabajo. Parte de la cuenta de memoria: Adam en precisión mixta guarda **~16 bytes por parámetro** (2 para los pesos en bf16, 2 para los gradientes y 12 para la copia maestra en fp32 y los dos momentos de Adam) *antes* de las activaciones. Un modelo de 7B necesita ~112 GB, más de lo que tiene una H100 de 80 GB.\n\n- **Paralelismo de datos (DDP)**: cada GPU tiene una réplica completa y una porción distinta del batch; los gradientes se combinan con **all-reduce** en cada paso. Escala el throughput, no ahorra memoria.\n- **FSDP / ZeRO**: sigue siendo paralelismo de datos, pero **particiona** (shard) el estado entre N GPUs: ZeRO-1 los estados del optimizador, ZeRO-2 además los gradientes, ZeRO-3/FSDP además los parámetros, que se reúnen con all-gather capa por capa justo cuando hacen falta. El estado por GPU baja a ~16 × parámetros / N a cambio de ~1.5× la comunicación de DDP.\n- **Paralelismo de tensores (TP)**: divide cada multiplicación de matrices dentro de una capa entre GPUs (Megatron-LM). Se comunica dentro de cada capa, así que necesita NVLink y se queda dentro de un nodo.\n- **Paralelismo de pipeline (PP)**: pone capas consecutivas en GPUs distintas y hace fluir micro-batches por ellas. Poca comunicación, pero las GPUs quedan ociosas en las **burbujas del pipeline** mientras cada paso se llena y se vacía.\n\nEl **paralelismo 3D** los combina: TP dentro del nodo, PP entre nodos y DP/FSDP entre réplicas; el entrenamiento de [[moe]] y de contexto largo agrega paralelismo de expertos y de contexto. El **activation checkpointing** cambia ~33% más de cómputo por mucha menos memoria de activaciones. Para fine-tuning, FSDP en un nodo o [[lora]] cubren la mayoría de los casos."
   },
   "keyPoints": [
-    {
-      "en": "A 7B model needs ~112 GB of state **before activations**: more than an 80 GB H100.",
-      "es": "Un modelo de 7B necesita ~112 GB de estado **antes de las activaciones**: más que una H100 de 80 GB."
-    },
-    {
-      "en": "**DDP** scales throughput but saves no memory; ZeRO-3/FSDP shards state to ~16 × params / N per GPU.",
-      "es": "**DDP** escala el throughput pero no ahorra memoria; ZeRO-3/FSDP reparte el estado a ~16 × params / N por GPU."
-    },
-    {
-      "en": "**Tensor parallelism** communicates inside every layer, so it needs NVLink and stays within one node.",
-      "es": "El **paralelismo de tensores** se comunica dentro de cada capa, así que necesita NVLink y se queda dentro de un nodo."
-    },
-    {
-      "en": "**Pipeline parallelism** spreads layers across nodes with light traffic, but GPUs idle in fill-and-drain bubbles.",
-      "es": "El **paralelismo de pipeline** reparte capas entre nodos con poco tráfico, pero las GPUs quedan ociosas en las burbujas de llenado y vaciado."
-    },
-    {
-      "en": "For fine-tuning, one-node **FSDP** or LoRA covers most cases.",
-      "es": "Para fine-tuning, **FSDP** en un solo nodo o LoRA cubren la mayoría de los casos."
-    }
+    { "en": "**The sum:** about 16 bytes for each number. One of 7 billion needs 112 GB.", "es": "**La cuenta:** unos 16 bytes por cada número. Uno de 7 mil millones pide 112 GB." },
+    { "en": "**DDP:** a copy on each GPU and different examples. Faster, but it doesn't save memory.", "es": "**DDP:** una copia en cada GPU y ejemplos distintos. Más rápido, pero no ahorra memoria." },
+    { "en": "**FSDP:** each GPU keeps a part of the model and borrows the rest. It's the usual choice.", "es": "**FSDP:** cada GPU guarda una parte del modelo y pide el resto. Es lo habitual." },
+    { "en": "**Pipeline and tensor:** sharing out the floors, or each floor. Only for the very big.", "es": "**Pipeline y tensor:** repartir los pisos, o cada piso. Solo para lo muy grande." },
+    { "en": "**Before all that:** see if LoRA on one GPU is enough.", "es": "**Antes de todo eso:** mira si basta con LoRA en una GPU." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  A[\"State ~16 B/param<br/>+ activations\"] --> Q1{\"Fits one GPU?\"}\n  Q1 -->|yes| DDP[\"DDP: replicate,<br/>all-reduce gradients\"]\n  Q1 -->|no| FS[\"FSDP / ZeRO-3:<br/>shard all state\"]\n  FS --> Q2{\"FSDP comm-bound<br/>at scale?\"}\n  Q2 -->|no| T[Train]\n  Q2 -->|yes| TP[\"Add TP inside node<br/>over NVLink\"]\n  TP --> PP[\"Add PP across nodes<br/>micro-batches\"]\n  PP --> T\n  DDP --> T",
-    "caption": {
-      "en": "Shard state before you split layers: FSDP covers most jobs; TP and PP are for when communication or batch size becomes the bottleneck.",
-      "es": "Particiona el estado antes de dividir capas: FSDP cubre la mayoría de los trabajos; TP y PP son para cuando la comunicación o el tamaño de batch se vuelven el cuello de botella."
-    }
+    "code": "flowchart TD\n  A[\"16 bytes for<br/>each number\"] --> Q{\"Does it fit<br/>on one GPU?\"}\n  Q -->|yes| D[\"One, or a copy<br/>on each (DDP)\"]\n  Q -->|no| F[\"Share the<br/>model (FSDP)\"]\n  F --> G{\"Is it enormous?\"}\n  G -->|no| T[\"That's<br/>enough\"]\n  G -->|yes| P[\"Share the<br/>floors too\"]",
+    "caption": { "en": "First the sum, then the machines. Almost everyone ends up on the left or in “that's enough”.", "es": "Primero la cuenta, después las máquinas. Casi todos terminan a la izquierda o en «that's enough» (con eso basta)." }
   },
   "code": {
     "lang": "python",

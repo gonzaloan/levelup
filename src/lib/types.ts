@@ -115,6 +115,16 @@ export interface LessonStep {
     | { kind: "tally"; cases: { label: I18n; answers: string[]; right: string; note: I18n }[] }
     | { kind: "tune"; rows: I18n[]; cols: I18n[]; mine: number[][]; others: number[][]; tries: number }
     | { kind: "sift"; n: number; bad: number[]; catches: number; clears: number }
+    | { kind: "trivia"; friends: number[]; readings: number; nights: number[]; dinner: number }
+    | { kind: "repairs"; experts: I18n[]; things: number[]; minutes: number }
+    | { kind: "salt"; critic: number[]; diners: number[]; leash: number }
+    | { kind: "drafts"; start: { warm: number; long: number }; pairs: { yes: I18n; no: I18n; warm: number; long: number }[]; letters: I18n[] }
+    | { kind: "attempts"; levels: { label: I18n; comes: number[] }[] }
+    | { kind: "album"; cards: { kind: "good" | "copy" | "near" | "bad" | "exam"; icon: string; label: I18n }[] }
+    | { kind: "piano"; days: number }
+    | { kind: "abroad"; takes: { label: I18n; weeks: number }[]; tasks: { label: I18n; by: number[] }[] }
+    | { kind: "flashcards"; shelves: I18n[]; asks: { label: I18n; right: number; goes: number[] }[]; ways: I18n[] }
+    | { kind: "tables"; need: number; room: number; counts: number[] }
     | { kind: "building"; doors: I18n[]; visits: { label: I18n; door: number; own: boolean }[] }
     | { kind: "house"; spots: { label: I18n; open: boolean; again?: boolean }[] }
     | { kind: "jars"; dishes: { label: I18n; lot: string }[]; bad: string }

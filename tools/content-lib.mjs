@@ -378,6 +378,30 @@ function lessonStep(f, x, t, list, E) {
     if (!(s.tries >= 3 && s.tries <= 6)) E(`${f}.show.tries: want 3-6`);
   } else if (s?.kind === "sift") {
     if (!(s.n === 200 && s.bad?.length === 3 && s.bad[0] === 0 && s.bad[2] <= 100 && s.catches > 50 && s.clears > 50) || !rising(s.bad)) E(`${f}.show: want 200 people, three rising counts from 0, and how often it's right`);
+  } else if (s?.kind === "trivia") {
+    if (s.friends?.length !== 3 || !(s.friends[0] > s.friends[1] && s.friends[1] > s.friends[2]) || s.friends.some((x) => s.readings % x) || s.nights?.length !== 2 || !(s.nights[1] > s.nights[0]) || !(s.dinner > 0)) E(`${f}.show: want three teams from big to small that share the readings out exactly, two numbers of nights and a price`);
+  } else if (s?.kind === "repairs") {
+    list(`${f}.show.experts`, s.experts, 8, 8, (g, y) => t(g, y, { max: 2, es: false })); if (s.things?.length !== 3 || s.things[0] !== 1 || s.things[1] * 2 !== 8 || s.things[2] % 4 || !(s.minutes > 0)) E(`${f}.show.things: want one, exactly enough for every desk, and many`);
+  } else if (s?.kind === "salt") {
+    if (s.critic?.length !== 6 || s.diners?.length !== 6 || s.critic.some((x, k) => k && x <= s.critic[k - 1]) || s.diners[s.leash] !== Math.max(...s.diners) || !(s.diners[5] < s.diners[0])) E(`${f}.show: want six marks each: the critic's always up, the diners' best at the leash and in the end worse than at the start`);
+  } else if (s?.kind === "drafts") {
+    list(`${f}.show.pairs`, s.pairs, 4, 4, (g, y) => { t(`${g}.yes`, y.yes, { max: 22, es: false }); t(`${g}.no`, y.no, { max: 22, es: false }); if (!(Math.abs(y.warm) <= 2 && Math.abs(y.long) <= 2)) E(`${g}: want warm and long between -2 and 2`); }); list(`${f}.show.letters`, s.letters, 4, 4, (g, y) => t(g, y, { max: 32, es: false }));
+    const all = (k) => s.start?.[k] + (s.pairs ?? []).reduce((a, p) => a + p[k], 0); if (!(all("warm") >= 2 && all("long") < 2) || !(s.pairs[0].warm + s.pairs[1].warm + s.start.warm >= 2 && s.pairs[0].long + s.pairs[1].long + s.start.long >= 2)) E(`${f}.show: want the first two pairs to teach friendly and long, and the four together friendly and short`);
+  } else if (s?.kind === "attempts") {
+    list(`${f}.show.levels`, s.levels, 3, 3, (g, y) => { t(`${g}.label`, y.label, { max: 4, es: false }); if (y.comes?.length !== s.levels[0].comes.length || y.comes.some((x) => !(x >= 0 && x <= 8))) E(`${g}.comes: want how many of 8 come out at each skill`); });
+    const c = s.levels?.map((x) => x.comes); if (!c || c[0].some((x) => x !== 8) || c[2][0] !== 0 || !c[0].slice(0, -1).every((_, k) => c.some((x) => x[k] > 0 && x[k] < 8))) E(`${f}.show.levels: want an easy one that always comes out, a hard one that doesn't at first, and something to learn from at every skill`);
+  } else if (s?.kind === "album") {
+    list(`${f}.show.cards`, s.cards, 10, 12, (g, y) => { t(`${g}.label`, y.label, { max: 2, es: false }); if (!["good", "copy", "near", "bad", "exam"].includes(y.kind)) E(`${g}.kind: unknown`); }); for (const k of ["good", "copy", "near", "bad", "exam"]) if (!s.cards?.some((x) => x.kind === k)) E(`${f}.show.cards: want a ${k} one`);
+  } else if (s?.kind === "piano") {
+    if (s.days !== 10) E(`${f}.show.days: want 10`);
+  } else if (s?.kind === "abroad") {
+    list(`${f}.show.takes`, s.takes, 3, 3, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); if (!(y.weeks >= 0)) E(`${g}.weeks: want a number`); }); list(`${f}.show.tasks`, s.tasks, 5, 5, (g, y) => t(`${g}.label`, y.label, { max: 9, es: false }));
+    const can = (...v) => s.tasks?.filter((x) => x.by.some((k) => v.includes(k))).length; if (can(0, 1) !== 4 || can(0, 1, 2) !== 5 || !(can(2) < 4)) E(`${f}.show: want the first two to do 4 of 5, and all three everything`);
+  } else if (s?.kind === "flashcards") {
+    list(`${f}.show.shelves`, s.shelves, 4, 6, (g, y) => t(g, y, { max: 3, es: false })); list(`${f}.show.ways`, s.ways, 4, 4, (g, y) => t(g, y, { max: 7, es: false })); list(`${f}.show.asks`, s.asks, 5, 6, (g, y) => { t(`${g}.label`, y.label, { max: 9, es: false }); if (y.goes?.length !== 4 || y.goes.some((x) => !s.shelves?.[x]) || !s.shelves?.[y.right]) E(`${g}: want a right shelf and one for each way`); });
+    const n = [0, 1, 2, 3].map((w) => s.asks?.filter((a) => a.goes?.[w] === a.right).length); if (!(n[2] > n[0] && n[2] >= n[1] + 2 && n[3] < n[0])) E(`${f}.show: want the look-alike to be the best, and the most similar worse than nothing`);
+  } else if (s?.kind === "tables") {
+    if (s.counts?.length !== 4 || s.counts[0] !== 1 || !(s.need > s.room) || !(s.need / s.counts[1] <= s.room)) E(`${f}.show: want four numbers of tables from 1, and a puzzle that only fits when it's shared out`);
   } else if (s?.kind === "building") {
     list(`${f}.show.doors`, s.doors, 3, 3, (g, y) => t(g, y, { max: 3, es: false })); list(`${f}.show.visits`, s.visits, 5, 7, (g, y) => { t(`${g}.label`, y.label, { max: 11, es: false }); if (!s.doors?.[y.door]) E(`${g}.door: want one of the doors`); });
     if (!s.doors?.every((_, d) => s.visits?.some((v) => v.door === d && !v.own)) || !s.visits?.some((v) => v.own)) E(`${f}.show: want somebody who asks for what isn't theirs at every door, and somebody who asks for theirs`);

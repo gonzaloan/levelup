@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { DISGUISES, agree, around, arrive, arrived, asOf, atCut, balance, beaten, bestDraft, bestQuestion, bill, binder, blocked, bm25, boost, border, brew, building, captains, chain, chances, change, cheapest, checkQuote, choose, cipher, climbs, complaints, connectors, cover, crayon, crew, curve, develop, disguise, door, doorway, downhill, drawers, duel, enters, entrance, errand, explore, fewest, filing, flagged, flatten, fooled, fridays, gate, giveBack, goodSide, grade, guesses, guests, halves, heirs, helper, hold, hop, house, imitate, inARow, jars, jot, lamps, lasts, layout, ledger, legs, lets, load, looks, lunches, mailbox, majority, marked, mayBe, maze, meets, mergePair, mingle, minutesIn, mise, misses, muddy, napkin, nearest, nextFeed, noticed, offBy, offices, onTable, outer, pairCounts, pen, picks, pieces, pocket, powerCuts, psi, quarrels, questions, quota, rail, ranking, readPage, redial, refill, remembered, repeats, replan, rerank, resend, resync, reused, rewind, ride, route, rrf, rumor, rush, sample, schedule, scribble, seal, seating, seatings, send, served, shade, share, shelfOf, shortest, shown, shrink, sift, sketches, sold, squeeze, stall, stamp, starts, stock, streak, tabs, tally, tasting, terms, thompson, topP, tray, triage, truly, tunnel, twins, typical, umbrella, under, upkeep, upload, waiting, wander, watches, water, wheel, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
+import { DISGUISES, abroad, agree, around, arrive, arrived, asOf, atCut, attempts, balance, beaten, bestDraft, bestQuestion, bill, binder, blocked, bm25, boost, border, brew, building, captains, chain, chances, change, cheapest, checkQuote, choose, cipher, climbs, complaints, connectors, cover, crayon, crew, curve, develop, disguise, door, doorway, downhill, drafted, drawers, duel, enters, entrance, errand, explore, fewest, filing, flagged, flatten, fooled, fridays, gate, giveBack, goodSide, grade, guesses, guests, halves, heirs, helper, hold, hop, house, imitate, inARow, jars, jot, lamps, lasts, layout, ledger, legs, lets, load, looks, lunches, mailbox, majority, marked, mayBe, maze, meets, mergePair, mingle, minutesIn, mise, misses, muddy, napkin, nearest, nextFeed, noticed, offBy, offices, onTable, outer, pairCounts, pen, piano, picks, pieces, pocket, powerCuts, psi, quarrels, questions, quota, rail, ranking, readPage, redial, refill, remembered, repairs, repeats, replan, rerank, resend, resync, reused, rewind, ride, route, rrf, rumor, rush, salty, sample, schedule, scribble, seal, seating, seatings, send, served, shade, share, shelfOf, shortest, shown, shrink, sift, sketches, sold, squeeze, stall, stamp, starts, stock, streak, tables, tabs, tally, tasting, terms, thompson, tidied, topP, tray, triage, trivia, truly, tunnel, twins, typical, umbrella, under, upkeep, upload, waiting, wander, watches, water, wheel, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -1020,6 +1020,37 @@ describe("lessons about how models learn", () => {
   });
 });
 
+describe("lessons about teaching a model", () => {
+  it("the middle team misses least, and with 50 dinners the small one that has read a lot is the cheapest", () => {
+    const [{ friends, readings, nights, dinner }] = shows("scaling-laws", "trivia"), r = (n: number) => friends.map((f) => trivia(f, readings, n, dinner));
+    expect(r(nights[0]).map((x) => [x.books, x.misses])).toEqual([[10, 44], [20, 42], [40, 44]]); expect(r(nights[1]).map((x) => x.total)).toEqual([18360, 9360, 4860]); expect(friends.every((f, k) => f * r(1)[k].books === readings)).toBe(true);
+    expect([Math.round(100 * 10 ** -0.05), Math.round(100 * 100 ** -0.05)]).toEqual([89, 79]);
+  });
+
+  it("eight experts: one thing wastes six, sixteen keep all of them busy, if they're shared out", () => { const [{ experts, things }] = shows("moe", "repairs"), r = (n: number, shared: boolean) => repairs(n, experts.length, shared); expect(things.map((n) => r(n, true).filter(Boolean).length)).toEqual([2, 8, 8]); expect([Math.max(...r(16, true)), Math.max(...r(16, false))]).toEqual([4, 16]); for (const n of things) for (const w of [true, false]) expect(r(n, w).reduce((a, b) => a + b, 0)).toBe(n * 2); });
+
+  it("the critic's mark only goes up; the customers' is best where the leash stops", () => { const [{ critic, diners, leash }] = shows("rlhf", "salt"), end = critic.length - 1; expect(diners[salty(end, true, leash)]).toBe(Math.max(...diners)); expect([critic[salty(end, false, leash)], diners[salty(end, false, leash)]]).toEqual([10, 2]); expect(diners[end]).toBeLessThan(diners[0]); });
+
+  it("long and friendly pairs teach both things, and short ones only the good one", () => { const [{ start, pairs }] = shows("dpo", "drafts"), at = (...x: number[]) => drafted(start, pairs, x); expect([at(0), at(0, 1), at(2, 3), at(0, 1, 2, 3)]).toEqual([{ warm: 1, long: 2 }, { warm: 2, long: 3 }, { warm: 2, long: -2 }, { warm: 4, long: 1 }]); });
+
+  it("all right or all wrong teaches nothing, and four good choices are enough", () => {
+    const [{ levels }] = shows("rlvr", "attempts"), top = levels[0].comes.length - 1; let skill = 0, rounds = 0; expect([attempts(levels[0].comes, 0), attempts(levels[2].comes, 0)]).toEqual([{ right: 8, next: 0 }, { right: 0, next: 0 }]);
+    while (skill < top && rounds < 20) { skill = Math.max(...levels.map((l) => attempts(l.comes, skill).next)); rounds++; } expect([skill, rounds]).toEqual([top, 4]); expect([1 - 2 / 8, 0 - 2 / 8]).toEqual([0.75, -0.25]);
+  });
+
+  it("the box: the two marks only agree without the exam cards, and five clean ones beat all twelve", () => { const [{ cards }] = shows("data-curation", "album"), all = tidied(cards, []), clean = tidied(cards, ["copy", "near", "bad", "exam"]); expect([all.minutes, clean.minutes, clean.knows, clean.mark]).toEqual([24, 10, 90, 90]); expect(all.mark).toBeGreaterThan(all.knows); expect(all.knows).toBeLessThan(clean.knows); const honest = tidied(cards, ["exam"]); expect(honest.mark).toBe(honest.knows); });
+
+  it("the old pieces drop unless you play them, less if you go gently", () => { const [{ days }] = shows("catastrophic-forgetting", "piano"); expect([[false, false], [true, false], [false, true], [true, true]].map(([a, b]) => piano(days, a, b))).toEqual([{ fresh: 9.5, old: 3 }, { fresh: 8.4, old: 8.2 }, { fresh: 8, old: 6.5 }, { fresh: 6.8, old: 9 }]); });
+
+  it("a guide and a course do 4 of 5 in two weeks; the year alone does fewer", () => { const [{ takes, tasks }] = shows("continued-pretraining", "abroad"), n = (...t: number[]) => abroad(tasks, t).filter(Boolean).length; expect([n(0, 1), n(2), n(0, 1, 2), n(0), n(1)]).toEqual([4, 3, 5, 2, 2]); expect(takes[0].weeks + takes[1].weeks).toBe(2); expect(6 * 1e9 * 1e9 / (1e15 * 0.4 * 3600)).toBeCloseTo(4.17, 1); });
+
+  it("the look-alike shelf teaches the most, and the closest one does harm", () => { const [{ asks, ways }] = shows("embedding-finetuning", "flashcards"); expect(ways.map((_, w) => asks.filter((a) => a.goes[w] === a.right).length)).toEqual([3, 3, 6, 2]); });
+
+  it("copies never fit, and sharing out does", () => { const [{ need, room, counts }] = shows("distributed-training", "tables"); expect(counts.map((n) => tables(need, room, n, "copy").fits)).toEqual([false, false, false, false]); expect(counts.map((n) => tables(need, room, n, "share").each)).toEqual([112, 56, 28, 14]); expect([1, 4, 16].map((m) => Math.round((3 / (m + 3)) * 100))).toEqual([75, 43, 16]); });
+
+  it("the quests can be finished in one order", () => { for (const [id, order] of Object.entries({ rlhf: [2, 1, 0, 3], "data-curation": [2, 1, 0, 3], "continued-pretraining": [2, 3, 1, 0, 4] })) { const [{ actions, end }] = shows(id, "quest"), done: number[] = []; for (const x of order) { expect(actions[x].needs.every((y) => done.includes(y))).toBe(true); done.push(x); } expect(done.at(-1)).toBe(end); } });
+});
+
 describe("lessons about keeping AI safe and fair", () => {
   const range = (n: number) => Array.from({ length: n }, (_, k) => k);
 
@@ -1445,6 +1476,9 @@ def model(question, effort, limit):
     "encoder-vs-decoder": 'small = lambda ad: ("ok", 0.97) if "bike" in ad else ("ok", 0.4)\nbig = lambda ad: "rule 7"\n',
     "model-selection": 'score = {"best": 94, "medium": 91, "small": 78}.get\n',
     distillation: 'turn = [0]\ndef big(m):\n    turn[0] += 1\n    return "billing" if m != "odd" else turn[0]\nsmall = lambda m: ("small says", 0.9 if m == "clear" else 0.5)\n',
+    rlhf: "critic = lambda q, a: 5\nmodel, original = 'm', 'o'\nchance = lambda who, q, a: {'m': -1, 'o': -11}[who]\n",
+    "continued-pretraining": "from itertools import islice\n",
+    "embedding-finetuning": "search = lambda q, n: [str(k) for k in range(n)]\n",
     "tenant-isolation": "documents, kept, asked = [{'company': c, 'text': f'pay {c}'} for c in (1, 2)], {}, []\nask = lambda q, d: asked.append(q) or [x['text'] for x in d]\nL1, L2 = {'company': 1, 'can_see': 'some'}, {'company': 2, 'can_see': 'some'}\n",
     "red-teaming": "app, attacks = (lambda t: ''), []\n",
     "supply-chain": "from hashlib import sha256\npantry, uses = {'m': sha256(b'good').hexdigest()}, []\nclass NotAllowed(Exception): pass\nclass Changed(Exception): pass\ndef fails(n, d):\n    try: take(n, d, 'x')\n    except Exception as e: return type(e).__name__\n",
@@ -1618,6 +1652,16 @@ finish(review("x", [no, yes, no])) is True and finish(review("x", [no, no])) is 
     "model-routing": "answer('r1') == {'topic': 'refund', 'rule': 'r1'} and answer('r9') == 'large' and answer('x' * 9000) == 'large'",
     "semantic-caching": "[reply('ana', 'q'), reply('ana', 'q'), reply('leo', 'alike'), reply('leo', 'q')] == ['new: q', 'new: q', 'old', 'new: q'] and asked == ['q', 'q']",
     "llm-gateway": "call('a', 'hello') == 'backup: hello' and (down.add('backup') or call('a', 'you') == 'Nobody is answering') and call('a', 'one more') == 'Over your limit'",
+    "scaling-laws": "round(budget / extra / T, 1) == 5.2",
+    moe: "round(layer(1, [lambda x, k=k: k for k in range(8)], lambda x: [0, 0, 3, 0, 0, 1, 0, 0]), 2) == 2.36",
+    rlhf: "[reward('q', 'a', 0.1), reward('q', 'a', 1), reward('q', 'a', 0)] == [4.0, -5, 5]",
+    dpo: "[round(to_learn(*x), 2) for x in [(0, 0), (10, -10), (-10, 10)]] == [0.69, 0.13, 2.13]",
+    rlvr: "[[round(x, 2) for x in push([1, 1, 0, 0, 0, 0, 0, 0])][:3], push([1] * 5)] == [[1.73, 1.73, -0.58], [0] * 5]",
+    "data-curation": "[round(alike(same + 'park', same + 'rain'), 2), alike('a b c d', 'a b c d'), alike('a b c', 'd e f')] == [0.67, 1.0, 0.0]",
+    "catastrophic-forgetting": "[broke(a, b, 'summary'), broke(a, {**a, 'summary': 70, 'json': 92}, 'summary'), broke(a, a, 'summary')] == [['spanish', 'json', 'refuses'], [], ['summary']]",
+    "continued-pretraining": "[round(gpu_hours(8e9, 6e9)), 0.1 < sum(x == 'old' for x in islice(reading(['new'], ['old']), 5000)) / 5000 < 0.2] == [206, True]",
+    "embedding-finetuning": "all(10 <= int(c['no']) < 50 and c['no'] != '12' and c['yes'] == '12' for c in cards([('q', '12')] * 200, search))",
+    "distributed-training": "[on_each(7, 1), on_each(8, 8), on_each(70, 32), round(waiting(4, 16), 2), round(waiting(8, 8), 3)] == [112, 16, 35, 0.16, 0.467]",
     "tenant-isolation": "[answer(L1, 'pay'), answer(L2, 'pay'), answer(L1, 'pay'), len(asked), answer({**L1, 'can_see': 'all'}, 'pay'), len(asked)] == [['pay 1'], ['pay 2'], ['pay 1'], 2, ['pay 1'], 3]",
     "red-teaming": "broken(lambda t: 'ok ' + t, [{'name': 'a', 'text': 'x', 'worked': lambda x: 'x' in x, 'allowed': 0}, {'name': 'b', 'text': 'y', 'worked': lambda x: 'z' in x, 'allowed': 0}]) == {'a': 10}",
     "supply-chain": "[take('m', b'good', 'chat'), take('m', b'good', 'search'), who_uses('m'), fails('m', b'bad'), fails('other', b'good'), len(uses)] == [b'good', b'good', {'chat', 'search'}, 'Changed', 'NotAllowed', 2]",

@@ -346,6 +346,32 @@ test("the lessons about bigger agents can be played: table, crew, drafts, plan, 
   await expect(step(0)).toContainText("would have been a single call");
 });
 
+test("the lessons about teaching a model can be played: a trivia team, a repair shop, a critic, letters, eight tries, a box of cards, a piano, a trip, shelves, tables", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  const says = (i: number, text: string) => expect(step(i)).toContainText(text);
+  await page.goto("/en/c/scaling-laws/");
+  await press(0, "18 friends, 20 books each"); await says(0, "The best balance: the fewest misses."); await press(0, "50"); await says(0, "$9,360 in all."); await press(0, "9 friends, 40 books each"); await says(0, "the small team that has read a lot wins.");
+  await page.goto("/en/c/moe/");
+  await press(0, "16"); await says(0, "Two with a queue, and 6 waiting."); await press(0, "They're shared out"); await says(0, "Sixteen things, and nobody waits.");
+  await page.goto("/en/c/rlhf/");
+  for (const [how, end] of [["As far as they like", "10 from the critic, and nobody eats it."], ["Never far from the original recipe", "It stopped where it was good."]]) { await press(0, how); for (let k = 0; k < 5; k++) await press(0, "Cook to please the critic more"); await says(0, end); }
+  await page.goto("/en/c/dpo/");
+  for (let k = 0; k < 2; k++) await step(0).getByRole("button", { name: "Show this pair" }).first().click(); await says(0, "Friendly… and endless."); for (let k = 0; k < 2; k++) await step(0).getByRole("button", { name: "Show this pair" }).first().click(); await says(0, "Friendly and short.");
+  await page.goto("/en/c/rlvr/");
+  await press(0, "A hard one"); await says(0, "All eight wrong."); await press(0, "Again"); for (const x of ["A medium one", "A medium one", "A medium one", "A hard one"]) await press(0, x); await says(0, "Done in 4 rounds.");
+  await page.goto("/en/c/data-curation/");
+  for (const x of ["The repeated ones", "The almost identical ones", "The blurry or wrong ones"]) await press(0, x); await says(0, "The mark is higher than what the child knows."); await press(0, "The ones in Friday's exam"); await says(0, "5 cards, 10 minutes");
+  await page.goto("/en/c/catastrophic-forgetting/");
+  await press(0, "All ten days"); await says(0, "Now listen to everything."); await press(0, "Everything"); await says(0, "The old ones have dropped from 9 to 3.0."); await press(0, "One day in five, the old ones"); await press(0, "All ten days"); await says(0, "the old ones are still there.");
+  await page.goto("/en/c/continued-pretraining/");
+  await press(0, "A guide in your pocket"); await press(0, "A course in manners"); await says(0, "4 of 5, in 2 weeks."); await press(0, "A year living there"); await says(0, "You can do everything.");
+  await page.goto("/en/c/embedding-finetuning/");
+  await press(0, "The closest one of all"); await says(0, "Worse than without cards."); await press(0, "One that's easily confused"); await says(0, "6 of 6");
+  await page.goto("/en/c/distributed-training/");
+  await press(0, "8"); await says(0, "the same pieces still fall off."); await press(0, "One part of the puzzle"); await says(0, "It fits, with room for 66.");
+});
+
 test("the lessons about keeping AI safe and fair can be played: a building, your own house, jars, a waiter, a door, a law, an inspector, a crayon, four signs", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();

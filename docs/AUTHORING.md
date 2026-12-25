@@ -163,6 +163,10 @@ before its diagram.
   mend it, paint it, try again), `jars` (one lot is bad: with notes or without), `thumbs` (a waiter learns from what you reward),
   `entrance` (an automatic door: the total, or each group), `uses` (one tool, four steps of the law), `inspector` (what can you
   show?), `crayon` (a child in your flat, with the door open or closed), `spot` (one of four signs has changed).
+- **About teaching a model:** `trivia` (many friends who read little, or few who read a lot), `repairs` (eight experts, two for each
+  thing), `salt` (a cook who only wants the critic's mark), `drafts` (this letter yes, that one no), `attempts` (eight tries at an
+  exercise), `album` (what do you take out of the box of cards?), `piano` (ten days on one new piece), `abroad` (a guide, a course
+  or a year), `flashcards` (which wrong shelf teaches the most?), `tables` (a puzzle too big for one table).
 - In a row of steps (`chips`), `at` is where you are now; `mark` is red, only for something that goes wrong.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.

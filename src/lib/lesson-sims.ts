@@ -1160,3 +1160,57 @@ export function seal(text: string): string {
   let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
   return Array.from({ length: 4 }, (_, k) => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(h / 24 ** k) % 24]).join("");
 }
+
+/** A trivia team: every friend reads every book, so `readings` = friends × books, and every friend has dinner on every night you play. Misses fall with both, less and less. */
+export function trivia(friends: number, readings: number, nights: number, dinner: number): { books: number; misses: number; dinners: number; total: number } {
+  const books = Math.round(readings / friends), dinners = friends * nights * dinner;
+  return { books, misses: Math.round(5 + 80 / Math.sqrt(friends) + 80 / Math.sqrt(books)), dinners, total: readings + dinners };
+}
+
+/** A repair shop with `experts` desks: each thing goes to two of them. How many land on each desk, always with the same two or shared out? */
+export function repairs(things: number, experts: number, shared: boolean): number[] {
+  const load = Array<number>(experts).fill(0);
+  for (let k = 0; k < things * 2; k++) load[shared ? k % experts : k % 2]++;
+  return load;
+}
+
+/** A cook who wants a critic's best mark adds a pinch of salt each time. With the original recipe at hand, nobody goes further than `leash`. */
+export const salty = (times: number, held: boolean, leash: number) => (held ? Math.min(times, leash) : times);
+
+/** What does a writer learn from pairs of letters? Everything the ones you liked had more of than the others. */
+export function drafted(start: { warm: number; long: number }, pairs: { warm: number; long: number }[], shown: number[]): { warm: number; long: number } {
+  return shown.reduce((a, k) => ({ warm: a.warm + pairs[k].warm, long: a.long + pairs[k].long }), start);
+}
+
+/** Eight tries at an exercise: how many come out, at each skill. If all or none do, nothing stands out and nothing is learned. */
+export function attempts(comes: number[], skill: number): { right: number; next: number } {
+  const right = comes[skill];
+  return { right, next: right > 0 && right < 8 ? Math.min(skill + 1, comes.length - 1) : skill };
+}
+
+export type Card = { kind: "good" | "copy" | "near" | "bad" | "exam" };
+/** A box of cards to teach a child animals. Bad cards do harm, repeated ones waste time, and the ones from the exam make the mark lie. */
+export function tidied(cards: Card[], out: Card["kind"][]): { left: boolean[]; minutes: number; knows: number; mark: number } {
+  const left = cards.map((c) => !out.includes(c.kind)), n = (kind: Card["kind"]) => cards.filter((c, k) => left[k] && c.kind === kind).length;
+  const knows = 90 - 9 * n("bad") - 2 * (n("copy") + n("near"));
+  return { left, minutes: left.filter(Boolean).length * 2, knows, mark: Math.min(100, knows + 11 * n("exam")) };
+}
+
+/** Ten days at the piano. What you practise goes up, what you leave goes down; `keep`: every fifth day is for the old pieces. */
+export function piano(days: number, keep: boolean, gentle: boolean): { fresh: number; old: number } {
+  let fresh = 2, old = 9;
+  for (let d = 1; d <= days; d++) {
+    if (keep && d % 5 === 0) old = Math.min(9, old + 2);
+    else { fresh = Math.min(9.5, fresh + (gentle ? 0.6 : 0.8)); old = Math.max(1, old - (gentle ? 0.25 : 0.6)); }
+  }
+  return { fresh: Math.round(fresh * 10) / 10, old: Math.round(old * 10) / 10 };
+}
+
+/** Which of these can you do abroad, with what you're taking? */
+export const abroad = (tasks: { by: number[] }[], taken: number[]) => tasks.map((x) => x.by.some((k) => taken.includes(k)));
+
+/** A puzzle too big for one table: how much lands on each table, and does it fit? */
+export function tables(need: number, room: number, n: number, how: "copy" | "share"): { each: number; fits: boolean; free: number } {
+  const each = how === "copy" ? need : need / n;
+  return { each, fits: each <= room, free: room - each };
+}

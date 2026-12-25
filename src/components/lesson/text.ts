@@ -660,6 +660,46 @@ export const T = {
     spot: {
       q: "Do you keep a mark of each sign?", no: "No", yes: "Yes, four letters", monday: "Monday. Four helpers, each with a long sign.", thursday: "Thursday. One of the four signs has changed. Which one?", this: "This one", pass: "Let them in, and wait until Thursday", read: "On your screen you only see how each one begins. They look good to you.", photo: "The four letters come from the whole sign. If a single comma changes, they change.", which: "They begin the same way as on Monday. You can only guess.", look: "Compare Monday's four letters with today's.", right: "That's the one.", wrong: (x: string): string => `It was ${x}.`, luck: "It was luck: the change is at the end, where nobody looks. But your assistant does read it, all of it.", seal: "The four letters gave it away without reading anything. Until somebody looks at it again, it doesn't come in.",
     },
+    trivia: {
+      q: "With the money for books, you get", team: (f: number, b: number): string => `${f} friends, ${b} books each`, nights: "How many nights do you play?", misses: "Misses in 100 questions", books: "Books", dinners: "Dinners (everybody eats)",
+      many: "Lots of heads, but they've read very little.", best: "The best balance: the fewest misses.", more: "Now think about the dinners: how many nights are you going to play?", little: "Few heads, and well read. Only 2 more misses.", dear: (n: number): string => `$${n.toLocaleString("en-US")} in all. The books were $360: what you're paying for is the dinners.`, few: "If you play a lot, the small team that has read a lot wins.", why: "It misses 2 more, and it costs far less every night.",
+    },
+    repairs: {
+      q: "Things that come in at once", who: "Who gets each one?", same: "The same two as always", share: "They're shared out", desks: "The eight desks", idle: "waiting", load: (n: number): string => (n === 1 ? "1 thing" : `${n} things`), time: "Until everything's mended", rent: "Desks you pay rent for", used: "The time that they're busy", of: (a: number, b: number): string => `${a} of ${b}`,
+      one: (n: number): string => `One thing, two experts. The other ${n} wait, and you pay for their desks too.`, queue: (n: number): string => `Two with a queue, and ${n} waiting. You have eight experts, and you use two.`, better: "Everybody's got something to do.", great: "Sixteen things, and nobody waits.", why: "Each one only had two experts. That's how a big shop works at the price of a small one, if there's enough work.",
+    },
+    salt: {
+      q: "How far can the cook go?", free: "As far as they like", near: "Never far from the original recipe", pinches: (n: number): string => `${n} ${n === 1 ? "pinch" : "pinches"} of extra salt`, critic: "The critic's mark", diners: "The customers' mark", cook: "Cook to please the critic more",
+      start: "The critic has seen what customers like. It noticed that a bit more salt is better. The cook only sees the critic's mark.", better: "It goes up for both.", peak: "It's never been better for the customers.", worse: "The critic is happier. The customers aren't.", stop: "The cook wants to go on, but the recipe won't allow it.", ruined: "10 from the critic, and nobody eats it.", fooled: "The cook didn't learn to cook better. It learned what fools the critic.", good: "It stopped where it was good.", why: "The critic gives a lower mark, and the customers a higher one. The customers are who matter.",
+    },
+    drafts: {
+      q: "Which pairs do you show?", yes: "This one:", no: "Not this one:", show: "Show this pair", shown: "Shown", next: "The next letter:", warm: "Friendly", long: "Long", a: "a lot", little: "a little", start: "The writer is cold and brief. Show pairs, and look at what's learned.",
+      good: "Friendly and short. That's what you wanted.", why: "In your pairs, the good one was friendlier, and not longer.", wordy: "Friendly… and endless. You never said “longer”. But the ones you liked were longer too.", cold: "Longer, and still cold.", brief: "Brief, but still cold. More examples are missing.",
+    },
+    attempts: {
+      q: "Which exercise do you practise? Each one, eight times.", done: "It can do all of them.", skill: "What it has learned", rounds: "Times you've practised", of: (a: number, b: number): string => `${a} of ${b}`, came: (n: number): string => `${n} of 8 came out right`, start: "Nobody explains anything. There's only a sheet with the answers: right or wrong.",
+      learned: "Some came out and others didn't. It looks at what the good ones had, and does more of that.", easy: "All eight right. There's nothing to compare: it learns nothing.", hard: "All eight wrong. There's nothing to compare: it learns nothing.", end: (n: number): string => `Done in ${n} rounds.`, why: "What's useful changes as it learns: what used to be too hard starts to come out sometimes.",
+    },
+    album: {
+      q: "What do you take out before starting?", copy: "The repeated ones", near: "The almost identical ones", bad: "The blurry or wrong ones", exam: "The ones in Friday's exam", cards: (n: number): string => `${n} cards in the box`, time: "Time to go through them", mark: "Mark in Friday's exam", knows: "What the child really knows",
+      start: "The box is as it came. Look at the two marks: they aren't the same.", lies: "The mark is higher than what the child knows. Some of the questions had already been seen, with the answer.", harm: "The two marks agree. But a wrong card teaches the wrong thing.", twice: "Nothing wrong in it. But some are still repeated, and they take time.", done: "5 cards, 10 minutes, and the child knows more than with 12.", why: "You didn't look for more cards. You took out the ones that got in the way.",
+    },
+    piano: {
+      q: "What do you practise each day?", only: "Only the new piece", keep: "One day in five, the old ones", pace: "How hard?", hard: "Very hard", gentle: "Gently", look: "What do you listen to?", new: "Only the new piece", all: "Everything", fresh: "The new piece", old: "The ones you already knew",
+      start: "You know ten classical pieces very well. In ten days you have to play a new one.", day: (n: number, all: number): string => `Day ${n} of ${all}.`, next: "Another day", jump: "All ten days", great: "It sounds very good! Now listen to everything.", lost: (x: number): string => `The old ones have dropped from 9 to ${x.toFixed(1)}.`, why: "Nobody told you to forget them. You just stopped playing them.", less: "Less than practising very hard, but they've dropped.", both: "The new one sounds good, and the old ones are still there.", price: "The new one could've been a bit better. It's a good swap.", slow: "The new one is slower to learn. It depends on how much hurry you're in.",
+    },
+    abroad: {
+      q: "What do you do before you start?", tasks: "What you need there", can: "you can", cannot: "you can't", done: "Things you can do", time: "What it takes", of: (a: number, b: number): string => `${a} of ${b}`, weeks: (n: number): string => (n === 1 ? "1 week" : `${n} weeks`),
+      start: "You're going to work in another country. Try each thing, and then two together.", some: "It helps with some things. Try adding another.", cheap: "4 of 5, in 2 weeks.", why: "For almost everybody, that's enough. The joke can wait.", year: "You speak like them. But you don't know what's opening today, or where you read it.", every: "You can do everything.", move: "And if next year you're sent to another country, that year starts again.",
+    },
+    flashcards: {
+      q: "“This shelf yes, that shelf no.” Which one do you put as “no”?", asks: "What customers ask for", right: "Sent to the right shelf", of: (a: number, b: number): string => `${a} of ${b}`, wrong: (a: string, b: string): string => `sent to ${a}; it was ${b}`,
+      start: "Somebody starts today in a shop that sells everything. They guess by how the words sound.", same: "The same as before. Nobody would have gone to that shelf: the card teaches nothing.", good: "The shelf it's easy to mix up with.", why: "That's the doubt people really have, and it's what a card should clear up.", worse: "Worse than without cards. On some, the “no” shelf was good too, and now it's avoided.",
+    },
+    tables: {
+      q: "How many tables?", how: "What does each table have?", copy: "A copy of the whole puzzle", share: "One part of the puzzle", drawn: (n: number, x: number): string => `${n} ${n === 1 ? "table" : "tables"}, ${x} pieces on each`, each: "Pieces on each table", of: (a: number, b: number): string => `${a}, and ${b} fit`,
+      one: (a: number, b: number): string => `The puzzle has ${a} pieces, and ${b} fit on the table. They fall off.`, copies: "More tables, more people… and on each one the same pieces still fall off.", tight: (n: number): string => `It fits, with room for ${n}. But you also have to put your hands somewhere.`, good: (n: number): string => `It fits, with room for ${n}.`, why: "The price: now you have to ask other tables for pieces all the time.",
+    },
     verify: {
       sources: "The sources", answer: "The answer", keep: "Leave it", drop: "Remove it", quote: (x: string): string => `Quote: “${x}”`, look: "Look again.",
       fine: (id: string): string => `${id} exists, the sentence is there, and it says that.`, "no-source": (id: string): string => `${id} doesn't exist. A program catches this one.`, "no-quote": (id: string): string => `That sentence isn't in ${id}. A program catches this one.`,
@@ -1323,6 +1363,46 @@ export const T = {
     },
     spot: {
       q: "¿Guardas una marca de cada cartel?", no: "No", yes: "Sí, cuatro letras", monday: "Lunes. Cuatro ayudantes, cada uno con un cartel largo.", thursday: "Jueves. Uno de los cuatro carteles cambió. ¿Cuál?", this: "Este", pass: "Dejarlos entrar, y esperar al jueves", read: "En tu pantalla solo ves cómo empieza cada uno. Te parecen bien.", photo: "Las cuatro letras salen del cartel entero. Si cambia una sola coma, cambian.", which: "Empiezan igual que el lunes. Solo puedes adivinar.", look: "Compara las cuatro letras del lunes con las de hoy.", right: "Ese es.", wrong: (x: string): string => `Era ${x}.`, luck: "Fue suerte: el cambio está al final, donde nadie mira. Pero tu asistente sí lo lee, entero.", seal: "Las cuatro letras lo delataron sin leer nada. Hasta que alguien lo mire otra vez, no entra.",
+    },
+    trivia: {
+      q: "Con el dinero para libros, consigues", team: (f: number, b: number): string => `${f} amigos, ${b} libros cada uno`, nights: "¿Cuántas noches van a jugar?", misses: "Fallos en 100 preguntas", books: "Libros", dinners: "Cenas (comen todos)",
+      many: "Muchas cabezas, pero leyeron muy poco.", best: "El mejor equilibrio: es el que menos falla.", more: "Ahora piensa en las cenas: ¿cuántas noches van a jugar?", little: "Pocas cabezas, y muy leídas. Solo 2 fallos más.", dear: (n: number): string => `$${n.toLocaleString("en-US")} en total. Los libros costaron $360: lo que estás pagando son las cenas.`, few: "Si van a jugar mucho, gana el equipo chico que leyó mucho.", why: "Falla 2 más, y cuesta mucho menos cada noche.",
+    },
+    repairs: {
+      q: "Cosas que llegan a la vez", who: "¿Quién recibe cada una?", same: "Los dos de siempre", share: "Se reparten", desks: "Las ocho mesas", idle: "esperando", load: (n: number): string => (n === 1 ? "1 cosa" : `${n} cosas`), time: "Hasta que todo está arreglado", rent: "Mesas por las que pagas alquiler", used: "El tiempo que están ocupadas", of: (a: number, b: number): string => `${a} de ${b}`,
+      one: (n: number): string => `Una cosa, dos especialistas. Los otros ${n} esperan, y su mesa también la pagas.`, queue: (n: number): string => `Dos con cola, y ${n} esperando. Tienes ocho especialistas, y usas dos.`, better: "Todos tienen algo que hacer.", great: "Dieciséis cosas, y nadie espera.", why: "Cada una pasó solo por dos especialistas. Así trabaja un taller grande al precio de uno chico, si hay trabajo suficiente.",
+    },
+    salt: {
+      q: "¿Cuánto puede cambiar la receta?", free: "Todo lo que quiera", near: "Nunca lejos de la original", pinches: (n: number): string => `${n} ${n === 1 ? "pizca" : "pizcas"} de sal de más`, critic: "La nota de la crítica", diners: "La nota de los clientes", cook: "Cocinar para gustarle más a la crítica",
+      start: "Quien hace la crítica vio qué les gusta a los clientes. Notó que con un poco más de sal es mejor. En la cocina solo ven la nota de la crítica.", better: "Sube para los dos.", peak: "A los clientes nunca les gustó tanto.", worse: "La crítica está más contenta. Los clientes, no.", stop: "En la cocina quieren seguir, pero la receta no los deja.", ruined: "Un 10 de la crítica, y nadie se lo come.", fooled: "No aprendieron a cocinar mejor. Aprendieron qué engaña a la crítica.", good: "Pararon donde estaba bueno.", why: "La crítica pone menos nota, y los clientes más. Los que importan son los clientes.",
+    },
+    drafts: {
+      q: "¿Qué pares le muestras?", yes: "Esta sí:", no: "Esta no:", show: "Mostrar este par", shown: "Mostrado", next: "La próxima carta:", warm: "Amable", long: "Larga", a: "mucho", little: "poco", start: "Quien escribe es de pocas palabras, y frías. Muestra pares, y mira qué aprende.",
+      good: "Amable y corta. Eso querías.", why: "En tus pares, la buena era más amable, y no más larga.", wordy: "Amable… y eterna. Nunca dijiste «más larga». Pero las que te gustaban también eran más largas.", cold: "Más larga, y sigue fría.", brief: "Corta, pero todavía fría. Faltan ejemplos.",
+    },
+    attempts: {
+      q: "¿Qué ejercicio practica? Cada uno, ocho veces.", done: "Ya puede con todos.", skill: "Lo que aprendió", rounds: "Veces que practicó", of: (a: number, b: number): string => `${a} de ${b}`, came: (n: number): string => `salieron bien ${n} de 8`, start: "Nadie le explica nada. Solo hay una hoja con las respuestas: bien o mal.",
+      learned: "Unos salieron y otros no. Mira qué tenían los buenos, y hace más de eso.", easy: "Los ocho bien. No hay nada que comparar: no aprende nada.", hard: "Los ocho mal. No hay nada que comparar: no aprende nada.", end: (n: number): string => `Listo en ${n} rondas.`, why: "Lo que sirve va cambiando: lo que antes era imposible empieza a salir a veces.",
+    },
+    album: {
+      q: "¿Qué quitas antes de empezar?", copy: "Las repetidas", near: "Las casi iguales", bad: "Las borrosas o equivocadas", exam: "Las del examen del viernes", cards: (n: number): string => `${n} tarjetas en la caja`, time: "Tiempo para verlas todas", mark: "Nota en el examen del viernes", knows: "Lo que de verdad sabe",
+      start: "La caja está como llegó. Mira las dos notas: no son iguales.", lies: "La nota es más alta que lo que sabe. Algunas preguntas ya las había visto, con la respuesta.", harm: "Las dos notas coinciden. Pero una tarjeta equivocada enseña mal.", twice: "Ya no hay nada equivocado. Pero quedan repetidas, y toman tiempo.", done: "5 tarjetas, 10 minutos, y sabe más que con 12.", why: "No buscaste más tarjetas. Quitaste las que estorbaban.",
+    },
+    piano: {
+      q: "¿Qué practicas cada día?", only: "Solo la canción nueva", keep: "Un día de cada cinco, las viejas", pace: "¿Con cuánta fuerza?", hard: "A fondo", gentle: "Con calma", look: "¿Qué escuchas?", new: "Solo la nueva", all: "Todo", fresh: "La canción nueva", old: "Las que ya sabías",
+      start: "Sabes diez canciones muy bien. En diez días tienes que tocar una nueva.", day: (n: number, all: number): string => `Día ${n} de ${all}.`, next: "Otro día", jump: "Los diez días", great: "¡Suena muy bien! Ahora escucha todo.", lost: (x: number): string => `Las viejas bajaron de 9 a ${x.toFixed(1)}.`, why: "Nadie te dijo que las olvidaras. Solo dejaste de tocarlas.", less: "Menos que practicando a fondo, pero bajaron.", both: "La nueva suena bien, y las viejas siguen ahí.", price: "La nueva podría sonar un poco mejor. Es un buen cambio.", slow: "La nueva tarda más en salir. Depende de cuánto apuro tengas.",
+    },
+    abroad: {
+      q: "¿Qué haces antes de empezar?", tasks: "Lo que necesitas allá", can: "puedes", cannot: "no puedes", done: "Cosas que puedes hacer", time: "Lo que toma", of: (a: number, b: number): string => `${a} de ${b}`, weeks: (n: number): string => (n === 1 ? "1 semana" : `${n} semanas`),
+      start: "Te vas a trabajar a otro país. Prueba cada cosa, y después dos juntas.", some: "Ayuda en algunas cosas. Prueba a sumar otra.", cheap: "4 de 5, en 2 semanas.", why: "Para casi todo el mundo, con eso alcanza. El chiste puede esperar.", year: "Hablas como la gente de allá. Pero no sabes qué abre hoy, ni dónde lo leíste.", every: "Puedes con todo.", move: "Y si el año que viene te mandan a otro país, ese año empieza de nuevo.",
+    },
+    flashcards: {
+      q: "«Este estante sí, ese no.» ¿Cuál pones como «no»?", asks: "Lo que piden los clientes", right: "Enviados al estante correcto", of: (a: number, b: number): string => `${a} de ${b}`, wrong: (a: string, b: string): string => `los manda a ${a}; era ${b}`,
+      start: "Alguien empieza hoy en una tienda que vende de todo. Adivina por cómo suenan las palabras.", same: "Lo mismo que antes. Nadie habría ido a ese estante: la tarjeta no enseña nada.", good: "El estante con el que es fácil confundirse.", why: "Esa es la duda de verdad, y es la que una tarjeta tiene que aclarar.", worse: "Peor que sin tarjetas. En algunas, el estante del «no» también servía, y ahora lo evita.",
+    },
+    tables: {
+      q: "¿Cuántas mesas?", how: "¿Qué hay en cada mesa?", copy: "Una copia del rompecabezas entero", share: "Una parte del rompecabezas", drawn: (n: number, x: number): string => `${n} ${n === 1 ? "mesa" : "mesas"}, ${x} piezas en cada una`, each: "Piezas en cada mesa", of: (a: number, b: number): string => `${a}, y caben ${b}`,
+      one: (a: number, b: number): string => `El rompecabezas tiene ${a} piezas, y en la mesa caben ${b}. Se caen.`, copies: "Más mesas, más gente… y en cada una se siguen cayendo las mismas piezas.", tight: (n: number): string => `Cabe, con lugar para ${n}. Pero también hay que poner las manos en algún lado.`, good: (n: number): string => `Cabe, con lugar para ${n}.`, why: "El precio: ahora hay que pedirles piezas a las otras mesas todo el tiempo.",
     },
     verify: {
       sources: "Las fuentes", answer: "La respuesta", keep: "Dejarla", drop: "Quitarla", quote: (x: string): string => `Cita: «${x}»`, look: "Mira de nuevo.",
