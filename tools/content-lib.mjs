@@ -277,6 +277,36 @@ function lessonStep(f, x, t, list, E) {
   } else if (s?.kind === "replica") {
     list(`${f}.show.pages`, s.pages, 3, 5, (g, y) => { t(`${g}.name`, y.name, { max: 5, es: false }); t(`${g}.was`, y.was, { max: 8, es: false }); if (y.now) t(`${g}.now`, y.now, { max: 8, es: false }); if (!(y.pieces > 0 && y.touched >= 0 && y.touched <= y.pieces)) E(`${g}: want its pieces, and how many changed`); });
     if (!s.pages?.some((y) => !y.now) || !s.pages.some((y) => y.touched)) E(`${f}.show.pages: want one that changed and one that was deleted`);
+  } else if (s?.kind === "table") {
+    list(`${f}.show.papers`, s.papers, 4, 8, (g, y) => { t(`${g}.label`, y.label, { max: 6, es: false }); if (!(y.size > 0)) E(`${g}.size: want how much room it takes`); });
+    list(`${f}.show.jobs`, s.jobs, 2, 4, (g, y) => { t(`${g}.text`, y.text, { max: 14, es: false }); if (!y.needs?.length || !y.needs.every((k) => s.papers?.[k])) E(`${g}.needs: want papers`); else if (y.needs.reduce((a, k) => a + s.papers[k].size, 0) > s.room) E(`${g}: what it needs doesn't fit`); });
+    if (s.papers?.reduce((a, y) => a + y.size, 0) <= s.room) E(`${f}.show.room: everything fits, so there's nothing to choose`);
+  } else if (s?.kind === "crew") {
+    list(`${f}.show.tasks`, s.tasks, 4, 9, (g, y) => t(g, y, { max: 6, es: false }));
+    list(`${f}.show.jobs`, s.jobs, 2, 4, (g, y) => { t(`${g}.label`, y.label, { max: 8, es: false }); if (!y.needs?.length || !y.needs.every((k) => s.tasks?.[k])) E(`${g}.needs: want tasks`); });
+    if (!s.fixed?.length || !s.fixed.every((k) => s.tasks?.[k])) E(`${f}.show.fixed: want the tasks that code always gives out`);
+  } else if (s?.kind === "rounds") {
+    t(`${f}.show.task`, s.task, { max: 20, es: false });
+    list(`${f}.show.rules`, s.rules, 2, 4, (g, y) => { t(`${g}.label`, y.label, { max: 7, es: false }); if ([y.max, y.has, y.not].filter((x) => x !== undefined).length !== 1) E(`${g}: want one of max, has or not`); for (const k of ["has", "not"]) if (y[k]) t(`${g}.${k}`, y[k], { max: 3, es: false }); });
+    list(`${f}.show.ways`, s.ways, 2, 3, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); list(`${g}.drafts`, y.drafts, 2, 4, (h, x) => { t(`${h}.text`, x.text, { max: 25, es: false }); t(`${h}.note`, x.note, { max: 20, es: false }); }); });
+  } else if (s?.kind === "replan") {
+    list(`${f}.show.steps`, s.steps, 4, 7, (g, y) => t(g, y, { max: 7, es: false })); list(`${f}.show.rest`, s.rest, 1, 5, (g, y) => t(g, y, { max: 7, es: false }));
+    t(`${f}.show.news`, s.news, { max: 18, es: false }); if (!(s.breaks >= 1 && s.breaks < s.steps?.length - 1)) E(`${f}.show.breaks: want a step in the middle`);
+  } else if (s?.kind === "notebook") {
+    list(`${f}.show.says`, s.says, 4, 7, (g, y) => { t(`${g}.when`, y.when, { max: 3, es: false }); t(`${g}.text`, y.text, { max: 14, es: false }); if (!y.about !== !y.note) E(`${g}: a fact wants both about and note`); if (y.note) t(`${g}.note`, y.note, { max: 7, es: false }); });
+    t(`${f}.show.ask`, s.ask, { max: 14, es: false });
+    if (!(s.says?.filter((y) => y.about === s.about).length >= 2)) E(`${f}.show.about: want two facts that disagree about it`);
+  } else if (s?.kind === "bridge") {
+    // nothing to write: the two halves are drawn from src/lib/lesson-sims.ts
+  } else if (s?.kind === "crash") {
+    list(`${f}.show.steps`, s.steps, 4, 7, (g, y) => t(`${g}.label`, y.label, { max: 6, es: false }));
+    if (s.steps?.filter((y) => y.pays).length !== 1) E(`${f}.show.steps: want exactly one that pays`);
+  } else if (s?.kind === "screen") {
+    t(`${f}.show.goal`, s.goal, { max: 16, es: false }); t(`${f}.show.done`, s.done, { max: 30 });
+    list(`${f}.show.shots`, s.shots, 2, 5, (g, y) => {
+      list(`${g}.items`, y.items, 2, 8, (h, x) => { t(`${h}.label`, x.label, { max: 6, es: false }); if (!(x.x >= 0 && x.y >= 0 && x.w >= 1 && x.x + x.w <= 5 && x.y + (x.h ?? 1) <= 6)) E(`${h}: outside the 5 x 6 screen`); });
+      if (!y.items?.[y.want]) E(`${g}.want: no such thing on the screen`);
+    });
   } else if (s?.kind === "odds") {
     if (!(s.rates?.length >= 2 && s.rates.length <= 4) || !rising(s.rates) || !s.rates.every((x) => x > 0 && x < 100)) E(`${f}.show.rates: want 2-4 rising percentages`);
     if (!(s.steps?.length >= 2 && s.steps.length <= 4) || !rising(s.steps) || !s.steps.every((x) => Number.isInteger(x) && x > 0)) E(`${f}.show.steps: want 2-4 rising counts`);

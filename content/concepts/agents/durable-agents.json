@@ -4,56 +4,225 @@
   "level": "staff",
   "title": { "en": "Durable execution for agents", "es": "Ejecución durable para agentes" },
   "aliases": ["durable execution", "Temporal", "checkpointing", "LangGraph checkpointer", "AWS Step Functions", "long-running agents", "resumable agents", "workflow engine"],
-  "tldr": {
-    "en": "Persist the agent's state after every step so it survives crashes, deploys and multi-day human waits: resume from the last checkpoint, retry steps with idempotency keys, never re-run what already succeeded.",
-    "es": "Guarda el estado del agente después de cada paso para que sobreviva caídas, deploys y esperas humanas de días: retoma desde el último checkpoint, reintenta pasos con claves de idempotencia y nunca repitas lo que ya funcionó."
-  },
+  "tldr": { "en": "A long job can be interrupted at any moment. If each finished step is written down outside, it goes on from there instead of starting again. And with a number for each payment, nothing is paid twice.", "es": "Un trabajo largo se puede interrumpir en cualquier momento. Si cada paso terminado se anota afuera, sigue desde ahí en vez de empezar de nuevo. Y con un número por cada pago, nada se paga dos veces." },
   "analogy": {
     "en": "A video-game save point: die in level 7 and you restart at the last checkpoint, not the title screen — and the coins you already collected aren't collected twice.",
     "es": "Un punto de guardado en un videojuego: si pierdes en el nivel 7 vuelves al último checkpoint, no a la pantalla de inicio, y las monedas que ya juntaste no se cuentan dos veces."
   },
+  "lesson": [
+    {
+      "title": { "en": "The saved game", "es": "La partida guardada" },
+      "body": { "en": "In a video game, if you die in level 7, you don't go back to level 1: you go back to the last saved point. Do an agent's job, and pull the plug whenever you like. Try it right after paying:", "es": "En un videojuego, si pierdes en el nivel 7, no vuelves al 1: vuelves al último punto guardado. Haz el trabajo de un agente, y corta la luz cuando quieras. Prueba justo después de pagar:" },
+      "show": {
+        "kind": "crash",
+        "steps": [
+          { "label": { "en": "Ask for three prices", "es": "Pedir tres precios" } },
+          { "label": { "en": "Choose the best one", "es": "Elegir el mejor" } },
+          { "label": { "en": "Pay for the order", "es": "Pagar el pedido" }, "pays": true },
+          { "label": { "en": "Save the receipt", "es": "Guardar el recibo" } },
+          { "label": { "en": "Tell the warehouse", "es": "Avisar al almacén" } }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Write down each step", "es": "Anota cada paso" },
+      "body": { "en": "Interruptions are normal: someone publishes a new version, the memory runs out, a service doesn't answer. With **durable execution**, each finished step goes into a history outside the program. When it comes back, it doesn't do them again: it **reads** them.", "es": "Las interrupciones son normales: alguien publica una versión nueva, se acaba la memoria, un servicio no responde. Con **ejecución durable**, cada paso terminado queda en un historial afuera del programa. Al volver, no los hace otra vez: los **lee**." },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": [
+          { "en": "Step 1", "es": "Paso 1" },
+          { "en": "Step 2", "es": "Paso 2" },
+          { "en": "Step 3", "es": "Paso 3" },
+          { "en": "Step 4", "es": "Paso 4" }
+        ],
+        "frames": [
+          {
+            "on": [0, 1],
+            "note": { "en": "The first two are done, and written down.", "es": "Los dos primeros están hechos, y anotados." }
+          },
+          {
+            "on": [0, 1],
+            "mark": [2],
+            "note": { "en": "In the middle of the third one, the server goes off.", "es": "En medio del tercero, se apaga el servidor." }
+          },
+          {
+            "on": [0, 1],
+            "note": { "en": "Another server starts. It reads the first two from the history: an instant, and free.", "es": "Arranca otro servidor. Lee los dos primeros del historial: un instante, y gratis." }
+          },
+          {
+            "on": [0, 1, 2],
+            "at": [3],
+            "note": { "en": "It does the third one again, and goes on.", "es": "Hace el tercero otra vez, y sigue." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The answer that got lost", "es": "La respuesta que se perdió" },
+      "body": { "en": "The worst case isn't that the payment fails. It's that it goes through, and the answer never arrives. From outside, both look the same. That's why each payment carries a number, and it's always the same one if you repeat it ([[idempotency|idempotency]]).", "es": "Lo peor no es que el pago falle. Es que salga bien, y la respuesta nunca llegue. Desde afuera, las dos cosas se ven iguales. Por eso cada pago lleva un número, y es siempre el mismo si lo repites ([[idempotency|idempotencia]])." },
+      "show": {
+        "kind": "talk",
+        "people": [
+          { "en": "The agent", "es": "El agente" },
+          { "en": "The bank", "es": "El banco" }
+        ],
+        "runs": [
+          {
+            "label": { "en": "Without a number", "es": "Sin número" },
+            "lines": [
+              { "who": 0, "text": { "en": "Pay $80 to the supplier.", "es": "Paga $80 al proveedor." } },
+              { "who": 1, "text": { "en": "(pays, but the answer gets lost)", "es": "(paga, pero la respuesta se pierde)" } },
+              {
+                "who": 0,
+                "text": { "en": "It didn't answer. Pay $80 to the supplier.", "es": "No respondió. Paga $80 al proveedor." }
+              },
+              { "who": 1, "text": { "en": "Done. That's $160 today.", "es": "Listo. Van $160 hoy." } }
+            ],
+            "note": { "en": "For the bank they were two different payments. It did nothing wrong.", "es": "Para el banco eran dos pagos distintos. No hizo nada malo." }
+          },
+          {
+            "label": { "en": "With a number", "es": "Con número" },
+            "lines": [
+              { "who": 0, "text": { "en": "Pay $80. It's payment 7-3.", "es": "Paga $80. Es el pago 7-3." } },
+              { "who": 1, "text": { "en": "(pays, but the answer gets lost)", "es": "(paga, pero la respuesta se pierde)" } },
+              {
+                "who": 0,
+                "text": { "en": "It didn't answer. Pay $80. It's payment 7-3.", "es": "No respondió. Paga $80. Es el pago 7-3." }
+              },
+              {
+                "who": 1,
+                "text": { "en": "I already did 7-3. Here's its receipt.", "es": "El 7-3 ya lo hice. Aquí está su recibo." }
+              }
+            ],
+            "note": { "en": "It repeated without fear. The bank saw that it already had that number.", "es": "Repitió sin miedo. El banco vio que ya tenía ese número." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Waiting two days for a yes", "es": "Esperar un sí durante dos días" },
+      "body": { "en": "Some steps need [[human-in-the-loop|a person's approval]], and that person is travelling. As everything is written down, the agent can switch off and wake up when the answer arrives.", "es": "Algunos pasos necesitan [[human-in-the-loop|la aprobación de una persona]], y esa persona está de viaje. Como todo está anotado, el agente puede apagarse y despertar cuando llegue la respuesta." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "How do you wait?", "es": "¿Cómo esperas?" },
+        "options": [
+          {
+            "label": { "en": "With the program on", "es": "Con el programa encendido" },
+            "rows": [
+              {
+                "label": { "en": "Time on", "es": "Tiempo encendido" },
+                "value": { "en": "48 hours", "es": "48 horas" },
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "You pay for two days of doing nothing. And if it's restarted, the wait is lost.", "es": "Pagas dos días sin hacer nada. Y si se reinicia, la espera se pierde." }
+          },
+          {
+            "label": { "en": "Written down, and switched off", "es": "Anotado, y apagado" },
+            "rows": [
+              {
+                "label": { "en": "Time on", "es": "Tiempo encendido" },
+                "value": { "en": "seconds", "es": "segundos" },
+                "size": 1
+              }
+            ],
+            "note": { "en": "It doesn't matter if the server changes four times while it waits.", "es": "No importa si el servidor cambia cuatro veces mientras espera." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The same path when it comes back", "es": "El mismo camino al volver" },
+      "body": { "en": "When it comes back, the program goes through its plan again, reading the history. If the plan took another path this time, nothing would match. So anything that can change (asking, looking, sending) is a **step that's written down**, not part of the plan.", "es": "Al volver, el programa recorre su plan otra vez, leyendo el historial. Si esta vez el plan tomara otro camino, nada coincidiría. Por eso todo lo que puede cambiar (preguntar, mirar, enviar) es un **paso que se anota**, no parte del plan." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Where does this go?", "es": "¿Dónde va esto?" },
+        "bins": [
+          { "en": "In the plan", "es": "En el plan" },
+          { "en": "As a noted step", "es": "Como paso que se anota" }
+        ],
+        "items": [
+          {
+            "text": { "en": "Ask the model what to do next", "es": "Preguntarle al modelo qué sigue" },
+            "bin": 1,
+            "why": { "en": "It could answer something else the second time.", "es": "La segunda vez podría responder otra cosa." }
+          },
+          {
+            "text": { "en": "If the price is over $100, ask for permission", "es": "Si el precio pasa de $100, pedir permiso" },
+            "bin": 0,
+            "why": { "en": "With the same price, it always gives the same.", "es": "Con el mismo precio, siempre da lo mismo." }
+          },
+          {
+            "text": { "en": "Look at what time it is", "es": "Mirar qué hora es" },
+            "bin": 1,
+            "why": { "en": "It changes each time. Write down the one you saw.", "es": "Cambia cada vez. Anota la que viste." }
+          },
+          {
+            "text": { "en": "First ask for prices, then pay", "es": "Primero pedir precios, después pagar" },
+            "bin": 0,
+            "why": { "en": "The order never changes.", "es": "El orden nunca cambia." }
+          },
+          {
+            "text": { "en": "Send an email", "es": "Enviar un correo" },
+            "bin": 1,
+            "why": { "en": "You don't want to send it again when you come back.", "es": "No quieres enviarlo de nuevo al volver." }
+          },
+          {
+            "text": { "en": "Add up three prices that are already written down", "es": "Sumar tres precios ya anotados" },
+            "bin": 0,
+            "why": { "en": "It always gives the same.", "es": "Siempre da lo mismo." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The same thing, in code", "es": "Lo mismo, en código" },
+      "body": { "en": "The idea fits in a few lines. In real life you don't write it: you use something already tested, such as Temporal, LangGraph or AWS Step Functions.", "es": "La idea cabe en pocas líneas. En la vida real no la escribes tú: usas algo ya probado, como Temporal, LangGraph o AWS Step Functions." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "Go on from where it was", "es": "Seguir desde donde estaba" },
+        "source": "def run(job, steps, history):\n    for n, step in enumerate(steps):\n        if n not in history:\n            number = f\"{job}-{n}\"\n            history[n] = step(number)\n    return history"
+      }
+    },
+    {
+      "title": { "en": "When isn't it needed?", "es": "¿Cuándo no hace falta?" },
+      "body": { "en": "All this costs work: another system to look after, and rules for writing the plan. It's worth it if the job lasts minutes or days, pays or sends something, or waits for someone.", "es": "Todo esto cuesta trabajo: otro sistema que cuidar, y reglas para escribir el plan. Vale la pena si el trabajo dura minutos o días, paga o envía algo, o espera a alguien." },
+      "ask": {
+        "q": { "en": "Your assistant answers questions in 3 seconds, and only reads. One day it goes off in the middle of an answer. What do you do?", "es": "Tu asistente responde preguntas en 3 segundos, y solo lee. Un día se apaga en medio de una respuesta. ¿Qué haces?" },
+        "options": [
+          { "en": "Ask again from the beginning", "es": "Preguntar otra vez desde el principio" },
+          { "en": "Write down each step in a history", "es": "Anotar cada paso en un historial" },
+          { "en": "Put a number on each question", "es": "Ponerle número a cada pregunta" }
+        ],
+        "answer": 0,
+        "why": { "en": "Repeating it costs 3 seconds and doesn't break anything. It's the simplest solution.", "es": "Repetirla cuesta 3 segundos y no rompe nada. Es la solución más simple." }
+      }
+    }
+  ],
   "explain": {
     "en": "**Durable execution** makes a long-running agent survive failures. A 40-step agent that runs for 20 minutes — or waits 3 days for an approval — will meet a crash, deploy, OOM or rate limit. Without durability it restarts from zero, re-paying every LLM call and possibly **re-running side effects**.\n\nThe mechanism:\n- **Checkpoint every step** — messages, tool results and plan go to a durable store (Postgres, Temporal's event history). On restart the engine **replays** completed steps from the log instead of re-executing them: the trajectory is **event-sourced**.\n- **Steps are activities** — LLM and tool calls run as retriable units with **timeouts** and backoff; the orchestration code stays deterministic.\n- **Idempotency keys** — the classic trap is **success-then-timeout**: the refund API succeeded, the response was lost, the retry refunds again. Derive a key from workflow id + step id so a retry is a no-op ([[idempotency]]).\n- **Durable waits** — pause for a human signal for days at zero compute, then resume ([[human-in-the-loop]]).\n\nTools: **Temporal** (workflows + activities, replay), **LangGraph checkpointers** (state saved per super-step, keyed by `thread_id`), **AWS Step Functions** (Standard workflows run up to 1 year; `.waitForTaskToken` for callbacks), plus Restate, Inngest and DBOS.\n\nThe constraint: workflow code must be **deterministic** — no clock, randomness or I/O outside activities, or replay diverges from history.",
     "es": "La **ejecución durable** hace que un agente de larga duración sobreviva a las fallas. Un agente de 40 pasos que corre 20 minutos, o que espera 3 días una aprobación, se va a topar con una caída, un deploy, un OOM o un rate limit. Sin durabilidad, arranca de cero, vuelve a pagar cada llamada al LLM y puede **repetir efectos secundarios**.\n\nEl mecanismo:\n- **Checkpoint en cada paso**: mensajes, resultados de herramientas y plan van a un almacén durable (Postgres, el historial de eventos de Temporal). Al reiniciar, el motor **reproduce** los pasos completados desde el log en vez de ejecutarlos otra vez: la trayectoria queda **event-sourced**.\n- **Los pasos son actividades**: las llamadas al LLM y a herramientas corren como unidades reintentables con **timeouts** y backoff; el código de orquestación se mantiene determinista.\n- **Claves de idempotencia**: la trampa clásica es **éxito y luego timeout**: la API de reembolsos respondió bien, la respuesta se perdió y el reintento reembolsa otra vez. Deriva una clave del id del workflow + id del paso para que el reintento no haga nada ([[idempotency]]).\n- **Esperas durables**: pausa días esperando una señal humana sin gastar cómputo y luego continúa ([[human-in-the-loop]]).\n\nHerramientas: **Temporal** (workflows + actividades, replay), los **checkpointers de LangGraph** (estado guardado por super-step, con `thread_id` como clave), **AWS Step Functions** (los workflows Standard corren hasta 1 año; `.waitForTaskToken` para callbacks), además de Restate, Inngest y DBOS.\n\nLa restricción: el código del workflow debe ser **determinista**: nada de reloj, aleatoriedad ni I/O fuera de las actividades, o el replay se desvía del historial."
   },
   "keyPoints": [
-    {
-      "en": "Without it, a crash or deploy restarts from zero, re-paying LLM calls and maybe re-running **side effects**.",
-      "es": "Sin durabilidad, una caída o un deploy reinicia desde cero, vuelve a pagar llamadas al LLM y quizá repite **efectos secundarios**."
-    },
-    {
-      "en": "Engines like Temporal **replay** completed steps from the event history instead of re-executing them.",
-      "es": "Motores como Temporal hacen **replay** de los pasos completados desde el historial de eventos en vez de volver a ejecutarlos."
-    },
-    {
-      "en": "**Success-then-timeout**: the refund succeeded but the response was lost; an idempotency key makes the retry a no-op.",
-      "es": "**Success-then-timeout**: el reembolso se hizo pero la respuesta se perdió; una idempotency key convierte el reintento en un no-op."
-    },
-    {
-      "en": "**Durable waits** pause for a human signal for days at zero compute, then resume.",
-      "es": "Las **esperas durables** pausan días a la espera de la señal de una persona, sin consumir cómputo, y luego reanudan."
-    },
-    {
-      "en": "Workflow code must be **deterministic**: no clock, randomness or I/O outside activities, or replay diverges.",
-      "es": "El código del workflow debe ser **determinista**: sin reloj, aleatoriedad ni I/O fuera de las activities, o el replay diverge."
-    }
+    { "en": "**The problem:** a long job is going to be interrupted. Starting again costs money, and may pay twice.", "es": "**El problema:** un trabajo largo se va a interrumpir. Empezar de nuevo cuesta dinero, y puede pagar dos veces." },
+    { "en": "**The idea:** write down each finished step outside, and read it when coming back (replay).", "es": "**La idea:** anotar afuera cada paso terminado, y leerlo al volver (replay)." },
+    { "en": "**A number for each payment:** if the answer is lost, repeating it does nothing (idempotency).", "es": "**Un número por pago:** si la respuesta se pierde, repetirlo no hace nada (idempotencia)." },
+    { "en": "**Waiting is free:** it switches off, and wakes up when the approval arrives.", "es": "**Esperar es gratis:** se apaga, y despierta cuando llega la aprobación." },
+    { "en": "**The rule:** the plan can't depend on the time, on luck, or on what a model says.", "es": "**La regla:** el plan no puede depender de la hora, de la suerte, ni de lo que diga un modelo." }
   ],
   "diagram": {
-    "code": "sequenceDiagram\n  participant W as Agent workflow\n  participant H as Event history\n  participant L as LLM activity\n  participant R as Refund API\n  W->>L: next action for step 8\n  L-->>W: refund order 42\n  W->>H: record step 8 decision\n  W->>R: refund, key wf1-step8\n  R-->>W: timeout, but refund succeeded\n  Note over W: worker crashes and restarts\n  W->>H: replay steps 1 to 8 from log\n  W->>R: retry, same key wf1-step8\n  R-->>W: already done, original result\n  W->>H: record step 8 result",
-    "caption": {
-      "en": "Success-then-timeout: replay restores the recorded LLM decision, and the retry reuses the step's idempotency key, so the refund happens exactly once.",
-      "es": "Éxito y luego timeout: el replay restaura la decisión del LLM ya registrada y el reintento reutiliza la clave de idempotencia del paso, así el reembolso ocurre una sola vez."
-    }
+    "code": "flowchart TD\n  S[\"Next step\"] --> Q{\"Is it in the<br/>history?\"}\n  Q -->|\"yes: read it\"| S\n  Q -->|\"no\"| D[\"Do it, with<br/>its number\"]\n  D --> H[(\"History\")]\n  H --> S\n  X[\"It goes off\"] -.->|\"another server<br/>comes back here\"| S",
+    "caption": { "en": "This is what the agent does on each step. After a cut, it starts from the beginning, but the steps already done are only read. It goes through them in an instant, until it finds the first one that's missing.", "es": "Esto hace el agente en cada paso. Después de un corte, empieza desde el principio, pero los pasos ya hechos solo se leen. Los recorre en un instante, hasta encontrar el primero que falta." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "Agent loop as a Temporal workflow", "es": "Loop de agente como workflow de Temporal" },
     "source": "from datetime import timedelta\nfrom temporalio import activity, workflow\nfrom temporalio.common import RetryPolicy\n\n@activity.defn\nasync def call_llm(history: list[dict]) -> dict:\n    return await llm_next_step(history)  # non-deterministic, so it is an activity\n\n@activity.defn\nasync def run_tool(step: dict) -> str:\n    key = f\"{activity.info().workflow_id}:{step['id']}\"  # identical on every retry\n    return await execute_tool(step, idempotency_key=key)\n\n@workflow.defn\nclass AgentWorkflow:\n    approved: bool | None = None\n    @workflow.signal\n    def approve(self, ok: bool) -> None:  # sent by the review UI, maybe days later\n        self.approved = ok\n    @workflow.run\n    async def run(self, goal: str) -> str:\n        history = [{\"role\": \"user\", \"content\": goal}]\n        opts = dict(start_to_close_timeout=timedelta(minutes=2), retry_policy=RetryPolicy(maximum_attempts=3))\n        for _ in range(30):  # step budget; completed steps replay from history\n            step = await workflow.execute_activity(call_llm, history, **opts)\n            if step[\"type\"] == \"final\":\n                return step[\"text\"]\n            if step[\"risky\"]:  # durable wait: no worker or thread is held\n                await workflow.wait_condition(lambda: self.approved is not None)\n                if not self.approved:\n                    return \"Rejected by reviewer\"\n                self.approved = None\n            result = await workflow.execute_activity(run_tool, step, **opts)\n            history += [step[\"message\"], {\"role\": \"user\", \"content\": result}]\n        return \"Step budget exhausted\""
   },
-  "example": {
-    "en": "A procurement agent gathers 3 quotes, drafts a purchase order, waits for a manager's approval, then submits it to the ERP. On Temporal, each LLM and tool call is an activity with a 2-minute timeout and 3 retries. The manager approves after 2 days; meanwhile 4 deploys restarted the workers, and the workflow resumed from its event history without re-calling the LLM. The ERP call timed out after actually creating PO-881; the retry carried the same idempotency key, so the ERP returned PO-881 instead of creating a duplicate.",
-    "es": "Un agente de compras junta 3 cotizaciones, redacta una orden de compra, espera la aprobación de un gerente y la envía al ERP. En Temporal, cada llamada al LLM y a herramientas es una actividad con timeout de 2 minutos y 3 reintentos. El gerente aprueba a los 2 días; mientras tanto, 4 deploys reiniciaron los workers y el workflow continuó desde su historial de eventos sin volver a llamar al LLM. La llamada al ERP dio timeout después de crear de verdad la PO-881; el reintento llevaba la misma clave de idempotencia, así que el ERP devolvió la PO-881 en vez de crear un duplicado."
-  },
+  "example": { "en": "**The case:** an agent that buys: it asks for 3 prices, prepares the order, waits for someone's approval, and sends it to the company's system.\n\n**What happens:** the approval takes 2 days. Meanwhile, there are 4 new versions and the servers restart. The agent goes on from where it was, without calling the model again.\n\n**Then,** when sending the order, the system creates PO-881 but its answer gets lost. The agent tries again with the same number.\n\n**Result:** the system answers *\"PO-881 already exists\"*. A single order.\n\n**Watch out:** without the number, there would have been two.", "es": "**El caso:** un agente que compra: pide 3 precios, prepara la orden, espera la aprobación de alguien, y la envía al sistema de la empresa.\n\n**Qué pasa:** la aprobación tarda 2 días. Mientras tanto, hay 4 versiones nuevas y los servidores se reinician. El agente sigue donde estaba, sin volver a llamar al modelo.\n\n**Después,** al enviar la orden, el sistema crea la PO-881 pero su respuesta se pierde. El agente lo intenta otra vez con el mismo número.\n\n**Resultado:** el sistema responde *«la PO-881 ya existe»*. Una sola orden.\n\n**Ojo:** sin el número, habría habido dos." },
   "pros": [
     { "en": "A crash or deploy costs one step, not the whole run and its LLM spend.", "es": "Una caída o un deploy cuesta un paso, no la corrida completa ni su gasto en LLM." },
     { "en": "Human approvals can take days with zero compute held.", "es": "Las aprobaciones humanas pueden tardar días sin ocupar cómputo." },

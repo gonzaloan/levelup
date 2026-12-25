@@ -85,6 +85,14 @@ export interface LessonStep {
     | { kind: "web"; q: I18n; names: { label: I18n; x: number; y: number }[]; docs: { text: I18n; links: [number, number][] }[]; from: number; to: number; answer: I18n }
     | { kind: "match"; words: I18n[]; texts: { label: I18n; words: I18n[]; close: number[][]; one: number }[] }
     | { kind: "replica"; pages: { name: I18n; was: I18n; now?: I18n; pieces: number; touched: number }[] }
+    | { kind: "table"; room: number; papers: { label: I18n; size: number }[]; jobs: { text: I18n; needs: number[] }[] }
+    | { kind: "crew"; tasks: I18n[]; jobs: { label: I18n; needs: number[] }[]; fixed: number[] }
+    | { kind: "rounds"; task: I18n; rules: { label: I18n; max?: number; has?: I18n; not?: I18n }[]; ways: { label: I18n; drafts: { text: I18n; note: I18n }[] }[] }
+    | { kind: "replan"; steps: I18n[]; breaks: number; news: I18n; rest: I18n[] }
+    | { kind: "notebook"; says: { when: I18n; text: I18n; about?: string; note?: I18n }[]; ask: I18n; about: string }
+    | { kind: "bridge" }
+    | { kind: "crash"; steps: { label: I18n; pays?: boolean }[] }
+    | { kind: "screen"; goal: I18n; shots: { items: { label: I18n; x: number; y: number; w: number; h?: number; soft?: boolean }[]; want: number }[]; done: I18n }
     | { kind: "odds"; rates: number[]; steps: number[]; again?: boolean }
     | { kind: "clock"; tasks: { label: I18n; time: number }[]; unit: string; limit?: number }
     | { kind: "vote"; voters: I18n[]; cases: { text: I18n; bad: boolean; votes: boolean[] }[] }

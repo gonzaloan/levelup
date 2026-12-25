@@ -410,3 +410,64 @@ export function resync(pages: { pieces: number; touched: number; gone?: boolean 
     redone: pages.reduce((a, p) => a + (p.gone || how === "none" ? 0 : how === "all" ? p.pieces : p.touched), 0),
   };
 }
+
+// ---------- Several steps, several agents
+
+/** What's on the table for one step of the work: what's missing, what's in the way, and whether it fits. */
+export function onTable(papers: { size: number }[], on: number[], needs: number[], room: number): { used: number; fits: boolean; missing: number[]; extra: number[] } {
+  const used = on.reduce((a, k) => a + papers[k].size, 0);
+  return { used, fits: used <= room, missing: needs.filter((k) => !on.includes(k)), extra: on.filter((k) => !needs.includes(k)) };
+}
+
+/** A list of tasks against what the job really needed. */
+export const crew = (needs: number[], plan: number[]): { done: number[]; wasted: number[]; missing: number[] } =>
+  ({ done: plan.filter((k) => needs.includes(k)), wasted: plan.filter((k) => !needs.includes(k)), missing: needs.filter((k) => !plan.includes(k)) });
+
+export interface Demand { max?: number; has?: string; not?: string }
+/** Does a text meet a demand that a program can check? Case doesn't count. */
+export function meets(text: string, d: Demand): boolean {
+  const low = text.toLowerCase();
+  return (d.max === undefined || text.length <= d.max) && (!d.has || low.includes(d.has.toLowerCase())) && (!d.not || !low.includes(d.not.toLowerCase()));
+}
+/** The draft that meets the most demands; between two equals, the first one. */
+export const bestDraft = (drafts: string[], ds: Demand[]): number => { const n = drafts.map((x) => ds.filter((d) => meets(x, d)).length); return n.indexOf(Math.max(...n)); };
+
+export type Turn = "on" | "again" | "change";
+/** A plan of `n` steps where step `breaks` turns out to be impossible, and `rest` is what would have to be done instead from there. Everything that gets done, in order. */
+export function replan(n: number, breaks: number, rest: number, how: Turn): { log: { step: number; fresh: boolean; state: "ok" | "bad" | "twice" }[]; ok: boolean } {
+  const run = (from: number, to: number, fresh: boolean, state: "ok" | "bad" | "twice") => Array.from({ length: to - from }, (_, k) => ({ step: from + k, fresh, state }));
+  const before = [...run(0, breaks, false, "ok"), ...run(breaks, breaks + 1, false, "bad")];
+  if (how === "on") return { log: [...before, ...run(breaks + 1, n, false, "bad")], ok: false };
+  return { log: [...before, ...(how === "again" ? run(0, breaks, false, "twice") : []), ...run(0, rest, true, "ok")], ok: true };
+}
+
+export type Jot = "all" | "facts" | "last";
+/** What stays in the notebook after some messages: every message, every fact, or only the last fact about each thing. */
+export function jot(says: { about?: string }[], how: Jot): number[] {
+  const facts = says.flatMap((x, k) => (x.about ? [k] : []));
+  return how === "all" ? says.map((_, k) => k) : how === "facts" ? facts : facts.filter((k) => !facts.some((j) => j > k && says[j].about === says[k].about));
+}
+
+export type Half = { height: number; thick: number; rail: "bars" | "crosses" };
+/** Two people build half a bridge each. What nobody told them, each one decides alone. */
+export function halves(told: boolean[]): [Half, Half] {
+  const left: Half = { height: 42, thick: 6, rail: "bars" }, right: Half = { height: 60, thick: 13, rail: "crosses" };
+  return [left, { height: told[0] ? left.height : right.height, thick: told[1] ? left.thick : right.thick, rail: told[2] ? left.rail : right.rail }];
+}
+
+/** Steps done one after another, with power cuts. A cut always comes before the last step was written down.
+ *  `save`: go back to the last thing written, not to the start. `number`: a payment that was already made isn't made again. */
+export function powerCuts(pays: boolean[], events: ("go" | "cut")[], { save, number }: { save: boolean; number: boolean }): { at: number; ran: number; paid: number } {
+  let at = 0, ran = 0, paid = 0;
+  for (const e of events) {
+    if (e === "cut") at = save ? Math.max(0, at - 1) : 0;
+    else if (at < pays.length) { if (pays[at] && !(number && paid)) paid++; ran++; at++; }
+  }
+  return { at, ran, paid };
+}
+
+/** What's on a screen at one square: the last thing drawn there, or nothing. */
+export function under(items: { x: number; y: number; w: number; h?: number }[], x: number, y: number): number | null {
+  const k = items.findLastIndex((i) => x >= i.x && x < i.x + i.w && y >= i.y && y < i.y + (i.h ?? 1));
+  return k < 0 ? null : k;
+}

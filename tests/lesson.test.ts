@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { DISGUISES, arrive, atCut, beaten, bill, blocked, bm25, border, brew, chances, checkQuote, choose, connectors, cover, disguise, explore, fewest, flagged, gate, giveBack, grade, hop, imitate, inARow, lasts, layout, legs, marked, mergePair, napkin, nearest, outer, pairCounts, picks, pieces, ranking, readPage, remembered, repeats, rerank, resync, reused, route, rrf, sample, schedule, scribble, send, share, shrink, stall, terms, topP, truly, typical, wordByWord, written, zones, type Sync } from "@/lib/lesson-sims";
+import { DISGUISES, arrive, atCut, beaten, bestDraft, bill, blocked, bm25, border, brew, chances, checkQuote, choose, connectors, cover, crew, disguise, explore, fewest, flagged, gate, giveBack, grade, halves, hop, imitate, inARow, jot, lasts, layout, legs, marked, meets, mergePair, napkin, nearest, onTable, outer, pairCounts, picks, pieces, powerCuts, ranking, readPage, remembered, repeats, replan, rerank, resync, reused, route, rrf, sample, schedule, scribble, send, share, shrink, stall, terms, topP, truly, typical, under, wordByWord, written, zones, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -14,6 +14,7 @@ type Of<K extends Show["kind"]> = Extract<Show, { kind: K }>;
 /** The shows of one kind in a lesson, in order. */
 const shows = <K extends Show["kind"]>(id: string, kind: K) => lessons.find((c) => c.id === id)!.lesson!.flatMap((x) => (x.show?.kind === kind ? [x.show as Of<K>] : []));
 const nums = (v: unknown[]) => v as number[];
+const LANGS = ["en", "es"] as const;
 const win = (f: LessonFrame) => [f.from, f.to];
 
 describe("lessons", () => {
@@ -277,7 +278,6 @@ describe("lessons about language models", () => {
 });
 
 describe("lessons about searching your documents", () => {
-  const LANGS = ["en", "es"] as const;
   const bars = (id: string, nth = 0) => shows(id, "pick")[nth].options.map((o) => o.rows!.map((r) => (typeof r.value === "string" ? r.value : r.value.en)));
   /** Where the text that answers comes out, for each question and each way to search (0 = not there). */
   const places = (show: Of<"search">, l: "en" | "es") => show.queries.map((q) => {
@@ -413,7 +413,10 @@ describe("lessons about agents", () => {
   });
 
   it("no sorting game can be won by always tapping the same place", () => {
-    for (const c of lessons) for (const x of shows(c.id, "sort")) for (const k of x.bins.keys()) expect(x.items.filter((i) => i.bin === k).length, c.id).toBeLessThan(x.items.length / 2);
+    for (const c of lessons) for (const x of shows(c.id, "sort")) for (const k of x.bins.keys()) {
+      const n = x.items.filter((i) => i.bin === k).length; // with only two places, as even as it can be
+      if (x.bins.length === 2) expect(n, c.id).toBeLessThanOrEqual(Math.ceil(x.items.length / 2)); else expect(n, c.id).toBeLessThan(x.items.length / 2);
+    }
   });
 });
 
@@ -524,7 +527,6 @@ describe("lessons about running a model for real", () => {
 });
 
 describe("lessons about security", () => {
-  const LANGS = ["en", "es"] as const;
 
   it("an order in an email reads like any other sentence", () => {
     const [{ pieces }] = shows("prompt-injection", "mixed"); expect(pieces).toHaveLength(3);
@@ -629,7 +631,6 @@ describe("lessons about the whole picture", () => {
 });
 
 describe("lessons about choosing a model and making it yours", () => {
-  const LANGS = ["en", "es"] as const;
 
   it("the notes add up, and only finished notes help: too little paper is worse than none", () => {
     const [{ tasks, room }] = shows("reasoning-models", "think"), [marbles, email] = tasks;
@@ -679,7 +680,6 @@ describe("lessons about choosing a model and making it yours", () => {
 });
 
 describe("lessons about searching in depth", () => {
-  const LANGS = ["en", "es"] as const;
 
   it("a loose piece isn't found first, and with its note it is", () => {
     const [{ q, want, pieces: loose }] = shows("contextual-retrieval", "notes");
@@ -748,6 +748,65 @@ describe("lessons about searching in depth", () => {
   });
 });
 
+describe("lessons about bigger agents", () => {
+  it("everything doesn't fit on the table, and what each step needs does", () => {
+    const [{ papers, jobs, room }] = shows("context-engineering", "table"), all = papers.map((_, k) => k);
+    expect(onTable(papers, all, jobs[0].needs, room).fits).toBe(false);
+    for (const j of jobs) { expect(onTable(papers, j.needs, j.needs, room)).toMatchObject({ fits: true, missing: [], extra: [] }); expect(onTable(papers, j.needs.slice(1), j.needs, room).missing).toEqual(j.needs.slice(0, 1)); }
+    // one thing nobody ever needs, and at least one step where last step's things don't all fit on top of the new ones
+    expect(all.filter((k) => !jobs.some((j) => j.needs.includes(k)))).toEqual([4]);
+    expect(jobs.slice(1).some((j, i) => !onTable(papers, [...new Set([...jobs[i].needs, ...j.needs])], j.needs, room).fits)).toBe(true);
+  });
+
+  it("the same three trades always send someone who isn't needed, or leave someone out", () => {
+    const [{ jobs, fixed, tasks }] = shows("orchestrator-workers", "crew"), at = jobs.map((j) => crew(j.needs, fixed));
+    expect(at.map((x) => [x.wasted.length, x.missing.length])).toEqual([[2, 0], [1, 1], [0, 0], [0, 3]]);
+    for (const j of jobs) expect(crew(j.needs, j.needs)).toEqual({ done: j.needs, wasted: [], missing: [] }); expect(jobs.at(-1)!.needs.length).toBe(tasks.length);
+    const [{ tasks: four }] = shows("orchestrator-workers", "clock"); expect([four.reduce((a, x) => a + x.time, 0), Math.max(...four.map((x) => x.time))]).toEqual([150, 40]);
+  });
+
+  it("“it could be better” ends with a last draft that isn't the best; saying what's missing ends with one that passes", () => {
+    const [{ rules, ways }] = shows("evaluator-optimizer", "rounds");
+    for (const l of LANGS) {
+      const ds = rules.map((r) => ({ max: r.max, has: r.has?.[l], not: r.not?.[l] })), met = (w: number) => ways[w].drafts.map((d) => ds.filter((x) => meets(d.text[l], x)).length);
+      expect([met(0), met(1)], l).toEqual([[0, 2, 1], [0, 2, 3]]); expect(bestDraft(ways[0].drafts.map((d) => d.text[l]), ds), l).toBe(1); expect(bestDraft(ways[1].drafts.map((d) => d.text[l]), ds), l).toBe(2);
+    }
+    expect(bestDraft(["a", "b"], [{ max: 1 }])).toBe(0); expect(meets("FRIDAY", { has: "friday" })).toBe(true);
+  });
+
+  it("changing only what's left does fewer steps than starting again, and going on as if nothing had happened fails", () => {
+    const [{ steps, breaks, rest }] = shows("planning", "replan"), run = (how: Turn) => replan(steps.length, breaks, rest.length, how);
+    expect((["on", "again", "change"] as Turn[]).map((h) => [run(h).ok, run(h).log.length])).toEqual([[false, 5], [true, 8], [true, 6]]);
+    expect(run("again").log.filter((x) => x.state === "twice").map((x) => x.step)).toEqual([0, 1]); expect(run("change").log.some((x) => x.state === "twice")).toBe(false);
+  });
+
+  it("writing everything down leaves two notes that contradict each other; correcting leaves one", () => {
+    const [{ says, about }] = shows("agent-memory", "notebook"), food = (how: Jot) => jot(says, how).filter((k) => says[k].about === about);
+    expect([jot(says, "all").length, jot(says, "facts").length, jot(says, "last").length]).toEqual([6, 4, 3]); expect([food("facts").length, food("last")]).toEqual([2, [4]]);
+  });
+
+  it("the two halves only meet when all three things were said", () => {
+    const same = (t: boolean[]) => { const [a, b] = halves(t); return a.height === b.height && a.thick === b.thick && a.rail === b.rail; };
+    for (let n = 0; n < 8; n++) { const t = [0, 1, 2].map((k) => !!(n & (1 << k))); expect(same(t), String(t)).toBe(n === 7); }
+    const [{ lines, says }] = shows("multi-agent", "napkin"), day = (how: number, many: number) => Number(napkin([{ n: 2000 }, { op: "×", n: lines[1].options[how].n }, { op: "×", n: lines[2].options[many].n }, { op: "×", n: 3e-6 }]).at(-1)!.toFixed(1));
+    expect([0, 1].flatMap((m) => [0, 1, 2].map((h) => day(h, m)))).toEqual([0.6, 2.4, 9, 60, 240, 900]); expect([day(2, 0), day(1, 1), day(2, 1)].map((x) => says.findLastIndex((y) => x >= y.from))).toEqual([0, 1, 2]);
+  });
+
+  it("a cut right after paying charges twice, unless the payment has a number", () => {
+    const [{ steps }] = shows("durable-agents", "crash"), pays = steps.map((x) => !!x.pays), day = [...Array(3).fill("go"), "cut", ...Array(9).fill("go")] as ("go" | "cut")[];
+    const run = (save: boolean, number: boolean) => powerCuts(pays, day, { save, number });
+    expect(pays.indexOf(true)).toBe(2); expect([run(false, false), run(true, false), run(false, true), run(true, true)].map((x) => [x.at, x.ran, x.paid])).toEqual([[5, 8, 2], [5, 6, 2], [5, 8, 1], [5, 6, 1]]);
+  });
+
+  it("on every screen, the right square is on top and can be pressed", () => {
+    const [{ shots }] = shows("computer-use", "screen");
+    for (const { items, want } of shots) { const t = items[want]; expect(t.soft).toBeFalsy(); for (let x = t.x; x < t.x + t.w; x++) for (let y = t.y; y < t.y + (t.h ?? 1); y++) expect(under(items, x, y)).toBe(want); for (const i of items) { expect(i.x + i.w).toBeLessThanOrEqual(5); expect(i.y + (i.h ?? 1)).toBeLessThanOrEqual(6); } }
+    expect(under(shots[0].items, 4, 4)).toBeNull();
+    const [{ lines, says }] = shows("computer-use", "napkin"), out = [[0, 0], [2, 0], [1, 1]].map(([a, b]) => napkin([{ n: lines[0].options[a].n }, { op: "×", n: lines[1].options[0].n }, { op: "×", n: lines[2].options[b].n }]).at(-1)!);
+    expect(out).toEqual([5336, 66_700, 6_403_200]); expect(out.map((x) => says.findLastIndex((y) => x >= y.from))).toEqual([0, 0, 2]);
+  });
+});
+
 describe("the code in a lesson runs and does what the lesson says", () => {
   let py: { runPython: (code: string, o?: { globals: unknown }) => unknown; globals: { get: (k: string) => () => unknown } };
   beforeAll(async () => {
@@ -759,6 +818,49 @@ describe("the code in a lesson runs and does what the lesson says", () => {
   const NODE = "class N:\n    def __init__(self, val=0, next=None, left=None, right=None):\n        self.val, self.next, self.left, self.right = val, next, left, right\n";
   /** What a lesson's code takes for granted. */
   const BEFORE: Record<string, string> = {
+    "tool-design": 'SERVICES = ["payments", "users"]\nfind = lambda service, words: [f"{service} {k}" for k in range(int(words))]\n',
+    "orchestrator-workers": `sent = []
+def boss(what, x):
+    return [f"{x} {k}" for k in range(50)] if what.startswith("Split") else " + ".join(x)
+def at_once(do, orders):
+    sent.extend(orders)
+    return [do(x) for x in orders]
+worker = str.upper
+`,
+    "evaluator-optimizer": `notes_seen = []
+def writer(task, notes):
+    notes_seen.append(notes)
+    return task[len(notes_seen) - 1]
+editor = {"a": (0, "too long"), "b": (2, "the day"), "c": (1, "hm"), "d": (3, "")}.get
+`,
+    planning: `plans = []
+def plan(goal, done=(), why=""):
+    plans.append((tuple(done), why))
+    return ["fish", "serve"] if goal == "never" else (["shop", "rice", "fish", "serve"] if not why else ["chicken", "serve"])
+do = lambda step: (step != "fish", "it's bad" if step == "fish" else "")
+`,
+    "agent-memory": 'day = [0]\ndef today():\n    day[0] += 1\n    return day[0]\nuseful = lambda note, question: 5 * (question in note[0]) + note[1] / 100\n',
+    "multi-agent": 'split = lambda task: [task + str(k) for k in range(9)]\nat_once = lambda do, xs: [do(x) for x in xs]\nlook = str.upper\nwrite = lambda task, notes: (task, notes)\n',
+    a2a: `from types import SimpleNamespace as Task
+class Agent:
+    def __init__(self, *states): self.states, self.log = list(states), []
+    def turn(self): return Task(id=81, state=self.states.pop(0), asks="which?", result=1240)
+    def send(self, text, id=None):
+        self.log.append((text, id))
+        if id is None: return self.turn()
+    def wait(self, id): return self.turn()
+answer = lambda asks: "north"
+check = lambda result: f"checked {result}"
+`,
+    "agent-postmortems": `from types import SimpleNamespace as Copy
+runs = [0]
+copy_of_that_day = lambda: Copy(customers=list(range(9000)), tests=[1, 2])
+def agent(order, db):
+    runs[0] += 1
+    db.tests.clear()
+    if bad and runs[0] == 13: db.customers.clear()
+bad = False
+`,
     "query-transformation": `from types import SimpleNamespace as Ways
 small_model = lambda chat, message: Ways(whole=chat + message, others=["x", "y"])
 asked = []
@@ -818,6 +920,33 @@ def run(c):
     "llm-observability": 'q = "hi"\nsearch = lambda q: f"page of {q}"\nwrite = lambda q, page: f"{q} / {page}"\n',
   };
   const CHECKS: Record<string, string> = {
+    "tool-design": 'search_logs("paymnts", "3") == "It can be: payments, users" and len(search_logs("payments", "20")) == 20 and search_logs("users", "500")[-1] == "480 more" and len(search_logs("users", "500")) == 21',
+    "context-engineering": `(lambda c: [t["text"] for t in tidy(c, keep=2)])([{"from": "tool", "text": "a"}, {"from": "you", "text": "b"}, {"from": "tool", "text": "c"}, {"from": "tool", "text": "d"}]) == ["(used)", "b", "c", "d"]`,
+    "orchestrator-workers": 'solve("q") == "Q 0 + Q 1 + Q 2 + Q 3 + Q 4" and len(sent) == 5',
+    "evaluator-optimizer": 'polish(["a", "b", "c"]) == "b" and notes_seen == ["", "too long", "the day"] and [notes_seen.clear(), polish(["d", "a"])][1] == "d" and len(notes_seen) == 1',
+    planning: `carry_out("dinner") == ["shop", "rice", "chicken", "serve"] and plans == [((), ""), (("shop", "rice"), "it's bad")] and carry_out("never") == "I need a person" and len(plans) == 6`,
+    "agent-memory": `book = {}
+[save(book, "ana", *x) for x in (("food", "no meat"), ("seat", "window"), ("food", "eats fish"))]
+save(book, "ben", "food", "fish")
+[save(book, "ana", str(k), "x") for k in range(20)]
+recall(book, "ana", "fish")[-1][0] == "eats fish" and len(recall(book, "ana", "fish")) == 8 and "no meat" not in str(book) and len(recall(book, "ben", "fish")) == 1`,
+    "multi-agent": 'big_change("t") == ("t", ["T0", "T1", "T2", "T3", "T4"])',
+    "durable-agents": `did, history = [], {}
+def pay(number):
+    did.append(number)
+    if len(did) == 2: raise SystemError("off")
+    return "ok"
+try: run("7", [pay] * 3, history)
+except SystemError: pass
+run("7", [pay] * 3, history) == {0: "ok", 1: "ok", 2: "ok"} and did == ["7-0", "7-1", "7-1", "7-2"]`,
+    "computer-use": '[check(*x) for x in (("claims.example.com", "click", 3), ("bank.example.net", "click", 3), ("claims.example.com", "click", 51), ("claims.example.com", "send", 3))] == ["go on", "stop", "stop", "ask a person"]',
+    a2a: 'x = Agent("working", "canceled"); y = Agent("submitted", "working", "needs you", "working", "completed")\nfollow(y, "boxes") == "checked 1240" and y.log == [("boxes", None), ("north", 81)] and follow(Agent("working", "failed"), "boxes") is None and follow(x, "boxes") is None',
+    "agent-postmortems": `test_incident_12()
+fine = runs[0] == 20
+runs[0], bad = 0, True
+try: test_incident_12(); caught = False
+except AssertionError: caught = True
+fine and caught and runs[0] == 13`,
     "query-transformation": "find('Vacation ', 'in Mexico') == ['in mexico', 'vacation in mexico', 'x', 'y'] and {k for _, k in asked} == {50}",
     "contextual-retrieval": "prepare('ACME report', ['a', 'b']) == [{'search': 'ACME a', 'show': 'a'}, {'search': 'ACME b', 'show': 'b'}]",
     "ann-indexes": "recall(Index(), ['a', 'b'], k=4) == 7 / 8",

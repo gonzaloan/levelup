@@ -158,6 +158,29 @@ export const T = {
       q: "How do you update the copy?", ways: { none: "Not yet", all: "All of it again", changed: "Only what changed", both: "What changed and what was deleted" }, original: "Original", copy: "Copy", deleted: "Deleted", redone: "Pieces done again", of: (n: number, all: number): string => `${n} of ${all}`,
       say: { none: "The assistant reads the copy. It answers with old things, and very sure of itself.", all: "It's all right. But you did everything again because of a few changes.", changed: "Almost free. But nobody told the copy that a page was deleted, and it's still there.", both: "The same work, and nothing is left over. This is how it's done." },
     },
+    table: {
+      q: "Which step are you on?", papers: "Tap to put it on the table or take it away", size: (n: number): string => `${n}`, used: "Room taken", of: (n: number, all: number): string => `${n} of ${all}`,
+      full: "It doesn't fit. Something is going to fall off, and you don't choose what.", missing: "It fits, but something this step needs is missing. It'll have to guess.", extra: (n: number): string => `It works. But ${n === 1 ? "there's 1 thing" : `there are ${n} things`} it doesn't need: it pays for reading ${n === 1 ? "it" : "them"}, and gets distracted.`, right: "Exactly what this step needs, and nothing else.",
+    },
+    crew: {
+      job: "What job came in?", q: "Who shares it out?", who: ["Your code, always the same", "A model, after reading it"], done: "Done", wasted: "Nobody needed it", missing: "Nobody did it",
+      short: (n: number): string => `${n === 1 ? "1 task was" : `${n} tasks were`} left undone. The list was written before seeing the job.`, over: (n: number): string => `Nothing is missing, but you paid for ${n === 1 ? "1 task" : `${n} tasks`} that ${n === 1 ? "wasn't" : "weren't"} needed.`, luck: "This time the fixed list was right. If it's always like this, you don't need a model to share it out.", right: "What was needed, no more and no less. It read the job first.",
+    },
+    rounds: { q: "How does the editor explain it?", draft: (n: number): string => `Draft ${n}`, letters: (n: number): string => `It has ${n} letters`, editor: "The editor says", go: "Correct it", more: "It doesn't pass yet.", pass: (n: number): string => `It passes on draft ${n}. Stop here.`, over: (n: number): string => `That's the limit, and it still doesn't pass. Hand in the best one, draft ${n}, not the last one.` },
+    replan: {
+      plan: "The plan", log: "What gets done", go: "Do the next step", start: "Follow it step by step.", good: "So far, so good.", q: "What do you do with the plan?", ways: { on: "Go on as if nothing", again: "Start from the beginning", change: "Change only what's left" }, twice: "Again", total: (n: number): string => `${n} steps in total.`,
+      say: { on: "Everything after that came out wrong. The plan was old, and nobody looked at it.", again: "It came out right, but you repeated what was already done.", change: "It came out right, and what was done stayed done." },
+    },
+    notebook: {
+      q: "What does it write down?", ways: { all: "Everything, as it is", facts: "Only the facts", last: "The facts, corrected" }, book: (n: number): string => `The notebook: ${n} notes`, later: "Months later, someone asks",
+      buried: (n: number): string => `It has to look among ${n} notes, and it finds two that disagree. Some days it gets it right, and others it doesn't.`, clash: (n: number): string => `Shorter. But ${n} notes about the same thing disagree, and it doesn't know which one to believe.`, one: "A single note, and it's the one that counts. The old one was replaced.",
+    },
+    bridge: { q: "What do you tell both of them?", traits: ["The height", "How thick it is", "The railing"], drawn: (n: number): string => `A bridge built in two halves, with ${n} ${n === 1 ? "thing that doesn't" : "things that don't"} match`, none: "Each one did a good job. Together they don't work: each one decided on their own what nobody told them.", some: "Better. What you didn't say, each one keeps deciding on their own.", all: "Now it's one bridge. But you had to think of every detail, before starting." },
+    crash: {
+      save: "What does it write down?", saves: ["Nothing", "Each finished step"], pay: "How does it pay?", pays: ["It just pays", "With a payment number"], done: "Done", ran: "Steps done, counting the repeated ones", paid: "Times it paid", times: (n: number): string => `${n}`, next: "Do the next step", cut: "Pull the plug",
+      go: "Go on. When you want, pull the plug.", zero: "Everything went off, and it remembers nothing. Back to the first step.", back: (n: number): string => `It went off just before writing down the last step. It goes back to step ${n}, and does it again.`, twice: "It paid twice! The first payment did go through, but it didn't get to write it down.", fine: "It finished, in spite of the power cut.", quiet: "It finished, and nothing went wrong. Try again, pulling the plug right after paying.",
+    },
+    screen: { cell: (x: number, y: number, what: string): string => `Column ${x}, row ${y}: ${what}`, nothing: "nothing", seen: "Pictures it had to look at", start: "Press the right square.", next: "The screen changed: a new picture. And now?", empty: "There's nothing there. Another picture, and you try again.", wrong: (x: string): string => `You pressed “${x}”. That wasn't it. Another picture, and you try again.` },
     odds: {
       rate: "How often does one step work?", steps: "How many steps?", check: "A check after each step?", no: "No check", yes: "Check and one more try",
       say: (n: number): string => `${n} of 100 reach the end.`,
@@ -337,6 +360,29 @@ export const T = {
       q: "¿Cómo actualizas la copia?", ways: { none: "Todavía no", all: "Todo de nuevo", changed: "Solo lo que cambió", both: "Lo que cambió y lo que se borró" }, original: "Original", copy: "Copia", deleted: "Borrada", redone: "Trozos que rehaces", of: (n: number, all: number): string => `${n} de ${all}`,
       say: { none: "El asistente lee la copia. Responde con cosas viejas, y con total seguridad.", all: "Quedó bien. Pero rehiciste todo por unos pocos cambios.", changed: "Casi gratis. Pero nadie le avisó a la copia que se borró una página, y sigue ahí.", both: "El mismo trabajo, y no sobra nada. Así se hace." },
     },
+    table: {
+      q: "¿En qué paso estás?", papers: "Toca para ponerlo en la mesa o quitarlo", size: (n: number): string => `${n}`, used: "Espacio ocupado", of: (n: number, all: number): string => `${n} de ${all}`,
+      full: "No cabe. Algo se va a caer, y no eliges qué.", missing: "Cabe, pero falta algo que este paso necesita. Va a tener que adivinar.", extra: (n: number): string => `Sirve. Pero ${n === 1 ? "sobra 1 cosa" : `sobran ${n} cosas`}: paga por ${n === 1 ? "leerla" : "leerlas"}, y se distrae.`, right: "Justo lo que este paso necesita, y nada más.",
+    },
+    crew: {
+      job: "¿Qué trabajo llegó?", q: "¿Quién lo reparte?", who: ["Tu código, siempre igual", "Un modelo, después de leerlo"], done: "Hecha", wasted: "No hacía falta", missing: "Nadie la hizo",
+      short: (n: number): string => `${n === 1 ? "Quedó 1 tarea" : `Quedaron ${n} tareas`} sin hacer. La lista se escribió antes de ver el trabajo.`, over: (n: number): string => `No falta nada, pero pagaste ${n === 1 ? "1 tarea que no hacía" : `${n} tareas que no hacían`} falta.`, luck: "Esta vez la lista fija sirvió. Si siempre es así, no necesitas un modelo que reparta.", right: "Lo que hacía falta, ni más ni menos. Leyó el trabajo primero.",
+    },
+    rounds: { q: "¿Cómo lo explica quien edita?", draft: (n: number): string => `Borrador ${n}`, letters: (n: number): string => `Tiene ${n} letras`, editor: "Quien edita dice", go: "Corregirlo", more: "Todavía no pasa.", pass: (n: number): string => `Pasa en el borrador ${n}. Hasta aquí.`, over: (n: number): string => `Se acabaron las vueltas, y no pasa. Entrega el mejor, el borrador ${n}, no el último.` },
+    replan: {
+      plan: "El plan", log: "Lo que se hace", go: "Hacer el siguiente paso", start: "Síguelo paso a paso.", good: "Hasta aquí, todo bien.", q: "¿Qué haces con el plan?", ways: { on: "Seguir como si nada", again: "Empezar de cero", change: "Cambiar solo lo que falta" }, twice: "Otra vez", total: (n: number): string => `${n} pasos en total.`,
+      say: { on: "Todo lo que vino después salió mal. El plan estaba viejo, y nadie lo miró.", again: "Salió bien, pero repetiste lo que ya estaba hecho.", change: "Salió bien, y lo hecho quedó hecho." },
+    },
+    notebook: {
+      q: "¿Qué anota?", ways: { all: "Todo, tal cual", facts: "Solo los datos", last: "Los datos, corregidos" }, book: (n: number): string => `La libreta: ${n} notas`, later: "Meses después, alguien pregunta",
+      buried: (n: number): string => `Tiene que buscar entre ${n} notas, y encuentra dos que se contradicen. Unos días acierta, y otros no.`, clash: (n: number): string => `Más corta. Pero ${n} notas sobre lo mismo se contradicen, y no sabe a cuál creerle.`, one: "Una sola nota, y es la que vale. La vieja se reemplazó.",
+    },
+    bridge: { q: "¿Qué les dices a los dos?", traits: ["La altura", "El grosor", "La baranda"], drawn: (n: number): string => `Un puente hecho en dos mitades, con ${n} ${n === 1 ? "cosa que no coincide" : "cosas que no coinciden"}`, none: "Cada uno hizo bien su parte. Juntas no sirven: lo que nadie les dijo, cada uno lo decidió solo.", some: "Mejor. Lo que no dijiste, cada uno lo sigue decidiendo solo.", all: "Ahora sí es un puente. Pero tuviste que pensar en cada detalle, antes de empezar." },
+    crash: {
+      save: "¿Qué anota?", saves: ["Nada", "Cada paso terminado"], pay: "¿Cómo paga?", pays: ["Paga y ya", "Con un número de pago"], done: "Hecho", ran: "Pasos hechos, contando los repetidos", paid: "Veces que pagó", times: (n: number): string => `${n}`, next: "Hacer el siguiente paso", cut: "Cortar la luz",
+      go: "Avanza. Cuando quieras, corta la luz.", zero: "Se apagó todo, y no recuerda nada. De vuelta al primer paso.", back: (n: number): string => `Se apagó justo antes de anotar el último paso. Vuelve al paso ${n}, y lo hace de nuevo.`, twice: "¡Pagó dos veces! El primer pago sí salió, pero no alcanzó a anotarlo.", fine: "Terminó, a pesar del corte de luz.", quiet: "Terminó, y nada salió mal. Prueba otra vez, cortando la luz justo después de pagar.",
+    },
+    screen: { cell: (x: number, y: number, what: string): string => `Columna ${x}, fila ${y}: ${what}`, nothing: "nada", seen: "Fotos que tuvo que mirar", start: "Presiona el cuadro correcto.", next: "La pantalla cambió: otra foto. ¿Y ahora?", empty: "Ahí no hay nada. Otra foto, y pruebas de nuevo.", wrong: (x: string): string => `Presionaste «${x}». No era eso. Otra foto, y pruebas de nuevo.` },
     odds: {
       rate: "¿Cuántas veces sale bien un paso?", steps: "¿Cuántos pasos?", check: "¿Una revisión después de cada paso?", no: "Sin revisión", yes: "Revisión y otro intento",
       say: (n: number): string => `${n} de 100 ${n === 1 ? "llega" : "llegan"} al final.`,

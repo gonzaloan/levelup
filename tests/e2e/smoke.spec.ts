@@ -308,6 +308,44 @@ test("the lessons about searching in depth can be played: notes, walk, zones, pl
   await step(0).getByRole("button").nth(3).click(); await expect(step(0)).toContainText("3 of 100");
 });
 
+test("the lessons about bigger agents can be played: table, crew, drafts, plan, notebook, bridge, power cut, screen", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  await page.goto("/en/c/context-engineering/");
+  await expect(step(0)).toContainText("15 of 9");
+  for (const name of [/^Frying pan/, /^Eggs/, /^Cake flour/, /^Plates/]) await press(0, name);
+  await expect(step(0)).toContainText("Exactly what this step needs, and nothing else.");
+  await page.goto("/en/c/orchestrator-workers/");
+  await press(0, "The whole house"); await expect(step(0).getByText("Nobody did it")).toHaveCount(3);
+  await press(0, "A model, after reading it"); await expect(step(0).getByText("Nobody did it")).toHaveCount(0);
+  await page.goto("/en/c/evaluator-optimizer/");
+  for (let k = 0; k < 2; k++) await press(0, "Correct it");
+  await expect(step(0)).toContainText("draft 2, not the last one");
+  await press(0, "“This is missing, here”"); for (let k = 0; k < 2; k++) await press(0, "Correct it");
+  await expect(step(0)).toContainText("It passes on draft 3.");
+  await page.goto("/en/c/planning/");
+  for (let k = 0; k < 3; k++) await step(0).locator("button.btn-solid").click();
+  await expect(step(0)).toContainText("The fish has gone bad.");
+  await step(0).getByRole("button").nth(1).click(); await expect(step(0)).toContainText("8 steps");
+  await step(0).getByRole("button").nth(2).click(); await expect(step(0)).toContainText("6 steps");
+  await page.goto("/en/c/agent-memory/");
+  await press(0, "Only the facts"); await expect(step(0)).toContainText("disagree");
+  await press(0, "The facts, corrected"); await expect(step(0)).toContainText("The notebook: 3 notes");
+  await page.goto("/en/c/multi-agent/");
+  for (const name of ["The height", "How thick it is"]) await press(0, name);
+  await expect(step(0).getByRole("img")).toHaveAccessibleName(/1 thing that doesn't match/);
+  await press(0, "The railing"); await expect(step(0)).toContainText("Now it's one bridge.");
+  await page.goto("/en/c/durable-agents/");
+  const buy = async () => { for (let k = 0; k < 3; k++) await press(0, "Do the next step"); await press(0, "Pull the plug"); for (const go = step(0).getByRole("button", { name: "Do the next step" }); await go.count(); ) await go.click(); };
+  await buy(); await expect(step(0)).toContainText("It paid twice!");
+  await press(0, "Each finished step"); await press(0, "With a payment number");
+  await buy(); await expect(step(0)).toContainText("It finished, in spite of the power cut.");
+  await page.goto("/en/c/computer-use/");
+  await press(0, "Column 1, row 4: News"); await expect(step(0)).toContainText("You pressed “News”.");
+  for (const name of ["Column 4, row 2: Search", "Column 4, row 4: Close", "Column 4, row 4: Copy"]) await press(0, name);
+  await expect(step(0)).toContainText("would have been a single call");
+});
+
 test("the lessons about choosing and adapting a model can be played: paper, photo, gap, folder, strips, factory", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, name: string) => step(i).getByRole("button", { name, exact: true }).click();

@@ -96,6 +96,13 @@ before its diagram.
   until the names are joined; none of them says the answer), `match` (word by word against one point for the whole text;
   `close` is made up, say so), `replica` (originals and their copy: redo nothing, everything, what changed, or also what
   was deleted). Walks, zones and joins are worked out in `src/lib/lesson-sims.ts`: never write a result by hand.
+- **About bigger agents:** `table` (a small table: put on it only what each step needs; everything together must not fit),
+  `crew` (jobs of several sizes, shared out by a fixed list or after reading them), `rounds` (a writer and an editor; the
+  rules are `max`, `has` or `not`, and each draft is really checked), `replan` (a plan that breaks halfway: go on, start
+  again, or change what's left), `notebook` (the same messages written down in three ways, and a question months later),
+  `bridge` (half each, without seeing each other), `crash` (pull the plug whenever you like; one step pays), `screen` (press
+  on a picture, on a grid of 5 × 6).
+- In a row of steps (`chips`), `at` is where you are now; `mark` is red, only for something that goes wrong.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.
 - A new kind of `show` goes in `src/components/lesson/`, `types.ts` and the validator. The numbers a

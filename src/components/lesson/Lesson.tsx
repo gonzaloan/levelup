@@ -15,6 +15,7 @@ import { Copies, Legs, Mask, Mixed, Sneak } from "./Security";
 import { Factory, Folder, Gap, Photo, Strips, Think } from "./Adapt";
 import { Fit, Napkin } from "./Design";
 import { Hops, Match, Notes, Ranks, Replica, Web, Zones } from "./Find";
+import { Bridge, Crash, Crew, Notebook, Replan, Rounds, Screen, Table } from "./Team";
 import { Cut, Filter, Page, Rerank, Search, Verify } from "./Rag";
 import s from "./lesson.module.css";
 
@@ -92,6 +93,14 @@ function Show({ show, locale }: { show: NonNullable<LessonStep["show"]>; locale:
     case "web": return <Web q={t(show.q, locale)} names={show.names.map(named)} docs={show.docs.map((x) => ({ ...x, text: t(x.text, locale) }))} from={show.from} to={show.to} answer={t(show.answer, locale)} locale={locale} />;
     case "match": return <Match words={show.words.map((x) => t(x, locale))} texts={show.texts.map((x) => ({ ...named(x), words: x.words.map((y) => t(y, locale)) }))} locale={locale} />;
     case "replica": return <Replica pages={show.pages.map((x) => ({ ...x, name: t(x.name, locale), was: t(x.was, locale), now: x.now && t(x.now, locale) }))} locale={locale} />;
+    case "table": return <Table room={show.room} papers={show.papers.map(named)} jobs={show.jobs.map((x) => ({ ...x, text: t(x.text, locale) }))} locale={locale} />;
+    case "crew": return <Crew tasks={show.tasks.map((x) => t(x, locale))} jobs={show.jobs.map(named)} fixed={show.fixed} locale={locale} />;
+    case "rounds": return <Rounds task={t(show.task, locale)} rules={show.rules.map((x) => ({ label: t(x.label, locale), max: x.max, has: x.has && t(x.has, locale), not: x.not && t(x.not, locale) }))} ways={show.ways.map((x) => ({ label: t(x.label, locale), drafts: x.drafts.map((y) => ({ text: t(y.text, locale), note: t(y.note, locale) })) }))} locale={locale} />;
+    case "replan": return <Replan steps={show.steps.map((x) => t(x, locale))} breaks={show.breaks} news={t(show.news, locale)} rest={show.rest.map((x) => t(x, locale))} locale={locale} />;
+    case "notebook": return <Notebook says={show.says.map((x) => ({ when: t(x.when, locale), text: t(x.text, locale), about: x.about, note: x.note && t(x.note, locale) }))} ask={t(show.ask, locale)} about={show.about} locale={locale} />;
+    case "bridge": return <Bridge locale={locale} />;
+    case "crash": return <Crash steps={show.steps.map(named)} locale={locale} />;
+    case "screen": return <Screen goal={t(show.goal, locale)} shots={show.shots.map((x) => ({ ...x, items: x.items.map(named) }))} done={t(show.done, locale)} locale={locale} />;
     case "odds": return <Odds rates={show.rates} steps={show.steps} again={show.again} locale={locale} />;
     case "clock": return <Clock tasks={show.tasks.map(named)} unit={show.unit} limit={show.limit} locale={locale} />;
     case "vote": return <Vote voters={show.voters.map((v) => t(v, locale))} cases={show.cases.map((c) => ({ ...c, text: t(c.text, locale) }))} locale={locale} />;
