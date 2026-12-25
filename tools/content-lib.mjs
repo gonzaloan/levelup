@@ -378,6 +378,49 @@ function lessonStep(f, x, t, list, E) {
     if (!(s.tries >= 3 && s.tries <= 6)) E(`${f}.show.tries: want 3-6`);
   } else if (s?.kind === "sift") {
     if (!(s.n === 200 && s.bad?.length === 3 && s.bad[0] === 0 && s.bad[2] <= 100 && s.catches > 50 && s.clears > 50) || !rising(s.bad)) E(`${f}.show: want 200 people, three rising counts from 0, and how often it's right`);
+  } else if (s?.kind === "tray") {
+    list(`${f}.show.items`, s.items, 5, 6, (g, y) => t(g, y, { max: 2, es: false }));
+    if (!(s.orders?.length >= 10 && s.orders.length <= 14 && s.orders.every((x) => s.items?.[x])) || s.room !== 3 || !(s.near > 0 && s.far >= s.near * 5)) E(`${f}.show: want 10-14 orders of those things, room for 3, and a back room at least 5 times slower`);
+  } else if (s?.kind === "rail") {
+    list(`${f}.show.orders`, s.orders, 5, 6, (g, y) => t(g, y, { max: 2, es: false })); list(`${f}.show.people`, s.people, 3, 3, (g, y) => t(g, y, { max: 2, es: false }));
+  } else if (s?.kind === "presses") {
+    if (!s.who || !(s.amount > 0) || !(s.lost >= 1 && s.lost <= 3)) E(`${f}.show: want a name, an amount, and 1-3 answers that get lost`);
+  } else if (s?.kind === "redial") {
+    if (!(s.people >= 20 && s.people <= 60 && s.can * 3 < s.people && s.minutes >= 15 && s.minutes <= 30)) E(`${f}.show: want 20-60 people, a line that fits less than a third of them, and 15-30 minutes`);
+  } else if (s?.kind === "refill") {
+    list(`${f}.show.games`, s.games, 2, 3, (g, y) => { t(`${g}.label`, y.label, { max: 3, es: false }); if (!(y.costs > 0 && y.costs <= s.room)) E(`${g}.costs: want something that fits on the card`); });
+    if (!(s.room >= 5 && s.room <= 12 && s.per >= 1 && s.per < s.room / 2)) E(`${f}.show: want room for 5-12, and a refill of less than half`);
+  } else if (s?.kind === "door") {
+    if (!(s.come > s.can && s.patience >= 1 && s.room <= s.can * s.patience && s.turns >= 6 && s.turns <= 9 && s.each > 0) || (s.come - s.can) * (s.turns - 1) <= s.can * s.patience) E(`${f}.show: want more people than dishes, a limit that keeps the wait short, and enough turns for the line to go wrong`);
+  } else if (s?.kind === "lanes") {
+    const r = s.carts?.map((_, k) => k % s.lanes), top = (p) => Math.max(...Array.from({ length: s.lanes }, (_, l) => s.carts.reduce((a, c, k) => a + (p[k] === l ? c : 0), 0)));
+    if (!(s.carts?.length >= 7 && s.carts.length <= 9 && s.lanes === 3) || !(top(r) > s.best * 1.8)) E(`${f}.show: want 7-9 carts, 3 lanes, and "in turns" clearly worse than the best`);
+  } else if (s?.kind === "allowance") {
+    list(`${f}.show.weeks`, s.weeks, 4, 5, (g, y) => { t(`${g}.label`, y.label, { max: 4, es: false }); if (!(y.costs > s.quiet)) E(`${g}.costs: want more than a quiet week`); });
+    if (!(s.minutes > 0 && s.quiet >= 0) || !(s.weeks?.reduce((a, w) => a + w.costs, 0) > s.minutes)) E(`${f}.show: launching everything must go over`);
+  } else if (s?.kind === "rewind") {
+    list(`${f}.show.ways`, s.ways, 3, 4, (g, y) => { t(`${g}.label`, y.label, { max: 7, es: false }); t(`${g}.note`, y.note, { max: 35 }); if (!(y.every >= 0 && y.every <= 24 && y.shut >= 0 && y.costs > 0)) E(`${g}: want hours between copies, hours shut and a cost`); });
+    if (!(s.hours?.length >= 2 && s.hours.length <= 4 && s.hours.every((h) => h > 0 && h < 24)) || s.ways?.some((w, k) => k && !(w.costs > s.ways[k - 1].costs && w.shut < s.ways[k - 1].shut))) E(`${f}.show: want 2-4 hours of the day, and each way dearer and quicker than the one before`);
+  } else if (s?.kind === "cross") {
+    if (s.q?.length !== 2) E(`${f}.show.q: want two questions`); else s.q.forEach((q, k) => t(`${f}.show.q[${k}]`, q, { max: 10 }));
+    list(`${f}.show.a`, s.a, 2, 3, (g, y) => t(g, y, { max: 6, es: false })); list(`${f}.show.b`, s.b, 2, 4, (g, y) => t(g, y, { max: 7, es: false }));
+    if (s.cells?.length !== s.a?.length || s.cells.some((r) => r.length !== s.b?.length)) E(`${f}.show.cells: want one for each pair`);
+    else s.cells.forEach((r, i) => r.forEach((c, j) => { const g = `${f}.show.cells[${i}][${j}]`; t(`${g}.note`, c.note, { max: 35 }); list(`${g}.rows`, c.rows, 1, 3, (h, z) => { t(`${h}.label`, z.label, { max: 6, es: false }); if (!z.value || !(z.size >= 0 && z.size <= 100)) E(`${h}: want a value and a size of 0-100`); }); }));
+  } else if (s?.kind === "panels") {
+    list(`${f}.show.parts`, s.parts, 3, 5, (g, y) => { t(`${g}.label`, y.label, { max: 4, es: false }); if (!(y.was > 0 && y.now > 0)) E(`${g}: want the usual minutes and today's`); }); list(`${f}.show.notes`, s.notes, 3, 5, (g, y) => t(`${g}.text`, y.text, { max: 14, es: false }));
+    list(`${f}.show.says`, s.says, 3, 3, (g, y) => t(g, y, { max: 14 })); t(`${f}.show.why`, s.why, { max: 35 });
+    if (!(s.hours?.length >= 4 && s.hours.length <= 6) || s.parts?.filter((y) => y.now > y.was * 1.5).length !== 1 || s.parts.reduce((a, y) => a + y.now, 0) !== s.hours?.at(-1)?.min) E(`${f}.show: want 4-6 hours, one part that got slower, and parts that add up to the last hour`);
+  } else if (s?.kind === "tank") {
+    list(`${f}.show.flats`, s.flats, 4, 4, (g, y) => { t(`${g}.label`, y.label, { max: 2, es: false }); if (!(y.wants > 0 && y.wants <= s.room / 4)) E(`${g}.wants: must fit in its own tank on a normal day`); });
+    t(`${f}.show.big.label`, s.big?.label, { max: 5, es: false }); if (!s.flats?.[s.big?.flat] || !(s.big.wants > s.room) || s.costs?.length !== 3 || !(s.costs[2] > s.costs[0])) E(`${f}.show: want one flat that asks for more than the whole tank, and three costs`);
+  } else if (s?.kind === "hold") {
+    list(`${f}.show.orders`, s.orders, 3, 3, (g, y) => t(`${g}.label`, y.label, { max: 7, es: false }));
+    if (!(s.cut > 0 && s.every > 0 && s.orders?.[0].takes < s.every && s.orders[1].takes > s.cut) || !rising(s.orders.map((o) => o.takes))) E(`${f}.show: want something quick, and two that outlast the line`);
+  } else if (s?.kind === "checkup") {
+    list(`${f}.show.stations`, s.stations, 4, 5, (g, y) => { t(`${g}.label`, y.label, { max: 3, es: false }); if (!(y.busy >= 0 && y.busy <= 100 && y.line >= 0 && y.broken >= 0)) E(`${g}: want busy %, line and broken`); }); t(`${f}.show.why`, s.why, { max: 35 });
+    const g = s.stations?.[s.guilty]; if (!g || s.stations.some((y) => y !== g && y.line >= g.line) || !s.stations.some((y) => y !== g && y.busy > g.busy)) E(`${f}.show: the guilty one has the longest line, and somebody else is busier`);
+  } else if (s?.kind === "kiosk") {
+    if (!(s.stalls?.length === 3 && s.stalls.every((y) => y.name && typeof y.flag === "boolean" && typeof y.open === "boolean")) || s.stalls.filter((y) => y.flag && y.open).length !== 1 || s.people % 6) E(`${f}.show: want three stalls, one of them right at the start, and people that split evenly`);
   } else if (s?.kind === "offices") {
     if (!(s.people?.length >= 6 && s.people.length <= 9 && s.people.every((p) => (p.at === 0 || p.at === 1) && p.seat > 0 && p.seat < 100)) || !(s.cut?.[0] > 0 && s.cut[1] - s.cut[0] === 3 && s.cut[1] < s.people.length)) E(`${f}.show: want 6-9 people at two offices, and a cut of 3 of them in the middle`);
     else if (new Set(s.people.slice(...s.cut).map((p) => p.seat)).size === 3) E(`${f}.show: during the cut, both offices must want the same seat`);

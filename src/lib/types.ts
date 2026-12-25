@@ -115,6 +115,21 @@ export interface LessonStep {
     | { kind: "tally"; cases: { label: I18n; answers: string[]; right: string; note: I18n }[] }
     | { kind: "tune"; rows: I18n[]; cols: I18n[]; mine: number[][]; others: number[][]; tries: number }
     | { kind: "sift"; n: number; bad: number[]; catches: number; clears: number }
+    | { kind: "tray"; items: I18n[]; orders: number[]; room: number; near: number; far: number }
+    | { kind: "rail"; orders: I18n[]; people: I18n[] }
+    | { kind: "presses"; who: string; amount: number; lost: number }
+    | { kind: "redial"; people: number; can: number; minutes: number }
+    | { kind: "refill"; room: number; per: number; games: { label: I18n; costs: number }[] }
+    | { kind: "door"; can: number; come: number; patience: number; room: number; turns: number; each: number }
+    | { kind: "lanes"; carts: number[]; lanes: number; best: number }
+    | { kind: "allowance"; minutes: number; quiet: number; weeks: { label: I18n; costs: number }[] }
+    | { kind: "rewind"; ways: { label: I18n; every: number; shut: number; costs: number; note: I18n }[]; hours: number[] }
+    | { kind: "cross"; q: [I18n, I18n]; a: I18n[]; b: I18n[]; cells: { rows: { label: I18n; value: string | I18n; size: number; bad?: boolean }[]; note: I18n }[][] }
+    | { kind: "panels"; hours: { at: string; min: number }[]; parts: { label: I18n; was: number; now: number }[]; notes: { at: string; text: I18n }[]; says: I18n[]; why: I18n }
+    | { kind: "tank"; flats: { label: I18n; wants: number }[]; room: number; big: { flat: number; wants: number; label: I18n }; costs: number[] }
+    | { kind: "hold"; cut: number; every: number; orders: { label: I18n; takes: number }[] }
+    | { kind: "checkup"; stations: { label: I18n; busy: number; line: number; broken: number }[]; guilty: number; why: I18n }
+    | { kind: "kiosk"; stalls: { name: string; flag: boolean; open: boolean }[]; people: number }
     | { kind: "offices"; people: { at: 0 | 1; seat: number }[]; cut: [number, number] }
     | { kind: "mirrors"; lags: number[]; times: number[] }
     | { kind: "heirs"; names: I18n[]; behind: number[]; each: number[]; most: number }

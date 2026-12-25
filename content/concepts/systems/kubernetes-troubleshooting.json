@@ -4,52 +4,205 @@
   "level": "advanced",
   "title": { "en": "Kubernetes troubleshooting: pods, probes and Services", "es": "Troubleshooting en Kubernetes: pods, probes y Services" },
   "aliases": ["CrashLoopBackOff", "ImagePullBackOff", "OOMKilled", "exit code 137", "Pending pod", "kubectl describe", "readiness probe", "EndpointSlice"],
-  "tldr": {
-    "en": "Read a pod's status and events before its logs: get, describe, logs --previous. Most failures are a crash loop, an image pull, OOMKilled, Pending, a bad probe, or a Service with no endpoints.",
-    "es": "Lee el estado y los eventos de un pod antes que sus logs: get, describe, logs --previous. Casi todas las fallas son un crash loop, un pull de imagen, OOMKilled, Pending, un probe mal hecho o un Service sin endpoints."
-  },
+  "tldr": { "en": "Kubernetes switches on the copies of your program and sends people to them. When something fails, look in this order: what state it's in, what has happened to it, and only then what the program wrote.", "es": "Kubernetes enciende las copias de tu programa y les manda gente. Cuando algo falla, mira en este orden: en qué estado está, qué le pasó, y solo entonces qué escribió el programa." },
+  "lesson": [
+    {
+      "title": { "en": "The sign at the fair", "es": "El cartel de la feria" },
+      "body": { "en": "At a fair, the sign sends people who want cakes to the stalls that say CAKES and are open. The three stalls have cakes, but only one has customers. Fix it.", "es": "En una feria, el cartel manda a quien quiere pasteles a los puestos que dicen PASTELES y están abiertos. Los tres puestos tienen pasteles, pero solo uno tiene clientes. Arréglalo." },
+      "show": {
+        "kind": "kiosk",
+        "people": 12,
+        "stalls": [
+          { "name": "Ana", "flag": true, "open": true },
+          { "name": "Leo", "flag": false, "open": true },
+          { "name": "Mia", "flag": true, "open": false }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Four words", "es": "Cuatro palabras" },
+      "body": { "en": "That fair is Kubernetes. Each stall is a pod: a running copy of your program. What's written on it is a label. The sign is the Service. And whoever organizes the fair is the scheduler: it looks for a place for each stall.", "es": "Esa feria es Kubernetes. Cada puesto es un pod: una copia de tu programa funcionando. Lo que lleva escrito es una etiqueta (label). El cartel es el Service. Y quien organiza la feria es el scheduler: le busca lugar a cada puesto." },
+      "ask": {
+        "q": { "en": "Yesterday you changed the label of all the pods. The programs are fine, and nobody gets in. What do you look at?", "es": "Ayer cambiaste la etiqueta de todos los pods. Los programas están bien, y nadie logra entrar. ¿Qué miras?" },
+        "options": [
+          { "en": "If the Service is looking for the old label", "es": "Si el Service busca la etiqueta vieja" },
+          { "en": "The program's code", "es": "El código del programa" },
+          { "en": "If the machine is slow", "es": "Si la máquina está lenta" }
+        ],
+        "answer": 0,
+        "why": { "en": "The sign still says CAKES, and the stalls say CAKES 2. No error appears anywhere.", "es": "El cartel sigue diciendo PASTELES, y los puestos dicen PASTELES 2. No aparece ningún error en ningún lado." }
+      }
+    },
+    {
+      "title": { "en": "From the outside in", "es": "De afuera hacia adentro" },
+      "body": { "en": "A pod isn't working. It's tempting to open what the program wrote (its logs). But if the program never even started, there's nothing written.", "es": "Un pod no funciona. Dan ganas de abrir lo que escribió el programa (sus logs). Pero si el programa ni siquiera arrancó, no hay nada escrito." },
+      "show": {
+        "kind": "quest",
+        "goal": { "en": "Find out why the pod isn't working.", "es": "Averiguar por qué no funciona el pod." },
+        "actions": [
+          {
+            "label": { "en": "Read what the program wrote", "es": "Leer lo que escribió el programa" },
+            "needs": [2],
+            "got": { "en": "\"Loading 600 MB of prices…\", and it's cut off. There went the memory.", "es": "«Cargando 600 MB de precios…», y ahí se corta. En eso se fue la memoria." },
+            "early": { "en": "It's empty: that copy has just started. First find out what's happening.", "es": "Está vacío: esa copia acaba de arrancar. Primero averigua qué pasa." }
+          },
+          {
+            "label": { "en": "Look at its state", "es": "Mirar en qué estado está" },
+            "needs": [],
+            "got": { "en": "CrashLoopBackOff: it starts, falls, and starts again. 9 times already.", "es": "CrashLoopBackOff: arranca, se cae, y vuelve a arrancar. Ya van 9 veces." }
+          },
+          {
+            "label": { "en": "See what has happened to it", "es": "Ver qué le pasó" },
+            "needs": [1],
+            "got": { "en": "\"OOMKilled, 137\": it was killed for using more memory than it's allowed.", "es": "«OOMKilled, 137»: lo mataron por usar más memoria de la que puede." },
+            "early": { "en": "What has happened to whom? First see which one is failing.", "es": "¿Qué le pasó a quién? Primero mira cuál está fallando." }
+          }
+        ],
+        "end": 0,
+        "done": { "en": "State, events and logs: always in that order. Often you don't even get to the third.", "es": "Estado, eventos y logs: siempre en ese orden. Muchas veces ni llegas al tercero." }
+      }
+    },
+    {
+      "title": { "en": "The commands", "es": "Los comandos" },
+      "body": { "en": "They're these four. `--previous` matters: it shows what the copy that fell wrote. Without it you see the new one, which hasn't had time to fail yet.", "es": "Son estos cuatro. `--previous` importa: muestra lo que escribió la copia que se cayó. Sin eso ves la nueva, que todavía no tuvo tiempo de fallar." },
+      "show": {
+        "kind": "code",
+        "lang": "bash",
+        "title": { "en": "State, events, logs, sign", "es": "Estado, eventos, logs, cartel" },
+        "source": "# 1. what state is it in?\nkubectl get pods\n\n# 2. what has happened to it?\nkubectl describe pod shop-1\n\n# 3. what did it write?\nkubectl logs shop-1 --previous\n\n# 4. who gets people?\nkubectl get endpointslices"
+      }
+    },
+    {
+      "title": { "en": "What each state says", "es": "Qué dice cada estado" },
+      "body": { "en": "The state doesn't tell you the reason, but it does tell you where to look. With four of them you solve most cases.", "es": "El estado no te dice la razón, pero sí dónde mirar. Con cuatro resuelves la mayoría de los casos." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "What's going on?", "es": "¿Qué está pasando?" },
+        "bins": [
+          { "en": "There's no place for it", "es": "No hay lugar" },
+          { "en": "Its program isn't there", "es": "Falta su programa" },
+          { "en": "It starts and falls", "es": "Arranca y se cae" },
+          { "en": "It isn't ready yet", "es": "Todavía no está listo" }
+        ],
+        "items": [
+          {
+            "text": { "en": "Pending: \"Insufficient memory\"", "es": "Pending: «Insufficient memory»" },
+            "bin": 0,
+            "why": { "en": "No machine has as much memory as it asks for.", "es": "Ninguna máquina tiene tanta memoria como la que pide." }
+          },
+          {
+            "text": { "en": "ImagePullBackOff", "es": "ImagePullBackOff" },
+            "bin": 1,
+            "why": { "en": "It can't download it: a wrong name, or no permission.", "es": "No puede descargarlo: un nombre mal escrito, o falta permiso." }
+          },
+          {
+            "text": { "en": "CrashLoopBackOff", "es": "CrashLoopBackOff" },
+            "bin": 2,
+            "why": { "en": "It waits longer each time: 10 s, 20 s, 40 s… up to 5 minutes.", "es": "Espera más cada vez: 10 s, 20 s, 40 s… hasta 5 minutos." }
+          },
+          {
+            "text": { "en": "Running, but 0/1 Ready", "es": "Running, pero 0/1 Ready" },
+            "bin": 3,
+            "why": { "en": "It's on, but says that it can't serve anyone yet.", "es": "Está encendido, pero dice que todavía no puede atender." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Two questions that get mixed up", "es": "Dos preguntas que se confunden" },
+      "body": { "en": "Kubernetes asks each pod two things now and then. \"Can you serve?\" (readiness): if not, it doesn't send anyone. \"Are you alive?\" (liveness): if not, it restarts it.", "es": "Kubernetes le pregunta dos cosas a cada pod cada tanto. «¿Puedes atender?» (readiness): si no, no le manda gente. «¿Sigues vivo?» (liveness): si no, lo reinicia." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "The database stops for a minute. Which question depends on it?", "es": "La base de datos se detiene un minuto. ¿Qué pregunta depende de ella?" },
+        "out": { "en": "What happens", "es": "Lo que pasa" },
+        "options": [
+          {
+            "label": { "en": "\"Can you serve?\"", "es": "«¿Puedes atender?»" },
+            "text": { "en": "They stop getting people. A minute later, they're back.", "es": "Dejan de recibir gente. Un minuto después, vuelven." },
+            "note": { "en": "Just what you want: they rest for a while, and go on.", "es": "Justo lo que quieres: descansan un rato, y siguen." }
+          },
+          {
+            "label": { "en": "\"Are you alive?\"", "es": "«¿Sigues vivo?»" },
+            "text": { "en": "All the pods restart at once. And now they're all starting.", "es": "Se reinician todos los pods a la vez. Y ahora están todos arrancando." },
+            "note": { "en": "Restarting them doesn't fix the database. You've turned one small problem into two.", "es": "Reiniciarlos no arregla la base de datos. Convertiste un problema pequeño en dos." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "What does \"are you alive?\" have to look at, then?", "es": "¿Qué tiene que mirar «¿sigues vivo?», entonces?" },
+        "options": [
+          { "en": "Only whether the program itself has frozen", "es": "Solo si el propio programa se colgó" },
+          { "en": "The database and the network", "es": "La base de datos y la red" },
+          { "en": "Everything it uses", "es": "Todo lo que usa" }
+        ],
+        "answer": 0,
+        "why": { "en": "Restarting only fixes what's inside. Don't ask it about anything outside.", "es": "Reiniciar solo arregla lo que está adentro. No le preguntes por nada de afuera." }
+      }
+    },
+    {
+      "title": { "en": "Two faults on one day", "es": "Dos fallas en un día" },
+      "body": { "en": "After a new version, the shop's pods fall every so often. The new one loads 600 MB of prices, and may use 512. You give it more memory, and it doesn't fall any more. But nobody can get in yet. (Example.)", "es": "Tras una versión nueva, los pods de la tienda se caen cada tanto. La nueva carga 600 MB de precios, y puede usar 512. Le das más memoria, y ya no se cae. Pero todavía nadie logra entrar. (Ejemplo.)" },
+      "show": {
+        "kind": "trace",
+        "q": { "en": "What's stopping them now?", "es": "¿Qué los frena ahora?" },
+        "spans": [
+          {
+            "label": { "en": "The pods' state", "es": "El estado de los pods" },
+            "saw": { "en": "Running, 3 of 3 ready.", "es": "Running, 3 de 3 listos." }
+          },
+          {
+            "label": { "en": "What the program wrote", "es": "Lo que escribió el programa" },
+            "saw": { "en": "\"Ready to sell.\" No errors.", "es": "«Todo listo para vender». Sin errores." }
+          },
+          {
+            "label": { "en": "The Service's list", "es": "La lista del Service" },
+            "saw": { "en": "It's empty. It looks for \"checkout\", and the pods are called \"checkout-v2\".", "es": "Está vacía. Busca «checkout», y los pods se llaman «checkout-v2»." }
+          },
+          {
+            "label": { "en": "The entrance", "es": "La entrada" },
+            "saw": { "en": "It answers 503: it has nobody to send people to.", "es": "Contesta 503: no tiene a quién mandarle gente." }
+          }
+        ],
+        "guilty": 2,
+        "why": { "en": "Somebody had changed the label in the same version. It was fixed by changing one word, without reading a line of the program.", "es": "Alguien había cambiado la etiqueta en esa misma versión. Se arregló cambiando una palabra, sin leer ni una línea del programa." }
+      }
+    },
+    {
+      "title": { "en": "When it isn't Kubernetes", "es": "Cuándo no es Kubernetes" },
+      "body": { "en": "If the pods are ready and the list has people, but everything is slow, Kubernetes has already done its job. Look inside the machine: it's the lesson on [[linux-troubleshooting|Linux]].\n\nAnd hurry with the events: they're deleted after an hour.", "es": "Si los pods están listos y la lista tiene gente, pero todo está lento, Kubernetes ya hizo su parte. Mira dentro de la máquina: es la lección de [[linux-troubleshooting|Linux]].\n\nY apúrate con los eventos: se borran al cabo de una hora." },
+      "ask": {
+        "q": { "en": "A pod uses more processor than it's allowed. And another, more memory. What happens to them?", "es": "Un pod usa más procesador del que puede. Y otro, más memoria. ¿Qué les pasa?" },
+        "options": [
+          { "en": "The first one is slowed down; the second is killed", "es": "Al primero lo frenan; al segundo lo matan" },
+          { "en": "Both are killed", "es": "Los matan a los dos" },
+          { "en": "Both are slowed down", "es": "Los frenan a los dos" }
+        ],
+        "answer": 0,
+        "why": { "en": "Processor can be shared out more slowly. Memory can't be lent: there is some, or there isn't.", "es": "El procesador se puede repartir más despacio. La memoria no se puede prestar: hay, o no hay." }
+      }
+    }
+  ],
   "explain": {
     "en": "Debug top-down: **status → events → logs**.\n\n1. `kubectl get pods -o wide`: status, restarts, node.\n2. `kubectl describe pod <p>`: container state, last exit code and the **Events** at the bottom (scheduler, kubelet, probes).\n3. `kubectl logs <p> --previous`: logs of the container that **crashed**, not its fresh replacement.\n4. `kubectl get events --sort-by=.metadata.creationTimestamp`: the namespace's recent story.\n\nThe usual suspects:\n\n- **Pending**: nothing fits. The scheduler places pods by **requests**, not real usage. Look for `Insufficient cpu`/`memory`, taints without tolerations, or an unbound PersistentVolumeClaim.\n- **ImagePullBackOff**: wrong image name or tag, image never pushed, or missing registry credentials.\n- **CrashLoopBackOff**: the container keeps exiting, and the kubelet waits 10 s, 20 s, 40 s… up to 5 minutes between restarts. Read the `--previous` logs and the exit code.\n- **OOMKilled**, exit code **137** (128 + SIGKILL): the container passed its memory limit. CPU over its limit is throttled, never killed.\n- **Probes**: a failing **readiness** probe pulls the pod out of Service endpoints; a failing **liveness** probe restarts it. Never make liveness depend on a database: one blip restarts every pod at once.\n- **Service unreachable**: `kubectl get endpointslices -l kubernetes.io/service-name=<svc>`. Empty means the selector doesn't match the pod labels, or no pod is ready. Then test DNS from a pod: `nslookup <svc>.<ns>.svc.cluster.local`.",
     "es": "Depura de arriba hacia abajo: **estado → eventos → logs**.\n\n1. `kubectl get pods -o wide`: estado, reinicios, nodo.\n2. `kubectl describe pod <p>`: estado del contenedor, último exit code y los **Events** al final (scheduler, kubelet, probes).\n3. `kubectl logs <p> --previous`: los logs del contenedor que **se cayó**, no de su reemplazo recién creado.\n4. `kubectl get events --sort-by=.metadata.creationTimestamp`: la historia reciente del namespace.\n\nLos sospechosos de siempre:\n\n- **Pending**: no cabe en ningún lado. El scheduler ubica pods según sus **requests**, no según el uso real. Busca `Insufficient cpu`/`memory`, taints sin tolerations o un PersistentVolumeClaim sin enlazar.\n- **ImagePullBackOff**: nombre o tag de imagen incorrecto, imagen nunca publicada o faltan credenciales del registry.\n- **CrashLoopBackOff**: el contenedor sale una y otra vez, y el kubelet espera 10 s, 20 s, 40 s… hasta 5 minutos entre reinicios. Lee los logs con `--previous` y el exit code.\n- **OOMKilled**, exit code **137** (128 + SIGKILL): el contenedor superó su límite de memoria. La CPU por encima de su límite se limita (throttling), nunca se mata.\n- **Probes**: un **readiness** probe que falla saca al pod de los endpoints del Service; un **liveness** probe que falla lo reinicia. Nunca hagas que el liveness dependa de una base de datos: un solo tropiezo reinicia todos los pods a la vez.\n- **Service inalcanzable**: `kubectl get endpointslices -l kubernetes.io/service-name=<svc>`. Si está vacío, el selector no coincide con las labels de los pods o ningún pod está listo. Después prueba el DNS desde un pod: `nslookup <svc>.<ns>.svc.cluster.local`."
   },
   "keyPoints": [
-    {
-      "en": "Go **status → events → logs**: `get`, then `describe`, then `logs --previous` for the crashed container.",
-      "es": "Ve de **estado → eventos → logs**: `get`, luego `describe` y luego `logs --previous` del contenedor que se cayó."
-    },
-    {
-      "en": "Pending means nothing fits by requests, taints or volumes; the scheduler never looks at real usage.",
-      "es": "Pending significa que no cabe por requests, taints o volúmenes; el scheduler nunca mira el uso real."
-    },
-    {
-      "en": "Exit code **137** with OOMKilled means the memory limit was hit; CPU limits throttle instead.",
-      "es": "Exit code **137** con OOMKilled significa que se alcanzó el límite de memoria; los límites de CPU solo frenan."
-    },
-    {
-      "en": "Failing readiness removes a pod from traffic; failing liveness restarts it, so never probe dependencies there.",
-      "es": "Un readiness que falla saca al pod del tráfico; un liveness que falla lo reinicia, así que ahí nunca pruebes dependencias."
-    },
-    {
-      "en": "A Service with no endpoints means a selector-label mismatch or no ready pods; then check DNS.",
-      "es": "Un Service sin endpoints indica selector y labels que no coinciden o ningún pod listo; después revisa el DNS."
-    }
+    { "en": "**The order:** its state (`get`), what has happened to it (`describe`), and what it wrote (`logs --previous`).", "es": "**El orden:** su estado (`get`), qué le pasó (`describe`), y qué escribió (`logs --previous`)." },
+    { "en": "**Pending** is that there's no place. **ImagePullBackOff**, that its program can't be downloaded.", "es": "**Pending** es que no hay lugar. **ImagePullBackOff**, que no se puede descargar su programa." },
+    { "en": "**137 with OOMKilled:** it used more memory than allowed. With the processor it's only slowed down.", "es": "**137 con OOMKilled:** usó más memoria de la permitida. Con el procesador solo lo frenan." },
+    { "en": "**Two questions:** \"can you serve?\" takes it off the list; \"are you alive?\" restarts it. Don't mix them up.", "es": "**Dos preguntas:** «¿puedes atender?» lo saca de la lista; «¿sigues vivo?» lo reinicia. No las confundas." },
+    { "en": "**Nobody gets in, and no errors?** See if the Service's list is empty: it's almost always a label.", "es": "**¿Nadie entra, y sin errores?** Mira si la lista del Service está vacía: casi siempre es una etiqueta." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  S[kubectl get pods] --> P{Pod status}\n  P -->|Pending| A[\"Requests, taints,<br/>unbound PVC\"]\n  P -->|ImagePullBackOff| B[\"Image tag, registry,<br/>pull secret\"]\n  P -->|CrashLoopBackOff| C[\"logs --previous,<br/>exit code\"]\n  C -->|137 OOMKilled| D[\"Raise limit<br/>or fix leak\"]\n  P -->|\"Running, not Ready\"| E[Readiness probe failing]\n  P -->|\"Running and Ready\"| F{\"Service has<br/>endpoints?\"}\n  F -->|no| G[Selector vs pod labels]\n  F -->|yes| H[\"Test DNS,<br/>then kube-proxy\"]",
-    "caption": {
-      "en": "The status names the branch; describe's events and the exit code usually name the cause.",
-      "es": "El estado indica la rama; los eventos de describe y el exit code suelen nombrar la causa."
-    }
+    "code": "flowchart TD\n  S[\"1. What state is it in?<br/>get pods\"] --> E[\"2. What has happened?<br/>describe pod\"]\n  E --> L[\"3. What did it write?<br/>logs --previous\"]\n  L --> Q{\"All fine, and<br/>nobody gets in?\"}\n  Q -->|yes| G[\"Empty list? Compare<br/>the labels\"]\n  Q -->|no| D[\"Fix what<br/>you found\"]",
+    "caption": { "en": "Always in this order: its state, what has happened to it, and what it wrote. If all three are fine and nobody gets in, look at the Service's list: if it's empty, the labels don't match.", "es": "Siempre en este orden: su estado, qué le pasó, y qué escribió. Si los tres están bien y nadie logra entrar, mira la lista del Service: si está vacía, las etiquetas no coinciden." }
   },
   "code": {
     "lang": "bash",
     "title": { "en": "From symptom to cause with kubectl", "es": "Del síntoma a la causa con kubectl" },
     "source": "# 1. Status, restarts, node\nkubectl get pods -n shop -o wide\n\n# 2. Why: container state, last exit code, Events (read the bottom first)\nkubectl describe pod checkout-7d9f -n shop\n#   Last State: Terminated, Reason: OOMKilled, Exit Code: 137  -> memory limit\n#   Warning FailedScheduling ... Insufficient memory           -> requests don't fit\n#   Warning Unhealthy  Readiness probe failed: HTTP probe failed with statuscode: 503\n\n# 3. Logs of the container that crashed, not its fresh replacement\nkubectl logs checkout-7d9f -n shop -c app --previous\n\n# 4. The namespace's recent story (events are kept ~1 h by default)\nkubectl get events -n shop --sort-by=.metadata.creationTimestamp\n\n# Service returns errors or nothing? Does its selector find ready pods?\nkubectl get endpointslices -n shop -l kubernetes.io/service-name=checkout\n#   ENDPOINTS <unset>  -> selector doesn't match labels, or no pod is Ready\nkubectl get svc checkout -n shop -o jsonpath='{.spec.selector}'\nkubectl get pods -n shop --show-labels\n\n# DNS from inside the cluster\nkubectl run -it --rm dnstest -n shop --image=busybox:1.36 --restart=Never -- \\\n  nslookup checkout.shop.svc.cluster.local\n\n# Distroless image with no shell? Attach an ephemeral debug container\nkubectl debug -it checkout-7d9f -n shop --image=busybox:1.36 --target=app"
   },
-  "example": {
-    "en": "After a release, `checkout` pods show `CrashLoopBackOff` with 9 restarts. `describe` shows `Reason: OOMKilled, Exit Code: 137`: the new build loads a ~600 MB price cache into a container limited to 512 Mi. Raising the limit to 1 Gi, and the request with it so the scheduler reserves the memory, stops the crashes. The ingress still returns 503s, though: the Service's EndpointSlice is empty, because the new Deployment labels pods `app: checkout-v2` while the Service selects `app: checkout`. Fixing the label restores endpoints as soon as the pods roll. Neither fix needed a line of application logs.",
-    "es": "Tras un release, los pods de `checkout` muestran `CrashLoopBackOff` con 9 reinicios. `describe` muestra `Reason: OOMKilled, Exit Code: 137`: el build nuevo carga un cache de precios de ~600 MB en un contenedor limitado a 512 Mi. Subir el límite a 1 Gi, y el request con él para que el scheduler reserve la memoria, detiene los crashes. Pero el ingress sigue devolviendo 503: el EndpointSlice del Service está vacío, porque el Deployment nuevo etiqueta los pods con `app: checkout-v2` y el Service selecciona `app: checkout`. Corregir la label recupera los endpoints apenas se renuevan los pods. Ninguno de los dos arreglos necesitó leer una línea de logs de la aplicación."
-  },
+  "example": { "en": "After a new version, the shop's pods say `CrashLoopBackOff`: they've fallen 9 times.\n\n**First fault:** `describe` says `OOMKilled`, 137. The new version loads a list of prices of about **600 MB**, and it may only use 512. They give it 1 GB, and it doesn't fall any more.\n\n**Second fault:** the entrance goes on answering 503. The pods are fine, but the Service's list is **empty**: it looks for `checkout`, and the new pods are called `checkout-v2`. They correct the label, and people get in.\n\n**The detail:** neither of the two needed a line of the program's logs.", "es": "Tras una versión nueva, los pods de la tienda dicen `CrashLoopBackOff`: se cayeron 9 veces.\n\n**Primera falla:** `describe` dice `OOMKilled`, 137. La versión nueva carga una lista de precios de unos **600 MB**, y solo puede usar 512. Le dan 1 GB, y ya no se cae.\n\n**Segunda falla:** la entrada sigue contestando 503. Los pods están bien, pero la lista del Service está **vacía**: busca `checkout`, y los pods nuevos se llaman `checkout-v2`. Corrigen la etiqueta, y la gente entra.\n\n**El detalle:** ninguna de las dos necesitó una sola línea de los logs del programa." },
   "pros": [
     { "en": "Status, exit codes and events name most failures directly; app logs are often unnecessary.", "es": "El estado, los exit codes y los eventos nombran la mayoría de las fallas; muchas veces no hacen falta los logs de la app." },
     { "en": "The same handful of commands works on any cluster, managed or self-hosted.", "es": "El mismo puñado de comandos funciona en cualquier cluster, administrado o propio." },

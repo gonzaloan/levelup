@@ -4,56 +4,225 @@
   "level": "core",
   "title": { "en": "Retries, backoff & circuit breakers", "es": "Reintentos, backoff y circuit breakers" },
   "aliases": ["exponential backoff", "jitter", "circuit breaker", "retry budget", "bulkhead", "Retry-After", "retry storm", "529 overloaded"],
-  "tldr": {
-    "en": "Retry only errors that may pass, waiting longer and a bit randomly each time, within a time limit and a cap. When a service is clearly down, stop calling it and fail fast or use a backup instead of piling on.",
-    "es": "Reintenta solo los errores que pueden pasar, esperando cada vez más y con algo de azar, dentro de un límite de tiempo y un tope. Si un servicio está claramente caído, deja de llamarlo y falla rápido o usa un respaldo en vez de sumarle carga."
-  },
+  "tldr": { "en": "When a call fails, trying again helps only if the failure may pass. Wait a bit longer each time, at random, and only a few times. If the other side is clearly down, stop calling for a while.", "es": "Cuando una llamada falla, intentar otra vez ayuda solo si la falla puede pasar. Espera un poco más cada vez, al azar, y pocas veces. Si el otro lado está claramente caído, deja de llamar un rato." },
   "analogy": {
     "en": "Calling a busy restaurant: you don't redial every second (backoff), you don't all call at 7:00 sharp (jitter), and after five busy signals you eat somewhere else tonight (circuit breaker).",
     "es": "Llamar a un restaurante lleno: no remarcas cada segundo (backoff), no llaman todos justo a las 7:00 (jitter) y, después de cinco tonos de ocupado, esa noche comes en otro lugar (circuit breaker)."
   },
+  "lesson": [
+    {
+      "title": { "en": "It's busy", "es": "Está ocupado" },
+      "body": { "en": "Forty people call a restaurant at the same minute. The phone can take eight calls a minute, and the rest hear \"it's busy\". When do they call back?", "es": "Cuarenta personas llaman a un restaurante en el mismo minuto. El teléfono aguanta ocho llamadas por minuto, y el resto oye «ocupado». ¿Cuándo vuelven a llamar?" },
+      "show": { "kind": "redial", "people": 40, "can": 8, "minutes": 24 }
+    },
+    {
+      "title": { "en": "Longer, and at random", "es": "Más tiempo, y al azar" },
+      "body": { "en": "Each time you fail, the wait can be twice as long: up to 1 second, up to 2, up to 4… That's called backoff. And choosing any moment up to that limit is called jitter.", "es": "Cada vez que fallas, la espera puede ser el doble: hasta 1 segundo, hasta 2, hasta 4… Eso se llama backoff. Y elegir cualquier momento hasta ese tope se llama jitter." },
+      "ask": {
+        "q": { "en": "You've failed four times, and the limit is 8 seconds. How long do you wait?", "es": "Fallaste cuatro veces, y el tope es 8 segundos. ¿Cuánto esperas?" },
+        "options": [
+          { "en": "Any time between 0 and 8", "es": "Cualquier tiempo entre 0 y 8" },
+          { "en": "Exactly 8", "es": "Exactamente 8" },
+          { "en": "Nothing", "es": "Nada" }
+        ],
+        "answer": 0,
+        "why": { "en": "With exactly 8, everyone who failed with you comes back with you. It's the wave from the game.", "es": "Con exactamente 8, todos los que fallaron contigo vuelven contigo. Es la ola del juego." }
+      }
+    },
+    {
+      "title": { "en": "Is it worth trying again?", "es": "¿Vale la pena intentar otra vez?" },
+      "body": { "en": "Some failures pass by themselves. Others will be the same tomorrow. Trying again only helps with the first ones.", "es": "Algunas fallas pasan solas. Otras van a ser iguales mañana. Intentar otra vez solo ayuda con las primeras." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "What do you do?", "es": "¿Qué haces?" },
+        "bins": [
+          { "en": "Try again", "es": "Intentar otra vez" },
+          { "en": "Stop and say so", "es": "Parar y avisar" }
+        ],
+        "items": [
+          {
+            "text": { "en": "It took too long, and there was no answer.", "es": "Tardó demasiado, y no hubo respuesta." },
+            "bin": 0,
+            "why": { "en": "It may be a moment. But careful if it was a payment.", "es": "Puede ser un momento. Pero cuidado si era un pago." }
+          },
+          {
+            "text": { "en": "\"Wrong password\" (401)", "es": "«Contraseña incorrecta» (401)" },
+            "bin": 1,
+            "why": { "en": "It'll be just as wrong the second time.", "es": "La segunda vez va a ser igual de incorrecta." }
+          },
+          {
+            "text": { "en": "\"Too many requests\" (429)", "es": "«Demasiados pedidos» (429)" },
+            "bin": 0,
+            "why": { "en": "It usually tells you how long to wait. Listen to it.", "es": "Suele decirte cuánto esperar. Hazle caso." }
+          },
+          {
+            "text": { "en": "\"I don't understand what you're asking for\" (400)", "es": "«No entiendo lo que pides» (400)" },
+            "bin": 1,
+            "why": { "en": "The mistake is in your message. Repeating it doesn't fix it.", "es": "El error está en tu mensaje. Repetirlo no lo arregla." }
+          },
+          {
+            "text": { "en": "\"I'm overloaded\" (503)", "es": "«Estoy saturado» (503)" },
+            "bin": 0,
+            "why": { "en": "It'll pass, if you don't all insist at once.", "es": "Va a pasar, si no insisten todos a la vez." }
+          },
+          {
+            "text": { "en": "\"You don't have permission\" (403)", "es": "«No tienes permiso» (403)" },
+            "bin": 1,
+            "why": { "en": "Somebody has to give it to you. Insisting won't.", "es": "Alguien te lo tiene que dar. Insistir no lo hace." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "They multiply", "es": "Se multiplican" },
+      "body": { "en": "Your app tries several times. Inside, it uses a service that also tries several times. And that one uses a library that does the same. How many calls reach the one at the bottom?", "es": "Tu app intenta varias veces. Por dentro usa un servicio que también intenta varias veces. Y ese usa una biblioteca que hace lo mismo. ¿Cuántas llamadas le llegan al último?" },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "The app tries", "es": "La app intenta" },
+            "options": [
+              { "n": 1, "text": { "en": "1 time", "es": "1 vez" } },
+              { "n": 4, "text": { "en": "4 times", "es": "4 veces" } }
+            ]
+          },
+          {
+            "label": { "en": "The service tries", "es": "El servicio intenta" },
+            "op": "×",
+            "options": [
+              { "n": 1, "text": { "en": "1 time", "es": "1 vez" } },
+              { "n": 4, "text": { "en": "4 times", "es": "4 veces" } }
+            ],
+            "gives": { "en": "{} calls so far", "es": "{} llamadas hasta aquí" }
+          },
+          {
+            "label": { "en": "The library tries", "es": "La biblioteca intenta" },
+            "op": "×",
+            "options": [
+              { "n": 1, "text": { "en": "1 time", "es": "1 vez" } },
+              { "n": 4, "text": { "en": "4 times", "es": "4 veces" } }
+            ],
+            "gives": { "en": "{} calls at the bottom", "es": "{} llamadas al último" }
+          }
+        ],
+        "says": [
+          {
+            "from": 0,
+            "text": { "en": "One tries, and the others only pass on the error. That's how it should be.", "es": "Uno intenta, y los demás solo pasan el error. Así debería ser." }
+          },
+          {
+            "from": 5,
+            "text": { "en": "The one at the bottom was already in trouble, and you're sending it much more work.", "es": "El último ya estaba en apuros, y le mandas mucho más trabajo." }
+          },
+          {
+            "from": 60,
+            "text": { "en": "A single failure has become 64 calls. Let only one layer try again.", "es": "Una sola falla se convirtió en 64 llamadas. Que intente otra vez una sola capa." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "Only failures that may pass are tried again. The limit doubles, up to `top`. And after the last one, it tells whoever called.", "es": "Solo se intenta otra vez con fallas que pueden pasar. El tope se duplica, hasta `top`. Y después de la última, se lo dice a quien llamó." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "Few times, and at random", "es": "Pocas veces, y al azar" },
+        "source": "def call(do, tries=3, top=30):\n    for k in range(tries):\n        try:\n            return do()\n        except MayPass:\n            if k == tries - 1:\n                raise\n            most = min(top, 2 ** k)\n            sleep(random() * most)"
+      },
+      "ask": {
+        "q": { "en": "With `tries=3`, how many times does it wait?", "es": "Con `tries=3`, ¿cuántas veces espera?" },
+        "options": [
+          { "en": "2", "es": "2" },
+          { "en": "3", "es": "3" },
+          { "en": "1", "es": "1" }
+        ],
+        "answer": 0,
+        "why": { "en": "After the third failure it doesn't wait any more: it raises the error. An error in time is better than waiting for nothing.", "es": "Después de la tercera falla ya no espera: lanza el error. Un error a tiempo es mejor que esperar para nada." }
+      }
+    },
+    {
+      "title": { "en": "Stop calling", "es": "Dejar de llamar" },
+      "body": { "en": "If the other side is clearly down, insisting doesn't help it get up. A circuit breaker counts the failures, and cuts the line for a while.", "es": "Si el otro lado está claramente caído, insistir no lo ayuda a levantarse. Un circuit breaker cuenta las fallas, y corta la línea un rato." },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": ["✓", "✓", "✗", "✗", "✗", "·", "·", "·"],
+        "frames": [
+          { "at": [1], "note": { "en": "It works. Calls go through.", "es": "Funciona. Las llamadas pasan." } },
+          {
+            "mark": [2, 3, 4],
+            "note": { "en": "Three failures in a row. The breaker opens.", "es": "Tres fallas seguidas. El breaker se abre." }
+          },
+          {
+            "out": [5, 6],
+            "note": { "en": "For 30 seconds nobody calls. You answer right away with the spare one, or with an error.", "es": "Durante 30 segundos no llama nadie. Respondes enseguida con el de repuesto, o con un error." }
+          },
+          {
+            "values": ["✓", "✓", "✗", "✗", "✗", "·", "·", "✓"],
+            "on": [7],
+            "note": { "en": "A single test call. If it works, everything goes back to normal.", "es": "Una sola llamada de prueba. Si funciona, todo vuelve a la normalidad." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Monday, nine o'clock", "es": "Lunes, nueve de la mañana" },
+      "body": { "en": "Your assistant uses a model from a provider. On Monday at nine it's overloaded, and rejects 30% of the calls. (Example.)", "es": "Tu asistente usa el modelo de un proveedor. El lunes a las nueve está saturado, y rechaza el 30% de las llamadas. (Ejemplo.)" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "What had you prepared?", "es": "¿Qué habías preparado?" },
+        "out": { "en": "What people see", "es": "Lo que ve la gente" },
+        "options": [
+          {
+            "label": { "en": "Everything tries again", "es": "Todo intenta otra vez" },
+            "text": { "en": "Every failure turns into up to 64 calls. In ten minutes, nothing works.", "es": "Cada falla se convierte en hasta 64 llamadas. En diez minutos no funciona nada." },
+            "note": { "en": "Three layers, four times each. You're part of the problem.", "es": "Tres capas, cuatro veces cada una. Eres parte del problema." }
+          },
+          {
+            "label": { "en": "One layer, and a spare", "es": "Una capa, y un repuesto" },
+            "text": { "en": "Some answers take 1.5 seconds longer. Almost no errors.", "es": "Algunas respuestas tardan 1.5 segundos más. Casi ningún error." },
+            "note": { "en": "One layer tries, at most twice more. After 20 failures in 10 seconds, it uses the spare model for a while.", "es": "Intenta una sola capa, a lo sumo dos veces más. Tras 20 fallas en 10 segundos, usa el modelo de repuesto un rato." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "When not to try again", "es": "Cuándo no intentar otra vez" },
+      "body": { "en": "If the call changes something (a payment, an email), it may have worked even if you didn't get the answer. Trying again is safe only with a key: it's the lesson on [[idempotency]].\n\nAnd if the person has already left, there's nobody to try for.", "es": "Si la llamada cambia algo (un pago, un correo), puede haber funcionado aunque no te llegara la respuesta. Intentar otra vez es seguro solo con una clave: es la lección de [[idempotency]].\n\nY si la persona ya se fue, no hay para quién intentar." },
+      "ask": {
+        "q": { "en": "The call that sends an email took too long. Do you try again?", "es": "La llamada que envía un correo tardó demasiado. ¿Intentas otra vez?" },
+        "options": [
+          { "en": "Only if it has a key", "es": "Solo si lleva una clave" },
+          { "en": "Yes, always", "es": "Sí, siempre" },
+          { "en": "No, never", "es": "No, nunca" }
+        ],
+        "answer": 0,
+        "why": { "en": "Without a key, someone may get it twice. With one, the second one does nothing.", "es": "Sin clave, a alguien le puede llegar dos veces. Con clave, la segunda no hace nada." }
+      }
+    }
+  ],
   "explain": {
     "en": "**The problem.** A retry turns a brief failure into a success. But a bad retry policy turns a small outage into a big one: everyone retries at once and buries the struggling service.\n\n**Classify first.** Retry *transient* errors (ones that may pass): timeouts, connection resets, 429, 500/502/503/504 and the LLM-specific **529 overloaded**. Never retry *permanent* ones (400, 401, 403, context too long): they fail the same way every time. Retry writes only if repeating them is safe ([[idempotency]]).\n\n**Back off with jitter.** Wait `base × 2^attempt` (doubling each time), with a cap, and randomize it. *Full jitter* picks a random wait between 0 and that value. Without jitter, clients that failed together retry together, in waves. If the server sends **Retry-After**, obey it.\n\n**Bound everything.**\n\n- A **timeout** on every network call, and a total deadline per request. For streaming LLM calls, time out on the first token and on silent gaps, not on total length.\n- A **retry budget**: ~3 attempts per request, retries ≤ 10% of traffic. Retry at *one* layer only: 3 layers × 4 attempts = 64 calls on the bottom service.\n\n**Stop calling a dead service.** A **circuit breaker** starts *closed* (calls pass). After N failures it trips *open*: calls fail at once, or go to a backup model via [[model-routing]], for e.g. 30 s. Then it goes *half-open* and lets a few test calls through. **Bulkheads** give each dependency its own pool of workers, so one slow LLM provider can't tie up all of them.",
     "es": "**El problema.** Un reintento convierte una falla breve en un éxito. Pero una mala política de reintentos convierte una caída pequeña en una grande: todos reintentan a la vez y entierran al servicio que está sufriendo.\n\n**Primero clasifica.** Reintenta errores *transitorios* (los que pueden pasar): timeouts, conexiones reiniciadas, 429, 500/502/503/504 y el **529 overloaded** propio de las APIs de LLM. Nunca reintentes los *permanentes* (400, 401, 403, contexto demasiado largo): fallan igual cada vez. Reintenta escrituras solo si repetirlas es seguro ([[idempotency]]).\n\n**Espera con backoff y jitter.** Espera `base × 2^intento` (el doble cada vez), con un tope, y aleatorízalo. El *full jitter* elige una espera al azar entre 0 y ese valor. Sin jitter, los clientes que fallaron juntos reintentan juntos, en oleadas. Si el servidor envía **Retry-After**, respétalo.\n\n**Acota todo.**\n\n- Un **timeout** en cada llamada de red, y un deadline total por request. En llamadas de LLM con streaming, pon timeout al primer token y a los silencios, no a la duración total.\n- Un **presupuesto de reintentos**: ~3 intentos por request y reintentos ≤ 10% del tráfico. Reintenta en *una sola* capa: 3 capas × 4 intentos = 64 llamadas al servicio de abajo.\n\n**Deja de llamar a un servicio caído.** Un **circuit breaker** empieza *cerrado* (las llamadas pasan). Tras N fallas se *abre*: las llamadas fallan al instante, o van a un modelo de respaldo con [[model-routing]], durante por ejemplo 30 s. Luego pasa a *semiabierto* y deja pasar unas pocas llamadas de prueba. Los **bulkheads** dan a cada dependencia su propio pool de workers, para que un proveedor de LLM lento no los acapare todos."
   },
   "keyPoints": [
-    {
-      "en": "**The problem:** careless retries pile load onto a struggling service and turn a small outage into a big one.",
-      "es": "**El problema:** los reintentos descuidados cargan más a un servicio que sufre y vuelven grande una caída pequeña."
-    },
-    {
-      "en": "**Classify:** retry errors that may pass (timeouts, 429, 503); permanent ones (400, 401, 403) fail every time.",
-      "es": "**Clasifica:** reintenta los errores que pueden pasar (timeouts, 429, 503); los permanentes (400, 401, 403) fallan siempre."
-    },
-    {
-      "en": "**How:** wait a random time from 0 to `base × 2^attempt` (full jitter), so failed clients don't retry in waves.",
-      "es": "**Cómo:** espera un tiempo al azar entre 0 y `base × 2^intento` (full jitter), así los que fallaron juntos no reintentan en oleadas."
-    },
-    {
-      "en": "**Bound it:** retry at **one layer** only; 3 layers × 4 attempts put 64 calls on the bottom service.",
-      "es": "**Acótalo:** reintenta en **una sola capa**; 3 capas × 4 intentos ponen 64 llamadas sobre el servicio de abajo."
-    },
-    {
-      "en": "**When not:** if a service keeps failing, a **circuit breaker** stops calling it, fails fast or uses a backup.",
-      "es": "**Cuándo no:** si un servicio sigue fallando, un **circuit breaker** deja de llamarlo, falla rápido o usa un respaldo."
-    }
+    { "en": "**The problem:** if everyone insists at once, a small failure becomes a big one.", "es": "**El problema:** si todos insisten a la vez, una falla pequeña se vuelve grande." },
+    { "en": "**What to try again:** only what may pass, such as 429, 503 or no answer. Not a wrong password.", "es": "**Qué intentar otra vez:** solo lo que puede pasar, como 429, 503 o sin respuesta. No una contraseña incorrecta." },
+    { "en": "**How:** a limit that doubles each time, and any moment up to it (**backoff and jitter**).", "es": "**Cómo:** un tope que se duplica cada vez, y cualquier momento hasta él (**backoff y jitter**)." },
+    { "en": "**Only one layer tries:** three layers with four tries are 64 calls.", "es": "**Intenta una sola capa:** tres capas con cuatro intentos son 64 llamadas." },
+    { "en": "**If it's down, stop calling:** a **circuit breaker** cuts the line for a while and uses the spare.", "es": "**Si está caído, deja de llamar:** un **circuit breaker** corta la línea un rato y usa el repuesto." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  A[LLM call] --> B{\"Breaker open?\"}\n  B -->|yes| F[\"Fallback model<br/>or cached answer\"]\n  B -->|no| C[Call with timeout]\n  C -->|2xx| OK[Return response]\n  C -->|error| D{\"Transient?<br/>429, 5xx, 529\"}\n  D -->|permanent 4xx| X[Fail fast]\n  D -->|yes| E{\"Attempts and<br/>budget left?\"}\n  E -->|no| F\n  E -->|yes| W[\"Wait Retry-After<br/>or backoff + jitter\"]\n  W --> C\n  C -.->|failures counted| B",
-    "caption": {
-      "en": "Classify, bound and back off; the breaker turns a sustained failure into an instant fallback instead of more load.",
-      "es": "Clasifica, acota y espera; el breaker convierte una falla sostenida en un fallback inmediato en lugar de más carga."
-    }
+    "code": "flowchart TD\n  A[A call] --> B{\"Is the breaker<br/>open?\"}\n  B -->|no| C{\"Did it work?\"}\n  B -->|yes| F[\"Use the spare\"]\n  C -->|yes| O[Answer]\n  C -->|no| D{\"May it pass?\"}\n  D -->|yes| W[\"Wait a bit,<br/>at random\"]\n  W --> R[\"Try again:<br/>2 more, at most\"]\n  D -->|no| X[\"Say so<br/>right away\"]",
+    "caption": { "en": "Three questions before trying again: is it clearly down? Did it work? May it pass by itself? Only with a yes to the last one do you wait and insist.", "es": "Tres preguntas antes de insistir: ¿está claramente caído? ¿Funcionó? ¿Puede pasar solo? Solo si a la última dices que sí, esperas e insistes." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "Full-jitter retries, Retry-After and a fallback model", "es": "Reintentos con full jitter, Retry-After y modelo de respaldo" },
     "source": "import random, time\nimport anthropic\n\nclient = anthropic.Anthropic(max_retries=0)  # exactly one layer owns retries: this one\nPRIMARY = \"claude-sonnet-4-5\"                # example ids: any two models\nFALLBACK = \"claude-haiku-4-5\"\nTRANSIENT = {408, 429, 500, 502, 503, 504, 529}\n\ndef full_jitter(attempt: int, base: float = 0.5, cap: float = 20.0) -> float:\n    # Uniform in [0, base*2^n]: de-synchronizes clients that failed together\n    return random.uniform(0, min(cap, base * 2 ** attempt))\n\ndef ask(messages, model=PRIMARY, attempts=3, deadline_s=45.0):\n    start = time.monotonic()\n    for n in range(attempts):\n        try:\n            return client.messages.create(model=model, max_tokens=1024,\n                                          messages=messages, timeout=30.0)\n        except anthropic.APIStatusError as e:\n            if e.status_code not in TRANSIENT:\n                raise                                   # 400/401/403: permanent\n            hint = e.response.headers.get(\"retry-after\")\n            wait = float(hint) if hint else full_jitter(n)  # server knows best\n        except anthropic.APIConnectionError:            # also covers timeouts\n            wait = full_jitter(n)\n        if n + 1 == attempts or time.monotonic() - start + wait > deadline_s:\n            break                                       # out of attempts or time\n        time.sleep(wait)\n    if model != FALLBACK:                               # degrade instead of failing\n        return ask(messages, FALLBACK, attempts=2, deadline_s=15.0)\n    raise RuntimeError(\"primary and fallback both unavailable\")"
   },
-  "example": {
-    "en": "**Situation:** Monday 9:00. Your LLM provider returns 529 *overloaded* on ~30% of calls.\n\n**Without a policy:** each of 3 layers retries 3 times right away. One failed call becomes up to 64 calls, and the overload gets worse.\n\n**What they do:** only the gateway retries, at most twice, with full jitter and honoring Retry-After. After 20 failures in 10 s, the breaker opens and sends traffic to a backup model for 30 s.\n\n**Result:** users see ~1.5 s extra wait on some answers, slightly lower quality on others, and almost no errors.",
-    "es": "**Situación:** lunes 9:00. Tu proveedor de LLM devuelve 529 *overloaded* en ~30% de las llamadas.\n\n**Sin política:** cada una de 3 capas reintenta 3 veces de inmediato. Una llamada fallida se vuelve hasta 64 llamadas, y la sobrecarga empeora.\n\n**Qué hacen:** solo el gateway reintenta, máximo 2 veces, con full jitter y respetando Retry-After. Tras 20 fallas en 10 s, el breaker se abre y manda el tráfico a un modelo de respaldo durante 30 s.\n\n**Resultado:** los usuarios ven ~1.5 s más de espera en algunas respuestas, algo menos de calidad en otras y casi ningún error."
-  },
+  "example": { "en": "Monday, 9:00. The company that gives you the AI model is overloaded, and rejects about **30%** of the calls.\n\n**Without a plan:** three layers try four times each. One failure becomes up to **64 calls**, and the overload gets worse.\n\n**With a plan:** only one layer tries, at most twice more, waiting at random. If it sees 20 failures in 10 seconds, it stops calling, and uses another model for 30 seconds.\n\n**What people notice:** some answers take about 1.5 seconds longer, others are a bit worse, and there are hardly any errors.", "es": "Lunes, 9:00. La empresa que te da el modelo de IA está saturada, y rechaza cerca del **30%** de las llamadas.\n\n**Sin un plan:** tres capas intentan cuatro veces cada una. Una falla se convierte en hasta **64 llamadas**, y la saturación empeora.\n\n**Con un plan:** intenta una sola capa, a lo sumo dos veces más, y espera al azar. Si ve 20 fallas en 10 segundos, deja de llamar, y usa otro modelo durante 30 segundos.\n\n**Lo que nota la gente:** algunas respuestas tardan cerca de 1.5 segundos más, otras son un poco peores, y casi no hay errores." },
   "pros": [
     { "en": "Absorbs the brief failures that are normal at scale: network blips, deploys, short throttling.", "es": "Absorbe las fallas breves que son normales a escala: cortes cortos de red, deploys, throttling momentáneo." },
     { "en": "Circuit breakers turn slow timeouts into instant errors or backups, free up workers, and give the service room to recover.", "es": "Los circuit breakers convierten timeouts lentos en errores o respaldos inmediatos, liberan workers y le dan espacio al servicio para recuperarse." },

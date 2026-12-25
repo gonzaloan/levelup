@@ -346,6 +346,42 @@ test("the lessons about bigger agents can be played: table, crew, drafts, plan, 
   await expect(step(0)).toContainText("would have been a single call");
 });
 
+test("the lessons about services that keep working can be played: a counter, a rail, a payment, a busy phone, a card, a full restaurant, checkouts, a month, a fire, two questions, a late pizza, a pool, a cake, a kitchen, a fair", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  const says = (i: number, text: string) => expect(step(i)).toContainText(text);
+  await page.goto("/en/c/caching/");
+  await press(0, "The last ones they asked for"); await press(0, "Open the shop"); await says(0, "5 of 12 were on the counter.");
+  await page.goto("/en/c/queues-streams/");
+  await step(0).getByRole("button", { name: /Next one/ }).first().click(); await says(0, "Whoever takes a ticket keeps it."); await press(0, "In a book"); await step(0).getByRole("button", { name: /Next one/ }).first().click(); await says(0, "Reading doesn't take anything away.");
+  await page.goto("/en/c/idempotency/");
+  await press(0, "Send"); await press(0, "Send it again"); await press(0, "Send it again"); await says(0, "Ana received $60."); await press(0, "The same number every time"); await press(0, "Send"); await press(0, "Send it again"); await press(0, "Send it again"); await says(0, "Ana received $20.");
+  await page.goto("/en/c/retries-backoff/");
+  await press(0, "After 1, 2, 4, 8 minutes"); await says(0, "They come back together, in waves"); await press(0, "The same, but at random"); await says(0, "40 of 40");
+  await page.goto("/en/c/rate-limiting/");
+  await press(0, "Simulator (6)"); await press(0, "Simulator (6)"); await says(0, "Come back in 1 minute."); await press(0, "Wait a minute"); await press(0, "Simulator (6)"); await says(0, "You've spent it all at once.");
+  await page.goto("/en/c/backpressure-load-shedding/");
+  for (let k = 0; k < 8; k++) await press(0, "30 more minutes"); await says(0, "nobody has eaten"); await press(0, "Only 10 waiting"); for (let k = 0; k < 8; k++) await press(0, "30 more minutes"); await says(0, "That's what you achieve by saying no.");
+  await page.goto("/en/c/load-balancing/");
+  for (const lane of [0, 0, 0, 1, 1, 1, 2, 0, 2]) await step(0).getByRole("button", { name: /This one/ }).nth(lane).click(); await says(0, "It can't be done better.");
+  await page.goto("/en/c/slos/");
+  await press(0, "Leave it for later"); for (let k = 0; k < 3; k++) await press(0, "Launch it"); await says(0, "You launched 3 and had 4 minutes left over.");
+  await page.goto("/en/c/disaster-recovery/");
+  await press(0, "23:00"); await says(0, "20 h"); await press(0, "Another shop, always ready"); await says(0, "You're paying for two shops.");
+  await page.goto("/en/c/microservices/");
+  await press(0, "Four stalls"); await press(0, "A customer wants four things"); await says(0, "Four lines and four bills.");
+  await page.goto("/en/c/observability/");
+  await press(0, "One delivery's path"); await says(0, "But it doesn't say why."); await press(0, "The courier's notes"); await says(0, "You need all three.");
+  await page.goto("/en/c/multi-tenancy/");
+  await press(0, "Flat 4 fills a pool"); await says(0, "3 are left without enough."); await press(0, "One tank, with a limit each"); await says(0, "Everyone has their part guaranteed");
+  await page.goto("/en/c/api-design/");
+  await press(0, "Decorate a cake"); await press(0, "Stay on the line"); await says(0, "The line goes dead at 60 seconds."); await press(0, "Leave your number"); await says(0, "Nobody waits and nobody asks.");
+  await page.goto("/en/c/linux-troubleshooting/");
+  await press(0, "The cutting board"); await says(0, "It isn't “The cutting board”."); await press(0, "The oven"); await says(0, "The oven. You looked 0 times.");
+  await page.goto("/en/c/kubernetes-troubleshooting/");
+  await step(0).getByRole("button", { name: /It says CAKES 2/ }).click(); await says(0, "between 2 stalls."); await step(0).getByRole("button", { name: /Getting ready/ }).click(); await says(0, "All three say CAKES and are open.");
+});
+
 test("the lessons about data in several places can be played: ticket offices, copies, a fire, drawers, waiters, a storm, coats, tabs, a statement, a trip, a phone book, two clinics, a corridor", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();

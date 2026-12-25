@@ -456,6 +456,59 @@ export const T = {
       start: (slow: number, from: number): string => `One person goes through every second. Somebody with boxes takes until second ${slow} to cross. At second ${from}, the painter needs the corridor empty.`,
       stuck: (n: number, s: number): string => `${n} people had to stop. The unluckiest one waited ${s} s.`, line: "Nobody can go past the painter, so everyone waits for the person with the boxes.", small: "Each try stops only a few, for a moment. In the end the painter gets it done.",
     },
+    tray: {
+      q: "Who decides what's on the counter?", mine: "I do", last: "The last ones they asked for", choose: (n: number): string => `Choose ${n} for the counter:`, orders: "The orders, one by one", near: "counter", far: "back room", open: "Open the shop",
+      start: "What isn't on the counter has to be fetched from the back.", rule: "The counter starts empty. Whatever they ask for stays on it, and what nobody has asked for in the longest time goes back.",
+      done: (a: number, b: number, s: string): string => `${a} of ${b} were on the counter. In all, ${s} seconds.`, none: (s: string): string => `With an empty counter it would be ${s}.`, lru: "You didn't have to guess anything. The first time is always slow, and then it learns by itself.",
+    },
+    rail: {
+      q: "Where do you leave the orders?", rail: "On a rail", book: "In a book", orders: "Orders", next: "Next one", nothing: "nothing yet",
+      start: "The kitchen and the accounts need the orders. Let them take some.", taken: "Whoever takes a ticket keeps it. In the kitchen that's ideal: nobody makes the same dish twice.", empty: "All five are taken, once each. But the accounts are missing the ones that the kitchen took.", kept: "Reading doesn't take anything away. Each one has their own bookmark, and goes at their own pace.", all: "All three have read all five. And tomorrow somebody new can start from number 1.",
+    },
+    presses: {
+      q: "What does the message say?", ways: ["Just the amount", "A new number each time", "The same number every time"], phone: "Your phone", gets: (x: string): string => `${x} has received`, idle: "Nothing sent yet", sent: (n: number, id: string): string => `Send $${n}${id && `, payment ${id}`}`, lost: "no answer", ok: "done",
+      start: (x: string, n: number): string => `You're going to send ${x} $${n}. The network is bad today.`, unsure: "Did it arrive, or not? From your phone you can't tell.", paid: (x: string, n: number): string => `${x} received $${n}.`, send: "Send", resend: "Send it again",
+      notes: ["Each time you pressed was another payment. The money did arrive: what got lost was the answer.", "To the bank, a new number is a new payment. It's no use at all.", "The bank saw that it already had payment 812, and only repeated its answer. Now you can press without fear."],
+    },
+    redial: {
+      q: "It's busy. When does everyone call back?", ways: ["Right away", "After 1, 2, 4, 8 minutes", "The same, but at random"], drawn: (n: string, m: number): string => `${n} calls in ${m} minutes`, minute: (n: number): string => `min ${n}`, can: (n: number): string => `line: ${n} a minute`, reached: "They got through", of: (a: number, b: number): string => `${a} of ${b}`, calls: "Calls in all",
+      notes: ["They all call at once, all the time. The staff spend the day saying “it's busy”, and hardly serve anyone.", "They wait longer, but all of them wait the same. They come back together, in waves, and crash again.", "Each one comes back at a different moment. The wave comes apart, and there's room for everyone."],
+    },
+    refill: {
+      left: (a: number, b: number): string => `Your card: ${a} of ${b} credits`, start: (n: number): string => `The card starts full, and gets ${n} credits every minute. Play as you like.`, full: "It's full. Waiting any longer doesn't add anything.", filled: (n: number): string => `${n} more credits.`, played: "Go ahead. While you have credits, you can play one after another.", broke: "You've spent it all at once. That's allowed: now you play at the pace it fills up.", no: "You don't have enough.", back: (n: number): string => `Come back in ${n} ${n === 1 ? "minute" : "minutes"}.`, play: (x: string, n: number): string => `${x} (${n})`, wait: "Wait a minute",
+    },
+    door: {
+      q: "What do you do at the door?", all: "Let everyone in", limit: (n: number): string => `Only ${n} waiting`, before: "You're about to open", after: (n: number): string => `After ${n} minutes`, line: (n: number): string => `${n} waiting`, eaten: "Ate on time", wasted: "Dishes for people who had left", no: "“Sorry, we're full”",
+      start: (a: number, b: number, m: number): string => `Every ${m} minutes ${a} people come, and you can cook for ${b}. After an hour of waiting, they leave.`, grows: "Everyone eats on time. But look at the line.", late: "The kitchen cooks for people who aren't there any more.", busy: "It's working flat out, and nobody eats.", lost: "Everyone came in. And since the line got this long, nobody has eaten.", calm: "Those who get in eat on time. The rest know it right away, and go somewhere else.", steady: "The kitchen has never stopped being useful. That's what you achieve by saying no.", next: (n: number): string => `${n} more minutes`,
+    },
+    lanes: {
+      q: (a: number, b: number): string => `Cart ${a} of ${b}: which checkout?`, done: "All of them are in line", cart: (n: number): string => (n === 1 ? "minute at the checkout" : "minutes at the checkout"), lane: (n: number): string => `Checkout ${n}`, min: (n: number): string => `${n} min`, here: "This one", mine: "Your longest line", turns: "One to each, in turns", short: "Always the shortest line",
+      start: "You're the one who directs people. Don't let any line get too long.", best: "It can't be done better.", why: "In turns, the three big carts end up in the same line. It counts carts, and doesn't look at what's inside.",
+    },
+    allowance: {
+      spent: "Minutes of failures this month", of: (a: number, b: number): string => `${a} of ${b}`, week: (n: number): string => `Week ${n}`, nothing: "nothing new", min: (n: number): string => `${n} min`, over: "You've gone over.", broke: "Now it's time to fix things, not to launch.", done: (a: number, b: number): string => `You launched ${a} and had ${b} minutes left over.`, best: "It's the most you can launch without going over.", more: "One more would have fitted. Leftover minutes are no prize.", may: (n: number): string => `If you launch it, count on ${n} minutes of failures.`, launch: "Launch it", wait: "Leave it for later",
+    },
+    rewind: {
+      q: "How are you prepared?", when: "What time is the fire?", kept: "Saved", lost: "Work lost", shut: "Shop shut", h: (n: number): string => (n === 0 ? "nothing" : n < 1 ? `${Math.round(n * 60)} min` : `${n} h`), cost: "Cost each month", a: (n: number): string => `$${n}`, drawn: (a: number, b: number): string => `${a} hours of work lost, and ${b} hours shut`,
+    },
+    cross: { seen: (a: number, b: number): string => `You've seen ${a} of ${b} combinations.` },
+    panels: {
+      q: "Where do you look?", views: ["The clock on the wall", "One delivery's path", "The courier's notes"], min: (n: number): string => `${n} min`, usual: (a: number, b: number): string => `${a} min (usually ${b})`,
+      not: ["But it doesn't say where.", "But it doesn't say why.", "But without the other two, you wouldn't have known which notes to read."],
+    },
+    tank: {
+      q: "How is the water shared?", ways: ["One tank for all", "One tank, with a limit each", "A tank for each flat"], day: "What day is it?", normal: "A normal day", of: (a: number, b: number): string => `${a} of ${b} litres`, costs: (n: number): string => `$${n} a month per flat.`, quiet: "Everyone has what they need.", dry: (n: number): string => `One neighbour drinks up the tank, and ${n} are left without enough.`, fair: "Everyone has their part guaranteed, and the one who asks for more gets what's left over.", alone: "What one does doesn't touch anybody else. But you pay for four tanks, and most of the time they're half empty.",
+    },
+    hold: {
+      what: "What do you order?", q: "How do you find out it's ready?", ways: ["Stay on the line", "Call back every 10 s", "Leave your number"], open: "Line busy", asks: "Times you ask", knows: "You find out after", s: (n: number): string => (n < 60 ? `${n} s` : n % 60 ? `${Math.floor(n / 60)} min ${n % 60} s` : `${n / 60} min`), never: "you don't",
+      cut: (n: number): string => `The line goes dead at ${n} seconds.`, again: "The cake was on its way, and you don't know. So you call and order another one.", fine: "Quick and simple. For something short, there's nothing better.", silly: "It was ready long before you asked.", asked: "It never goes dead. In exchange, almost every time they tell you “not yet”.", much: "It works, but for two seconds it's a lot of fuss.", called: "Nobody waits and nobody asks. But you need a number where they can call you.",
+    },
+    checkup: {
+      station: "Station", asks: ["Busy?", "Line?", "Broken?"], look: "look", start: "Dishes are coming out late. Tap to look, and say which station is to blame.", q: "Who's to blame?", yes: (x: string, n: number): string => `${x}. You looked ${n} ${n === 1 ? "time" : "times"}.`, no: (x: string): string => `It isn't “${x}”.`, hint: "Being busy isn't bad: that's working. Look for where things are waiting.",
+    },
+    kiosk: {
+      sign: "The sign at the entrance: “For cakes, go to an open stall that says CAKES”", right: "It says CAKES", wrong: "It says CAKES 2", open: "Open", shut: "Getting ready", gets: (n: number): string => `${n} ${n === 1 ? "customer" : "customers"}`, some: (n: number): string => (n === 1 ? "They all go to one stall." : `They're shared between ${n} stalls.`), nobody: "Nobody gets customers.", all: "All three say CAKES and are open.", miss: "The others may have the best cakes in town. The sign doesn't send anyone there.", quiet: "And there's no error anywhere: only an empty list.",
+    },
     verify: {
       sources: "The sources", answer: "The answer", keep: "Leave it", drop: "Remove it", quote: (x: string): string => `Quote: “${x}”`, look: "Look again.",
       fine: (id: string): string => `${id} exists, the sentence is there, and it says that.`, "no-source": (id: string): string => `${id} doesn't exist. A program catches this one.`, "no-quote": (id: string): string => `That sentence isn't in ${id}. A program catches this one.`,
@@ -915,6 +968,59 @@ export const T = {
       q: "El pasillo está ocupado. ¿Qué hace el pintor?", wait: "Hacer fila hasta que se vacíe", quit: (n: number): string => `Rendirse a los ${n} s y volver luego`, at: (n: number): string => `${n} s`,
       start: (slow: number, from: number): string => `Pasa una persona por segundo. Alguien con cajas tarda hasta el segundo ${slow} en cruzar. En el segundo ${from}, el pintor necesita el pasillo vacío.`,
       stuck: (n: number, s: number): string => `${n} personas tuvieron que parar. La que más esperó, ${s} s.`, line: "Nadie puede pasar por delante del pintor, así que todos esperan a la persona de las cajas.", small: "Cada intento frena a pocos, y por un momento. Al final el pintor lo logra.",
+    },
+    tray: {
+      q: "¿Quién decide qué va en el mostrador?", mine: "Yo", last: "Lo último que pidieron", choose: (n: number): string => `Elige ${n} para el mostrador:`, orders: "Los pedidos, uno por uno", near: "mostrador", far: "del fondo", open: "Abrir la tienda",
+      start: "Lo que no está en el mostrador hay que ir a buscarlo al fondo.", rule: "El mostrador empieza vacío. Lo que piden se queda ahí, y lo que nadie pide hace más tiempo vuelve al fondo.",
+      done: (a: number, b: number, s: string): string => `${a} de ${b} estaban en el mostrador. En total, ${s} segundos.`, none: (s: string): string => `Con el mostrador vacío serían ${s}.`, lru: "No tuviste que adivinar nada. La primera vez siempre es lenta, y después aprende solo.",
+    },
+    rail: {
+      q: "¿Dónde dejas los pedidos?", rail: "En un riel", book: "En un libro", orders: "Pedidos", next: "El siguiente", nothing: "nada todavía",
+      start: "La cocina y las cuentas necesitan los pedidos. Haz que tomen algunos.", taken: "Quien toma un papel se lo queda. En la cocina es ideal: nadie hace el mismo plato dos veces.", empty: "Los cinco están tomados, una vez cada uno. Pero para las cuentas faltan los que tomó la cocina.", kept: "Leer no quita nada. Cada persona tiene su marcador, y va a su ritmo.", all: "Los tres leyeron los cinco. Y mañana puede llegar alguien nuevo y empezar por el número 1.",
+    },
+    presses: {
+      q: "¿Qué dice el mensaje?", ways: ["Solo la cantidad", "Un número nuevo cada vez", "Siempre el mismo número"], phone: "Tu teléfono", gets: (x: string): string => `${x} recibió`, idle: "Todavía no envías nada", sent: (n: number, id: string): string => `Enviar $${n}${id && `, pago ${id}`}`, lost: "sin respuesta", ok: "listo",
+      start: (x: string, n: number): string => `Vas a enviarle $${n} a ${x}. Hoy la red anda mal.`, unsure: "¿Llegó o no llegó? Desde tu teléfono no se puede saber.", paid: (x: string, n: number): string => `${x} recibió $${n}.`, send: "Enviar", resend: "Enviar otra vez",
+      notes: ["Cada vez que apretaste fue otro pago. El dinero sí llegaba: lo que se perdía era la respuesta.", "Para el banco, un número nuevo es un pago nuevo. No sirve de nada.", "El banco vio que ya tenía el pago 812, y solo repitió la respuesta. Ahora puedes apretar sin miedo."],
+    },
+    redial: {
+      q: "Está ocupado. ¿Cuándo vuelven a llamar todos?", ways: ["Enseguida", "A los 1, 2, 4, 8 minutos", "Lo mismo, pero al azar"], drawn: (n: string, m: number): string => `${n} llamadas en ${m} minutos`, minute: (n: number): string => `min ${n}`, can: (n: number): string => `línea: ${n} por minuto`, reached: "Lograron hablar", of: (a: number, b: number): string => `${a} de ${b}`, calls: "Llamadas en total",
+      notes: ["Llaman todos a la vez, todo el tiempo. El personal se pasa el día diciendo «está ocupado», y casi no atiende a nadie.", "Esperan más, pero todos esperan lo mismo. Vuelven juntos, en oleadas, y chocan otra vez.", "Cada quien vuelve en un momento distinto. La ola se deshace, y hay lugar para todos."],
+    },
+    refill: {
+      left: (a: number, b: number): string => `Tu tarjeta: ${a} de ${b} créditos`, start: (n: number): string => `La tarjeta empieza llena, y recibe ${n} créditos cada minuto. Juega como quieras.`, full: "Está llena. Esperar más no agrega nada.", filled: (n: number): string => `${n} créditos más.`, played: "Adelante. Mientras tengas créditos, puedes jugar uno tras otro.", broke: "Te lo gastaste todo de golpe. Se puede: ahora juegas al ritmo en que se llena.", no: "No te alcanza.", back: (n: number): string => `Vuelve en ${n} ${n === 1 ? "minuto" : "minutos"}.`, play: (x: string, n: number): string => `${x} (${n})`, wait: "Esperar un minuto",
+    },
+    door: {
+      q: "¿Qué haces en la puerta?", all: "Dejar entrar a todos", limit: (n: number): string => `Solo ${n} esperando`, before: "Estás por abrir", after: (n: number): string => `A los ${n} minutos`, line: (n: number): string => `${n} esperando`, eaten: "Comieron a tiempo", wasted: "Platos para gente que ya se fue", no: "«Lo siento, está lleno»",
+      start: (a: number, b: number, m: number): string => `Cada ${m} minutos llegan ${a} personas, y puedes cocinar para ${b}. Tras una hora de espera, se van.`, grows: "Todos comen a tiempo. Pero mira la fila.", late: "La cocina prepara platos para gente que ya no está.", busy: "Trabaja a tope, y nadie come.", lost: "Entraron todos. Y desde que la fila se hizo tan larga, no ha comido nadie.", calm: "Quien entra come a tiempo. Los demás lo saben enseguida, y van a otro lugar.", steady: "La cocina nunca dejó de servir para algo. Eso se logra diciendo que no.", next: (n: number): string => `${n} minutos más`,
+    },
+    lanes: {
+      q: (a: number, b: number): string => `Carrito ${a} de ${b}: ¿a qué caja?`, done: "Ya están todos en fila", cart: (n: number): string => (n === 1 ? "minuto en la caja" : "minutos en la caja"), lane: (n: number): string => `Caja ${n}`, min: (n: number): string => `${n} min`, here: "Esta", mine: "Tu fila más larga", turns: "Uno a cada una, por turnos", short: "Siempre a la fila más corta",
+      start: "Tú diriges a la gente. Que ninguna fila se haga muy larga.", best: "No se puede hacer mejor.", why: "Por turnos, los tres carritos grandes caen en la misma fila. Cuenta carritos, y no mira qué llevan.",
+    },
+    allowance: {
+      spent: "Minutos de fallas este mes", of: (a: number, b: number): string => `${a} de ${b}`, week: (n: number): string => `Semana ${n}`, nothing: "nada nuevo", min: (n: number): string => `${n} min`, over: "Te pasaste.", broke: "Ahora toca arreglar, no lanzar.", done: (a: number, b: number): string => `Lanzaste ${a} y te sobraron ${b} minutos.`, best: "Es lo máximo que se puede lanzar sin pasarse.", more: "Cabía uno más. Que sobren minutos no es un premio.", may: (n: number): string => `Si lo lanzas, cuenta con ${n} minutos de fallas.`, launch: "Lanzarlo", wait: "Dejarlo para después",
+    },
+    rewind: {
+      q: "¿Cómo te preparaste?", when: "¿A qué hora es el incendio?", kept: "Guardado", lost: "Trabajo perdido", shut: "Tienda cerrada", h: (n: number): string => (n === 0 ? "nada" : n < 1 ? `${Math.round(n * 60)} min` : `${n} h`), cost: "Costo cada mes", a: (n: number): string => `$${n}`, drawn: (a: number, b: number): string => `${a} horas de trabajo perdidas y ${b} horas de cierre`,
+    },
+    cross: { seen: (a: number, b: number): string => `Has visto ${a} de ${b} combinaciones.` },
+    panels: {
+      q: "¿Dónde miras?", views: ["El reloj de la pared", "El camino de una entrega", "Las notas del repartidor"], min: (n: number): string => `${n} min`, usual: (a: number, b: number): string => `${a} min (normal: ${b})`,
+      not: ["Pero no dice dónde.", "Pero no dice por qué.", "Pero sin los otros dos, no habrías sabido qué notas leer."],
+    },
+    tank: {
+      q: "¿Cómo se reparte el agua?", ways: ["Un tanque para todos", "Un tanque, con un límite cada uno", "Un tanque por departamento"], day: "¿Qué día es?", normal: "Un día normal", of: (a: number, b: number): string => `${a} de ${b} litros`, costs: (n: number): string => `$${n} al mes por departamento.`, quiet: "Todos tienen lo que necesitan.", dry: (n: number): string => `Alguien se bebe el tanque, y a ${n} no les alcanza.`, fair: "Cada quien tiene su parte asegurada, y a quien pide más le toca lo que sobra.", alone: "Lo que haga uno no toca a nadie más. Pero pagas cuatro tanques, y casi siempre están medio vacíos.",
+    },
+    hold: {
+      what: "¿Qué encargas?", q: "¿Cómo te enteras de que está listo?", ways: ["Me quedo en la línea", "Llamo cada 10 s", "Dejo mi número"], open: "Línea ocupada", asks: "Veces que preguntas", knows: "Te enteras a los", s: (n: number): string => (n < 60 ? `${n} s` : n % 60 ? `${Math.floor(n / 60)} min ${n % 60} s` : `${n / 60} min`), never: "no te enteras",
+      cut: (n: number): string => `La llamada se corta a los ${n} segundos.`, again: "El pastel iba en camino, y no lo sabes. Así que llamas y encargas otro.", fine: "Rápido y simple. Para algo corto, no hay nada mejor.", silly: "Estaba listo mucho antes de que preguntaras.", asked: "Nunca se corta. A cambio, casi siempre te dicen «todavía no».", much: "Funciona, pero para dos segundos es demasiado trámite.", called: "Nadie espera y nadie pregunta. Pero necesitas un número donde te puedan llamar.",
+    },
+    checkup: {
+      station: "Estación", asks: ["¿Ocupado?", "¿Fila?", "¿Roto?"], look: "mirar", start: "Los platos salen tarde. Toca para mirar, y di qué estación tiene la culpa.", q: "¿Quién tiene la culpa?", yes: (x: string, n: number): string => `${x}. Miraste ${n} ${n === 1 ? "vez" : "veces"}.`, no: (x: string): string => `No es «${x}».`, hint: "Estar ocupado no es malo: es trabajar. Busca dónde hay cosas esperando.",
+    },
+    kiosk: {
+      sign: "El cartel de la entrada: «Para pasteles, ve a un puesto abierto que diga PASTELES»", right: "Dice PASTELES", wrong: "Dice PASTELES 2", open: "Abierto", shut: "Preparándose", gets: (n: number): string => `${n} ${n === 1 ? "cliente" : "clientes"}`, some: (n: number): string => (n === 1 ? "Van todos a un solo puesto." : `Se reparten entre ${n} puestos.`), nobody: "Nadie recibe clientes.", all: "Los tres dicen PASTELES y están abiertos.", miss: "Los demás pueden tener los mejores pasteles del pueblo. El cartel no manda a nadie allí.", quiet: "Y no hay ningún error en ninguna parte: solo una lista vacía.",
     },
     verify: {
       sources: "Las fuentes", answer: "La respuesta", keep: "Dejarla", drop: "Quitarla", quote: (x: string): string => `Cita: «${x}»`, look: "Mira de nuevo.",

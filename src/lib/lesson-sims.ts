@@ -835,3 +835,77 @@ export function doorway({ slow, from, work, limit, gap, end }: { slow: number; f
   }
   return Array.from({ length: end }, (_, k) => { const x = shut.find(([a, b]) => k >= a && k < b); return x ? x[1] - k : 0; });
 }
+
+/** Which orders were already on the counter: the ones you chose, or always the last ones somebody asked for (LRU). */
+export function tray(orders: number[], room: number, mine: number[] | null): { hits: boolean[]; end: number[] } {
+  let on = mine ?? []; const hits = orders.map((x) => { const hit = on.includes(x); if (!mine) on = [x, ...on.filter((y) => y !== x)].slice(0, room); return hit; });
+  return { hits, end: on };
+}
+
+/** Who has read each order, tap by tap: from a rail (whoever takes it keeps it) or from a book (everyone has a bookmark). */
+export function rail(orders: number, people: number, taps: number[], how: "rail" | "book"): number[][] {
+  const got: number[][] = Array.from({ length: people }, () => []); let next = 0;
+  for (const p of taps) { const x = how === "rail" ? next : got[p].length; if (x < orders) { got[p].push(x); next = Math.max(next, x + 1); } }
+  return got;
+}
+
+/** How many payments go through after pressing "send" n times. */
+export const arrived = (n: number, how: "none" | "new" | "same"): number => (how === "same" ? Math.min(1, n) : n);
+
+/** Calls each minute to a place where everyone gets a busy signal at once. Too many calls also keep the staff from serving. */
+export type Redial = "now" | "double" | "random";
+export function redial(people: number, can: number, minutes: number, how: Redial): { calls: number[]; served: number[] } {
+  const rnd = mulberry32(5), due = Array.from({ length: people }, () => ({ at: 0, tries: 0 })), calls: number[] = [], served: number[] = [];
+  for (let m = 0; m < minutes; m++) {
+    const now = due.filter((x) => x.at === m), ok = now.length <= can ? now.length : Math.max(1, can - Math.ceil((now.length - can) / 3));
+    calls.push(now.length); served.push(ok);
+    now.forEach((x, k) => { x.tries++; const top = 2 ** (x.tries - 1); x.at = k < ok ? -1 : m + (how === "now" ? 1 : how === "double" ? top : 1 + Math.floor(rnd() * top * 2)); });
+  }
+  return { calls, served };
+}
+
+/** A card that fills up a little every minute: each move is a game (what it costs) or a minute of waiting (0). */
+export function refill(room: number, per: number, moves: number[]): { left: number; played: boolean[] } {
+  let left = room; const played = moves.map((c) => { if (c === 0) { left = Math.min(room, left + per); return true; } if (c > left) return false; left -= c; return true; });
+  return { left, played };
+}
+
+/** A restaurant where more people come than it can serve. People leave when they've waited too long, but their order stays. */
+export function door({ can, come, patience, room, turns }: { can: number; come: number; patience: number; room: number; turns: number }, how: "all" | "limit"): { line: number; eaten: number; wasted: number; no: number }[] {
+  let line: number[] = [];
+  return Array.from({ length: turns }, (_, t) => {
+    const free = how === "all" ? come : Math.min(come, can + room - line.length); line.push(...Array(free).fill(t));
+    const now = line.slice(0, can); line = line.slice(can);
+    const eaten = now.filter((at) => t - at <= patience).length;
+    return { line: line.length, eaten, wasted: now.length - eaten, no: come - free };
+  });
+}
+
+/** Minutes of work in each lane, and three ways to choose the lane: in turns, the shortest one, or the best there can be. */
+export const minutesIn = (carts: number[], placed: number[], lanes: number): number[] => Array.from({ length: lanes }, (_, l) => placed.reduce((a, at, k) => a + (at === l ? carts[k] : 0), 0));
+export const shortest = (carts: number[], lanes: number): number[] => carts.reduce<number[]>((placed) => { const l = minutesIn(carts, placed, lanes); return [...placed, l.indexOf(Math.min(...l))]; }, []);
+
+/** Hours of work lost: since the last copy. `every` 0: each change is copied at once. */
+export const rewind = (every: number, at: number): number => (every ? at % every : 0);
+
+/** Water for each flat when one of them wants too much: a shared tank, the same tank with a limit per flat, or a tank each. */
+export function water(wants: number[], room: number, how: "shared" | "limit" | "own"): number[] {
+  const all = wants.reduce((a, b) => a + b, 0); if (how === "own") return wants.map((w) => Math.min(w, room / wants.length));
+  if (all <= room) return wants;
+  if (how === "shared") return wants.map((w) => Math.round((w * room) / all));
+  const got = wants.map(() => 0); let left = room, open = wants.map((_, k) => k);
+  while (open.length && left > 0) { const each = left / open.length, full = open.filter((k) => wants[k] - got[k] <= each); if (!full.length) { open.forEach((k) => (got[k] += each)); break; } full.forEach((k) => { left -= wants[k] - got[k]; got[k] = wants[k]; }); open = open.filter((k) => !full.includes(k)); }
+  return got.map(Math.round);
+}
+
+/** Asking for something that takes `takes` seconds: stay on the line (it is cut at `cut`), ask now and then, or be called. */
+export function hold(takes: number, cut: number, every: number, how: "stay" | "ask" | "call"): { open: number; asks: number; knows: number | null } {
+  if (how === "stay") return { open: Math.min(takes, cut), asks: 0, knows: takes < cut ? takes : null };
+  const asks = how === "ask" ? Math.ceil(takes / every) : 0;
+  return { open: 0, asks, knows: how === "ask" ? asks * every : takes };
+}
+
+/** How many people reach each stall: the sign sends them only to those with the right name that are open. */
+export function guests(stalls: { flag: boolean; open: boolean }[], people: number): number[] {
+  const n = stalls.filter((x) => x.flag && x.open).length; return stalls.map((x) => (x.flag && x.open ? people / n : 0));
+}

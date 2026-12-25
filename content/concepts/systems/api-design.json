@@ -4,56 +4,261 @@
   "level": "core",
   "title": { "en": "API design: REST, gRPC, async", "es": "Diseño de APIs: REST, gRPC y async" },
   "aliases": ["REST", "gRPC", "GraphQL", "202 Accepted", "webhooks", "cursor pagination", "API versioning", "Idempotency-Key"],
-  "tldr": {
-    "en": "Pick the API style by who calls it and how long the work takes: REST for public APIs, gRPC between your own services, and \"accept now, answer later\" for slow work. Plan paging, versions and safe retries from day one.",
-    "es": "Elige el estilo de API según quién la llama y cuánto tarda el trabajo: REST para APIs públicas, gRPC entre tus propios servicios y \"acepto ahora, respondo después\" para lo lento. Planifica paginación, versiones y reintentos seguros desde el día uno."
-  },
+  "tldr": { "en": "An API is the counter where other programs ask yours for things. Choose the style by who asks. And if something takes long, don't make them wait: give them a number and let them know when it's ready.", "es": "Una API es el mostrador donde otros programas le piden cosas al tuyo. Elige el estilo según quién pide. Y si algo tarda mucho, no los hagas esperar: dales un número y avísales cuando esté listo." },
   "analogy": {
     "en": "Ordering a custom cake: the bakery doesn't keep you at the counter for three days. It hands you a ticket number (202 + status URL) and calls you when it's ready (webhook).",
     "es": "Encargar un pastel personalizado: la pastelería no te deja esperando en el mostrador tres días. Te da un número de pedido (202 + URL de estado) y te llama cuando está listo (webhook)."
   },
+  "lesson": [
+    {
+      "title": { "en": "The cake by phone", "es": "El pastel por teléfono" },
+      "body": { "en": "You call a bakery to order something. The line goes dead at 60 seconds, whatever happens. Try three things and three ways of finding out that it's ready.", "es": "Llamas a una pastelería para pedir algo. La línea se corta a los 60 segundos, pase lo que pase. Prueba tres cosas y tres formas de enterarte de que está listo." },
+      "show": {
+        "kind": "hold",
+        "cut": 60,
+        "every": 10,
+        "orders": [
+          { "label": { "en": "Ask what time they close", "es": "Preguntar a qué hora cierran" }, "takes": 2 },
+          { "label": { "en": "Decorate a cake", "es": "Decorar un pastel" }, "takes": 90 },
+          { "label": { "en": "Bake a cake", "es": "Hornear un pastel" }, "takes": 600 }
+        ]
+      }
+    },
+    {
+      "title": { "en": "A number, and see you later", "es": "Un número, y hasta luego" },
+      "body": { "en": "Between programs it's the same. If you make them wait, somebody along the way cuts the line: in AWS, a common entrance does it at 29 seconds and another at 60. So for slow things you answer right away: \"noted, it's number 123\".", "es": "Entre programas es igual. Si los haces esperar, alguien en el camino corta la línea: en AWS, una entrada común lo hace a los 29 segundos y otra a los 60. Así que con lo lento contestas enseguida: «anotado, es el número 123»." },
+      "show": {
+        "kind": "talk",
+        "people": [
+          { "en": "The app", "es": "La app" },
+          { "en": "Your API", "es": "Tu API" }
+        ],
+        "runs": [
+          {
+            "label": { "en": "The app asks", "es": "La app pregunta" },
+            "lines": [
+              { "who": 0, "text": { "en": "Summarize these 200 pages.", "es": "Resume estas 200 páginas." } },
+              { "who": 1, "text": { "en": "202: noted. It's job 123.", "es": "202: anotado. Es el trabajo 123." } },
+              { "who": 0, "text": { "en": "How's 123 going?", "es": "¿Cómo va el 123?" } },
+              {
+                "who": 1,
+                "text": { "en": "Still on it. Ask me in 5 seconds.", "es": "Todavía en eso. Pregúntame en 5 segundos." }
+              },
+              { "who": 0, "text": { "en": "And now?", "es": "¿Y ahora?" } },
+              { "who": 1, "text": { "en": "Ready. Here it is.", "es": "Listo. Aquí está." } }
+            ],
+            "note": { "en": "It's called polling. Simple, and it works with any program.", "es": "Se llama polling. Es simple, y funciona con cualquier programa." }
+          },
+          {
+            "label": { "en": "You call the app", "es": "Tú le avisas" },
+            "lines": [
+              {
+                "who": 0,
+                "text": { "en": "Summarize these 200 pages. Tell me at this address.", "es": "Resume estas 200 páginas. Avísame en esta dirección." }
+              },
+              { "who": 1, "text": { "en": "202: noted. It's job 123.", "es": "202: anotado. Es el trabajo 123." } },
+              { "who": 1, "text": { "en": "(90 seconds later) 123 is ready.", "es": "(90 segundos después) El 123 está listo." } }
+            ],
+            "note": { "en": "It's called a webhook. Nobody asks for nothing, but they need an address where you can call.", "es": "Se llama webhook. Nadie pregunta de más, pero necesita una dirección donde llamarle." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "It's two doors. One takes the job and answers in an instant. The other says how it's going. The heavy work is done by somebody else, behind.", "es": "Son dos puertas. Una recibe el trabajo y contesta en un instante. La otra dice cómo va. Lo pesado lo hace otro, por detrás." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "Take it now, do it later", "es": "Recibir ahora, hacer después" },
+        "source": "def ask_for(pages, jobs, line):\n    n = len(jobs) + 1\n    jobs[n] = \"working\"\n    line.append((n, pages))\n    return 202, f\"/jobs/{n}\"\n\ndef how_is(n, jobs):\n    if n not in jobs:\n        return 404, \"no such job\"\n    return 200, jobs[n]"
+      },
+      "ask": {
+        "q": { "en": "The app doesn't get the answer to its order, and asks again. What happens with this code?", "es": "La app no recibe la respuesta de su pedido, y lo pide otra vez. ¿Qué pasa con este código?" },
+        "options": [
+          { "en": "The work is done twice", "es": "El trabajo se hace dos veces" },
+          { "en": "It gets the same number", "es": "Recibe el mismo número" },
+          { "en": "It gives an error", "es": "Da un error" }
+        ],
+        "answer": 0,
+        "why": { "en": "Each call creates a new job. For it to get the same one, it has to send a key: it's the lesson on idempotency.", "es": "Cada llamada crea un trabajo nuevo. Para que reciba el mismo, tiene que enviar una clave: es la lección de idempotencia." }
+      }
+    },
+    {
+      "title": { "en": "Three ways of speaking", "es": "Tres formas de hablar" },
+      "body": { "en": "REST is like a form that everyone knows how to fill in. gRPC is like two colleagues who speak in code: very fast, but only between them. GraphQL is like a buffet: each one takes just what they want.", "es": "REST es como un formulario que todo el mundo sabe llenar. gRPC es como dos colegas que hablan en clave: rapidísimo, pero solo entre ellos. GraphQL es como un buffet: cada quien toma justo lo que quiere." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Who's asking? Which one do you use?", "es": "¿Quién pide? ¿Cuál usas?" },
+        "bins": [
+          { "en": "REST", "es": "REST" },
+          { "en": "gRPC", "es": "gRPC" },
+          { "en": "GraphQL", "es": "GraphQL" }
+        ],
+        "items": [
+          {
+            "text": { "en": "Other companies, with programs you don't know", "es": "Otras empresas, con programas que no conoces" },
+            "bin": 0,
+            "why": { "en": "Any language and any tool understands it.", "es": "Lo entiende cualquier lenguaje y cualquier herramienta." }
+          },
+          {
+            "text": { "en": "Two services of yours, 20,000 times a second", "es": "Dos servicios tuyos, 20,000 veces por segundo" },
+            "bin": 1,
+            "why": { "en": "Small messages, and you control both ends.", "es": "Mensajes pequeños, y controlas las dos puntas." }
+          },
+          {
+            "text": { "en": "A phone, a TV and a website, each with different screens", "es": "Un teléfono, una tele y una página, cada uno con pantallas distintas" },
+            "bin": 2,
+            "why": { "en": "Each one asks for exactly the fields it's going to show.", "es": "Cada uno pide justo los datos que va a mostrar." }
+          },
+          {
+            "text": { "en": "Somebody's first integration, on a Sunday", "es": "La primera integración de alguien, un domingo" },
+            "bin": 0,
+            "why": { "en": "They can try it from the browser, without installing anything.", "es": "La puede probar desde el navegador, sin instalar nada." }
+          },
+          {
+            "text": { "en": "Your model server, that sends word after word to your app", "es": "Tu servidor de modelos, que envía palabra por palabra a tu app" },
+            "bin": 1,
+            "why": { "en": "It can send things both ways without hanging up.", "es": "Puede enviar en los dos sentidos sin cortar." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Page 10,000", "es": "La página 10,000" },
+      "body": { "en": "You never return a million rows at once: you give 50, and then the next 50. There are two ways to say where you were up to.", "es": "Nunca devuelves un millón de filas de una vez: das 50, y después las 50 siguientes. Hay dos formas de decir por dónde ibas." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "How do you ask for what comes next?", "es": "¿Cómo pides lo que sigue?" },
+        "options": [
+          {
+            "label": { "en": "\"Skip 500,000 and give me 50\"", "es": "«Sáltate 500,000 y dame 50»" },
+            "rows": [
+              { "label": { "en": "Rows it reads", "es": "Filas que lee" }, "value": "500,050", "size": 100, "bad": true }
+            ],
+            "note": { "en": "It's called OFFSET. It reads them all to throw them away. And if somebody adds a row meanwhile, one is repeated.", "es": "Se llama OFFSET. Las lee todas para tirarlas. Y si alguien agrega una fila mientras tanto, se repite una." }
+          },
+          {
+            "label": { "en": "\"Give me 50 after this one\"", "es": "«Dame 50 después de esta»" },
+            "rows": [
+              { "label": { "en": "Rows it reads", "es": "Filas que lee" }, "value": "50", "size": 1 }
+            ],
+            "note": { "en": "It's called a cursor, like a bookmark. It goes straight there with the index.", "es": "Se llama cursor, como un marcador de libro. Va directo con el índice." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Don't move the furniture", "es": "No muevas los muebles" },
+      "body": { "en": "An API is a promise. There are programs that use it and that you've never seen. Adding things is all right. Moving or removing them breaks those programs.", "es": "Una API es una promesa. Hay programas que la usan y que nunca viste. Agregar cosas está bien. Moverlas o quitarlas rompe esos programas." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Can you do it without warning?", "es": "¿Puedes hacerlo sin avisar?" },
+        "bins": [
+          { "en": "Yes, nobody notices", "es": "Sí, nadie lo nota" },
+          { "en": "No, it breaks something", "es": "No, rompe algo" }
+        ],
+        "items": [
+          {
+            "text": { "en": "Add a new field to the answer", "es": "Agregar un dato nuevo a la respuesta" },
+            "bin": 0,
+            "why": { "en": "Whoever doesn't know it ignores it.", "es": "Quien no lo conoce lo ignora." }
+          },
+          {
+            "text": { "en": "Change the word \"name\" to \"full_name\"", "es": "Cambiar la palabra «name» por «full_name»" },
+            "bin": 1,
+            "why": { "en": "They look for \"name\", and it's no longer there.", "es": "Buscan «name», y ya no está." }
+          },
+          {
+            "text": { "en": "Make optional something that used to be required", "es": "Volver opcional algo que era obligatorio" },
+            "bin": 0,
+            "why": { "en": "Whoever was already sending it goes on sending it.", "es": "Quien ya lo enviaba lo sigue enviando." }
+          },
+          {
+            "text": { "en": "Require something that used to be optional", "es": "Exigir algo que era opcional" },
+            "bin": 1,
+            "why": { "en": "Those who didn't send it start to get errors.", "es": "Quienes no lo enviaban empiezan a recibir errores." }
+          },
+          {
+            "text": { "en": "Add a new door", "es": "Agregar una puerta nueva" },
+            "bin": 0,
+            "why": { "en": "Nobody was using it: it didn't exist.", "es": "Nadie la usaba: no existía." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "And if you really need to change `name`?", "es": "¿Y si de verdad necesitas cambiar `name`?" },
+        "options": [
+          { "en": "A new version, and both live together for a while", "es": "Una versión nueva, y conviven un tiempo" },
+          { "en": "You change it on a Sunday", "es": "Lo cambias un domingo" },
+          { "en": "You send an email and change it", "es": "Envías un correo y lo cambias" }
+        ],
+        "answer": 0,
+        "why": { "en": "The old one goes on at `/v1`, and the new one is at `/v2`. Each one moves when they can.", "es": "La vieja sigue en `/v1`, y la nueva está en `/v2`. Cada quien se cambia cuando puede." }
+      }
+    },
+    {
+      "title": { "en": "Paying three times for the same", "es": "Pagar tres veces lo mismo" },
+      "body": { "en": "An API reviews contracts with an AI model. Each one takes 90 seconds, and the line is cut at 60. The app sees an error and tries again. (Example.)", "es": "Una API revisa contratos con un modelo de IA. Cada uno tarda 90 segundos, y la línea se corta a los 60. La app ve un error e intenta otra vez. (Ejemplo.)" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "How is the API?", "es": "¿Cómo es la API?" },
+        "options": [
+          {
+            "label": { "en": "It makes them wait", "es": "Los hace esperar" },
+            "rows": [
+              { "label": { "en": "Reviews you pay for", "es": "Revisiones que pagas" }, "value": "3", "size": 100, "bad": true },
+              { "label": { "en": "Answers that arrive", "es": "Respuestas que llegan" }, "value": "0", "size": 0 }
+            ],
+            "note": { "en": "The first one was still working. Each try starts another, and you pay for them all.", "es": "La primera seguía trabajando. Cada intento empieza otra, y las pagas todas." }
+          },
+          {
+            "label": { "en": "It gives a number", "es": "Da un número" },
+            "rows": [
+              { "label": { "en": "Reviews you pay for", "es": "Revisiones que pagas" }, "value": "1", "size": 33 },
+              { "label": { "en": "Answers that arrive", "es": "Respuestas que llegan" }, "value": "1", "size": 33 }
+            ],
+            "note": { "en": "It answers in ~50 ms. If they ask again with the same key, they get the same number.", "es": "Contesta en ~50 ms. Si piden otra vez con la misma clave, reciben el mismo número." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Say it clearly", "es": "Decirlo claro" },
+      "body": { "en": "If something goes wrong, say it with the right code: 404 if it doesn't exist, 429 if they've asked for too much. An \"all good\" with an error inside confuses every program.\n\nAnd don't overdo it: if something takes 2 seconds, answer directly.", "es": "Si algo sale mal, dilo con el código correcto: 404 si no existe, 429 si pidieron demasiado. Un «todo bien» con un error adentro confunde a cualquier programa.\n\nY no exageres: si algo tarda 2 segundos, contesta directo." },
+      "ask": {
+        "q": { "en": "Your API answers \"200: all good\", and inside it says \"error: there's no money\". Who doesn't notice?", "es": "Tu API contesta «200: todo bien», y adentro dice «error: no hay dinero». ¿Quién no se entera?" },
+        "options": [
+          { "en": "The alarms, and the programs that call you", "es": "Las alarmas, y los programas que te llaman" },
+          { "en": "Nobody: it's written there", "es": "Nadie: está escrito ahí" },
+          { "en": "Only the person", "es": "Solo la persona" }
+        ],
+        "answer": 0,
+        "why": { "en": "They look at the code, not at the text. For them, everything's going perfectly.", "es": "Miran el código, no el texto. Para ellos, todo va perfecto." }
+      }
+    }
+  ],
   "explain": {
     "en": "**The problem.** An API is a contract other people build on. Pick the wrong style and clients struggle. Hold a slow request open and timeouts cut it off. Skip paging, versions or safe retries, and fixing it later breaks clients.\n\n**Pick the style by who calls it:**\n\n- **REST** (HTTP + JSON): resources are nouns (`/orders/42`), HTTP verbs are actions. `GET` is safe (changes nothing). `PUT` and `DELETE` are idempotent (repeating them gives the same result). `POST` is not. Status codes mean something (`201`, `409`, `429`). Works everywhere and can be cached: the default for public APIs.\n- **gRPC**: protobuf (a compact binary format) over HTTP/2, generated clients, **streaming** both ways. Small and strictly typed; best between internal services (browsers need gRPC-Web).\n- **GraphQL**: clients ask for exactly the fields they need. Good for many UIs over many backends; harder to cache and rate-limit.\n\n**Slow work** must not hold a request open for minutes:\n\n- `202 Accepted` and a `Location: /jobs/123` the client checks (polls).\n- **Webhooks**: you call the client back when done (signed, retried with backoff).\n- **SSE / WebSockets**: push progress or tokens over an open connection ([[streaming]]).\n\n**From day one:**\n\n- **Cursor pagination** (`?after=opaque_cursor`), not `OFFSET`, which slows on deep pages and skips or repeats rows as data changes.\n- **Versioning**: only add things; breaking changes get `/v2` or a dated header.\n- **Idempotency keys** on `POST`, so a retry never charges twice ([[idempotency]]).\n\nLLM APIs hit all of this: answers stream over SSE, agent runs take minutes, batch jobs hours, and every retry costs tokens.",
     "es": "**El problema.** Una API es un contrato sobre el que otros construyen. Si eliges mal el estilo, a los clientes les cuesta usarla. Si dejas abierta una petición lenta, los timeouts la cortan. Si omites paginación, versiones o reintentos seguros, arreglarlo después rompe a los clientes.\n\n**Elige el estilo según quién la llama:**\n\n- **REST** (HTTP + JSON): los recursos son sustantivos (`/orders/42`) y los verbos HTTP son acciones. `GET` es seguro (no cambia nada). `PUT` y `DELETE` son idempotentes (repetirlos da el mismo resultado). `POST` no. Los códigos de estado significan algo (`201`, `409`, `429`). Funciona en todas partes y se puede cachear: la opción por defecto para APIs públicas.\n- **gRPC**: protobuf (un formato binario compacto) sobre HTTP/2, clientes generados y **streaming** en ambos sentidos. Compacto y con tipado estricto; ideal entre servicios internos (los navegadores necesitan gRPC-Web).\n- **GraphQL**: el cliente pide exactamente los campos que necesita. Sirve para muchas UIs sobre muchos backends; es más difícil de cachear y de limitar.\n\nEl **trabajo lento** no debe mantener una petición abierta por minutos:\n\n- `202 Accepted` y un `Location: /jobs/123` que el cliente consulta (polling).\n- **Webhooks**: llamas al cliente cuando termina (firmado y reintentado con backoff).\n- **SSE / WebSockets**: empujas el progreso o los tokens por una conexión abierta ([[streaming]]).\n\n**Desde el día uno:**\n\n- **Paginación por cursor** (`?after=opaque_cursor`), no `OFFSET`, que se vuelve lento en páginas profundas y salta o repite filas cuando los datos cambian.\n- **Versionado**: solo agregar cosas; los cambios que rompen van a `/v2` o a un header con fecha.\n- **Claves de idempotencia** en `POST`, para que un reintento nunca cobre dos veces ([[idempotency]]).\n\nLas APIs de LLMs juntan todo esto: las respuestas llegan por SSE, las ejecuciones de agentes tardan minutos, los jobs batch, horas, y cada reintento cuesta tokens."
   },
   "keyPoints": [
-    {
-      "en": "**The problem:** timeouts cut slow calls off. API Gateway's default is 29 s; ALB's idle timeout is 60 s.",
-      "es": "**El problema:** los timeouts cortan las llamadas lentas. El de API Gateway es 29 s por defecto; el idle del ALB, 60 s."
-    },
-    {
-      "en": "**The idea:** past ~30 s, go async: reply `202` with a job URL; the client polls or gets a webhook.",
-      "es": "**La idea:** pasados ~30 s, hazlo async: responde `202` con la URL de un job; el cliente consulta o recibe un webhook."
-    },
-    {
-      "en": "**Pick the style:** REST for public APIs (GET safe; PUT, DELETE repeatable; POST not), gRPC inside, GraphQL for many UIs.",
-      "es": "**Elige el estilo:** REST para APIs públicas (GET seguro; PUT y DELETE repetibles; POST no), gRPC adentro, GraphQL para muchas UIs."
-    },
-    {
-      "en": "**How to page:** use a cursor, not OFFSET: it slows on deep pages and skips or repeats changing rows.",
-      "es": "**Cómo paginar:** usa un cursor, no OFFSET: se vuelve lento en páginas profundas y salta o repite filas que cambian."
-    },
-    {
-      "en": "**Don't break clients:** only add things inside a version; breaking changes get `/v2` or a dated header.",
-      "es": "**No rompas clientes:** dentro de una versión solo agrega cosas; los cambios que rompen van a `/v2` o a un header con fecha."
-    }
+    { "en": "**The problem:** if something is slow, the line is cut. In AWS, usually at 29 or 60 seconds.", "es": "**El problema:** si algo es lento, la línea se corta. En AWS, normalmente a los 29 o 60 segundos." },
+    { "en": "**The idea:** answer `202` with a number right away. Then they ask how it's going, or you call.", "es": "**La idea:** contesta `202` con un número enseguida. Después te preguntan cómo va, o les avisas." },
+    { "en": "**The style, by who asks:** REST for outsiders, gRPC between your services, GraphQL for many different screens.", "es": "**El estilo, según quién pide:** REST para los de afuera, gRPC entre tus servicios, GraphQL para muchas pantallas distintas." },
+    { "en": "**Long lists:** \"give me 50 after this one\" (a **cursor**), not \"skip 500,000\".", "es": "**Listas largas:** «dame 50 después de esta» (un **cursor**), no «sáltate 500,000»." },
+    { "en": "**It's a promise:** add things, but don't move or remove them. For that, a new version.", "es": "**Es una promesa:** agrega cosas, pero no las muevas ni las quites. Para eso, una versión nueva." }
   ],
   "diagram": {
-    "code": "sequenceDiagram\n  participant C as Client\n  participant A as API\n  participant Q as Job queue\n  participant W as LLM worker\n  C->>A: POST /v1/summaries + Idempotency-Key\n  A->>Q: enqueue job 123\n  A-->>C: 202 Accepted, Location /v1/jobs/123\n  Q->>W: deliver job 123\n  C->>A: GET /v1/jobs/123\n  A-->>C: 200 running, Retry-After 5\n  W->>A: mark job 123 succeeded\n  alt webhook registered\n    A->>C: POST signed callback\n  else polling\n    C->>A: GET /v1/jobs/123\n    A-->>C: 200 succeeded + result\n  end",
-    "caption": {
-      "en": "Accept fast, work in the background: 202 plus a status URL, then polling or a signed webhook. A retried POST with the same Idempotency-Key gets the same job.",
-      "es": "Acepta rápido y trabaja en segundo plano: 202 más una URL de estado, y luego consultas periódicas o un webhook firmado. Un POST reintentado con la misma Idempotency-Key recibe el mismo job."
-    }
+    "code": "flowchart TD\n  C[\"The app asks for<br/>a summary\"] --> A[\"Your API: 202,<br/>it's job 123\"]\n  A --> W[\"A worker does it<br/>behind: 90 s\"]\n  W --> S{\"The app asks:<br/>is it ready?\"}\n  S -->|no| N[\"Ask again<br/>in 5 s\"]\n  S -->|yes| R[\"Here's<br/>the result\"]",
+    "caption": { "en": "Your API answers right away with a number, and somebody else does the work behind. The app asks now and then, until it's ready.", "es": "Tu API contesta enseguida con un número, y otro hace el trabajo por detrás. La app pregunta cada tanto, hasta que está listo." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "202 Accepted with an idempotency key (FastAPI)", "es": "202 Accepted con clave de idempotencia (FastAPI)" },
     "source": "import uuid\nfrom fastapi import FastAPI, Header, HTTPException, Response\n\napp = FastAPI()\nJOBS: dict[str, dict] = {}   # Postgres/Redis in production\nKEYS: dict[str, str] = {}    # idempotency key -> job id, kept ~24 h\n\n@app.post(\"/v1/summaries\", status_code=202)\nasync def create_summary(body: dict, response: Response,\n                         idempotency_key: str = Header()):\n    # A retried POST with the same key returns the same job, not a second LLM run.\n    # In production make check-and-set atomic (e.g. Redis SET NX) and scope keys per client.\n    job_id = KEYS.get(idempotency_key)\n    if job_id is None:\n        job_id = KEYS[idempotency_key] = str(uuid.uuid4())\n        JOBS[job_id] = {\"id\": job_id, \"status\": \"queued\"}\n        await enqueue(\"summarize\", job_id, body[\"document_url\"])  # worker calls the LLM\n    response.headers[\"Location\"] = f\"/v1/jobs/{job_id}\"\n    response.headers[\"Retry-After\"] = \"5\"   # polling hint, in seconds\n    return JOBS[job_id]\n\n@app.get(\"/v1/jobs/{job_id}\")\nasync def get_job(job_id: str):\n    if job_id not in JOBS:\n        raise HTTPException(status_code=404)\n    return JOBS[job_id]  # queued | running | succeeded (+ result_url) | failed (+ error)"
   },
-  "example": {
-    "en": "**Situation:** a contract-review API runs an LLM over 200-page PDFs, ~90 s each. Version one was a plain `POST` that waited for the answer.\n\n**What went wrong:** the load balancer's 60 s idle timeout cut off long calls. Clients retried, and every retry started another paid LLM run.\n\n**What they do:** the API now returns `202` with `/v1/jobs/{id}` in ~50 ms. It requires an `Idempotency-Key`, so a resubmission returns the same job. Progress streams to the UI over SSE, and server integrations get a signed webhook.\n\n**Result:** duplicate LLM spend from retries dropped to zero.",
-    "es": "**Situación:** una API de revisión de contratos corre un LLM sobre PDFs de 200 páginas, ~90 s cada uno. La primera versión era un `POST` común que esperaba la respuesta.\n\n**Qué salió mal:** el idle timeout de 60 s del balanceador cortaba las llamadas largas. Los clientes reintentaban, y cada reintento disparaba otra ejecución pagada del LLM.\n\n**Qué hacen:** ahora la API devuelve `202` con `/v1/jobs/{id}` en ~50 ms. Exige una `Idempotency-Key`, así un reenvío devuelve el mismo job. El progreso llega a la UI por SSE, y las integraciones de servidor reciben un webhook firmado.\n\n**Resultado:** el gasto duplicado de LLM por reintentos bajó a cero."
-  },
+  "example": { "en": "**The case:** an API reviews 200-page contracts with an AI model. Each one takes about 90 seconds. At first, whoever asked had to wait for the answer.\n\n**What goes wrong:** the entrance cuts the line at 60 seconds. The apps try again, and each try starts *another* paid review.\n\n**What they do:** the API answers in about 50 ms with a job number. It asks for a key with each order, so repeating it gives the same number. The screen shows how it's going, and other companies get a notice when it's ready.\n\n**How it ends:** nobody pays twice for the same contract any more.", "es": "**El caso:** una API revisa contratos de 200 páginas con un modelo de IA. Cada uno tarda unos 90 segundos. Al principio, quien pedía tenía que esperar la respuesta.\n\n**Qué sale mal:** la entrada corta la línea a los 60 segundos. Las apps intentan otra vez, y cada intento empieza *otra* revisión pagada.\n\n**Qué hacen:** la API contesta en unos 50 ms con un número de trabajo. Pide una clave con cada pedido, así que repetirlo da el mismo número. La pantalla muestra cómo va, y otras empresas reciben un aviso cuando está listo.\n\n**Cómo termina:** ya nadie paga dos veces por el mismo contrato." },
   "pros": [
     { "en": "REST: tools everywhere, HTTP caching, and you can debug it with curl.", "es": "REST: herramientas en todas partes, cache HTTP y se puede depurar con curl." },
     { "en": "gRPC: typed contracts, generated clients, small binary messages and built-in streaming.", "es": "gRPC: contratos tipados, clientes generados, mensajes binarios chicos y streaming incorporado." },

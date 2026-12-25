@@ -4,56 +4,203 @@
   "level": "core",
   "title": { "en": "Rate limiting", "es": "Rate limiting (límites de tasa)" },
   "aliases": ["token bucket", "leaky bucket", "sliding window", "throttling", "TPM", "RPM", "quotas", "429 Too Many Requests"],
-  "tldr": {
-    "en": "Cap how much each client can use per minute, so one heavy customer can't starve the rest. For LLMs, count tokens (word pieces), not just requests, and answer excess with 429 plus a time to retry.",
-    "es": "Limita cuánto puede usar cada cliente por minuto, para que un cliente pesado no deje sin capacidad al resto. Con LLMs, cuenta tokens (trozos de palabra), no solo requests, y responde al exceso con 429 más un tiempo para reintentar."
-  },
+  "tldr": { "en": "Give each customer a limit, so that one of them doesn't use up what belongs to everyone. It works like a card that fills up little by little. With AI models, count tokens, not only requests.", "es": "Ponle un límite a cada cliente, para que uno solo no se gaste lo de todos. Funciona como una tarjeta que se llena poco a poco. Con modelos de IA, cuenta tokens, no solo pedidos." },
   "analogy": {
     "en": "An arcade card whose credits refill every minute: you can spend a burst at once, but once it's empty you wait for the refill. Big games cost more credits, like long prompts cost more tokens.",
     "es": "Una tarjeta de arcade cuyos créditos se recargan cada minuto: puedes gastar varios de golpe, pero si se vacía esperas la recarga. Los juegos grandes cuestan más créditos, como los prompts largos cuestan más tokens."
   },
+  "lesson": [
+    {
+      "title": { "en": "The arcade card", "es": "La tarjeta de los juegos" },
+      "body": { "en": "At an arcade you play with a card. It fills up by itself, a little every minute. You can spend it all at once, or little by little. Try to run out.", "es": "En una sala de juegos se juega con una tarjeta. Se llena sola, un poco cada minuto. Puedes gastarla de golpe, o de a poco. Intenta quedarte sin nada." },
+      "show": {
+        "kind": "refill",
+        "room": 10,
+        "per": 2,
+        "games": [
+          { "label": { "en": "Pinball", "es": "Pinball" }, "costs": 1 },
+          { "label": { "en": "Simulator", "es": "Simulador" }, "costs": 6 }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Two numbers", "es": "Dos números" },
+      "body": { "en": "That card is called a token bucket, and each customer has their own. It has two numbers: how much fits (what they can spend at once) and how fast it fills up (what they can spend in the long run).", "es": "Esa tarjeta se llama token bucket, y cada cliente tiene la suya. Tiene dos números: cuánto cabe (lo que puede gastar de golpe) y a qué velocidad se llena (lo que puede gastar a la larga)." },
+      "ask": {
+        "q": { "en": "A customer may make 120 requests a minute, and at most 20 at once. How is their card?", "es": "Un cliente puede hacer 120 pedidos por minuto, y a lo sumo 20 de golpe. ¿Cómo es su tarjeta?" },
+        "options": [
+          { "en": "20 fit, and 2 come in each second", "es": "Caben 20, y entran 2 por segundo" },
+          { "en": "120 fit, and 20 come in each minute", "es": "Caben 120, y entran 20 por minuto" },
+          { "en": "2 fit, and 20 come in each second", "es": "Caben 2, y entran 20 por segundo" }
+        ],
+        "answer": 0,
+        "why": { "en": "120 a minute are 2 a second. And 20 is the most they can spend in one go.", "es": "120 por minuto son 2 por segundo. Y 20 es lo máximo que puede gastar de una vez." }
+      }
+    },
+    {
+      "title": { "en": "Why not just count?", "es": "¿Por qué no contar y ya?" },
+      "body": { "en": "The simplest thing would be a counter that goes back to zero every minute. The limit is 100. Look at what happens around the change.", "es": "Lo más simple sería un contador que vuelve a cero cada minuto. El límite es 100. Mira qué pasa alrededor del cambio." },
+      "show": {
+        "kind": "frames",
+        "values": [0, 0],
+        "frames": [
+          {
+            "at": [0],
+            "note": { "en": "The counter for 9:00, and the counter for 9:01.", "es": "El contador de las 9:00, y el de las 9:01." }
+          },
+          {
+            "values": [100, 0],
+            "on": [0],
+            "note": { "en": "At 9:00:59, 100 requests. They're within the limit.", "es": "A las 9:00:59, 100 pedidos. Están dentro del límite." }
+          },
+          {
+            "values": [100, 100],
+            "on": [0, 1],
+            "note": { "en": "At 9:01:01, 100 more. They're also within the limit.", "es": "A las 9:01:01, 100 más. También están dentro del límite." }
+          },
+          {
+            "values": [100, 100],
+            "mark": [0, 1],
+            "note": { "en": "In two seconds 200 have come in: twice the limit.", "es": "En dos segundos entraron 200: el doble del límite." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "Nobody goes around filling up cards. When a request comes in, you work out how much has filled up since last time.", "es": "Nadie anda llenando tarjetas. Cuando llega un pedido, calculas cuánto se llenó desde la última vez." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "Does it have enough?", "es": "¿Le alcanza?" },
+        "source": "def allow(card, cost, now):\n    filled = (now - card.at) \\\n        * card.rate\n    card.at = now\n    card.left = min(card.room,\n                card.left + filled)\n    if cost > card.left:\n        return False\n    card.left -= cost\n    return True"
+      },
+      "ask": {
+        "q": { "en": "A customer comes back after a month. How many credits do they have?", "es": "Un cliente vuelve después de un mes. ¿Cuántos créditos tiene?" },
+        "options": [
+          { "en": "The card full, no more", "es": "La tarjeta llena, no más" },
+          { "en": "A whole month's worth", "es": "Los de todo un mes" },
+          { "en": "None", "es": "Ninguno" }
+        ],
+        "answer": 0,
+        "why": { "en": "`min` sees to that: what doesn't fit is lost. Otherwise they could send a month's requests at once.", "es": "De eso se ocupa `min`: lo que no cabe se pierde. Si no, podría enviar los pedidos de un mes de golpe." }
+      }
+    },
+    {
+      "title": { "en": "Five doors", "es": "Cinco puertas" },
+      "body": { "en": "Your service comes in through five identical doors (servers). The limit is 100 a minute for each customer. Where do you keep the count?", "es": "A tu servicio se entra por cinco puertas iguales (servidores). El límite es 100 por minuto para cada cliente. ¿Dónde llevas la cuenta?" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "Who keeps the count?", "es": "¿Quién lleva la cuenta?" },
+        "options": [
+          {
+            "label": { "en": "Each door, its own", "es": "Cada puerta, la suya" },
+            "rows": [
+              { "label": { "en": "Gets through each minute", "es": "Pasa por minuto" }, "value": "500", "size": 100, "bad": true }
+            ],
+            "note": { "en": "Whoever goes through all five gets five times more. And if you add a door, more still.", "es": "Quien pasa por las cinco recibe cinco veces más. Y si agregas una puerta, todavía más." }
+          },
+          {
+            "label": { "en": "One notebook for all", "es": "Un cuaderno para todas" },
+            "rows": [
+              { "label": { "en": "Gets through each minute", "es": "Pasa por minuto" }, "value": "100", "size": 20 }
+            ],
+            "note": { "en": "They all look at the same place, usually Redis. The limit is the real one.", "es": "Todas miran el mismo lugar, normalmente Redis. El límite es el de verdad." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "And if the shared notebook goes down?", "es": "¿Y si se cae el cuaderno compartido?" },
+        "options": [
+          { "en": "Each door uses a small limit of its own", "es": "Cada puerta usa un límite pequeño propio" },
+          { "en": "Nobody gets in", "es": "No entra nadie" },
+          { "en": "Everyone gets in, without a limit", "es": "Entran todos, sin límite" }
+        ],
+        "answer": 0,
+        "why": { "en": "If nobody got in, what was there to protect you would be what brought you down.", "es": "Si no entrara nadie, lo que estaba para protegerte sería lo que te tiró abajo." }
+      }
+    },
+    {
+      "title": { "en": "Count the tokens", "es": "Cuenta los tokens" },
+      "body": { "en": "With an AI model, one request can cost as much as 500. So you count tokens. But you don't know how long the answer will be: you set aside the most it could be, and then give back what's left.", "es": "Con un modelo de IA, un pedido puede costar como 500. Por eso cuentas tokens. Pero no sabes qué tan larga será la respuesta: apartas lo máximo que podría ser, y después devuelves lo que sobra." },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": ["10,000"],
+        "frames": [
+          { "at": [0], "note": { "en": "The customer has 10,000 tokens left.", "es": "Al cliente le quedan 10,000 tokens." } },
+          {
+            "values": ["7,000", "3,000"],
+            "at": [1],
+            "note": { "en": "Their question has 2,000, and the answer may have up to 1,000. You set aside 3,000.", "es": "Su pregunta tiene 2,000, y la respuesta puede tener hasta 1,000. Apartas 3,000." }
+          },
+          {
+            "values": ["7,000", "2,300", "700"],
+            "at": [1],
+            "on": [2],
+            "note": { "en": "The answer had only 300. It really cost 2,300.", "es": "La respuesta tuvo solo 300. En realidad costó 2,300." }
+          },
+          { "values": ["7,700"], "on": [0], "note": { "en": "You give back the other 700.", "es": "Devuelves los otros 700." } }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The script at midnight", "es": "El programa de medianoche" },
+      "body": { "en": "400 companies share one account with a model provider: 2 million tokens a minute. One of them launches a program that asks for 15 million in one minute. (Example.)", "es": "400 empresas comparten una cuenta con el proveedor del modelo: 2 millones de tokens por minuto. Una de ellas lanza un programa que pide 15 millones en un minuto. (Ejemplo.)" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "Does each company have its limit?", "es": "¿Cada empresa tiene su límite?" },
+        "out": { "en": "What happens", "es": "Lo que pasa" },
+        "options": [
+          {
+            "label": { "en": "No", "es": "No" },
+            "text": { "en": "All 400 companies start to see errors.", "es": "Las 400 empresas empiezan a ver errores." },
+            "note": { "en": "The provider only sees one account, yours. And it cuts it for everyone.", "es": "El proveedor ve una sola cuenta, la tuya. Y la corta para todos." }
+          },
+          {
+            "label": { "en": "Yes", "es": "Sí" },
+            "text": { "en": "The program is told \"wait\". The other 399 don't notice a thing.", "es": "Al programa le dices «espera». Las otras 399 no notan nada." },
+            "note": { "en": "You're the one who says no, and only to whoever is going too far.", "es": "Quien dice que no eres tú, y solo a quien se está pasando." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "How to say no", "es": "Cómo decir que no" },
+      "body": { "en": "Saying no is a message: code 429, and how many seconds to wait (`Retry-After`). Without that, programs guess.\n\nAnd if you're the only one who uses the service, you don't need this. A limit is for sharing.", "es": "Decir que no es un mensaje: código 429, y cuántos segundos esperar (`Retry-After`). Sin eso, los programas adivinan.\n\nY si eres la única persona que usa el servicio, no te hace falta. Un límite es para compartir." },
+      "ask": {
+        "q": { "en": "You only answer \"no\", without saying until when. What does the program on the other side do?", "es": "Solo contestas «no», sin decir hasta cuándo. ¿Qué hace el programa del otro lado?" },
+        "options": [
+          { "en": "It tries again right away", "es": "Intenta otra vez enseguida" },
+          { "en": "It waits a minute", "es": "Espera un minuto" },
+          { "en": "It gives up", "es": "Se rinde" }
+        ],
+        "answer": 0,
+        "why": { "en": "And you get even more requests than before. Saying when saves work for both of you.", "es": "Y recibes todavía más pedidos que antes. Decir cuándo les ahorra trabajo a los dos." }
+      }
+    }
+  ],
   "explain": {
     "en": "**The problem.** Without limits, one client's script can eat all your capacity, your provider quota and your budget. Everyone else gets timeouts.\n\n**The idea.** A **rate limiter** checks each request: is this client still within its allowance? If not, it rejects or queues the request. It protects capacity, cost and fairness between tenants (customers sharing the system).\n\n**Algorithms:**\n\n- **Token bucket**: a bucket holds up to *B* tokens and refills at *r* per second; each request spends tokens. Bursts up to *B*, average *r*. The default choice; Anthropic documents using it for its API limits.\n- **Leaky bucket**: a queue emptied at a fixed rate. Smooth output, no bursts.\n- **Fixed window**: one counter per minute. Cheap, but up to **2×** the limit can pass around the minute boundary.\n- **Sliding window log**: stores every timestamp. Exact, but memory grows with traffic.\n- **Sliding window counter**: weighs last window's count by how much it overlaps. Near-exact with two counters.\n\n**Where:** at the edge, in the API gateway or [[llm-gateway]], per API key or tenant. With many gateway copies, keep counters in **Redis** behind one atomic Lua script. Otherwise each copy enforces its own limit, and the real limit becomes N×.\n\n**LLM twist:** one 100k-token request costs as much as hundreds of short ones. So limit **tokens per minute (TPM)** as well as requests per minute (RPM), plus open streams. On entry, reserve the estimated input + `max_tokens`, then refund what wasn't used. Plans map to bucket sizes per tenant ([[multi-tenancy]]). Reject with **429 + Retry-After**, so clients know exactly how long to wait.",
     "es": "**El problema.** Sin límites, el script de un cliente puede comerse toda tu capacidad, tu cuota con el proveedor y tu presupuesto. Todos los demás reciben timeouts.\n\n**La idea.** Un **rate limiter** revisa cada request: ¿este cliente sigue dentro de su cuota? Si no, rechaza o encola el request. Protege capacidad, costo y equidad entre tenants (clientes que comparten el sistema).\n\n**Algoritmos:**\n\n- **Token bucket**: un balde guarda hasta *B* tokens y se recarga a *r* por segundo; cada request gasta tokens. Ráfagas de hasta *B*, promedio *r*. La opción por defecto; Anthropic documenta que lo usa para los límites de su API.\n- **Leaky bucket**: una cola que se vacía a ritmo fijo. Salida pareja, sin ráfagas.\n- **Ventana fija**: un contador por minuto. Barato, pero cerca del cambio de minuto puede pasar hasta **2×** el límite.\n- **Ventana deslizante con log**: guarda cada timestamp. Exacto, pero la memoria crece con el tráfico.\n- **Ventana deslizante con contador**: pondera el conteo de la ventana anterior según cuánto se solapa. Casi exacto con dos contadores.\n\n**Dónde:** en el borde, en el API gateway o en el [[llm-gateway]], por API key o tenant. Con muchas copias del gateway, guarda los contadores en **Redis** con un solo script Lua atómico. Si no, cada copia aplica su propio límite y el límite real se vuelve N×.\n\n**El giro con LLMs:** un request de 100k tokens cuesta lo mismo que cientos de requests cortos. Así que limita **tokens por minuto (TPM)** además de requests por minuto (RPM), y también los streams abiertos. Al admitir, reserva la entrada estimada + `max_tokens` y luego devuelve lo que no se usó. Cada plan se traduce en tamaños de bucket por tenant ([[multi-tenancy]]). Rechaza con **429 + Retry-After**, para que los clientes sepan cuánto esperar."
   },
   "keyPoints": [
-    {
-      "en": "**The problem:** without limits, one client's script eats the shared capacity and everyone else times out.",
-      "es": "**El problema:** sin límites, el script de un cliente se come la capacidad compartida y los demás reciben timeouts."
-    },
-    {
-      "en": "**The idea:** a **token bucket** per client; capacity B allows bursts, refill rate r sets the average.",
-      "es": "**La idea:** un **token bucket** por cliente; la capacidad B permite ráfagas y la recarga r fija el promedio."
-    },
-    {
-      "en": "**How:** with many gateway copies, share counters in **Redis**; N copies with local limits allow N× the limit.",
-      "es": "**Cómo:** con muchas copias del gateway, comparte los contadores en **Redis**; N copias con límites locales permiten N× el límite."
-    },
-    {
-      "en": "**For LLMs:** count tokens too; **reserve** input + `max_tokens` on entry, then refund the unused part.",
-      "es": "**Con LLMs:** cuenta también tokens; **reserva** la entrada + `max_tokens` al admitir y luego devuelve lo que no se usó."
-    },
-    {
-      "en": "**Watch out:** a **fixed window** is cheap but lets up to 2× the limit through around the boundary.",
-      "es": "**Ojo:** una **ventana fija** es barata, pero deja pasar hasta 2× el límite cerca del cambio de ventana."
-    }
+    { "en": "**The problem:** one customer's program uses up everything, and the rest get errors.", "es": "**El problema:** el programa de un cliente se gasta todo, y los demás reciben errores." },
+    { "en": "**The idea:** a card for each customer (**token bucket**). How much fits, and how fast it fills up.", "es": "**La idea:** una tarjeta por cliente (**token bucket**). Cuánto cabe, y a qué velocidad se llena." },
+    { "en": "**One count for all the servers,** in Redis. If each one keeps its own, the limit multiplies.", "es": "**Una cuenta para todos los servidores,** en Redis. Si cada uno lleva la suya, el límite se multiplica." },
+    { "en": "**With AI models, count tokens:** set aside the most it may cost, and give back what's left.", "es": "**Con modelos de IA, cuenta tokens:** aparta lo máximo que puede costar, y devuelve lo que sobra." },
+    { "en": "**Watch out:** a counter that goes back to zero each minute lets twice as much through at the change.", "es": "**Cuidado:** un contador que vuelve a cero cada minuto deja pasar el doble en el cambio." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  C[Client request] --> G[\"Gateway<br/>identify tenant\"]\n  G --> E[\"Estimate cost<br/>input + max_tokens\"]\n  E --> B{\"Bucket has room?<br/>RPM and TPM\"}\n  R[(\"Redis buckets<br/>per tenant\")] -.-> B\n  B -->|no| X[\"429 + Retry-After\"]\n  B -->|yes| L[LLM provider]\n  L --> U[\"Reconcile real tokens<br/>refund the rest\"]\n  U -.-> R",
-    "caption": {
-      "en": "Admission charges the worst-case token cost against the tenant's shared bucket; the real usage is reconciled after the response.",
-      "es": "Al admitir se cobra el costo en tokens del peor caso contra el bucket compartido del tenant; el uso real se concilia después de la respuesta."
-    }
+    "code": "flowchart TD\n  R[A request] --> W[\"Whose is it?\"]\n  W --> B{\"Does their card<br/>have enough?\"}\n  B -->|no| X[\"429: try again<br/>in 12 s\"]\n  B -->|yes| M[\"Set aside the most<br/>it may cost\"]\n  M --> L[AI model]\n  L --> U[\"Give back<br/>what's left\"]",
+    "caption": { "en": "Before calling the model, you look at that customer's card and set aside the most it may cost. If there isn't enough, you say no and until when. At the end, you give back what's left.", "es": "Antes de llamar al modelo, miras la tarjeta de ese cliente y apartas lo máximo que puede costar. Si no alcanza, dices que no y hasta cuándo. Al final, devuelves lo que sobra." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "Distributed token bucket in Redis, charged in LLM tokens", "es": "Token bucket distribuido en Redis, cobrado en tokens de LLM" },
     "source": "import redis\n\nr = redis.Redis()\n\n# Atomic inside Redis: refill by elapsed time, then try to spend `cost`.\n# Redis TIME (not the caller's clock) so skew between gateway replicas can't matter.\nTOKEN_BUCKET = r.register_script(\"\"\"\nlocal cap, rate, cost = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])\nlocal t = redis.call('TIME')\nlocal now = tonumber(t[1]) + tonumber(t[2]) / 1e6\nlocal b = redis.call('HMGET', KEYS[1], 'tokens', 'ts')\nlocal tokens = tonumber(b[1]) or cap\ntokens = math.min(cap, tokens + (now - (tonumber(b[2]) or now)) * rate)\nlocal ok = tokens >= cost\nif ok then tokens = tokens - cost end\nredis.call('HSET', KEYS[1], 'tokens', tokens, 'ts', now)\nredis.call('EXPIRE', KEYS[1], math.ceil(cap / rate) + 60)\nif ok then return 0 end\nreturn math.ceil((cost - tokens) / rate)  -- seconds until enough refill\n\"\"\")\n\ndef admit(tenant: str, input_tokens: int, max_tokens: int, tpm: int) -> None:\n    # Reserve the worst case now; refund unused output tokens after the call\n    cost = input_tokens + max_tokens\n    if cost > tpm:\n        raise RequestTooLarge()          # could never fit: 4xx, not a retryable 429\n    wait_s = TOKEN_BUCKET(keys=[f\"tpm:{tenant}\"], args=[tpm, tpm / 60, cost])\n    if wait_s:\n        raise TooManyRequests(retry_after=wait_s)   # -> HTTP 429 + Retry-After"
   },
-  "example": {
-    "en": "**Situation:** a B2B assistant serves 400 tenants (customer companies) from one provider account with 2M tokens per minute (TPM). One tenant's nightly script fires 300 requests of 50k tokens in a minute: 15M tokens, 7.5× the whole account's budget.\n\n**Without limits:** every customer starts getting 429 errors from the provider.\n\n**What they do:** a Redis token bucket per tenant, sized by plan: free 20k TPM, pro 200k, enterprise 1M.\n\n**Result:** after its first few calls, the script gets your gateway's 429 + Retry-After. The other 399 tenants never notice.",
-    "es": "**Situación:** un asistente B2B atiende a 400 tenants (empresas cliente) desde una sola cuenta de proveedor con 2M tokens por minuto (TPM). El script nocturno de un tenant lanza 300 requests de 50k tokens en un minuto: 15M tokens, 7.5× el presupuesto de toda la cuenta.\n\n**Sin límites:** todos los clientes empiezan a recibir errores 429 del proveedor.\n\n**Qué hacen:** un token bucket en Redis por tenant, según su plan: free 20k TPM, pro 200k, enterprise 1M.\n\n**Resultado:** después de sus primeras llamadas, el script recibe el 429 + Retry-After de tu gateway. Los otros 399 tenants ni se enteran."
-  },
+  "example": { "en": "An assistant for companies has **400 customers**, and one account with a model provider: 2 million tokens a minute for everyone.\n\nOne night, a customer's program sends 300 requests of 50,000 tokens in one minute. That's **15 million**: 7.5 times what the whole account has.\n\n**Without limits,** all 400 start to see errors.\n\n**With a card for each one** (20,000 a minute on the free plan, 200,000 on the paid one, a million for big companies), the program is told *\"wait\"* after its first requests. The other **399** don't notice.", "es": "Un asistente para empresas tiene **400 clientes**, y una sola cuenta con el proveedor del modelo: 2 millones de tokens por minuto para todos.\n\nUna noche, el programa de un cliente envía 300 pedidos de 50,000 tokens en un minuto. Son **15 millones**: 7.5 veces lo que tiene toda la cuenta.\n\n**Sin límites,** los 400 empiezan a ver errores.\n\n**Con una tarjeta para cada uno** (20,000 por minuto en el plan gratis, 200,000 en el de pago, un millón para empresas grandes), al programa le dicen *«espera»* tras sus primeros pedidos. Los otros **399** no lo notan." },
   "pros": [
     { "en": "Isolates customers: one noisy client can't use up shared capacity or the provider quota.", "es": "Aísla a los clientes: uno ruidoso no puede agotar la capacidad compartida ni la cuota del proveedor." },
     { "en": "Caps cost: a token budget limits what an agent stuck in a loop can spend.", "es": "Pone tope al costo: un presupuesto de tokens limita lo que puede gastar un agente atrapado en un loop." },

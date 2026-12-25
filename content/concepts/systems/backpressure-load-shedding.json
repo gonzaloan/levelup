@@ -4,56 +4,259 @@
   "level": "advanced",
   "title": { "en": "Backpressure & load shedding", "es": "Backpressure y load shedding" },
   "aliases": ["overload protection", "admission control", "bounded queue", "goodput", "graceful degradation", "metastable failure", "503 Service Unavailable"],
-  "tldr": {
-    "en": "When demand exceeds capacity, bound every queue, push the slowdown back to callers that can wait, and reject the rest early and cheaply so the work you accept still finishes in time.",
-    "es": "Cuando la demanda supera la capacidad, limita cada cola, traslada la espera a quienes pueden esperar y rechaza el resto temprano y barato, para que el trabajo que aceptas igual termine a tiempo."
-  },
+  "tldr": { "en": "When more work comes in than you can do, a long line doesn't save anyone: they all wait and nobody is served in time. Keep the line short, slow down whoever can wait, and tell the rest no right away.", "es": "Cuando llega más trabajo del que puedes hacer, una fila larga no salva a nadie: todos esperan y a nadie se le atiende a tiempo. Que la fila sea corta, frena a quien puede esperar, y al resto dile que no enseguida." },
   "analogy": {
     "en": "A restaurant with a full dining room stops seating people at the door. It does not take every order and let the kitchen fall hours behind until all the diners walk out.",
     "es": "Un restaurante con el salón lleno deja de sentar gente en la puerta. No toma todos los pedidos para que la cocina se atrase horas y al final todos los clientes se vayan."
   },
+  "lesson": [
+    {
+      "title": { "en": "The full restaurant", "es": "El restaurante lleno" },
+      "body": { "en": "Twice as many people come to your restaurant as you can serve. You don't like saying no to anyone. What happens if you let them all in?", "es": "A tu restaurante llega el doble de gente de la que puedes atender. No te gusta decirle que no a nadie. ¿Qué pasa si los dejas entrar a todos?" },
+      "show": { "kind": "door", "can": 10, "come": 20, "patience": 2, "room": 10, "turns": 8, "each": 30 }
+    },
+    {
+      "title": { "en": "How long should the line be?", "es": "¿Qué tan larga puede ser la fila?" },
+      "body": { "en": "The kitchen worked the same in both cases. What changed is how many dishes were any use: that's called goodput. To take care of it, work out the line: people waiting ÷ people served each second = seconds of waiting.", "es": "La cocina trabajó igual en los dos casos. Lo que cambió es cuántos platos sirvieron de algo: eso se llama goodput. Para cuidarlo, calcula la fila: gente esperando ÷ gente atendida por segundo = segundos de espera." },
+      "ask": {
+        "q": { "en": "You serve 1,000 a second, and people wait 0.2 seconds at most. How many places does the line have?", "es": "Atiendes a 1,000 por segundo, y la gente espera 0.2 segundos como mucho. ¿Cuántos lugares tiene la fila?" },
+        "options": [
+          { "en": "200", "es": "200" },
+          { "en": "5,000", "es": "5,000" },
+          { "en": "As many as possible", "es": "Todos los que se pueda" }
+        ],
+        "answer": 0,
+        "why": { "en": "1,000 × 0.2 = 200. Number 201 would be served too late: it's better to tell them now.", "es": "1,000 × 0.2 = 200. Al número 201 lo atenderías demasiado tarde: es mejor decírselo ahora." }
+      }
+    },
+    {
+      "title": { "en": "Can whoever sends wait?", "es": "¿Quien envía puede esperar?" },
+      "body": { "en": "With the line full, there are two ways out. If whoever sends can wait, you slow them down: that's backpressure. If they can't, you say no at once: that's load shedding.", "es": "Con la fila llena hay dos salidas. Si quien envía puede esperar, lo frenas: eso es backpressure. Si no puede, le dices que no enseguida: eso es load shedding." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "The line is full. What do you do?", "es": "La fila está llena. ¿Qué haces?" },
+        "bins": [
+          { "en": "Make them slow down", "es": "Que vayan más despacio" },
+          { "en": "Say no right away", "es": "Decir que no enseguida" }
+        ],
+        "items": [
+          {
+            "text": { "en": "A program of yours that reads a million files", "es": "Un programa tuyo que lee un millón de archivos" },
+            "bin": 0,
+            "why": { "en": "It isn't in a hurry. It stops for a moment, and goes on.", "es": "No tiene prisa. Se detiene un momento, y sigue." }
+          },
+          {
+            "text": { "en": "Somebody who has just pressed \"search\"", "es": "Alguien que acaba de apretar «buscar»" },
+            "bin": 1,
+            "why": { "en": "In two seconds they'll have left. An error now is better.", "es": "En dos segundos ya se habrá ido. Es mejor un error ahora." }
+          },
+          {
+            "text": { "en": "The step before, in your own factory", "es": "El paso anterior, en tu propia fábrica" },
+            "bin": 0,
+            "why": { "en": "If it goes slower, nothing is lost.", "es": "Si va más despacio, no se pierde nada." }
+          },
+          {
+            "text": { "en": "Thousands of phones with your app", "es": "Miles de teléfonos con tu app" },
+            "bin": 1,
+            "why": { "en": "You can't slow them down. You can only say no.", "es": "No los puedes frenar. Solo puedes decir que no." }
+          },
+          {
+            "text": { "en": "The nightly copy of a database", "es": "La copia nocturna de una base de datos" },
+            "bin": 0,
+            "why": { "en": "It has the whole night ahead.", "es": "Tiene toda la noche por delante." }
+          },
+          {
+            "text": { "en": "Visitors to your website", "es": "Visitas a tu página" },
+            "bin": 1,
+            "why": { "en": "They don't know that you're full. Tell them.", "es": "No saben que tienes todo lleno. Díselo." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "There are two checks. At the door, whether there's room. And before starting, whether anyone is still waiting for it.", "es": "Hay dos controles. En la puerta, si queda lugar. Y antes de empezar, si todavía hay alguien esperándolo." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "A short line", "es": "Una fila corta" },
+        "source": "def enter(line, job):\n    if len(line) >= 200:\n        return \"503: try later\"\n    line.append(job)\n    return \"in line\"\n\ndef work(line, now):\n    job = line.pop(0)\n    if job.until < now:\n        return \"too late\"\n    return job.do()"
+      },
+      "ask": {
+        "q": { "en": "Why does `work` look at the time again?", "es": "¿Por qué `work` vuelve a mirar la hora?" },
+        "options": [
+          { "en": "They may have left while they waited", "es": "Pueden haberse ido mientras esperaban" },
+          { "en": "To go faster", "es": "Para ir más rápido" },
+          { "en": "To count the jobs", "es": "Para contar los trabajos" }
+        ],
+        "answer": 0,
+        "why": { "en": "Cooking for someone who has left takes the place of someone who's still there.", "es": "Cocinar para alguien que se fue le quita el lugar a alguien que sigue ahí." }
+      }
+    },
+    {
+      "title": { "en": "Who do you say no to?", "es": "¿A quién le dices que no?" },
+      "body": { "en": "Not all the work is worth the same. If you have to drop something, you start with what will be missed the least.", "es": "No todo el trabajo vale lo mismo. Si tienes que soltar algo, empieza por lo que menos se va a extrañar." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "You're full. What do you do with this?", "es": "Está lleno. ¿Qué haces con esto?" },
+        "bins": [
+          { "en": "I keep it", "es": "Lo atiendo" },
+          { "en": "I drop it first", "es": "Lo suelto primero" }
+        ],
+        "items": [
+          {
+            "text": { "en": "A payment", "es": "Un pago" },
+            "bin": 0,
+            "why": { "en": "It's the last thing you'd drop.", "es": "Es lo último que soltarías." }
+          },
+          {
+            "text": { "en": "A report for tomorrow", "es": "Un informe para mañana" },
+            "bin": 1,
+            "why": { "en": "It can be done tonight, when there's room.", "es": "Se puede hacer esta noche, cuando haya lugar." }
+          },
+          {
+            "text": { "en": "\"Are you alive?\", from the load balancer", "es": "«¿Sigues ahí?», del balanceador" },
+            "bin": 0,
+            "why": { "en": "If you don't answer, it takes you out, and the others get even more work.", "es": "Si no contestas, te saca, y a los demás les toca todavía más trabajo." }
+          },
+          {
+            "text": { "en": "A robot that copies your website", "es": "Un robot que copia tu página" },
+            "bin": 1,
+            "why": { "en": "It'll come back. Nobody is waiting.", "es": "Ya volverá. No hay nadie esperando." }
+          },
+          {
+            "text": { "en": "Somebody who's logging in", "es": "Alguien que está entrando a su cuenta" },
+            "bin": 0,
+            "why": { "en": "Without this, they can't do anything else.", "es": "Sin esto, no puede hacer nada más." }
+          },
+          {
+            "text": { "en": "\"You may also like…\"", "es": "«También te puede gustar…»" },
+            "bin": 1,
+            "why": { "en": "The page works without it. Nobody will notice.", "es": "La página funciona sin eso. Nadie lo va a notar." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The jam that doesn't clear", "es": "El atasco que no se deshace" },
+      "body": { "en": "Sometimes what caused the jam is over, and it's still jammed. Those who failed try again, and they fill the place by themselves. (Toy numbers: 1,000 fit.)", "es": "A veces lo que causó el atasco ya pasó, y sigue atascado. Quienes fallaron intentan otra vez, y llenan el lugar ellos solos. (Números de juguete: caben 1,000.)" },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": ["900"],
+        "frames": [
+          {
+            "on": [0],
+            "note": { "en": "A normal day: 900 come, and 1,000 fit.", "es": "Un día normal: llegan 900, y caben 1,000." }
+          },
+          {
+            "values": ["1,300"],
+            "mark": [0],
+            "note": { "en": "For one minute, 1,300 come. Many fail.", "es": "Durante un minuto llegan 1,300. Muchos fallan." }
+          },
+          {
+            "values": ["900", "800"],
+            "mark": [1],
+            "note": { "en": "It's back to 900. But 800 are trying again.", "es": "Vuelven a ser 900. Pero 800 están intentando otra vez." }
+          },
+          {
+            "values": ["900", "1,100"],
+            "mark": [1],
+            "note": { "en": "There are 1,700, more fail, and more try again. It doesn't come out by itself.", "es": "Son 1,700, fallan más, e intentan más. No sale solo." }
+          },
+          {
+            "values": ["500"],
+            "at": [0],
+            "note": { "en": "You let in only 500, for a while. The ones who insisted run out.", "es": "Dejas entrar solo a 500, un rato. Quienes insistían se acaban." }
+          },
+          {
+            "values": ["900"],
+            "on": [0],
+            "note": { "en": "You open again, little by little. Back to normal.", "es": "Vuelves a abrir, poco a poco. Todo normal." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "What caused it is over, and it's still down. What do you do?", "es": "Lo que lo causó ya pasó, y sigue caído. ¿Qué haces?" },
+        "options": [
+          { "en": "Let in much less for a while", "es": "Dejar entrar mucho menos un rato" },
+          { "en": "Wait for it to pass", "es": "Esperar a que pase" },
+          { "en": "Make the line longer", "es": "Hacer más larga la fila" }
+        ],
+        "answer": 0,
+        "why": { "en": "It feeds itself, so it doesn't pass. It's called a metastable failure, and it's cut from outside.", "es": "Se alimenta a sí mismo, así que no pasa. Se llama falla metaestable, y se corta desde afuera." }
+      }
+    },
+    {
+      "title": { "en": "1,300 where 1,000 fit", "es": "1,300 donde caben 1,000" },
+      "body": { "en": "A service can answer 1,000 requests a second. 1,300 start to come in, and each one waits for one second at most. (Example.)", "es": "Un servicio puede contestar 1,000 pedidos por segundo. Empiezan a llegar 1,300, y cada uno espera un segundo como mucho. (Ejemplo.)" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "What's the line like?", "es": "¿Cómo es la fila?" },
+        "options": [
+          {
+            "label": { "en": "Without a limit", "es": "Sin límite" },
+            "rows": [
+              {
+                "label": { "en": "Answered in time, each second", "es": "Contestados a tiempo, por segundo" },
+                "value": "~0",
+                "size": 0
+              },
+              { "label": { "en": "Work thrown away", "es": "Trabajo tirado" }, "value": "~1,000", "size": 100, "bad": true }
+            ],
+            "note": { "en": "In about three seconds, the wait is over one second. The machines work flat out, for people who have left.", "es": "En unos tres segundos, la espera pasa de un segundo. Las máquinas trabajan a tope, para gente que ya se fue." }
+          },
+          {
+            "label": { "en": "200 places", "es": "200 lugares" },
+            "rows": [
+              {
+                "label": { "en": "Answered in time, each second", "es": "Contestados a tiempo, por segundo" },
+                "value": "1,000",
+                "size": 100
+              },
+              { "label": { "en": "Work thrown away", "es": "Trabajo tirado" }, "value": "0", "size": 0 }
+            ],
+            "note": { "en": "1,000 get their answer. And 300 know right away that they have to come back.", "es": "1,000 reciben su respuesta. Y 300 saben enseguida que tienen que volver." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "What you mustn't drop", "es": "Lo que no se puede soltar" },
+      "body": { "en": "There are things you can't say no to: a payment that has been made, an order you've accepted. Those aren't dropped. They're kept in a [[queues-streams|queue]] that survives a power cut, and are done later.", "es": "Hay cosas a las que no les puedes decir que no: un pago ya hecho, un pedido que aceptaste. Esas no se sueltan. Se guardan en una [[queues-streams|cola]] que sobrevive a un corte de luz, y se hacen después." },
+      "ask": {
+        "q": { "en": "You're full, and the notice arrives that somebody has paid. What do you do?", "es": "Está todo lleno, y llega el aviso de que alguien pagó. ¿Qué haces?" },
+        "options": [
+          { "en": "Keep it, and do it later", "es": "Lo guardo, y lo hago después" },
+          { "en": "Say no", "es": "Digo que no" },
+          { "en": "Throw away the oldest one", "es": "Tiro el más viejo" }
+        ],
+        "answer": 0,
+        "why": { "en": "It takes very little to write it down. What's expensive can wait; what can't be lost is the notice.", "es": "Anotarlo cuesta muy poco. Lo caro puede esperar; lo que no se puede perder es el aviso." }
+      }
+    }
+  ],
   "explain": {
     "en": "A server past capacity keeps accepting work, and the extra waits in a queue. With an **unbounded queue**, the wait grows until it passes the client's timeout. From then on the server spends its capacity on requests nobody is waiting for: throughput stays high, **goodput** (answers that are correct and on time) falls toward zero, and timed-out clients retry ([[retries-backoff]]), adding load.\n\nThree defenses:\n\n- **Bound the queue.** Wait ≈ depth ÷ service rate, so size it from the latency budget.\n- **Backpressure**: when the queue is full, make the producer slow down (block it or stop pulling). It only works when the source can wait: internal pipelines, consumers of a log ([[queues-streams]]).\n- **Load shedding**: when the source can't wait (users, the open internet), reject at the door with a cheap **503 + Retry-After**, before parsing or database work. Shed by **priority**: batch and crawlers first, never the load balancer's health checks. Drop requests whose **deadline** already passed.\n\n[[rate-limiting]] caps each client; shedding protects the server when everyone is within quota. Overload can outlive its cause: in a **metastable failure**, retries keep the system saturated until you cut load hard.",
     "es": "Un servidor que supera su capacidad sigue aceptando trabajo, y el exceso espera en una cola. Con una **cola sin límite**, la espera crece hasta superar el timeout del cliente. Desde ahí el servidor gasta su capacidad en solicitudes que ya nadie espera: el throughput sigue alto, el **goodput** (respuestas correctas y a tiempo) cae hacia cero, y los clientes que vencieron por timeout reintentan ([[retries-backoff]]), lo que suma carga.\n\nTres defensas:\n\n- **Limita la cola.** Espera ≈ profundidad ÷ tasa de servicio, así que dimensiónala según el presupuesto de latencia.\n- **Backpressure**: cuando la cola está llena, haz que el productor baje el ritmo (bloquéalo o deja de consumir). Solo funciona si el origen puede esperar: pipelines internos, consumidores de un log ([[queues-streams]]).\n- **Load shedding**: cuando el origen no puede esperar (usuarios, internet abierto), rechaza en la puerta con un **503 + Retry-After** barato, antes de parsear o tocar la base de datos. Descarta por **prioridad**: primero batch y crawlers, nunca los health checks del load balancer. Descarta las solicitudes cuyo **deadline** ya pasó.\n\n[[rate-limiting]] limita a cada cliente; el shedding protege al servidor cuando todos están dentro de su cuota. La sobrecarga puede sobrevivir a su causa: en una **falla metaestable**, los reintentos mantienen el sistema saturado hasta que recortas la carga con fuerza."
   },
   "keyPoints": [
-    {
-      "en": "An **unbounded queue** turns overload into latency, then timeouts: the server works on requests nobody is waiting for.",
-      "es": "Una **cola sin límite** convierte la sobrecarga en latencia y luego en timeouts: el servidor trabaja en solicitudes que ya nadie espera."
-    },
-    {
-      "en": "**Bound the queue**: wait ≈ depth ÷ service rate, so size it from the latency budget.",
-      "es": "**Limita la cola**: espera ≈ profundidad ÷ tasa de servicio; dimensiónala según el presupuesto de latencia."
-    },
-    {
-      "en": "**Backpressure** slows the producer; it only works when the source can wait, like an internal pipeline.",
-      "es": "El **backpressure** frena al productor; solo funciona si el origen puede esperar, como un pipeline interno."
-    },
-    {
-      "en": "**Load shedding** rejects early and cheaply with a 503, lowest priority first; never shed health checks.",
-      "es": "El **load shedding** rechaza temprano y barato con un 503, primero la prioridad más baja; nunca descartes los health checks."
-    },
-    {
-      "en": "Retries can keep an overload alive after its cause is gone: a **metastable failure**.",
-      "es": "Los reintentos pueden mantener viva una sobrecarga cuando su causa ya pasó: una **falla metaestable**."
-    }
+    { "en": "**The problem:** with a line without limits, everyone waits so long that nobody is served in time.", "es": "**El problema:** con una fila sin límite, todos esperan tanto que a nadie se le atiende a tiempo." },
+    { "en": "**Short line:** people waiting ÷ people served each second = seconds of waiting. Choose its size from there.", "es": "**Fila corta:** gente esperando ÷ atendidos por segundo = segundos de espera. De ahí sale su tamaño." },
+    { "en": "**Backpressure:** if whoever sends can wait, make them slow down.", "es": "**Backpressure:** si quien envía puede esperar, que vaya más despacio." },
+    { "en": "**Load shedding:** if they can't, say no early and cheaply, starting with what matters least.", "es": "**Load shedding:** si no puede, di que no pronto y barato, empezando por lo que menos importa." },
+    { "en": "**Watch out:** those who try again can keep the jam alive after its cause is over.", "es": "**Cuidado:** quienes intentan otra vez pueden mantener el atasco cuando su causa ya pasó." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  C[Callers] --> A{\"Admission check<br/>depth and priority\"}\n  A -->|over limit| R[\"Reject fast<br/>503 + Retry-After\"]\n  A -->|admitted| Q[Bounded queue]\n  Q --> D{\"Deadline<br/>already passed?\"}\n  D -->|yes| X[Drop stale request]\n  D -->|no| W[Workers]\n  W --> O[Response on time]\n  Q -.->|\"full: producer waits\"| C\n  R -.->|\"backoff + jitter\"| C",
-    "caption": {
-      "en": "Admission control keeps the queue short: excess work is rejected at the door or pushed back to the producer, never parked.",
-      "es": "El control de admisión mantiene corta la cola: el exceso se rechaza en la puerta o se devuelve al productor, nunca se deja estacionado."
-    }
+    "code": "flowchart TD\n  R[A request] --> F{\"Is there room<br/>in the line?\"}\n  F -->|no| X[\"Say no<br/>right away\"]\n  F -->|yes| L[\"Short line\"]\n  L --> T{\"Is anyone still<br/>waiting for it?\"}\n  T -->|no| D[Drop it]\n  T -->|yes| W[Do the work]",
+    "caption": { "en": "Two checks. At the door: if it doesn't fit, you say no at once. And before starting: if whoever asked has left, you don't do it.", "es": "Dos controles. En la puerta: si no cabe, dices que no enseguida. Y antes de empezar: si quien lo pidió ya se fue, no lo haces." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "Bounded queue: shed at the door, backpressure inside", "es": "Cola acotada: shedding en la puerta, backpressure adentro" },
     "source": "import asyncio, time\n\nMAX_DEPTH = 200   # ~0.2 s of work at 1,000 req/s: sized from the latency budget\nqueue: asyncio.Queue = asyncio.Queue(maxsize=MAX_DEPTH)\n\nclass Overloaded(Exception): ...   # map to HTTP 503 + Retry-After\n\ndef admit(req) -> None:\n    # Shed at the door, before parsing or touching the database\n    limit = MAX_DEPTH if req.critical else MAX_DEPTH // 2   # batch goes first\n    if queue.qsize() >= limit:\n        raise Overloaded()\n    queue.put_nowait(req)\n\nasync def produce(job) -> None:\n    await queue.put(job)   # backpressure: an internal producer blocks while full\n\nasync def worker() -> None:\n    while True:\n        req = await queue.get()\n        if time.monotonic() > req.deadline:\n            continue       # the caller already timed out: don't waste capacity\n        await handle(req)"
   },
-  "example": {
-    "en": "Assume a service handles 1,000 req/s, clients time out at 1 s, and load jumps to 1,300 req/s.\n\n- **Unbounded queue**: the backlog grows by 300 req/s. After ~3.3 s it holds 1,000 requests, a 1 s wait, so every new request times out before a worker reaches it. CPUs stay busy, goodput is ~0, and retries push load higher.\n- **Bounded queue of 200 + shedding**: the wait stays under 0.2 s. 1,000 req/s succeed and 300 get an instant 503.",
-    "es": "Supón un servicio que atiende 1.000 req/s, clientes con timeout de 1 s y una carga que salta a 1.300 req/s.\n\n- **Cola sin límite**: el atraso crece 300 req/s. A los ~3,3 s acumula 1.000 solicitudes, 1 s de espera, así que cada solicitud nueva vence por timeout antes de llegar a un worker. Las CPU siguen ocupadas, el goodput es ~0 y los reintentos suben la carga.\n- **Cola acotada de 200 + shedding**: la espera queda bajo 0,2 s. 1.000 req/s terminan bien y 300 reciben un 503 inmediato."
-  },
+  "example": { "en": "A service can answer **1,000 requests a second**, and whoever calls waits one second at most. Suddenly 1,300 start to come in. (Example.)\n\n**Without a limit:** each second there are 300 more waiting. After a bit more than 3 seconds the line has 1,000, which is one second of waiting. From then on, every answer is late. The machines never stop, and nobody gets anything.\n\n**With 200 places:** nobody waits more than 0.2 seconds. 1,000 get their answer each second, and the other 300 know right away that they have to come back.", "es": "Un servicio puede contestar **1,000 pedidos por segundo**, y quien llama espera un segundo como mucho. De pronto empiezan a llegar 1,300. (Ejemplo.)\n\n**Sin límite:** cada segundo hay 300 más esperando. A los tres segundos y algo la fila tiene 1,000, que es un segundo de espera. Desde ahí, todas las respuestas llegan tarde. Las máquinas no paran, y nadie recibe nada.\n\n**Con 200 lugares:** nadie espera más de 0.2 segundos. 1,000 reciben su respuesta cada segundo, y los otros 300 saben enseguida que tienen que volver." },
   "pros": [
     { "en": "Accepted requests keep meeting their latency target during overload; goodput stays near capacity.", "es": "Las solicitudes aceptadas siguen cumpliendo su latencia durante la sobrecarga; el goodput se mantiene cerca de la capacidad." },
     { "en": "A fast rejection is a clear signal: the caller can back off or try another server right away.", "es": "Un rechazo rápido es una señal clara: quien llama puede esperar o probar otro servidor de inmediato." },

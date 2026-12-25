@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { DISGUISES, agree, arrive, asOf, atCut, balance, beaten, bestDraft, bestQuestion, bill, binder, blocked, bm25, boost, border, brew, chances, checkQuote, choose, connectors, cover, crew, curve, develop, disguise, doorway, downhill, drawers, duel, enters, errand, explore, fewest, flagged, flatten, fooled, gate, giveBack, goodSide, grade, guesses, halves, heirs, hop, imitate, inARow, jot, lasts, layout, ledger, legs, load, looks, lunches, majority, marked, meets, mergePair, mingle, misses, muddy, napkin, nearest, nextFeed, noticed, offBy, offices, onTable, outer, pairCounts, picks, pieces, powerCuts, psi, quota, ranking, readPage, remembered, repeats, replan, rerank, resend, resync, reused, ride, route, rrf, rush, sample, schedule, scribble, seating, send, served, shade, share, shown, shrink, sift, sold, squeeze, stall, stamp, streak, tabs, tally, terms, thompson, topP, triage, truly, twins, typical, umbrella, under, upkeep, wander, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
+import { DISGUISES, agree, arrive, arrived, asOf, atCut, balance, beaten, bestDraft, bestQuestion, bill, binder, blocked, bm25, boost, border, brew, chances, checkQuote, choose, connectors, cover, crew, curve, develop, disguise, door, doorway, downhill, drawers, duel, enters, errand, explore, fewest, flagged, flatten, fooled, gate, giveBack, goodSide, grade, guesses, guests, halves, heirs, hold, hop, imitate, inARow, jot, lasts, layout, ledger, legs, load, looks, lunches, majority, marked, meets, mergePair, mingle, minutesIn, misses, muddy, napkin, nearest, nextFeed, noticed, offBy, offices, onTable, outer, pairCounts, picks, pieces, powerCuts, psi, quota, rail, ranking, readPage, redial, refill, remembered, repeats, replan, rerank, resend, resync, reused, rewind, ride, route, rrf, rush, sample, schedule, scribble, seating, send, served, shade, share, shortest, shown, shrink, sift, sold, squeeze, stall, stamp, streak, tabs, tally, terms, thompson, topP, tray, triage, truly, twins, typical, umbrella, under, upkeep, wander, water, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -1020,6 +1020,71 @@ describe("lessons about how models learn", () => {
   });
 });
 
+describe("lessons about services that keep working", () => {
+  const range = (n: number) => Array.from({ length: n }, (_, k) => k), sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
+
+  it("keeping what was asked for last does well without choosing anything", () => {
+    const [{ items, orders, room, near, far }] = shows("caching", "tray"), hits = (mine: number[] | null) => tray(orders, room, mine).hits.filter(Boolean).length;
+    const picks = range(2 ** items.length).map((b) => range(items.length).filter((k) => b & (1 << k))).filter((v) => v.length === room).map(hits); expect(Math.max(...picks)).toBe(10); expect(Math.min(...picks)).toBeLessThan(hits(null)); expect(hits(null)).toBe(5); expect(tray(orders, room, null).end).toHaveLength(room);
+    expect(5 * near + 7 * far).toBe(445); for (const [hit, avg] of [[0.9, 5.9], [0.99, 1.49]]) expect(hit * 1 + (1 - hit) * 50).toBeCloseTo(avg, 1);
+  });
+
+  it("a ticket is for one, and a page is for everybody", () => {
+    const [{ orders, people }] = shows("queues-streams", "rail"), taps = range(30).map((k) => k % people.length), a = rail(orders.length, people.length, taps, "rail"), b = rail(orders.length, people.length, taps, "book");
+    expect(a.flat().sort()).toEqual(range(orders.length)); expect(b).toEqual(people.map(() => range(orders.length)));
+  });
+
+  it("only the same number every time pays once", () => { const [{ lost }] = shows("idempotency", "presses"); expect([arrived(lost + 1, "none"), arrived(lost + 1, "new"), arrived(lost + 1, "same"), arrived(0, "same")]).toEqual([3, 3, 1, 0]); });
+
+  it("at random, the wave comes apart", () => {
+    const [{ people, can, minutes }] = shows("retries-backoff", "redial"), [now, double, random] = (["now", "double", "random"] as const).map((h) => redial(people, can, minutes, h)); expect(sum(random.served)).toBe(people); expect(sum(double.served)).toBeLessThan(people / 4); expect(sum(random.calls)).toBeLessThan(sum(double.calls)); expect(sum(double.calls)).toBeLessThan(sum(now.calls));
+    expect(sum(now.served.slice(0, 7))).toBeLessThan(sum(random.served.slice(0, 7)) / 2); expect(4 ** 3).toBe(64);
+  });
+
+  it("the card lets you spend it at once, and then at the pace it fills up", () => {
+    const [{ room, per, games }] = shows("rate-limiting", "refill"), big = games[1].costs; expect(refill(room, per, [big, big])).toEqual({ left: room - big, played: [true, false] }); expect(refill(room, per, [big, 0, big]).left).toBe(0); expect(refill(room, per, range(20).map(() => 0)).left).toBe(room);
+    expect(2000 + 1000 - (2000 + 300)).toBe(700); expect(300 * 50_000).toBe(7.5 * 2_000_000);
+  });
+
+  it("with everyone inside, the kitchen ends up cooking for people who left", () => {
+    const [d] = shows("backpressure-load-shedding", "door"), all = door(d, "all"), limit = door(d, "limit"); expect(all.map((x) => x.eaten)).toEqual([10, 10, 10, 10, 10, 0, 0, 0]); expect(sum(limit.map((x) => x.eaten))).toBe(d.can * d.turns); expect(sum(limit.map((x) => x.wasted))).toBe(0); expect(Math.max(...limit.map((x) => x.line))).toBe(d.room); expect(d.patience * d.each).toBe(60);
+  });
+
+  it("in turns, the three big carts meet in the same line", () => {
+    const [{ carts, lanes, best }] = shows("load-balancing", "lanes"), top = (p: number[]) => Math.max(...minutesIn(carts, p, lanes)); expect(top(carts.map((_, k) => k % lanes))).toBe(24); expect(top(shortest(carts, lanes))).toBe(13); expect(Math.min(...range(lanes ** carts.length).map((g) => top(carts.map((_, k) => Math.floor(g / lanes ** k) % lanes))))).toBe(best); expect(60_000 / 300).toBe(200);
+  });
+
+  it("three launches fit in the month, and the four don't", () => {
+    const [{ minutes, quiet, weeks }] = shows("slos", "allowance"), spent = (v: boolean[]) => sum(v.map((x, k) => (x ? weeks[k].costs : quiet))), n = weeks.length; const fits = range(2 ** n).map((b) => range(n).map((k) => Boolean(b & (1 << k)))).filter((v) => spent(v) <= minutes).map((v) => v.filter(Boolean).length); expect(Math.max(...fits)).toBe(3);
+    expect(0.001 * 30 * 24 * 60).toBeCloseTo(43.2); expect(14.4 / (30 * 24)).toBeCloseTo(0.02); expect((6 * 6) / (30 * 24)).toBeCloseTo(0.05); expect(23 * 25 * 0.3).toBeCloseTo(172.5); expect(23 * 900 * 0.3).toBeGreaterThan(5000);
+  });
+
+  it("the work you lose is what came in after the last copy", () => { const [{ ways, hours }] = shows("disaster-recovery", "rewind"); expect(ways.map((w) => hours.map((h) => rewind(w.every, h)))).toEqual([hours, [0, 0, 0], [0, 0, 0]]); });
+
+  it("each way of cooking wins on some day", () => {
+    const [{ cells }] = shows("microservices", "cross"), size = cells.map((r) => r.map((c) => c.rows[0].size)); expect(size[0].map((x, k) => x < size[1][k])).toEqual([false, false, true]); expect(500_000 / 100).toBe(5000); expect(0.999 ** 5).toBeCloseTo(0.995, 3); expect((1 - 0.999 ** 5) * 30 * 24).toBeCloseTo(3.6, 1);
+  });
+
+  it("the path of a delivery adds up to what the clock says", () => {
+    const [{ hours, parts, says }] = shows("observability", "panels"); expect(sum(parts.map((x) => x.was))).toBe(40); expect(sum(parts.map((x) => x.now))).toBe(hours.at(-1)!.min); expect(says[0].en).toContain(String(hours.at(-1)!.min)); const [{ spans }] = shows("observability", "trace"); expect(sum(spans.map((x) => x.takes ?? 0))).toBeCloseTo(9); expect((90 * 20 + 10 * 120) / 100).toBe(30);
+  });
+
+  it("with a limit each, the neighbour's pool doesn't leave anyone dry", () => {
+    const [{ flats, room, big }] = shows("multi-tenancy", "tank"), day = flats.map((f) => f.wants), pool = day.map((w, k) => (k === big.flat ? big.wants : w)); for (const how of ["shared", "limit", "own"] as const) expect(water(day, room, how)).toEqual(day);
+    expect(water(pool, room, "shared").filter((x, k) => x < pool[k])).toHaveLength(4); expect(water(pool, room, "limit")).toEqual([20, 25, 15, 40]); expect(water(pool, room, "own").slice(0, 3)).toEqual(day.slice(0, 3)); expect(sum(water(pool, room, "shared"))).toBe(room);
+  });
+
+  it("what outlasts the line never arrives if you stay on it", () => {
+    const [{ cut, every, orders }] = shows("api-design", "hold"); expect(orders.map((o) => hold(o.takes, cut, every, "stay").knows)).toEqual([2, null, null]); expect(orders.map((o) => hold(o.takes, cut, every, "ask").asks)).toEqual([1, 9, 60]); expect(orders.map((o) => hold(o.takes, cut, every, "call").knows)).toEqual(orders.map((o) => o.takes));
+  });
+
+  it("the busiest station isn't the guilty one", () => { const [{ stations, guilty }] = shows("linux-troubleshooting", "checkup"), top = (k: "busy" | "line") => stations.findIndex((x) => x[k] === Math.max(...stations.map((y) => y[k]))); expect(top("line")).toBe(guilty); expect(top("busy")).not.toBe(guilty); });
+
+  it("the sign only sends people to open stalls with the right name", () => { const [{ stalls, people }] = shows("kubernetes-troubleshooting", "kiosk"); expect(guests(stalls, people)).toEqual([12, 0, 0]); expect(guests(stalls.map((x) => ({ ...x, flag: true, open: true })), people)).toEqual([4, 4, 4]); expect(guests(stalls.map((x) => ({ ...x, flag: false })), people)).toEqual([0, 0, 0]); });
+
+  it("the quests can be finished in one order", () => { for (const [id, order] of [["multi-tenancy", [1, 2, 0, 3]], ["kubernetes-troubleshooting", [1, 2, 0]]] as const) { const [{ actions, end }] = shows(id, "quest"), done: number[] = []; for (const k of order) { expect(actions[k].needs.every((x) => done.includes(x))).toBe(true); done.push(k); } expect(done.at(-1)).toBe(end); } });
+});
+
 describe("lessons about data that live in several places", () => {
   const range = (n: number) => Array.from({ length: n }, (_, k) => k), sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
 
@@ -1215,6 +1280,15 @@ def model(question, effort, limit):
     "encoder-vs-decoder": 'small = lambda ad: ("ok", 0.97) if "bike" in ad else ("ok", 0.4)\nbig = lambda ad: "rule 7"\n',
     "model-selection": 'score = {"best": 94, "medium": 91, "small": 78}.get\n',
     distillation: 'turn = [0]\ndef big(m):\n    turn[0] += 1\n    return "billing" if m != "odd" else turn[0]\nsmall = lambda m: ("small says", 0.9 if m == "clear" else 0.5)\n',
+    caching: 'reads = []\nslow_read = lambda k: reads.append(k) or k.upper()\ncache = type("C", (), {"d": {}, "get": lambda s, k: s.d.get(k), "set": lambda s, k, v, ttl: s.d.update({k: v})})()\n',
+    "queues-streams": "made = []\nmake_report = lambda m: made.append(m.n)\n",
+    idempotency: 'from contextlib import nullcontext\nclass DB:\n    keys, money = {}, []\n    all_or_nothing = lambda s: nullcontext()\n    insert = lambda s, k: k not in s.keys and (s.keys.update({k: None}) or True)\n    answer = lambda s, k: s.keys[k]\n    give_back = lambda s, o, a: s.money.append((o, a))\n    save = lambda s, k, v: s.keys.update({k: v})\ndb = DB()\n',
+    "retries-backoff": 'random, naps, fails = lambda: 1.0, [], [1, 1]\nsleep = naps.append\nclass MayPass(Exception): pass\ndef shaky():\n    if fails:\n        fails.pop()\n        raise MayPass()\n    return "ok"\n',
+    "load-balancing": "from random import sample\n",
+    "disaster-recovery": "restore = lambda b: b\n",
+    microservices: 'MODEL = "m"\nclass Timeout(Exception): pass\ndef post(url, text, timeout):\n    if text == "long": raise Timeout()\n    return type("R", (), {"text": text.upper()})()\n',
+    observability: "lines = []\nprint = lines.append\n",
+    "multi-tenancy": 'stores = {}\nopen_database = lambda p: type("D", (), {"add": lambda s, c, d: stores.setdefault(p, []).append((c, d))})()\n',
     sharding: 'from hashlib import md5\nnumber = lambda key: int(md5(key.encode()).hexdigest()[:8], 16)\n',
     "consistent-hashing": 'machines = ["Ana", "Leo", "Mia"]\n',
     consensus: "log, term = [], 5\n",
@@ -1348,6 +1422,19 @@ finish(review("x", [no, yes, no])) is True and finish(review("x", [no, no])) is 
     "model-routing": "answer('r1') == {'topic': 'refund', 'rule': 'r1'} and answer('r9') == 'large' and answer('x' * 9000) == 'large'",
     "semantic-caching": "[reply('ana', 'q'), reply('ana', 'q'), reply('leo', 'alike'), reply('leo', 'q')] == ['new: q', 'new: q', 'old', 'new: q'] and asked == ['q', 'q']",
     "llm-gateway": "call('a', 'hello') == 'backup: hello' and (down.add('backup') or call('a', 'you') == 'Nobody is answering') and call('a', 'one more') == 'Over your limit'",
+    caching: "[get('a'), get('a'), reads, cache.d] == ['A', 'A', ['a'], {'a': 'A'}]",
+    "queues-streams": "(lambda Q, M, aside: [work(Q([M(1, 1)]), aside), work(Q([M(2, 4)]), aside), made, len(aside.t)] == [None, None, [1], 1])(lambda ms: type('Q', (), {'take': lambda s, hide: ms.pop(0), 'done': lambda s, m: None})(), lambda n, t: type('M', (), {'n': n, 'tries': t})(), type('A', (), {'t': [], 'put': lambda s, m: s.t.append(m)})())",
+    idempotency: "[refund('k1', 812, 40), refund('k1', 812, 40), db.money] == ['refunded', 'refunded', [(812, 40)]]",
+    "retries-backoff": "[call(shaky), naps] == ['ok', [1.0, 2.0]]",
+    "rate-limiting": "(lambda c: [allow(c, 6, 0), allow(c, 6, 0), allow(c, 6, 1), c.left, allow(c, 1, 1000), c.left] == [True, False, True, 0, True, 9])(type('C', (), {'at': 0, 'rate': 2, 'room': 10, 'left': 10})())",
+    "backpressure-load-shedding": "(lambda J, line: [enter(line, J(5)), enter([0] * 200, J(5)), work(line, 3), work([J(5)], 9)] == ['in line', '503: try later', 'done', 'too late'])(lambda u: type('J', (), {'until': u, 'do': lambda s: 'done'})(), [])",
+    "load-balancing": "(lambda C: choose([C(9, 0), C(0, 3), C(0, 1)]).waiting == 1)(lambda e, w: type('C', (), {'errors': e, 'waiting': w})())",
+    slos: "left(0.995, 1_000_000, 170) == 4830",
+    "disaster-recovery": "(lambda T: [rehearse(T([]), 50), rehearse(T([40]), 50), rehearse(T([10]), 50)] == [\"ALARM: it's empty\", 'fine', 'ALARM: 40 h behind'])(lambda ts: type('T', (), {'orders': [type('O', (), {'time': t})() for t in ts]})())",
+    microservices: "(lambda T: [summary(T('hi')), summary(T('long'))] == ['HI', 'No summary for now'])(lambda x: type('T', (), {'text': x})())",
+    observability: "json.loads(lines[0]) == {'trace_id': 'a3f9', 'what': 'pay', 'customer': 812, 'seconds': 9.0, 'ok': False}",
+    "multi-tenancy": "[save('bank', 1), save('bakery', 2), stores] == [None, None, {'europe-own': [('bank', 1)], 'shared': [('bakery', 2)]}]",
+    "api-design": "(lambda jobs, line: [ask_for('x', jobs, line), how_is(1, jobs), how_is(2, jobs), line] == [(202, '/jobs/1'), (200, 'working'), (404, 'no such job'), [(1, 'x')]])({}, [])",
     "cap-pacelc": "(lambda C: [read('photo', [C(1, 'old', False), C(2, 'new', True)]), read('permission', [C(1, 'yes', True), C(2, 'no', True), C(1, 'yes', False)]), read('permission', [C(1, 'yes', True), C(2, 'no', False), C(1, 'yes', False)])] == ['old', 'no', 'no'])(lambda v, x, ok: type('C', (), {'version': v, 'value': x, 'answers': lambda s: ok})())",
     "consistency-models": "(lambda main, slow: [save('ana', 'hi', main), read('ana', [slow], main), read('leo', [slow], main)] == [None, ['hi'], []])(type('M', (), {'t': [], 'add': lambda s, x: s.t.append(x) or len(s.t), 'all': lambda s: s.t})(), type('S', (), {'position': 0, 'all': lambda s: []})())",
     replication: "(lambda C: [save('cup', [], [C(0), C(1)], 1), save('cup', [], [C(0), C(1)], 2), save('cup', [], [C(1), C(1)], 2)] == ['noted', 'not sure', 'noted'])(lambda ok: type('C', (), {'send': lambda s, o: ok})())",

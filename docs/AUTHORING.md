@@ -136,6 +136,13 @@ before its diagram.
   (coats by ticket or with a catalogue), `tabs` (which indexes pay for themselves), `statement` (the balance, or every movement),
   `unwind` (a trip whose third booking fails), `errand` (one by one or all at once: it depends on the count), `doors` (a screen that
   forgot to filter), `doorway` (one person who needs the corridor empty, and everyone behind).
+- **About services that keep working:** `tray` (what goes on the counter: you choose, or the last things asked for), `rail` (orders
+  on a rail or in a book, with three people taking them), `presses` (a payment sent again because nobody answered), `redial` (a busy
+  phone: when does everyone call back?), `refill` (an arcade card that fills up little by little), `door` (a full restaurant: say no at
+  the door or not), `lanes` (carts to checkouts), `allowance` (minutes of failures left this month), `rewind` (a fire: work lost,
+  hours shut), `cross` (any two questions, and what happens for each pair), `panels` (the clock, one path, the notes), `tank` (one
+  neighbour fills a pool), `hold` (wait on the line, call back, or leave your number), `checkup` (busy, line, broken: who's to
+  blame?), `kiosk` (a sign that only sends people to stalls that say the right word and are open).
 - In a row of steps (`chips`), `at` is where you are now; `mark` is red, only for something that goes wrong.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.

@@ -4,56 +4,263 @@
   "level": "core",
   "title": { "en": "Caching strategies", "es": "Estrategias de caché" },
   "aliases": ["cache-aside", "read-through", "write-through", "write-behind", "LRU", "TTL", "cache stampede", "Redis"],
-  "tldr": {
-    "en": "A cache keeps a copy of slow-to-get data in fast storage, so repeat reads skip the slow trip. You pick how writes reach it, how old copies may get, and how to shield the database when a popular copy expires.",
-    "es": "Una caché guarda una copia de datos lentos de obtener en un almacenamiento rápido, para que las lecturas repetidas se salten el viaje lento. Tú eliges cómo llegan las escrituras, qué tan viejas pueden ser las copias y cómo proteger la base de datos cuando expira una copia muy pedida."
-  },
+  "tldr": { "en": "A cache is a copy, close by, of something slow to fetch. The first time you go to the back; after that, you use the copy. You choose how long it's good for, and what happens when the original changes.", "es": "Una caché es una copia, a mano, de algo lento de buscar. La primera vez vas al fondo; después usas la copia. Tú eliges cuánto tiempo sirve, y qué pasa cuando cambia el original." },
   "analogy": {
     "en": "A barista keeps the five most-ordered pastries on the counter and fetches the rest from the back. If everything on the counter sells out at once, every customer queues at the back room.",
     "es": "Un barista tiene en el mostrador los cinco panes más pedidos y trae el resto de la bodega. Si todo el mostrador se agota a la vez, todos los clientes hacen fila frente a la bodega."
   },
+  "lesson": [
+    {
+      "title": { "en": "The bakery counter", "es": "El mostrador de la panadería" },
+      "body": { "en": "Three things fit on the counter of a bakery. The rest is in the back room, a minute away. Twelve people are about to come in.", "es": "En el mostrador de una panadería caben tres cosas. Lo demás está al fondo, a un minuto. Están por entrar doce personas." },
+      "show": {
+        "kind": "tray",
+        "items": [
+          { "en": "Croissant", "es": "Croissant" },
+          { "en": "Bread", "es": "Pan" },
+          { "en": "Cake", "es": "Pastel" },
+          { "en": "Tart", "es": "Tarta" },
+          { "en": "Cookie", "es": "Galleta" },
+          { "en": "Donut", "es": "Dona" }
+        ],
+        "orders": [0, 1, 0, 3, 0, 1, 2, 0, 4, 0, 1, 2],
+        "room": 3,
+        "near": 5,
+        "far": 60
+      }
+    },
+    {
+      "title": { "en": "Count the trips", "es": "Cuenta los viajes" },
+      "body": { "en": "That counter is a cache. Finding something there is a hit; not finding it, a miss. Don't look only at how many hits there are. Look at how many trips to the back are left.", "es": "Ese mostrador es una caché. Encontrar algo ahí es un acierto (hit); no encontrarlo, un fallo (miss). No mires solo cuántos aciertos hay. Mira cuántos viajes al fondo quedan." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "Out of every 1,000 questions, how many are on the counter?", "es": "De cada 1,000 preguntas, ¿cuántas están en el mostrador?" },
+        "options": [
+          {
+            "label": { "en": "900", "es": "900" },
+            "rows": [
+              { "label": { "en": "Trips to the back", "es": "Viajes al fondo" }, "value": "100", "size": 100, "bad": true },
+              { "label": { "en": "Average time", "es": "Tiempo promedio" }, "value": "~5.9 ms", "size": 100 }
+            ],
+            "note": { "en": "It already looks like a lot. But 100 trips are left.", "es": "Ya parece mucho. Pero quedan 100 viajes." }
+          },
+          {
+            "label": { "en": "990", "es": "990" },
+            "rows": [
+              { "label": { "en": "Trips to the back", "es": "Viajes al fondo" }, "value": "10", "size": 10 },
+              { "label": { "en": "Average time", "es": "Tiempo promedio" }, "value": "~1.5 ms", "size": 25 }
+            ],
+            "note": { "en": "Only 9 points more, and the back room works ten times less.", "es": "Solo 9 puntos más, y el fondo trabaja diez veces menos." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "You look at the counter first. If it isn't there, you go to the back, and leave a copy for the next one. `ttl` says how many seconds the copy is good for.", "es": "Primero miras el mostrador. Si no está, vas al fondo, y dejas una copia para quien venga después. `ttl` dice cuántos segundos sirve la copia." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "Look close by first", "es": "Primero mira cerca" },
+        "source": "def get(key):\n    value = cache.get(key)\n    if value is not None:\n        return value\n\n    value = slow_read(key)\n    cache.set(key, value,\n              ttl=300)\n    return value"
+      },
+      "ask": {
+        "q": { "en": "A price changes one second after you left the copy. How long might people go on seeing the old one?", "es": "Un precio cambia un segundo después de que dejaste la copia. ¿Cuánto tiempo puede la gente seguir viendo el viejo?" },
+        "options": [
+          { "en": "Up to five minutes", "es": "Hasta cinco minutos" },
+          { "en": "Not at all", "es": "Nada" },
+          { "en": "Until somebody restarts the machine", "es": "Hasta que alguien reinicie la máquina" }
+        ],
+        "answer": 0,
+        "why": { "en": "The copy is good for 300 seconds, and nobody told it that the price had changed. That's the next step.", "es": "La copia sirve 300 segundos, y nadie le avisó que el precio cambió. De eso va el siguiente paso." }
+      }
+    },
+    {
+      "title": { "en": "When the original changes", "es": "Cuando cambia el original" },
+      "body": { "en": "If you change the price, the copy is old. You could write the new one on the counter. Or simply throw the copy away. Two people change the price at once: watch.", "es": "Si cambias el precio, la copia queda vieja. Podrías escribir el nuevo en el mostrador. O simplemente tirar la copia. Dos personas cambian el precio a la vez: mira." },
+      "show": {
+        "kind": "talk",
+        "people": [
+          { "en": "Ana", "es": "Ana" },
+          { "en": "Leo", "es": "Leo" },
+          { "en": "The counter", "es": "El mostrador" }
+        ],
+        "runs": [
+          {
+            "label": { "en": "Write the new one", "es": "Escribir el nuevo" },
+            "lines": [
+              { "who": 0, "text": { "en": "I put $10 in the database.", "es": "Pongo $10 en la base de datos." } },
+              { "who": 1, "text": { "en": "I put $12 in the database.", "es": "Pongo $12 en la base de datos." } },
+              { "who": 1, "text": { "en": "And $12 on the counter.", "es": "Y $12 en el mostrador." } },
+              { "who": 0, "text": { "en": "(slower) And $10 on the counter.", "es": "(más lento) Y $10 en el mostrador." } },
+              { "who": 2, "text": { "en": "Then it's $10.", "es": "Entonces son $10." } }
+            ],
+            "note": { "en": "The database says $12 and the counter says $10. And it'll go on like that until the copy expires.", "es": "La base de datos dice $12 y el mostrador dice $10. Y va a seguir así hasta que venza la copia." }
+          },
+          {
+            "label": { "en": "Throw it away", "es": "Tirar la copia" },
+            "lines": [
+              { "who": 0, "text": { "en": "I put $10 in the database.", "es": "Pongo $10 en la base de datos." } },
+              { "who": 1, "text": { "en": "I put $12 in the database.", "es": "Pongo $12 en la base de datos." } },
+              { "who": 1, "text": { "en": "I throw away the copy.", "es": "Tiro la copia." } },
+              { "who": 0, "text": { "en": "(slower) I throw away the copy.", "es": "(más lento) Tiro la copia." } },
+              { "who": 2, "text": { "en": "I have nothing. Ask in the back.", "es": "No tengo nada. Pregunten al fondo." } }
+            ],
+            "note": { "en": "Throwing it away twice does no harm. The next person goes to the back, and brings the right one.", "es": "Tirarla dos veces no hace daño. La siguiente persona va al fondo, y trae la correcta." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Everyone to the back at once", "es": "Todos al fondo a la vez" },
+      "body": { "en": "The most popular copy expires. In that same second 500 people ask for it. None of them finds it, and they all run to the back. It's called a stampede.", "es": "Vence la copia más pedida. En ese mismo segundo la piden 500 personas. Nadie la encuentra, y todas corren al fondo. Se llama estampida (stampede)." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "What do you do?", "es": "¿Qué haces?" },
+        "options": [
+          {
+            "label": { "en": "Nothing", "es": "Nada" },
+            "rows": [
+              { "label": { "en": "Trips to the back", "es": "Viajes al fondo" }, "value": "500", "size": 100, "bad": true },
+              { "label": { "en": "People waiting", "es": "Gente esperando" }, "value": "500", "size": 100, "bad": true }
+            ],
+            "note": { "en": "The back room collapses doing the same job 500 times.", "es": "El fondo se cae haciendo 500 veces el mismo trabajo." }
+          },
+          {
+            "label": { "en": "One goes, the rest wait", "es": "Va una, el resto espera" },
+            "rows": [
+              { "label": { "en": "Trips to the back", "es": "Viajes al fondo" }, "value": "1", "size": 2 },
+              { "label": { "en": "People waiting", "es": "Gente esperando" }, "value": "500", "size": 100, "bad": true }
+            ],
+            "note": { "en": "One single trip is enough for everyone. It's done with a lock: whoever gets it, goes.", "es": "Un solo viaje alcanza para todos. Se hace con un candado (lock): va quien lo consigue." }
+          },
+          {
+            "label": { "en": "Give the old one meanwhile", "es": "Dar la vieja mientras tanto" },
+            "rows": [
+              { "label": { "en": "Trips to the back", "es": "Viajes al fondo" }, "value": "1", "size": 2 },
+              { "label": { "en": "People waiting", "es": "Gente esperando" }, "value": "0", "size": 0 }
+            ],
+            "note": { "en": "Nobody waits. For a moment they see something a bit old, and that's almost always fine.", "es": "Nadie espera. Por un momento ven algo un poco viejo, y casi siempre está bien." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "At night you leave 10,000 copies on the counter, each good for exactly one hour. What happens an hour later?", "es": "De noche dejas 10,000 copias en el mostrador, cada una por una hora exacta. ¿Qué pasa una hora después?" },
+        "options": [
+          { "en": "They all expire together", "es": "Vencen todas juntas" },
+          { "en": "They expire little by little", "es": "Vencen poco a poco" },
+          { "en": "Nothing: nobody asks at night", "es": "Nada: de noche nadie pregunta" }
+        ],
+        "answer": 0,
+        "why": { "en": "That's why you add some randomness to each one: between 55 and 65 minutes. It's called jitter.", "es": "Por eso a cada una le sumas algo de azar: entre 55 y 65 minutos. Se llama jitter." }
+      }
+    },
+    {
+      "title": { "en": "The label on the copy", "es": "La etiqueta de la copia" },
+      "body": { "en": "An assistant answers for many companies, and keeps its answers to use them again. What do you write on each one's label? (Example.)", "es": "Un asistente responde para muchas empresas, y guarda sus respuestas para volver a usarlas. ¿Qué escribes en la etiqueta de cada una? (Ejemplo.)" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "The label says…", "es": "La etiqueta dice…" },
+        "out": { "en": "What happens", "es": "Lo que pasa" },
+        "options": [
+          {
+            "label": { "en": "The question", "es": "La pregunta" },
+            "text": { "en": "Leo's company reads Ana's company's prices.", "es": "La empresa de Leo lee los precios de la empresa de Ana." },
+            "note": { "en": "Two companies ask the same, and one gets the other's answer. It's a data leak.", "es": "Dos empresas preguntan lo mismo, y una recibe la respuesta de la otra. Es una fuga de datos." }
+          },
+          {
+            "label": { "en": "Question and company", "es": "La pregunta y la empresa" },
+            "text": { "en": "You upload the new price list, and it goes on giving the old one.", "es": "Subes la lista de precios nueva, y sigue dando la vieja." },
+            "note": { "en": "Everyone gets their own. But the documents change, and the label doesn't notice.", "es": "Cada quien recibe lo suyo. Pero los documentos cambian, y la etiqueta no se entera." }
+          },
+          {
+            "label": { "en": "Also the versions", "es": "También las versiones" },
+            "text": { "en": "You upload the new list, and all the answers are made again.", "es": "Subes la lista nueva, y todas las respuestas se vuelven a hacer." },
+            "note": { "en": "When the model or the documents change, the label changes. Nobody finds the old copies again.", "es": "Cuando cambia el modelo o los documentos, cambia la etiqueta. Nadie vuelve a encontrar las copias viejas." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "What can be a bit old?", "es": "¿Qué puede estar un poco viejo?" },
+      "body": { "en": "A copy is always a little behind. So the question isn't whether it can be kept. It's what harm it does if it's a minute old.", "es": "Una copia siempre está un poco atrasada. Así que la pregunta no es si se puede guardar. Es qué daño hace si tiene un minuto." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Do you use a copy?", "es": "¿Usas una copia?" },
+        "bins": [
+          { "en": "Yes, a copy", "es": "Sí, una copia" },
+          { "en": "Always the original", "es": "Siempre el original" }
+        ],
+        "items": [
+          {
+            "text": { "en": "The photo of a product", "es": "La foto de un producto" },
+            "bin": 0,
+            "why": { "en": "It almost never changes, and everyone asks for it.", "es": "Casi nunca cambia, y la pide todo el mundo." }
+          },
+          {
+            "text": { "en": "The money you're about to spend", "es": "El dinero que estás por gastar" },
+            "bin": 1,
+            "why": { "en": "With an old number, you'd spend what you no longer have.", "es": "Con un número viejo, gastarías lo que ya no tienes." }
+          },
+          {
+            "text": { "en": "How many views a video has", "es": "Cuántas vistas tiene un video" },
+            "bin": 0,
+            "why": { "en": "Nobody minds if it's a minute behind.", "es": "A nadie le importa si está un minuto atrasado." }
+          },
+          {
+            "text": { "en": "Whether somebody may still come in", "es": "Si alguien todavía puede entrar" },
+            "bin": 1,
+            "why": { "en": "Their permission may have been removed ten seconds ago.", "es": "Le pueden haber quitado el permiso hace diez segundos." }
+          },
+          {
+            "text": { "en": "The numbers that stand for a text (its embedding)", "es": "Los números que representan un texto (su embedding)" },
+            "bin": 0,
+            "why": { "en": "Same text and same model, same numbers. It never gets old.", "es": "Mismo texto y mismo modelo, mismos números. Nunca se pone viejo." }
+          },
+          {
+            "text": { "en": "The seat you're buying", "es": "El asiento que estás comprando" },
+            "bin": 1,
+            "why": { "en": "Someone may have bought it a second ago.", "es": "Alguien lo puede haber comprado hace un segundo." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "When it's no use", "es": "Cuándo no sirve" },
+      "body": { "en": "If almost every question is different, nobody finds anything on the counter. You pay for it, and you go to the back all the same.\n\nAnd a cache can hide a problem. If the back room is slow because an [[indexes|index]] is missing, fix that first.", "es": "Si casi todas las preguntas son distintas, nadie encuentra nada en el mostrador. Lo pagas, y de todos modos vas al fondo.\n\nY una caché puede tapar un problema. Si el fondo es lento porque falta un [[indexes|índice]], arregla eso primero." },
+      "ask": {
+        "q": { "en": "In a search engine, 95% of the questions are asked only once. Does a cache of answers help?", "es": "En un buscador, el 95% de las preguntas se hace una sola vez. ¿Ayuda guardar las respuestas?" },
+        "options": [
+          { "en": "Very little", "es": "Muy poco" },
+          { "en": "Yes, a lot", "es": "Sí, mucho" },
+          { "en": "Yes, if it's big enough", "es": "Sí, si es bastante grande" }
+        ],
+        "answer": 0,
+        "why": { "en": "A copy is only worth it if somebody comes back for it. A bigger counter doesn't change that.", "es": "Una copia solo vale la pena si alguien vuelve por ella. Un mostrador más grande no cambia eso." }
+      }
+    }
+  ],
   "explain": {
     "en": "**The problem.** Some reads are slow or costly: a database query, a join, an embedding. Doing them again for every request wastes time and loads the database.\n\n**The idea.** A **cache** keeps a copy in faster storage (process memory, Redis, a CDN server near users). A **hit** (the copy is there) skips the slow path; a **miss** goes to the source, the **origin**. Average latency is `hit_rate × cache_time + miss_rate × origin_time`, and origin load is proportional to the miss rate.\n\n**How data gets in:**\n- **Cache-aside** (the default): read the cache; on a miss, load from the DB and fill it. The cache can die without losing data.\n- **Read-through**: the same, but the cache layer loads on a miss.\n- **Write-through**: each write updates DB and cache together: fresh reads, slower writes.\n- **Write-behind**: write to the cache, copy to the DB later: fast writes, but data is lost if the cache dies.\n\n**Old data.** A **TTL** (time to live) caps how old a copy gets. **Invalidation** deletes the key on write: delete, don't set, so racing writers can't cache an old value. When memory fills, **eviction** drops **LRU** (least recently used) or **LFU** (least frequently used, resists one-off scans) entries.\n\n**Stampede.** A popular key expires and thousands of requests hit the DB at once. Fixes: **request coalescing** (one fetch, the rest wait), **jittered TTLs** (slightly random expiry), **stale-while-revalidate** (serve the old copy while refreshing).\n\n**AI apps** add three caches: provider [[prompt-caching]] of a stable prompt start, answer caches (exact or [[semantic-caching]]), and **embedding caches** keyed by `hash(model, text)` so re-ingestion skips unchanged chunks.",
     "es": "**El problema.** Algunas lecturas son lentas o caras: una consulta a la base, un join, un embedding. Repetirlas en cada petición gasta tiempo y carga la base de datos.\n\n**La idea.** Una **caché** guarda una copia en un almacenamiento más rápido (la memoria del proceso, Redis, un servidor de CDN cerca de los usuarios). Un **hit** (la copia está) se salta el camino lento; un **miss** va a la fuente, el **origen**. La latencia promedio es `hit_rate × tiempo_cache + miss_rate × tiempo_origen`, y la carga sobre el origen es proporcional al miss rate.\n\n**Cómo entran los datos:**\n- **Cache-aside** (el default): lee la caché; si hay miss, carga desde la base y llénala. La caché puede caerse sin perder datos.\n- **Read-through**: lo mismo, pero es la capa de caché la que carga en un miss.\n- **Write-through**: cada escritura actualiza base y caché juntas: lecturas frescas, escrituras más lentas.\n- **Write-behind**: escribe en la caché y copia a la base después: escrituras rápidas, pero pierdes datos si la caché se cae.\n\n**Datos viejos.** Un **TTL** (tiempo de vida) pone un límite a qué tan vieja puede ser una copia. La **invalidación** borra la clave al escribir: bórrala, no la sobrescribas, para que dos escritores en carrera no dejen un valor viejo. Cuando se llena la memoria, el **desalojo** saca entradas **LRU** (las usadas hace más tiempo) o **LFU** (las menos usadas, resiste escaneos únicos).\n\n**Estampida.** Expira una clave muy pedida y miles de peticiones golpean la base a la vez. Soluciones: **request coalescing** (una sola carga, el resto espera), **TTLs con jitter** (expiración un poco al azar) y **stale-while-revalidate** (servir la copia vieja mientras se renueva).\n\n**Las apps de IA** suman tres cachés: [[prompt-caching]] del proveedor sobre un inicio de prompt estable, cachés de respuestas (exactas o [[semantic-caching]]) y **cachés de embeddings** con clave `hash(model, text)` para que la reingesta se salte los chunks sin cambios."
   },
   "keyPoints": [
-    {
-      "en": "**The problem:** repeating a slow read (database query, LLM call) on every request wastes time and loads the database.",
-      "es": "**El problema:** repetir una lectura lenta (una consulta, una llamada al LLM) en cada petición gasta tiempo y carga la base de datos."
-    },
-    {
-      "en": "**The idea (cache-aside):** read the cache; on a miss (no copy yet), load from the DB and store a copy.",
-      "es": "**La idea (cache-aside):** lees la caché; si hay miss (aún no hay copia), cargas desde la base y guardas una copia."
-    },
-    {
-      "en": "**Writes:** write-through keeps reads fresh but slows writes; **write-behind** is fast but loses data if the cache dies.",
-      "es": "**Escrituras:** write-through mantiene frescas las lecturas pero hace lentas las escrituras; **write-behind** es rápido pero pierde datos si la caché muere."
-    },
-    {
-      "en": "**The gain:** database load follows the **miss rate**: going from 90% to 99% hits cuts backend traffic 10×.",
-      "es": "**La ganancia:** la carga de la base sigue al **miss rate**: pasar de 90% a 99% de hits reduce 10× el tráfico al backend."
-    },
-    {
-      "en": "**Watch out:** a popular key expiring sends a crowd (**stampede**) to the DB. Coalesce requests, jitter TTLs, or serve stale.",
-      "es": "**Ojo:** si expira una clave muy pedida, una multitud (**estampida**) va a la base. Agrupa peticiones, pon jitter al TTL o sirve lo viejo."
-    }
+    { "en": "**The problem:** going to the back for the same thing, again and again, is slow and tires out the database.", "es": "**El problema:** ir al fondo por lo mismo, una y otra vez, es lento y cansa a la base de datos." },
+    { "en": "**The idea:** look close by first. If it isn't there, fetch it and leave a copy (**cache-aside**).", "es": "**La idea:** mira cerca primero. Si no está, búscalo y deja una copia (**cache-aside**)." },
+    { "en": "**What counts is the misses:** from 90% to 99% of hits, the database works 10 times less.", "es": "**Lo que cuenta son los fallos:** de 90% a 99% de aciertos, la base de datos trabaja 10 veces menos." },
+    { "en": "**When the original changes,** throw the copy away. Don't write the new one on top.", "es": "**Cuando cambia el original,** tira la copia. No escribas la nueva encima." },
+    { "en": "**Watch out:** if a popular copy expires, everyone runs to the back at once. Let only one go.", "es": "**Cuidado:** si vence una copia muy pedida, todos corren al fondo a la vez. Que vaya una sola persona." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  R[Request] --> C{\"Redis hit?\"}\n  C -->|hit| A[Return value]\n  C -->|miss| L{\"Rebuild lock<br/>acquired?\"}\n  L -->|yes| D[(Database)]\n  D --> W[\"SET key<br/>TTL 300s plus jitter\"]\n  W --> A\n  L -->|no| S[\"Wait briefly<br/>or serve stale\"]\n  S --> A",
-    "caption": {
-      "en": "Cache-aside with stampede protection: on a miss only the lock holder hits the database; everyone else waits or gets the stale copy.",
-      "es": "Cache-aside con protección contra estampidas: ante un miss solo quien tiene el lock va a la base de datos; los demás esperan o reciben la copia vieja."
-    }
+    "code": "flowchart TD\n  R[A question] --> C{\"Is there a<br/>copy close by?\"}\n  C -->|yes| A[Answer]\n  C -->|no| L{\"Is someone<br/>fetching it?\"}\n  L -->|no| D[(Database)]\n  D --> W[\"Leave a copy:<br/>5 min, more or less\"]\n  L -->|yes| S[\"Wait, or give<br/>the old one\"]",
+    "caption": { "en": "With a copy, the answer is immediate. Without one, a single person goes to the database and leaves a copy for the rest. The others wait a moment, or get the old one.", "es": "Si hay copia, la respuesta es inmediata. Si no, una sola persona va a la base de datos y deja una copia para el resto. Los demás esperan un momento, o reciben la vieja." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "Cache-aside with jittered TTL and request coalescing", "es": "Cache-aside con TTL con jitter y request coalescing" },
     "source": "import json, random, time\nimport redis\n\nr = redis.Redis(decode_responses=True)\nBASE_TTL = 300  # seconds\n\ndef get_product(pid: str) -> dict:\n    key = f\"product:{pid}\"\n    if (hit := r.get(key)) is not None:\n        return json.loads(hit)                      # hit: sub-millisecond\n    # Miss: only one caller rebuilds the key (request coalescing)\n    if r.set(f\"lock:{key}\", \"1\", nx=True, ex=10):\n        try:\n            value = db_load_product(pid)            # slow path, e.g. 50 ms\n            ttl = int(BASE_TTL * random.uniform(0.9, 1.1))  # jitter: no synchronized expiry\n            r.set(key, json.dumps(value), ex=ttl)\n            return value\n        finally:\n            r.delete(f\"lock:{key}\")\n    for _ in range(20):                             # the rest wait up to ~1 s\n        time.sleep(0.05)\n        if (hit := r.get(key)) is not None:\n            return json.loads(hit)\n    return db_load_product(pid)                     # filler too slow: fall through\n\ndef update_product(pid: str, fields: dict) -> None:\n    db_update_product(pid, fields)\n    r.delete(f\"product:{pid}\")  # delete, don't set: racing writers can't cache old data"
   },
-  "example": {
-    "en": "**Situation:** a RAG assistant (it answers from your documents) gets 2M questions a day and stacks three caches.\n\n**What they do:**\n- **Embedding cache** keyed by `sha256(model + chunk)`.\n- **Answer cache** keyed by normalized question + model + prompt version + index version, kept 1 h (TTL).\n- **Prompt cache**: the 8k-token system prompt and tool schemas form a stable start (prefix).\n\n**Result:** the nightly re-ingest of 1M chunks (document pieces) finds 97% unchanged and embeds only ~30k. FAQ-style traffic gives a ~15% answer hit rate. The prefix is read at ~0.1× the input price.\n\n**Watch out:** the versions in the key do the cleanup. Bumping the index version invalidates every answer at once, without a purge.",
-    "es": "**Situación:** un asistente de RAG (responde a partir de tus documentos) recibe 2M preguntas al día y apila tres cachés.\n\n**Qué hacen:**\n- **Caché de embeddings** con clave `sha256(model + chunk)`.\n- **Caché de respuestas** con clave pregunta normalizada + modelo + versión del prompt + versión del índice, por 1 h (TTL).\n- **Prompt cache**: el system prompt de 8k tokens y los esquemas de tools forman un inicio estable (prefijo).\n\n**Resultado:** la reingesta nocturna de 1M chunks (trozos de documento) encuentra 97% sin cambios y solo genera ~30k embeddings. El tráfico tipo FAQ da ~15% de hit rate en respuestas. El prefijo se lee a ~0.1× el precio de input.\n\n**Ojo:** las versiones en la clave hacen la limpieza. Subir la versión del índice invalida todas las respuestas de golpe, sin purgar nada."
-  },
+  "example": { "en": "An assistant answers from documents, and gets **2 million questions a day**. It has three counters.\n\n**What it keeps:** the numbers for each piece of text (its embeddings), the answers to repeated questions, and the beginning of the prompt, which is always the same.\n\n**What it gets:** each night it goes over a million pieces, and 97% haven't changed: it only works on about **30,000**. About **15%** of the questions already had an answer. And the start of the prompt costs about a tenth.\n\n**The detail:** the label has the version of the documents. When it changes, all the old answers are left out at once.", "es": "Un asistente responde a partir de documentos, y recibe **2 millones de preguntas al día**. Tiene tres mostradores.\n\n**Qué guarda:** los números de cada pedazo de texto (sus embeddings), las respuestas a preguntas repetidas, y el comienzo del prompt, que siempre es el mismo.\n\n**Qué logra:** cada noche revisa un millón de pedazos, y el 97% no cambió: solo trabaja en unos **30,000**. Cerca del **15%** de las preguntas ya tenía respuesta. Y el comienzo del prompt cuesta más o menos una décima parte.\n\n**El detalle:** la etiqueta lleva la versión de los documentos. Cuando cambia, todas las respuestas viejas quedan fuera de una vez." },
   "pros": [
     { "en": "Cuts latency and origin load by orders of magnitude when reads dominate and a few keys get most of them.", "es": "Reduce la latencia y la carga sobre el origen en órdenes de magnitud cuando dominan las lecturas y pocas claves se llevan la mayoría." },
     { "en": "Cheap capacity: one Redis node absorbs reads that would otherwise need many DB replicas (read copies).", "es": "Capacidad barata: un nodo de Redis absorbe lecturas que de otro modo necesitarían muchas réplicas (copias de lectura) de la base." },
