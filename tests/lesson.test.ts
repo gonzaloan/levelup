@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { DISGUISES, agree, around, arrive, arrived, asOf, atCut, balance, beaten, bestDraft, bestQuestion, bill, binder, blocked, bm25, boost, border, brew, chances, checkQuote, choose, cipher, complaints, connectors, cover, crew, curve, develop, disguise, door, doorway, downhill, drawers, duel, enters, errand, explore, fewest, filing, flagged, flatten, fooled, gate, giveBack, goodSide, grade, guesses, guests, halves, heirs, hold, hop, imitate, inARow, jot, lamps, lasts, layout, ledger, legs, lets, load, looks, lunches, mailbox, majority, marked, mayBe, meets, mergePair, mingle, minutesIn, misses, muddy, napkin, nearest, nextFeed, noticed, offBy, offices, onTable, outer, pairCounts, pen, picks, pieces, powerCuts, psi, quota, rail, ranking, readPage, redial, refill, remembered, repeats, replan, rerank, resend, resync, reused, rewind, ride, route, rrf, rumor, rush, sample, schedule, scribble, seating, send, served, shade, share, shortest, shown, shrink, sift, sold, squeeze, stall, stamp, stock, streak, tabs, tally, terms, thompson, topP, tray, triage, truly, tunnel, twins, typical, umbrella, under, upkeep, upload, wander, watches, water, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
+import { DISGUISES, agree, around, arrive, arrived, asOf, atCut, balance, beaten, bestDraft, bestQuestion, bill, binder, blocked, bm25, boost, border, brew, captains, chain, chances, change, cheapest, checkQuote, choose, cipher, climbs, complaints, connectors, cover, crew, curve, develop, disguise, door, doorway, downhill, drawers, duel, enters, errand, explore, fewest, filing, flagged, flatten, fooled, gate, giveBack, goodSide, grade, guesses, guests, halves, heirs, hold, hop, imitate, inARow, jot, lamps, lasts, layout, ledger, legs, lets, load, looks, lunches, mailbox, majority, marked, mayBe, maze, meets, mergePair, mingle, minutesIn, misses, muddy, napkin, nearest, nextFeed, noticed, offBy, offices, onTable, outer, pairCounts, pen, picks, pieces, powerCuts, psi, quarrels, questions, quota, rail, ranking, readPage, redial, refill, remembered, repeats, replan, rerank, resend, resync, reused, rewind, ride, route, rrf, rumor, rush, sample, schedule, scribble, seating, seatings, send, served, shade, share, shelfOf, shortest, shown, shrink, sift, sold, squeeze, stall, stamp, starts, stock, streak, tabs, tally, terms, thompson, topP, tray, triage, truly, tunnel, twins, typical, umbrella, under, upkeep, upload, waiting, wander, watches, water, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -1020,6 +1020,53 @@ describe("lessons about how models learn", () => {
   });
 });
 
+describe("lessons about puzzles that need a method", () => {
+  const range = (n: number) => Array.from({ length: n }, (_, k) => k), sum = (v: number[]) => v.reduce((a, b) => a + b, 0), top = (v: number[]) => Math.max(...v);
+
+  it("the group finds the shortest way out, and the lone walker the first one", () => {
+    const [{ rows }] = shows("graph-traversal", "maze"), w = rows[0].length, cells = rows.join(""), all = maze(rows, "group"), one = maze(rows, "alone");
+    for (const r of [all, one]) { expect(cells[r.path[0]] + cells[r.path.at(-1)!]).toBe("SE"); r.path.slice(1).forEach((c, k) => { expect(cells[c]).not.toBe("#"); expect([1, w]).toContain(Math.abs(c - r.path[k])); }); expect(new Set(r.path).size).toBe(r.path.length); }
+    expect([all.path.length - 1, all.at.length - 1]).toEqual([8, 8]); expect([one.path.length - 1, one.at.length - 1]).toEqual([24, 30]); one.at.slice(1).forEach(([c], k) => expect([1, w]).toContain(Math.abs(c - one.at[k][0])));
+  });
+
+  it("everything can be put on, until the strange rule makes a circle", () => {
+    const [{ things, twist }] = shows("topological-sort", "dress"), run = (needs: number[][]) => { const done: number[] = []; for (;;) { const next = waiting(needs, done).findIndex((x, k) => !x && !done.includes(k)); if (next < 0) return done; done.push(next); } }, needs = things.map((x) => x.needs); expect(run(needs)).toHaveLength(things.length);
+    const odd = run(needs.map((x, k) => (k === twist.at ? [...x, twist.needs] : x))); expect(range(things.length).filter((x) => !odd.includes(x)).map((x) => things[x].label.en)).toEqual(["Jacket", "Tie", "Shirt"]);
+  });
+
+  it("small under big keeps everybody close, and asking once makes it closer", () => {
+    const [{ people, joins }] = shows("union-find", "captains"), deep = (small: boolean, asked: number[] = []) => { const b = captains(people.length, joins, small, asked); return people.map((_, x) => chain(b, x).length - 1); }; expect([top(deep(false)), top(deep(true))]).toEqual([6, 2]); expect(deep(false, [0])[0]).toBe(1); expect(top(deep(true, [4]))).toBe(1);
+    for (const small of [false, true]) expect(new Set(people.map((_, x) => chain(captains(people.length, joins, small), x).at(-1))).size).toBe(1); expect(Math.floor(Math.log2(1e6))).toBe(19); expect((1e6 * 1e6) / 2).toBe(5e11);
+  });
+
+  it("the cheapest trip isn't the one with the cheapest first ticket, or with fewest stops", () => {
+    const [{ places, roads, from, to }] = shows("shortest-paths", "journey"), r = cheapest(places.length, roads, from), at = (id: string) => places.findIndex((x) => x.label.en === id); expect(r.path(to).map((x) => places[x].label.en)).toEqual(["Home", "Market", "Port", "Beach"]); expect(r.cost[to]).toBe(7);
+    expect(["Lake", "Market", "Hill", "Port", "Beach"].map((x) => r.cost[at(x)])).toEqual([1, 3, 5, 5, 7]); const line = shows("shortest-paths", "frames")[0].frames.at(-1)!.values!.map((x) => (x as { en: string }).en); expect(line).toEqual(["Lake $1", "Market $3", "Hill $5", "Port $5", "Beach $7"]);
+    const every = (way: number[], paid: number): number[] => (way.at(-1) === to ? [paid] : roads.flatMap((x) => { const next = x.a === way.at(-1) ? x.b : x.b === way.at(-1) ? x.a : -1; return next < 0 || way.includes(next) ? [] : every([...way, next], paid + x.cost); })); expect(Math.min(...every([from], 0))).toBe(7);
+  });
+
+  it("the staircase: five ways by hand, and a notebook saves millions of questions", () => {
+    const [{ steps }] = shows("dynamic-programming", "stairs"); expect(climbs(steps)).toHaveLength(5); expect(climbs(10)).toHaveLength(89); expect([10, 30].map(questions)).toEqual([177, 2_692_537]); expect(Math.floor(2_692_537 / 86_400)).toBe(31); const ways = [1, 1]; while (ways.length < 51) ways.push(ways.at(-1)! + ways.at(-2)!); expect(ways.slice(0, 6)).toEqual([1, 1, 2, 3, 5, 8]); expect(ways[50]).toBeGreaterThan(20_000e6);
+    const fill = (up: boolean, items: [number, number][]) => { const row = [0, 0, 0, 0, 0]; for (const [kg, worth] of items) for (const w of up ? range(5) : range(5).reverse()) if (w >= kg) row[w] = Math.max(row[w], row[w - kg] + worth); return row; }; expect(fill(false, [[1, 15], [3, 20], [4, 30]])).toEqual([0, 15, 15, 20, 35]); expect(fill(true, [[2, 10]])).toEqual([0, 0, 10, 10, 20]); expect(fill(false, [[2, 10]])).toEqual([0, 0, 10, 10, 10]);
+  });
+
+  it("the biggest coin first is right until one coin is missing", () => {
+    const [{ sets, amount }] = shows("greedy", "coins"), [a, b] = sets.map((x) => change(x.coins, amount)); expect([a.big.length, a.best.length]).toEqual([3, 3]); expect([b.big.length, b.best.length]).toEqual([7, 4]); for (const x of [a, b]) { expect(sum(x.big)).toBe(amount); expect(sum(x.best)).toBe(amount); } expect(change([4, 3, 1], 6)).toEqual({ big: [4, 1, 1], best: [3, 3] });
+    const day = [[8, 16], [9, 11], [11, 13], [10.5, 11.5], [14, 16]], fits = (by: (m: number[]) => number) => [...day].sort((x, y) => by(x) - by(y)).reduce<number[][]>((v, m) => (v.every((x) => m[0] >= x[1] || m[1] <= x[0]) ? [...v, m] : v), []).length; expect([fits((m) => m[0]), fits((m) => m[1] - m[0]), fits((m) => m[1])]).toEqual([1, 2, 3]);
+  });
+
+  it("the cats: two ways for four, and checking early saves almost everything", () => {
+    const [{ size }] = shows("backtracking", "cats"), r = seatings(size); expect(r.ways.map((x) => x.map((k) => (k % size) + 1))).toEqual([[2, 4, 1, 3], [3, 1, 4, 2]]); for (const x of r.ways) expect(quarrels(size, x)).toEqual([]); expect(quarrels(size, [0, 5, 3])).toEqual([[0, 5], [0, 3]]);
+    const eight = seatings(8); expect([eight.ways.length, eight.looked]).toEqual([92, 2057]); expect(8 ** 8).toBe(16_777_216); expect(range(10).reduce((a, k) => a * (k + 1), 1)).toBe(3_628_800); expect([2 ** 3, 2 ** 10, 2 ** 20]).toEqual([8, 1024, 1_048_576]);
+  });
+
+  it("each letter opens one drawer, or reads the whole list again", () => { const [{ names }] = shows("tries", "contacts"); expect(starts(names, "")).toEqual({ found: names, next: [...new Set(names.map((x) => x[0]))].sort() }); expect(starts(names, "Car").found).toEqual(["Carla", "Carlos", "Carmen"]); expect(starts(names, "Carm")).toEqual({ found: ["Carmen"], next: ["e"] }); });
+
+  it("only with the order and the list is every look a single one", () => { const asks = [0, 1, 2, 3, 0, 4, 1, 2, 0], [{ room }] = shows("design-data-structures", "shelfful"), [a, b, c] = (["pile", "list", "both"] as const).map((x) => shelfOf(asks, room, x)); expect([sum(a.looks), sum(b.looks), sum(c.looks)]).toEqual([26, 21, 9]); expect(a.books).toEqual(c.books); expect(shelfOf([0, 1, 2, 3, 0, 4], room, "both")).toMatchObject({ books: [4, 0, 3, 2], out: 1 }); });
+
+  it("the quests can be finished in one order", () => { for (const id of ["graph-traversal", "topological-sort", "shortest-paths"]) { const [{ actions, end }] = shows(id, "quest"), done: number[] = []; for (const x of [1, 2, 0]) { expect(actions[x].needs.every((y) => done.includes(y))).toBe(true); done.push(x); } expect(done.at(-1)).toBe(end); } });
+});
+
 describe("lessons about the pieces a system is made of", () => {
   const range = (n: number) => Array.from({ length: n }, (_, k) => k), sum = (v: number[]) => v.reduce((a, b) => a + b, 0), top = (v: number[]) => Math.max(...v);
 
@@ -1337,9 +1384,16 @@ def model(question, effort, limit):
     "encoder-vs-decoder": 'small = lambda ad: ("ok", 0.97) if "bike" in ad else ("ok", 0.4)\nbig = lambda ad: "rule 7"\n',
     "model-selection": 'score = {"best": 94, "medium": 91, "small": 78}.get\n',
     distillation: 'turn = [0]\ndef big(m):\n    turn[0] += 1\n    return "billing" if m != "odd" else turn[0]\nsmall = lambda m: ("small says", 0.9 if m == "clear" else 0.5)\n',
+    "graph-traversal": "from collections import deque\ndoors = {'A': ['x', 'y'], 'x': ['A', 'B'], 'y': ['A', 'z'], 'z': ['y', 'B'], 'B': []}\n",
+    "union-find": "boss = list(range(6))\nsize = [1] * 6\n",
+    "shortest-paths": "from heapq import heappush, heappop\nfrom math import inf\nroads = {'Home': [('Lake', 1), ('Market', 3), ('Hill', 5)], 'Lake': [('Beach', 10), ('Port', 5)], 'Market': [('Port', 2)], 'Hill': [('Beach', 5)], 'Port': [('Beach', 2)], 'Beach': []}\n",
+    "dynamic-programming": "from functools import cache\n",
+    backtracking: "SIZE = 4\nfound = []\nfine = lambda r, c, cats: all(c != x and abs(c - x) != r - k for k, x in enumerate(cats))\n",
+    "design-data-structures": "from collections import OrderedDict\nshelf, ROOM = OrderedDict(), 2\n",
     "object-storage": 'LIMIT, used, rows = 100, {"ana": 20}, {}\nnew_id = lambda: 7\npass_for = lambda n, m: f"{n} {m}"\n',
     "storage-engines": "tray, packs = {}, []\n",
-    "probabilistic-structures": "SIZE = 1000\nlamps = [False] * SIZE\n",
+    // Python's own hash() changes on every run, and in the browser's 32-bit Python it's poor enough to fail now and then: a fixed, good one instead.
+    "probabilistic-structures": "from hashlib import blake2b\nhash = lambda x: int.from_bytes(blake2b(repr(x).encode(), digest_size=8).digest(), 'big')\nSIZE = 1000\nlamps = [False] * SIZE\n",
     "gossip-membership": 'from random import sample\nsent, last_news = [], {}\nsend = lambda to, notes: sent.append(to)\nnow = lambda: 99\n',
     "stream-processing": "from collections import Counter\nboxes, closed = Counter(), {}\n",
     "geospatial-indexing": "from collections import defaultdict\nfrom math import dist\nSIDE = 10\nshops = defaultdict(list, {(0, 0): [(4, 5)], (1, 0): [(11, 5)], (5, 5): [(55, 55)]})\n",
@@ -1488,10 +1542,19 @@ finish(review("x", [no, yes, no])) is True and finish(review("x", [no, no])) is 
     "model-routing": "answer('r1') == {'topic': 'refund', 'rule': 'r1'} and answer('r9') == 'large' and answer('x' * 9000) == 'large'",
     "semantic-caching": "[reply('ana', 'q'), reply('ana', 'q'), reply('leo', 'alike'), reply('leo', 'q')] == ['new: q', 'new: q', 'old', 'new: q'] and asked == ['q', 'q']",
     "llm-gateway": "call('a', 'hello') == 'backup: hello' and (down.add('backup') or call('a', 'you') == 'Nobody is answering') and call('a', 'one more') == 'Over your limit'",
+    "graph-traversal": "[steps_to('A', 'B'), steps_to('A', 'A'), steps_to('B', 'A')] == [2, 0, None]",
+    "topological-sort": "[sorted(in_order({'socks': 0, 'shoes': 2, 'trousers': 0}, {'socks': ['shoes'], 'trousers': ['shoes'], 'shoes': []})[:2]), len(in_order({'a': 0, 'b': 1, 'c': 1}, {'a': [], 'b': ['c'], 'c': ['b']}))] == [['socks', 'trousers'], 1]",
+    "union-find": "[join(1, 2), join(1, 3), join(2, 3), join(3, 4), find(4) == find(1), find(5) == find(1)] == [True, True, False, True, True, False]",
+    "shortest-paths": "cheapest('Home') == {'Home': 0, 'Lake': 1, 'Market': 3, 'Hill': 5, 'Port': 5, 'Beach': 7}",
+    "dynamic-programming": "[ways(4), ways_up(4), ways(30), ways_up(30), ways_up(10000) > 0] == [5, 5, 1346269, 1346269, True]",
+    greedy: "most_meetings([(8, 16), (9, 11), (11, 13), (10.5, 11.5), (14, 16)]) == [(9, 11), (11, 13), (14, 16)]",
+    backtracking: "[place([]), found] == [None, [[1, 3, 0, 2], [2, 0, 3, 1]]]",
+    tries: "[[save(w) for w in ('car', 'cart', 'cat', 'dog')] and None, starts('ca'), starts('cx'), starts('dog'), 'end' in root['c']['a']] == [None, True, False, True, False]",
+    "design-data-structures": "[put(1, 'A'), put(2, 'B'), get(1), put(3, 'C'), get(2), get(1), list(shelf)] == [None, None, 'A', None, None, 'A', [3, 1]]",
     cdn: "[how_long('/me', True), how_long('/files/app.js', False), how_long('/', False)] == ['no-store', 'max-age=31536000', 's-maxage=60']",
     "object-storage": "[ask_to_upload('ana', 90), ask_to_upload('ana', 5), rows, arrived('ana/7.mp4'), rows] == ['no room left', 'ana/7.mp4 15', rows, None, {'ana/7.mp4': 'ready'}]",
     "storage-engines": "[[put(k, v) for k, v in [('a', 1), ('b', 1), ('c', 1), ('d', 1), ('a', 2), ('e', 1), ('f', 1), ('g', 1), ('b', 9)]] and None, len(packs), get('a'), get('b'), get('c'), get('z')] == [None, 2, 2, 9, 1, None]",
-    "probabilistic-structures": "[[add(f'guest {i}') for i in range(100)] and None, all(maybe(f'guest {i}') for i in range(100)), sum(maybe(f'other {i}') for i in range(1000)) < 60, len(list(places('x')))] == [None, True, True, 7]",
+    "probabilistic-structures": "[[add(f'guest {i}') for i in range(100)] and None, all(maybe(f'guest {i}') for i in range(100)), 0 < sum(maybe(f'other {i}') for i in range(1000)) < 20, len(list(places('x')))] == [None, True, True, 7]",
     "clocks-ordering": "(lambda a, b: [a.write(), a.write(), b.read(2), b.write(), a.read(1), a.write()] == [1, 2, None, 3, None, 3])(Node(), Node())",
     "gossip-membership": "(lambda n, m: [one_round('a', n, ['b', 'c', 'd', 'e']), n, len(sent), hear(m, {'b': 5, 'c': 2}), m, last_news] == [None, {'a': 4}, 3, None, {'b': 5, 'c': 2}, {'b': 99}])({'a': 3}, {'b': 4, 'c': 2})",
     "distributed-locks": "(lambda p: [p.write(33, 'a'), p.write(34, 'b'), p.write(33, 'c'), p.write(34, 'd'), p.text] == ['written', 'written', 'too old', 'written', 'd'])(Notebook())",

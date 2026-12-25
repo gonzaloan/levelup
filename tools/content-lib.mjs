@@ -378,6 +378,31 @@ function lessonStep(f, x, t, list, E) {
     if (!(s.tries >= 3 && s.tries <= 6)) E(`${f}.show.tries: want 3-6`);
   } else if (s?.kind === "sift") {
     if (!(s.n === 200 && s.bad?.length === 3 && s.bad[0] === 0 && s.bad[2] <= 100 && s.catches > 50 && s.clears > 50) || !rising(s.bad)) E(`${f}.show: want 200 people, three rising counts from 0, and how often it's right`);
+  } else if (s?.kind === "maze") {
+    const w = s.rows?.[0]?.length, all = s.rows?.join("") ?? "";
+    if (!(s.rows?.length >= 5 && s.rows.length <= 9 && w >= 7 && w <= 9 && s.rows.every((r) => r.length === w && /^[#.SE]+$/.test(r))) || all.split("S").length !== 2 || all.split("E").length !== 2) E(`${f}.show: want 5-9 rows of 7-9 squares (# . S E), with one way in and one way out`);
+  } else if (s?.kind === "dress") {
+    list(`${f}.show.things`, s.things, 5, 8, (g, y) => t(`${g}.label`, y.label, { max: 2, es: false })); t(`${f}.show.twist.label`, s.twist?.label, { max: 9 });
+    const goes = (needs) => { const done = new Set(); for (let more = true; more; ) { more = false; needs.forEach((n, k) => { if (!done.has(k) && n.every((x) => done.has(x))) { done.add(k); more = true; } }); } return done.size; }, needs = s.things?.map((x) => x.needs) ?? [];
+    if (goes(needs) !== needs.length || goes(needs.map((n, k) => (k === s.twist?.at ? [...n, s.twist.needs] : n))) >= needs.length) E(`${f}.show: want an order that works, and a twist that makes a circle`);
+  } else if (s?.kind === "captains") {
+    if (!(s.people?.length === 8 && s.joins?.length === 7 && s.joins.every((j) => j.length === 2 && j.every((k) => s.people[k])))) E(`${f}.show: want 8 people and 7 joins between them`);
+  } else if (s?.kind === "journey") {
+    list(`${f}.show.places`, s.places, 5, 7, (g, y) => { t(`${g}.label`, y.label, { max: 2, es: false }); if (!(y.x >= 8 && y.x <= 92 && y.y >= 8 && y.y <= 78)) E(`${g}: want x 8-92 and y 8-78`); });
+    if (!(s.roads?.length >= 6 && s.roads.every((r) => s.places?.[r.a] && s.places[r.b] && r.cost > 0)) || !s.places?.[s.from] || !s.places[s.to]) E(`${f}.show: want roads between places, each with a price, and a from and a to`);
+  } else if (s?.kind === "stairs") {
+    if (!(s.steps >= 3 && s.steps <= 5)) E(`${f}.show.steps: want 3-5`);
+  } else if (s?.kind === "coins") {
+    list(`${f}.show.sets`, s.sets, 2, 2, (g, y) => { t(`${g}.label`, y.label, { max: 6, es: false }); if (!y.coins?.includes(1)) E(`${g}.coins: want a coin of 1, or some amounts can't be paid`); });
+    const least = (c) => { const b = [0]; for (let k = 1; k <= s.amount; k++) b[k] = 1 + Math.min(...c.filter((x) => x <= k).map((x) => b[k - x])); return b[s.amount]; }, big = (c) => { let left = s.amount, n = 0; for (const x of [...c].sort((a, b) => b - a)) while (x <= left) { left -= x; n++; } return n; };
+    if (s.sets?.length === 2 && (big(s.sets[0].coins) !== least(s.sets[0].coins) || big(s.sets[1].coins) <= least(s.sets[1].coins))) E(`${f}.show: the biggest coin first must be right with the first set, and wrong with the second`);
+  } else if (s?.kind === "cats") {
+    if (!(s.size >= 4 && s.size <= 5)) E(`${f}.show.size: want 4 or 5`);
+  } else if (s?.kind === "contacts") {
+    if (!(s.names?.length >= 10 && s.names.length <= 14 && s.names.includes("Carmen") && s.names.filter((x) => x.startsWith("Car")).length >= 3)) E(`${f}.show.names: want 10-14, Carmen among them and three that start with Car`);
+  } else if (s?.kind === "shelfful") {
+    list(`${f}.show.books`, s.books, 5, 7, (g, y) => t(g, y, { max: 2, es: false }));
+    if (!(s.room >= 3 && s.room < s.books?.length && s.most >= 8 && s.most <= 14)) E(`${f}.show: want room for fewer books than there are, and 8-14 asks`);
   } else if (s?.kind === "stock") {
     list(`${f}.show.cities`, s.cities, 3, 4, (g, y) => t(g, y, { max: 2, es: false }));
     if (!(s.days?.length === 3 && s.days[0] < s.days[1] && s.days[1] < s.days[2] && s.most >= 8 && s.most <= 12)) E(`${f}.show: want the days from the shop, the depot and the printer, each longer, and 8-12 orders`);
@@ -652,7 +677,7 @@ export function validateConcept(c, file, domains) {
     if (n > max) E(`${field}: ${n} words > ${max}`);
     if (es && n >= 12 && v.en.trim() === v.es.trim()) E(`${field}: es is identical to en`);
     if (es && !looksSpanish(v.es)) E(`${field}: es does not read as Spanish`);
-    if (/\.show\b/.test(field) && /`[^`]+`|\*\*|\[\[/.test(v.en + v.es)) E(`${field}: games show plain text, so no backticks, ** or [[links]]`);
+    if (/\.show\b|\.ask\.options\b|\.title$/.test(field) && /`[^`]+`|\*\*|\[\[/.test(v.en + v.es)) E(`${field}: games, options and titles show plain text, so no backticks, ** or [[links]]`);
     for (const m of (v.en + " " + v.es).matchAll(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g)) if (!ids.has(m[1])) E(`${field}: [[${m[1]}]] is not a concept id`);
   };
   const list = (field, arr, min, max, each) => {
@@ -687,6 +712,7 @@ export function validateConcept(c, file, domains) {
   else {
     if (typeof c.diagram.code !== "string" || !/^(flowchart|graph|sequenceDiagram|stateDiagram|classDiagram|erDiagram|timeline|quadrantChart|xychart|mindmap)/.test(c.diagram.code.trim())) E("diagram.code must be a mermaid diagram");
     if (/\b(style|classDef|click)\b\s/.test(c.diagram.code)) E("diagram: no style/classDef/click");
+    if (/[[({]"\s*"[\])}]/.test(c.diagram.code)) E("diagram: a box with no text (the walkthrough reads every box)");
     t("diagram.caption", c.diagram.caption, { max: 40 });
   }
   if (c.code != null) {

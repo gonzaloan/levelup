@@ -987,3 +987,91 @@ export const cipher = (text: string, key: number): string => text.replace(/[A-Z]
 
 /** Complaints among the people who have tried something new, and the ones there would have been anyway. */
 export const complaints = (people: number, percent: number): number => Math.round((people * percent) / 100);
+
+// ------------------------------------------------------------------ puzzles that need a method
+
+/** A maze, seen from above: `#` is wall, `S` the way in and `E` the way out. `group` splits up at every fork; `alone` walks each corridor to the end and comes back. */
+export function maze(rows: string[], how: "group" | "alone"): { at: number[][]; seen: number[]; path: number[] } {
+  const w = rows[0].length, cells = rows.join(""), start = cells.indexOf("S"), exit = cells.indexOf("E");
+  const near = (c: number) => [c + 1, c + w, c - 1, c - w].filter((d, k) => d >= 0 && d < cells.length && cells[d] !== "#" && (k % 2 || Math.floor(d / w) === Math.floor(c / w)));
+  const from = new Map<number, number>([[start, -1]]), at: number[][] = [[start]];
+  if (how === "group") for (let here = [start]; !from.has(exit); at.push(here)) here = here.flatMap((c) => near(c).filter((d) => !from.has(d) && from.set(d, c)));
+  else {
+    const walk = (c: number): boolean => c === exit || near(c).some((d) => { if (from.has(d)) return false; from.set(d, c); at.push([d]); if (walk(d)) return true; at.push([c]); return false; });
+    walk(start);
+  }
+  const path = [exit]; while (path[0] !== start) path.unshift(from.get(path[0])!);
+  return { at, seen: [...from.keys()], path };
+}
+
+/** How many of the things each task needs aren't done yet. The ones that say 0 can go now; if none does, they're waiting for each other. */
+export function waiting(needs: number[][], done: number[]): number[] {
+  return needs.map((n) => n.filter((k) => !done.includes(k)).length);
+}
+
+/** Teams that join. Each person follows somebody (or themselves: a captain). `small` puts the smaller team under the bigger one; asking makes everyone on the way remember the captain. */
+export function captains(people: number, joins: [number, number][], small: boolean, asked: number[] = []): number[] {
+  const boss = Array.from({ length: people }, (_, k) => k), size = Array(people).fill(1);
+  for (const [x, y] of joins) {
+    const [a, b] = [chain(boss, x).at(-1)!, chain(boss, y).at(-1)!]; if (a === b) continue;
+    const [under, over] = small && size[a] > size[b] ? [b, a] : [a, b]; boss[under] = over; size[over] += size[under];
+  }
+  for (const x of asked) { const way = chain(boss, x); way.forEach((k) => { boss[k] = way.at(-1)!; }); }
+  return boss;
+}
+/** Everyone between a person and their captain, both included. */
+export function chain(boss: number[], x: number): number[] { const way = [x]; while (boss[way.at(-1)!] !== way.at(-1)) way.push(boss[way.at(-1)!]); return way; }
+
+/** The cheapest way from one place to every other: go on, always, from the place that has been cheapest to reach. */
+export function cheapest(places: number, roads: { a: number; b: number; cost: number }[], from: number): { cost: number[]; order: number[]; path: (to: number) => number[] } {
+  const cost: number[] = Array(places).fill(Infinity), prev: number[] = Array(places).fill(-1), order: number[] = []; cost[from] = 0;
+  while (order.length < places) {
+    const here = cost.map((_, k) => k).filter((k) => !order.includes(k)).sort((x, y) => cost[x] - cost[y] || x - y)[0]; order.push(here);
+    for (const r of roads) if (r.a === here || r.b === here) { const next = r.a === here ? r.b : r.a; if (cost[here] + r.cost < cost[next]) { cost[next] = cost[here] + r.cost; prev[next] = here; } }
+  }
+  return { cost, order, path: (to) => { const way = [to]; while (prev[way[0]] >= 0) way.unshift(prev[way[0]]); return way; } };
+}
+
+/** Every way to climb a few steps, one or two at a time. */
+export function climbs(steps: number): number[][] { return steps < 0 ? [] : steps === 0 ? [[]] : [1, 2].flatMap((x) => climbs(steps - x).map((way) => [x, ...way])); }
+/** The questions you answer to count them, when you don't write anything down: "how many from step 3?" comes back again and again. */
+export function questions(steps: number): number { let [a, b] = [1, 1]; for (let k = 2; k <= steps; k++) [a, b] = [b, a + b + 1]; return b; }
+
+/** Paying an amount: always with the biggest coin that fits, and with as few coins as possible. */
+export function change(coins: number[], amount: number): { big: number[]; best: number[] } {
+  const big: number[] = []; let left = amount;
+  for (const c of [...coins].sort((x, y) => y - x)) while (c <= left) { big.push(c); left -= c; }
+  const best: (number[] | null)[] = [[]];
+  for (let k = 1; k <= amount; k++) best[k] = coins.filter((c) => c <= k && best[k - c]).map((c) => [...best[k - c]!, c]).sort((x, y) => x.length - y.length)[0] ?? null;
+  return { big, best: best[amount]!.sort((x, y) => y - x) };
+}
+
+/** Which of these cats see each other: same row, same column, or on a diagonal. Cells are numbered row by row. */
+export function quarrels(size: number, cats: number[]): [number, number][] {
+  const see = (a: number, b: number) => { const [r, c, q, d] = [Math.floor(a / size), a % size, Math.floor(b / size), b % size]; return r === q || c === d || Math.abs(r - q) === Math.abs(c - d); };
+  return cats.flatMap((a, i) => cats.slice(i + 1).filter((b) => see(a, b)).map((b): [number, number] => [a, b]));
+}
+/** All the ways to seat one per row, and how many half-built boards you look at. */
+export function seatings(size: number): { ways: number[][]; looked: number } {
+  const ways: number[][] = []; let looked = 0;
+  const go = (cats: number[]) => { looked++; if (cats.length === size) { ways.push(cats); return; } for (let c = 0; c < size; c++) { const next = [...cats, cats.length * size + c]; if (!quarrels(size, next).length) go(next); } };
+  go([]); return { ways, looked };
+}
+
+/** What starts with these letters, and which letters can come next. */
+export function starts(names: string[], typed: string): { found: string[]; next: string[] } {
+  const found = names.filter((n) => n.startsWith(typed));
+  return { found, next: [...new Set(found.map((n) => n[typed.length]).filter(Boolean))].sort() };
+}
+
+export type Pile = "pile" | "list" | "both";
+/** A shelf with room for a few books. The last one used goes to the left; when there's no room, the one at the right end leaves. `looks` is what each way of keeping them costs. */
+export function shelfOf(asks: number[], room: number, how: Pile): { books: number[]; looks: number[]; out: number | null } {
+  let books: number[] = [], out: number | null = null; const looks: number[] = [];
+  for (const x of asks) {
+    const at = books.indexOf(x), full = at < 0 && books.length === room;
+    looks.push(how === "both" ? 1 : how === "pile" ? (at < 0 ? books.length : at + 1) : 1 + (full ? room : 0));
+    out = full ? books[room - 1] : null; books = [x, ...books.filter((b) => b !== x)].slice(0, room);
+  }
+  return { books, looks, out };
+}

@@ -150,6 +150,11 @@ before its diagram.
   arrived, and how long to wait), `mailbox` (go down and look, or ring the bell), `nearby` (the closest pizzeria: which squares do you
   open?), `badges` (who opens which door, and what the lock looks at), `cipher` (letters moved by a key, and somebody trying them all),
   `rollout` (a new recipe for a few people first).
+- **About puzzles that need a method:** `maze` (alone to the end of each corridor, or a group that splits up), `dress` (what can you
+  put on now? and a rule that leaves you stuck), `captains` (teams that join: who follows whom?), `journey` (the cheapest trip on a
+  priced map), `stairs` (every way up, one or two steps at a time), `coins` (give change with the fewest coins, with and without the
+  5¢), `cats` (four cats that mustn't see each other), `contacts` (find a name letter by letter: the whole list or drawers),
+  `shelfful` (a shelf for four books: only the order, only a list, or both).
 - In a row of steps (`chips`), `at` is where you are now; `mark` is red, only for something that goes wrong.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.

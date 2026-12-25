@@ -346,6 +346,30 @@ test("the lessons about bigger agents can be played: table, crew, drafts, plan, 
   await expect(step(0)).toContainText("would have been a single call");
 });
 
+test("the lessons about puzzles that need a method can be played: a maze, getting dressed, teams that join, a cheap trip, a staircase, change, four cats, contacts, a shelf", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  const says = (i: number, text: string) => expect(step(i)).toContainText(text);
+  await page.goto("/en/c/graph-traversal/");
+  await press(0, "One more minute"); await press(0, "To the end"); await says(0, "A way of 24 steps."); await press(0, "A group that splits up"); await press(0, "To the end"); await says(0, "A way of 8 steps.");
+  await page.goto("/en/c/topological-sort/");
+  await press(0, /^Shoes/); await says(0, "Shoes: not yet."); for (const x of [/^Socks/, /^Trousers/, /^Shirt/, /^Shoes/, /^Tie/, /^Jacket/]) await press(0, x); await says(0, "All dressed."); await press(0, "And the shirt goes over the jacket"); for (const x of [/^Socks/, /^Trousers/, /^Shoes/]) await press(0, x); await says(0, "You're stuck.");
+  await page.goto("/en/c/union-find/");
+  for (const [how, far] of [["The first team follows the second", "Ana took 6 steps."], ["The smaller team follows the bigger one", "Eva took 2 steps."]]) { await press(0, how); for (let k = 0; k < 7; k++) await press(0, /^Join /); await press(0, /^Ask /); await says(0, far); }
+  await page.goto("/en/c/shortest-paths/");
+  await press(0, "To Lake, $1"); await press(0, "To Beach, $10"); await says(0, "there's a trip for $7"); await press(0, "Again"); for (const x of [/^To Market/, /^To Port/, /^To Beach/]) await press(0, x); await says(0, "That's the cheapest one.");
+  await page.goto("/en/c/dynamic-programming/");
+  for (const way of [[1, 1, 1, 1], [1, 1, 2], [1, 2, 1], [2, 1, 1], [2, 2]]) for (const n of way) await press(0, n === 1 ? "Up 1 step" : "Up 2 steps"); await says(0, "That's all of them: 5.");
+  await page.goto("/en/c/greedy/");
+  await press(0, "25, 10 and 1"); for (const n of [25, 10, 1, 1, 1, 1, 1]) await press(0, `${n}¢`); await says(0, "It can be done with 4."); await press(0, "Again"); for (let k = 0; k < 4; k++) await press(0, "10¢"); await says(0, "It can't be done with fewer.");
+  await page.goto("/en/c/backtracking/");
+  await press(0, "Row 1, column 1"); await press(0, "Row 2, column 2"); await says(0, "Two of them see each other."); await press(0, "Row 2, column 2: a cat"); await press(0, "Row 1, column 1: a cat"); for (const [r, c] of [[1, 2], [2, 4], [3, 1], [4, 3]]) await press(0, `Row ${r}, column ${c}`); await says(0, "Nobody sees anybody.");
+  await page.goto("/en/c/tries/");
+  for (const how of ["It reads the whole list", "Drawers, one for each letter"]) { await press(0, how); for (const c of "Carm") await press(0, c); await says(0, "Only Carmen is left."); } await says(0, "One drawer for each letter.");
+  await page.goto("/en/c/design-data-structures/");
+  await press(0, "Both things"); for (const x of ["Art", "History", "Cooking", "Music", "Art", "Maps"]) await press(0, `I need ${x}`); await says(0, "History leaves."); await says(0, "One look, always.");
+});
+
 test("the lessons about the pieces of a system can be played: a book, a video on a bus, a cabinet, lamps, a fast watch, a rumour, a pen, a tunnel, a doorbell, pizzerias, hotel cards, secret writing, a new recipe", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
