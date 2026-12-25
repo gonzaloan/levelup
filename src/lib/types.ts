@@ -115,6 +115,15 @@ export interface LessonStep {
     | { kind: "tally"; cases: { label: I18n; answers: string[]; right: string; note: I18n }[] }
     | { kind: "tune"; rows: I18n[]; cols: I18n[]; mine: number[][]; others: number[][]; tries: number }
     | { kind: "sift"; n: number; bad: number[]; catches: number; clears: number }
+    | { kind: "coats"; luck: number[]; seconds: [number, number, number] }
+    | { kind: "postcards"; friends: number; fans: number; follows: { friends: number; stars: number } }
+    | { kind: "replies"; people: string[]; clocks: number[]; msgs: { who: number; sent: number; gets: number[]; text: I18n }[] }
+    | { kind: "doorbell"; notes: { kind: "ad" | "friend" | "code" | "alarm"; twin?: boolean; icon: string; text: I18n }[] }
+    | { kind: "begins"; orders: { word: I18n; n: number }[]; spell: string }
+    | { kind: "film"; signal: number[]; sizes: number[]; secs: number }
+    | { kind: "taxis"; rows: string[]; you: number; cars: { name: string; at: number }[] }
+    | { kind: "tourists"; people: [number, number][]; wide: number; tall: number; block: number; cafes: [number, number, number] }
+    | { kind: "sheet"; text: I18n; gone: I18n; more: I18n; spot: I18n }
     | { kind: "trivia"; friends: number[]; readings: number; nights: number[]; dinner: number }
     | { kind: "repairs"; experts: I18n[]; things: number[]; minutes: number }
     | { kind: "salt"; critic: number[]; diners: number[]; leash: number }

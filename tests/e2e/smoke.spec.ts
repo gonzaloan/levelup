@@ -346,6 +346,30 @@ test("the lessons about bigger agents can be played: table, crew, drafts, plan, 
   await expect(step(0)).toContainText("would have been a single call");
 });
 
+test("the lessons that design a product can be played: coats, news on paper, a group chat, a phone at night, a café, a film, taxis, tourists, a sentence", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  const says = (i: number, text: string) => expect(step(i)).toContainText(text);
+  await page.goto("/en/c/case-url-shortener/");
+  await press(0, "All ten"); await says(0, "Two coats with number 42."); await press(0, "A block of 100 tickets each"); await press(0, "All ten"); await says(0, "No repeats, and nobody waits.");
+  await page.goto("/en/c/case-news-feed/");
+  await press(0, "A singer, with 20,000 fans"); await says(0, "20,000 copies for a single piece of news."); await press(0, "Friends to the letterbox, the singer on a board"); await says(0, "you make 2 stops.");
+  await page.goto("/en/c/case-chat-system/");
+  await says(0, "The yes seems to be about “Shall we sell the car?”"); await press(0, "As they arrive"); await press(0, "Mia"); await says(0, "“No way!” arrives last"); await press(0, "By a number"); await says(0, "The same conversation on all three.");
+  await page.goto("/en/c/case-notification-system/");
+  for (const x of ["No adverts at night", "What's urgent goes first", "Never the same one twice"]) await press(0, x); await says(0, "Three rings, and the code goes first.");
+  await page.goto("/en/c/case-typeahead/");
+  await press(0, "Another letter"); await says(0, "With a single letter you go through 2,600 tickets."); await press(0, "With a card ready for each beginning"); await says(0, "You look at one card");
+  await page.goto("/en/c/case-video-streaming/");
+  for (let k = 0; k < 10; k++) await press(0, "Good"); await says(0, "looking at a still picture."); await press(0, "Let the app do it"); await says(0, "Not one stop");
+  await page.goto("/en/c/case-ride-hailing/");
+  await press(0, "Ana"); await says(0, "on the other side of the river."); await press(0, "Leo"); await says(0, "Leo is there in 4 minutes.");
+  await page.goto("/en/c/case-proximity-service/");
+  for (const [how, end] of [["For each exact spot", "Eight people, eight lists."], ["For each block", "8 people, and 3 lists."]]) { await press(0, how); await press(0, "All eight"); await says(0, end); }
+  await page.goto("/en/c/case-collaborative-editing/");
+  for (const [how, end] of [["Each one is applied as it comes", "in the middle of a word."], ["The second one is adjusted", "both read the same."]]) { await press(0, how); await press(0, "They both write at once"); await press(0, "Send the changes"); await says(0, end); }
+});
+
 test("the lessons about teaching a model can be played: a trivia team, a repair shop, a critic, letters, eight tries, a box of cards, a piano, a trip, shelves, tables", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();

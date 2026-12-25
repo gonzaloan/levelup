@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { DISGUISES, abroad, agree, around, arrive, arrived, asOf, atCut, attempts, balance, beaten, bestDraft, bestQuestion, bill, binder, blocked, bm25, boost, border, brew, building, captains, chain, chances, change, cheapest, checkQuote, choose, cipher, climbs, complaints, connectors, cover, crayon, crew, curve, develop, disguise, door, doorway, downhill, drafted, drawers, duel, enters, entrance, errand, explore, fewest, filing, flagged, flatten, fooled, fridays, gate, giveBack, goodSide, grade, guesses, guests, halves, heirs, helper, hold, hop, house, imitate, inARow, jars, jot, lamps, lasts, layout, ledger, legs, lets, load, looks, lunches, mailbox, majority, marked, mayBe, maze, meets, mergePair, mingle, minutesIn, mise, misses, muddy, napkin, nearest, nextFeed, noticed, offBy, offices, onTable, outer, pairCounts, pen, piano, picks, pieces, pocket, powerCuts, psi, quarrels, questions, quota, rail, ranking, readPage, redial, refill, remembered, repairs, repeats, replan, rerank, resend, resync, reused, rewind, ride, route, rrf, rumor, rush, salty, sample, schedule, scribble, seal, seating, seatings, send, served, shade, share, shelfOf, shortest, shown, shrink, sift, sketches, sold, squeeze, stall, stamp, starts, stock, streak, tables, tabs, tally, tasting, terms, thompson, tidied, topP, tray, triage, trivia, truly, tunnel, twins, typical, umbrella, under, upkeep, upload, waiting, wander, watches, water, wheel, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
+import { DISGUISES, abroad, agree, around, arrive, arrived, asOf, atCut, attempts, balance, beaten, bestDraft, bestQuestion, bill, binder, blocked, bm25, boost, border, bothWrote, brew, building, captains, carried, chain, chances, change, cheapest, checkQuote, choose, cipher, climbs, cloakroom, complaints, connectors, cover, crayon, crew, curve, develop, disguise, door, doorway, downhill, drafted, drawers, drive, duel, enters, entrance, errand, explore, fewest, filing, finish, flagged, flatten, fooled, fridays, gate, giveBack, goodSide, grade, guesses, guests, halves, heirs, helper, hold, hop, house, imitate, inARow, jars, jot, lamps, lasts, layout, ledger, legs, lets, lists, load, looks, lunches, mailbox, majority, marked, mayBe, maze, meets, mergePair, mingle, minutesIn, mise, misses, muddy, napkin, nearest, nextFeed, noticed, offBy, offices, onTable, onTrain, outer, pairCounts, pen, piano, picks, pieces, pocket, powerCuts, psi, quarrels, questions, quota, rail, ranking, readPage, redial, refill, remembered, repairs, repeats, replan, rerank, resend, resync, reused, rewind, ride, rings, route, rrf, rumor, rung, rush, saidIn, salty, sample, schedule, scribble, seal, seating, seatings, send, served, shade, share, shelfOf, shortest, shown, shrink, sift, sketches, sold, squeeze, stall, stamp, starts, stock, streak, tables, tabs, tally, tasting, terms, thompson, tidied, topP, tray, triage, trivia, truly, tunnel, twins, typical, umbrella, under, upkeep, upload, waiting, wander, watches, water, wheel, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -1020,6 +1020,33 @@ describe("lessons about how models learn", () => {
   });
 });
 
+describe("lessons that design a product", () => {
+  it("invented numbers repeat at the ninth coat; a notebook or blocks never do", () => { const [{ luck }] = shows("case-url-shortener", "coats"); expect([cloakroom("luck", 8, luck).clash, cloakroom("luck", 9, luck).clash]).toEqual([-1, 8]); for (const how of ["one", "books"] as const) expect(cloakroom(how, 10, luck).clash).toBe(-1); expect(cloakroom("books", 4, luck).numbers).toEqual([1, 101, 2, 102]); let free = 1; for (let k = 0; k < 9; k++) free *= (50 - k) / 50; expect(1 - free).toBeGreaterThan(0.5); expect(62 ** 6 / 1e8 / 365).toBeCloseTo(1.56, 1); });
+
+  it("friends to the letterbox and the singer on a board: 1 copy and 2 stops", () => { const [{ friends, fans, follows }] = shows("case-news-feed", "postcards"); expect([carried("push", fans, true, follows), carried("pull", fans, true, follows), carried("mix", fans, true, follows), carried("mix", friends, false, follows)]).toEqual([{ copies: 20000, stops: 1 }, { copies: 1, stops: 20 }, { copies: 1, stops: 2 }, { copies: 5, stops: 2 }]); expect(Math.round((3e8 * 10) / 86400 / 1000)).toBe(35); expect(Math.round((1.5e8 * 200) / 86400 / 1000)).toBe(347); });
+
+  it("the group chat: by the clocks the yes sells the car, by arrival each phone tells another story, by number they all agree", () => {
+    const [{ msgs, clocks }] = shows("case-chat-system", "replies"), see = (how: "clock" | "arrival" | "number") => [0, 1, 2].map((p) => saidIn(msgs, clocks, how, p)); expect(see("clock")).toEqual([[0, 3, 1, 2], [0, 3, 1, 2], [0, 3, 1, 2]]); expect(see("arrival")).toEqual([[0, 1, 2, 3], [0, 1, 3, 2], [0, 2, 3, 1]]); expect(see("number")).toEqual([[0, 1, 2, 3], [0, 1, 2, 3], [0, 1, 2, 3]]);
+  });
+
+  it("three rules leave three rings, and the code goes first; each rule is needed", () => { const [{ notes }] = shows("case-notification-system", "doorbell"), r = (first: boolean, once: boolean, quiet: boolean) => rings(notes, { first, once, quiet }).map((k) => notes[k].kind); expect(r(false, false, false).indexOf("code")).toBe(3); expect(r(true, true, true)).toEqual(["code", "alarm", "friend"]); expect(r(false, true, true)[0]).toBe("friend"); expect(r(true, false, true).filter((x) => x === "code").length).toBe(2); expect(r(true, true, false).length).toBe(7); });
+
+  it("the fewer the letters, the more tickets; with a card, always one", () => { const [{ orders, spell }] = shows("case-typeahead", "begins"); for (const l of ["en", "es"] as const) { const list = orders.map((x) => ({ word: x.word[l], n: x.n })), read = [1, 2, 3].map((n) => finish(list, spell.slice(0, n), false).read); expect(read).toEqual([2600, 850, 350]); for (const n of [1, 2, 3]) { expect(finish(list, spell.slice(0, n), true)).toEqual({ top: finish(list, spell.slice(0, n), false).top, read: 1 }); expect(finish(list, spell.slice(0, n), true).top.length).toBeLessThanOrEqual(3); } } expect((1e8 * 10 * 4) / 1e9).toBe(4); });
+
+  it("always good stops the film, always small never does, and the app looks better without stopping", () => {
+    const [{ signal, sizes, secs }] = shows("case-video-streaming", "film"), stops = (v: number[]) => onTrain(signal, v, secs).filter((x) => x.stop > 0.05).length, auto: number[] = []; for (const [k] of signal.entries()) auto.push(rung(sizes, k ? signal[k - 1] : signal[0], onTrain(signal, auto, secs).at(-1)?.stored ?? 0, secs));
+    expect(stops(signal.map(() => sizes[2]))).toBeGreaterThan(2); expect(stops(signal.map(() => sizes[0]))).toBe(0); expect(stops(auto)).toBe(0); expect(auto[0]).toBe(sizes[0]); expect(auto.reduce((a, b) => a + b, 0) / (10 * sizes[2])).toBeGreaterThan(0.5); expect((1e8 * 300 * 3) / 86400 / 1e6).toBeCloseTo(1.04, 1);
+  });
+
+  it("the taxi in front has to go round by the bridge", () => { const [{ rows, you, cars }] = shows("case-ride-hailing", "taxis"), wide = rows[0].length, far = cars.map((c) => Math.hypot((c.at % wide) - (you % wide), Math.floor(c.at / wide) - Math.floor(you / wide))); expect(cars.map((c) => drive(rows, c.at, you).length - 1)).toEqual([10, 4, 7]); expect(far.indexOf(Math.min(...far))).toBe(0); expect([1, 2].map((k) => 1 + 3 * k * (k + 1))).toEqual([7, 19]); });
+
+  it("eight people need eight lists, or three, or one", () => { const [{ people, block }] = shows("case-proximity-service", "tourists"); expect([0, block, 100].map((x) => lists(people, x).made.filter(Boolean).length)).toEqual([8, 3, 1]); expect((2e8 * 30) / 1e9).toBe(6); });
+
+  it("only the adjusted change leaves the two phones the same with both changes", () => { const [{ text, gone, more, spot }] = shows("case-collaborative-editing", "sheet"); for (const l of ["en", "es"] as const) { const r = (how: "last" | "asis" | "shift") => bothWrote(text[l], gone[l], more[l], spot[l], how), want = text[l].replace(gone[l], "").replace(spot[l], more[l] + spot[l]); expect(r("shift")).toEqual([want, want]); expect(r("last")[0]).not.toContain(more[l]); expect(r("last")[0]).toBe(r("last")[1]); expect(r("asis")[0]).toBe(want); expect(r("asis")[1]).not.toBe(want); } });
+
+  it("the quest can be finished in one order", () => { const [{ actions, end }] = shows("case-chat-system", "quest"), done: number[] = []; for (const x of [1, 2, 0, 3, 4]) { expect(actions[x].needs.every((y) => done.includes(y))).toBe(true); done.push(x); } expect(done.at(-1)).toBe(end); });
+});
+
 describe("lessons about teaching a model", () => {
   it("the middle team misses least, and with 50 dinners the small one that has read a lot is the cheapest", () => {
     const [{ friends, readings, nights, dinner }] = shows("scaling-laws", "trivia"), r = (n: number) => friends.map((f) => trivia(f, readings, n, dinner));
@@ -1476,6 +1503,9 @@ def model(question, effort, limit):
     "encoder-vs-decoder": 'small = lambda ad: ("ok", 0.97) if "bike" in ad else ("ok", 0.4)\nbig = lambda ad: "rule 7"\n',
     "model-selection": 'score = {"best": 94, "medium": 91, "small": 78}.get\n',
     distillation: 'turn = [0]\ndef big(m):\n    turn[0] += 1\n    return "billing" if m != "odd" else turn[0]\nsmall = lambda m: ("small says", 0.9 if m == "clear" else 0.5)\n',
+    "case-chat-system": "CHAT = {'log': [], 'marks': {}}\n",
+    "case-notification-system": "S, ANA = set(), {'id': 1, 'muted': ['game']}\nN = lambda what, kind: {'what': what, 'kind': kind}\n",
+    "case-ride-hailing": "TAXIS = {'a': 'free', 'b': 'free', 'c': 'free'}\n",
     rlhf: "critic = lambda q, a: 5\nmodel, original = 'm', 'o'\nchance = lambda who, q, a: {'m': -1, 'o': -11}[who]\n",
     "continued-pretraining": "from itertools import islice\n",
     "embedding-finetuning": "search = lambda q, n: [str(k) for k in range(n)]\n",
@@ -1652,6 +1682,15 @@ finish(review("x", [no, yes, no])) is True and finish(review("x", [no, no])) is 
     "model-routing": "answer('r1') == {'topic': 'refund', 'rule': 'r1'} and answer('r9') == 'large' and answer('x' * 9000) == 'large'",
     "semantic-caching": "[reply('ana', 'q'), reply('ana', 'q'), reply('leo', 'alike'), reply('leo', 'q')] == ['new: q', 'new: q', 'old', 'new: q'] and asked == ['q', 'q']",
     "llm-gateway": "call('a', 'hello') == 'backup: hello' and (down.add('backup') or call('a', 'you') == 'Nobody is answering') and call('a', 'one more') == 'Over your limit'",
+    "case-url-shortener": "[short(125), short(126), short(10**12), len(SIGNS), len(short(62**6)), len(short(62**7 - 1))] == ['21', '22', 'hBxM5A4', 62, 7, 7]",
+    "case-news-feed": "open_app('you', box, stars, boards) == [(910, 84), (907, 82), (905, 81)]",
+    "case-chat-system": "[send(CHAT, 'hi', 'a'), send(CHAT, 'hi', 'a'), send(CHAT, 'bye', 'b'), after(CHAT, 1), after(CHAT, 2)] == [1, 1, 2, [(2, 'bye')], []]",
+    "case-notification-system": "[decide(N('p', 'payment'), ANA, 23, S), decide(N('p', 'payment'), ANA, 23, S), decide(N('s', 'advert'), ANA, 23, S), decide(N('t', 'advert'), ANA, 12, S), decide(N('g', 'game'), ANA, 12, S)] == ['now', 'no: repeated', 'in the morning', 'now', 'no: muted']",
+    "case-typeahead": "[cards['t'], cards['te'], make_cards({'aa': 1, 'ab': 2, 'ac': 3, 'ad': 4})['a']] == [['toast', 'tea'], ['tea'], ['ad', 'ac', 'ab']]",
+    "case-video-streaming": "[next_size(6, 0), next_size(6, 9), next_size(1, 9), next_size(4, 9)] == [1, 5, 1, 3]",
+    "case-ride-hailing": "[find({'a': 9, 'b': 2, 'c': 5}, TAXIS, 'trip', lambda n: n != 'b'), TAXIS, book(TAXIS, 'c', 'other'), find({'c': 1}, TAXIS, 'x', lambda n: True)] == ['c', {'a': 'free', 'b': 'free', 'c': 'trip'}, False, None]",
+    "case-proximity-service": "[search(near, 'me'), search(near, 'me', 1), search(lambda me, size: [], 'me')] == [[4.0, 5.5, 7.1], [4.0], []]",
+    "case-collaborative-editing": "[adjust(22, 0, 5), adjust(3, 10, 5), adjust(12, 10, 5), adjust(11, 0, 6)] == [17, 3, 10, 5]",
     "scaling-laws": "round(budget / extra / T, 1) == 5.2",
     moe: "round(layer(1, [lambda x, k=k: k for k in range(8)], lambda x: [0, 0, 3, 0, 0, 1, 0, 0]), 2) == 2.36",
     rlhf: "[reward('q', 'a', 0.1), reward('q', 'a', 1), reward('q', 'a', 0)] == [4.0, -5, 5]",

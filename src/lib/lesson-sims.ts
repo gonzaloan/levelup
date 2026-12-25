@@ -1214,3 +1214,73 @@ export function tables(need: number, room: number, n: number, how: "copy" | "sha
   const each = how === "copy" ? need : need / n;
   return { each, fits: each <= room, free: room - each };
 }
+
+/** Two people at a cloakroom's counter give a number to each coat. How do they choose it? `clash`: the coat that repeats a number, or -1. */
+export function cloakroom(how: "luck" | "one" | "books", coats: number, luck: number[]): { numbers: number[]; clash: number } {
+  const numbers = Array.from({ length: coats }, (_, k) => (how === "luck" ? luck[k] : how === "one" ? k + 1 : (k % 2) * 100 + Math.floor(k / 2) + 1));
+  return { numbers, clash: numbers.findIndex((x, k) => numbers.indexOf(x) !== k) };
+}
+
+/** News on paper: a copy in every letterbox, one on a board in the square, or a bit of each. How many copies are carried, and how many stops does a reader make? */
+export function carried(how: "push" | "pull" | "mix", followers: number, star: boolean, follows: { friends: number; stars: number }): { copies: number; stops: number } {
+  return { copies: how === "push" || (how === "mix" && !star) ? followers : 1, stops: how === "push" ? 1 : how === "pull" ? follows.friends + follows.stars : 1 + follows.stars };
+}
+
+export type Texted = { who: number; sent: number; gets: number[] };
+/** In what order does `reader` see a group's messages: by each phone's clock, as they arrive, or by the number the carrier wrote (the order they were sent in)? */
+export function saidIn(msgs: Texted[], clocks: number[], how: "clock" | "arrival" | "number", reader: number): number[] {
+  const at = (m: Texted, k: number) => (how === "clock" ? m.sent + clocks[m.who] : how === "arrival" ? m.gets[reader] : k);
+  return msgs.map((_, k) => k).sort((a, b) => at(msgs[a], a) - at(msgs[b], b) || a - b);
+}
+
+export type Note = { kind: "ad" | "friend" | "code" | "alarm"; twin?: boolean };
+/** Ten past eleven at night, and everything arrives at once. Which ones ring, and in what order? */
+export function rings(notes: Note[], rules: { first: boolean; once: boolean; quiet: boolean }): number[] {
+  const urgent = (k: number) => notes[k].kind === "code" || notes[k].kind === "alarm";
+  const left = notes.map((_, k) => k).filter((k) => !(rules.once && notes[k].twin) && !(rules.quiet && notes[k].kind === "ad"));
+  return rules.first ? [...left.filter(urgent), ...left.filter((k) => !urgent(k))] : left;
+}
+
+/** Finishing somebody's sentence: the three most ordered dishes that start like this, and how many tickets you went through to know. */
+export function finish(orders: { word: string; n: number }[], said: string, ready: boolean): { top: string[]; read: number } {
+  const fit = said ? orders.filter((x) => x.word.toLowerCase().startsWith(said)) : [];
+  return { top: [...fit].sort((a, b) => b.n - a.n).slice(0, 3).map((x) => x.word), read: !said ? 0 : ready ? 1 : fit.reduce((a, x) => a + x.n, 0) };
+}
+
+/** A film on a train, in pieces of `secs` seconds. Each piece weighs what its quality says; if it isn't there in time, the film stops. */
+export function onTrain(signal: number[], picks: number[], secs: number): { stored: number; stop: number }[] {
+  let stored = 0;
+  return picks.map((size, k) => {
+    const takes = (size / signal[k]) * secs, stop = k ? Math.max(0, takes - stored) : 0;
+    stored = Math.max(0, stored - (k ? takes : 0)) + secs;
+    return { stored, stop };
+  });
+}
+/** What a player does: the best quality that, with the last signal it saw, arrives well before what's stored runs out. */
+export const rung = (sizes: number[], last: number, stored: number, secs: number) => [...sizes].reverse().find((x) => (x / last) * secs <= stored * 0.6) ?? sizes[0];
+
+/** The shortest way by road in a town with a river: you can't cross where there's water. */
+export function drive(rows: string[], from: number, to: number): number[] {
+  const wide = rows[0].length, cells = rows.join(""), before = new Map<number, number>([[from, -1]]), line = [from];
+  for (const c of line) {
+    if (c === to) break;
+    for (const d of [c - wide, c + wide, ...(c % wide ? [c - 1] : []), ...((c + 1) % wide ? [c + 1] : [])]) if (d >= 0 && d < cells.length && cells[d] !== "~" && !before.has(d)) { before.set(d, c); line.push(d); }
+  }
+  const path: number[] = [];
+  for (let c = to; c !== -1 && before.has(c); c = before.get(c)!) path.unshift(c);
+  return path;
+}
+
+/** Tourists ask what's nearby. Whoever asks from a place that already has its list takes that one: is it the exact spot, the block or the whole city? */
+export function lists(people: [number, number][], block: number): { made: boolean[]; keys: string[] } {
+  const keys = people.map(([x, y]) => (block ? `${Math.floor(x / block)},${Math.floor(y / block)}` : `${x},${y}`));
+  return { keys, made: keys.map((k, i) => keys.indexOf(k) === i) };
+}
+
+/** Two people change the same sentence at once: one erases `gone`, the other adds `more` before `spot`. What does each of them end up reading? */
+export function bothWrote(text: string, gone: string, more: string, spot: string, how: "last" | "asis" | "shift"): [string, string] {
+  const at = text.indexOf(spot), out = text.indexOf(gone), put = (x: string, p: number) => x.slice(0, p) + more + x.slice(p), cut = (x: string) => x.replace(gone, "");
+  const first = put(text, at), second = cut(text);
+  if (how === "last") return [second, second];
+  return [cut(first), put(second, how === "shift" && out < at ? at - gone.length : at)];
+}

@@ -378,6 +378,25 @@ function lessonStep(f, x, t, list, E) {
     if (!(s.tries >= 3 && s.tries <= 6)) E(`${f}.show.tries: want 3-6`);
   } else if (s?.kind === "sift") {
     if (!(s.n === 200 && s.bad?.length === 3 && s.bad[0] === 0 && s.bad[2] <= 100 && s.catches > 50 && s.clears > 50) || !rising(s.bad)) E(`${f}.show: want 200 people, three rising counts from 0, and how often it's right`);
+  } else if (s?.kind === "coats") {
+    const twin = s.luck?.findIndex((x, k) => s.luck.indexOf(x) !== k); if (s.luck?.length !== 10 || s.luck.some((x) => !(x >= 1 && x <= 50)) || twin !== 8 || s.seconds?.length !== 3 || !(s.seconds[1] > s.seconds[0] && s.seconds[2] === s.seconds[0])) E(`${f}.show: want ten numbers from 1 to 50 whose ninth is the first repeat, and three times: the shared notebook is the slow one`);
+  } else if (s?.kind === "postcards") {
+    if (s.friends !== 5 || s.fans !== 20000 || s.follows?.stars !== 1 || !(s.follows.friends >= 5)) E(`${f}.show: want 5 friends, 20000 fans, and one star among the people you follow (the texts say so)`);
+  } else if (s?.kind === "replies") {
+    if (s.people?.length !== 3 || s.clocks?.length !== 3) E(`${f}.show: want three people with a clock each`); list(`${f}.show.msgs`, s.msgs, 4, 4, (g, y) => { t(`${g}.text`, y.text, { max: 10, es: false }); if (!s.people?.[y.who] || y.gets?.length !== 3) E(`${g}: want who sent it and when each of the three gets it`); });
+    if (s.msgs?.some((x, k) => k && x.sent <= s.msgs[k - 1].sent)) E(`${f}.show.msgs: want them in the order they were sent`);
+  } else if (s?.kind === "doorbell") {
+    list(`${f}.show.notes`, s.notes, 8, 8, (g, y) => { t(`${g}.text`, y.text, { max: 11, es: false }); if (!["ad", "friend", "code", "alarm"].includes(y.kind)) E(`${g}.kind: unknown`); }); const n = (k) => s.notes?.filter((x) => x.kind === k).length; if (n("ad") !== 4 || n("friend") !== 1 || n("code") !== 2 || n("alarm") !== 1 || s.notes.filter((x) => x.twin).length !== 1) E(`${f}.show.notes: want 4 adverts, a friend, the code and its twin, and an alarm`);
+  } else if (s?.kind === "begins") {
+    list(`${f}.show.orders`, s.orders, 6, 9, (g, y) => { t(`${g}.word`, y.word, { max: 3, es: false }); if (!(y.n > 0)) E(`${g}.n: want how many were ordered`); }); for (const l of ["en", "es"]) if (!s.spell || s.orders?.filter((x) => x.word?.[l]?.toLowerCase().startsWith(s.spell)).length < 2) E(`${f}.show.spell: want two or more ${l} words that start with it`);
+  } else if (s?.kind === "film") {
+    if (s.signal?.length !== 10 || s.signal.some((x) => !(x > 0)) || s.sizes?.length !== 3 || s.secs !== 6 || Math.min(...s.signal) !== s.sizes[0]) E(`${f}.show: want ten signals, three sizes and pieces of 6 seconds; the smallest still gets through where the signal's worst`);
+  } else if (s?.kind === "taxis") {
+    if (s.cars?.length !== 3 || s.rows?.some((x) => x.length !== s.rows[0].length) || s.rows?.filter((x) => !x.includes("~")).length !== 1 || [s.you, ...(s.cars ?? []).map((x) => x.at)].some((c) => (s.rows ?? []).join("")[c] !== ".")) E(`${f}.show: want three taxis and one person on the streets, and a river with a single bridge`);
+  } else if (s?.kind === "tourists") {
+    if (s.people?.length !== 8 || new Set(s.people.map(String)).size !== 8 || s.wide % s.block || s.tall % s.block || s.people.some(([x, y]) => x >= s.wide || y >= s.tall) || s.cafes?.length !== 3 || !(s.cafes[2] > 10 * s.cafes[1])) E(`${f}.show: want eight people in eight different spots of a map cut into blocks, and how many cafés each kind of list has`);
+  } else if (s?.kind === "sheet") {
+    for (const k of ["text", "gone", "more", "spot"]) t(`${f}.show.${k}`, s[k], { max: 12, es: false }); for (const l of ["en", "es"]) if (!s.text?.[l]?.startsWith(s.gone?.[l]) || !s.text[l].includes(s.spot?.[l]) || !s.more?.[l]?.endsWith(" ")) E(`${f}.show: want ${l} text that starts with what's erased and contains the spot, and an addition that ends with a space`);
   } else if (s?.kind === "trivia") {
     if (s.friends?.length !== 3 || !(s.friends[0] > s.friends[1] && s.friends[1] > s.friends[2]) || s.friends.some((x) => s.readings % x) || s.nights?.length !== 2 || !(s.nights[1] > s.nights[0]) || !(s.dinner > 0)) E(`${f}.show: want three teams from big to small that share the readings out exactly, two numbers of nights and a price`);
   } else if (s?.kind === "repairs") {

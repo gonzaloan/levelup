@@ -16,42 +16,307 @@
     "surge pricing",
     "H3"
   ],
-  "tldr": {
-    "en": "Drivers stream GPS every few seconds into an in-memory index of H3 cells; a request searches nearby cells, ranks drivers by road ETA, claims one atomically, and a trip state machine runs to payment.",
-    "es": "Los conductores envían su GPS cada pocos segundos a un índice en memoria de celdas H3; una solicitud busca en las celdas cercanas, ordena por ETA en ruta, reserva un conductor de forma atómica y una máquina de estados lleva el viaje hasta el pago."
-  },
+  "tldr": { "en": "Every taxi says where it is every few seconds, and only the last place is kept. When somebody asks for one, you look nearby, choose the one that takes least time by road, and book it in a single step, only if it's still free.", "es": "Cada taxi dice dónde está cada pocos segundos, y solo se guarda el último lugar. Cuando alguien pide uno, miras los cercanos, eliges el que tarda menos por la calle, y lo reservas en un solo paso, solo si sigue libre." },
+  "lesson": [
+    {
+      "title": { "en": "Three taxis and a river", "es": "Tres taxis y un río" },
+      "body": { "en": "Somebody asks for a taxi, and there are three free. Send the closest one. Look at where the bridge is before choosing.", "es": "Alguien pide un taxi, y hay tres libres. Manda al más cercano. Mira dónde está el puente antes de elegir." },
+      "show": {
+        "kind": "taxis",
+        "rows": ["...~...", "...~...", "...~...", "...~...", "...~...", "......."],
+        "you": 9,
+        "cars": [
+          { "name": "Ana", "at": 11 },
+          { "name": "Leo", "at": 21 },
+          { "name": "Mia", "at": 40 }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Where's everybody?", "es": "¿Dónde está cada quien?" },
+      "body": { "en": "To choose, you need to know where they all are. Each taxi says so every few seconds. How many notes a second is that?", "es": "Para elegir, tienes que saber dónde están. Cada taxi lo dice cada pocos segundos. ¿Cuántos avisos por segundo son?" },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "Taxis working", "es": "Taxis trabajando" },
+            "options": [
+              { "n": 10000, "text": "10,000" },
+              { "n": 100000, "text": "100,000" },
+              { "n": 1000000, "text": { "en": "1 million", "es": "1 millón" } }
+            ]
+          },
+          {
+            "label": { "en": "They say where they are", "es": "Dicen dónde están" },
+            "op": "÷",
+            "options": [
+              { "n": 10, "text": { "en": "every 10 seconds", "es": "cada 10 segundos" } },
+              { "n": 4, "text": { "en": "every 4 seconds", "es": "cada 4 segundos" } },
+              { "n": 2, "text": { "en": "every 2 seconds", "es": "cada 2 segundos" } }
+            ],
+            "gives": { "en": "{} notes a second", "es": "{} avisos por segundo" }
+          },
+          {
+            "label": { "en": "Changes for each note", "es": "Cambios por cada aviso" },
+            "op": "×",
+            "options": [
+              { "n": 1, "text": { "en": "1: the place", "es": "1: el lugar" } },
+              { "n": 3, "text": { "en": "3: the place and the map", "es": "3: el lugar y el mapa" } }
+            ],
+            "gives": { "en": "{} changes a second", "es": "{} cambios por segundo" }
+          }
+        ],
+        "says": [
+          { "from": 0, "text": { "en": "Any database can write that down.", "es": "Cualquier base de datos puede anotar eso." } },
+          { "from": 20000, "text": { "en": "The database starts to suffer.", "es": "La base de datos empieza a sufrir." } },
+          {
+            "from": 200000,
+            "text": { "en": "And in four seconds none of those notes will be any use.", "es": "Y en cuatro segundos ninguno de esos avisos servirá." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Where do you write down the place of each taxi?", "es": "¿Dónde anotas el lugar de cada taxi?" },
+        "options": [
+          { "en": "In memory, and only the last one", "es": "En memoria, y solo el último" },
+          { "en": "In the database, all of them", "es": "En la base de datos, todos" },
+          { "en": "On each customer's phone", "es": "En el teléfono de cada pasajero" }
+        ],
+        "answer": 0,
+        "why": { "en": "If the machine is switched off, in four seconds they've all said it again. There's nothing to save.", "es": "Si la máquina se apaga, en cuatro segundos lo vuelven a decir todos. No hay nada que salvar." }
+      }
+    },
+    {
+      "title": { "en": "Don't look at the whole city", "es": "No mires toda la ciudad" },
+      "body": { "en": "The map is divided into small hexagons, and for each one there's a list of who's inside. It's what you saw in [[geospatial-indexing]]. How far do you look?", "es": "El mapa se divide en hexágonos chicos, y cada uno tiene la lista de quién está adentro. Es lo que viste en [[geospatial-indexing]]. ¿Hasta dónde miras?" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "You look in…", "es": "Miras en…" },
+        "options": [
+          {
+            "label": { "en": "Only yours", "es": "Solo el tuyo" },
+            "rows": [
+              { "label": { "en": "Hexagons", "es": "Hexágonos" }, "value": "1", "size": 5, "bad": true }
+            ],
+            "note": { "en": "There may be somebody 50 metres away, on the other side of the line, and you don't see them.", "es": "Puede haber alguien a 50 metros, del otro lado de la línea, y no lo ves." }
+          },
+          {
+            "label": { "en": "Yours and one ring", "es": "El tuyo y un anillo" },
+            "rows": [
+              { "label": { "en": "Hexagons", "es": "Hexágonos" }, "value": "7", "size": 37 }
+            ],
+            "note": { "en": "It's enough in a busy area.", "es": "Alcanza en una zona con muchos taxis." }
+          },
+          {
+            "label": { "en": "Yours and two rings", "es": "El tuyo y dos anillos" },
+            "rows": [
+              { "label": { "en": "Hexagons", "es": "Hexágonos" }, "value": "19", "size": 100 }
+            ],
+            "note": { "en": "About 2 square kilometres. If you don't find anybody, another ring.", "es": "Unos 2 kilómetros cuadrados. Si no encuentras a nadie, otro anillo." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "You get 12 taxis. What do you do with them?", "es": "Salen 12 taxis. ¿Qué haces con ellos?" },
+        "options": [
+          { "en": "You work out how long each one takes by road", "es": "Calculas cuánto tarda cada uno por la calle" },
+          { "en": "You send the first on the list", "es": "Mandas al primero de la lista" },
+          { "en": "You measure in a straight line", "es": "Mides en línea recta" }
+        ],
+        "answer": 0,
+        "why": { "en": "You've seen the river. Working out the road is expensive: that's why you only do it with 12.", "es": "Ya viste el río. Calcular el camino es caro: por eso solo lo haces con 12." }
+      }
+    },
+    {
+      "title": { "en": "Two people, one taxi", "es": "Dos personas, un taxi" },
+      "body": { "en": "Ana and Leo ask for a taxi at once, and for both of them the closest one is Mia. Look at the two ways of booking.", "es": "Ana y Leo piden un taxi a la vez, y para los dos la más cercana es Mia. Mira las dos formas de reservar." },
+      "show": {
+        "kind": "talk",
+        "people": [
+          { "en": "Ana's request", "es": "Pedido de Ana" },
+          { "en": "Leo's request", "es": "Pedido de Leo" },
+          { "en": "The list", "es": "La lista" }
+        ],
+        "runs": [
+          {
+            "label": { "en": "Look, and then book", "es": "Mirar, y después reservar" },
+            "lines": [
+              { "who": 0, "text": { "en": "Is Mia free?", "es": "¿Mia está libre?" } },
+              { "who": 2, "text": { "en": "Yes.", "es": "Sí." } },
+              { "who": 1, "text": { "en": "Is Mia free?", "es": "¿Mia está libre?" } },
+              { "who": 2, "text": { "en": "Yes.", "es": "Sí." } },
+              { "who": 0, "text": { "en": "Then Mia goes to Ana.", "es": "Entonces, para Ana." } },
+              { "who": 1, "text": { "en": "Then Mia goes to Leo.", "es": "Entonces, para Leo." } }
+            ],
+            "note": { "en": "Between looking and booking, the other one slipped in. Two people are waiting for the same taxi.", "es": "Entre mirar y reservar se metió el otro. Dos personas esperan el mismo taxi." }
+          },
+          {
+            "label": { "en": "In a single step", "es": "En un solo paso" },
+            "lines": [
+              { "who": 0, "text": { "en": "Mia for Ana, only if still free.", "es": "Mia para Ana, solo si sigue libre." } },
+              { "who": 2, "text": { "en": "Done.", "es": "Hecho." } },
+              { "who": 1, "text": { "en": "Mia for Leo, only if still free.", "es": "Mia para Leo, solo si sigue libre." } },
+              { "who": 2, "text": { "en": "No longer. Another one.", "es": "Ya no. Otra persona." } }
+            ],
+            "note": { "en": "The list says yes only once. Leo gets the next one, and finds out in a moment.", "es": "La lista dice que sí una sola vez. A Leo le toca el siguiente, y se entera en un instante." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "You offer it to the one who takes least time. If they say no, or somebody has got in first, you go on to the next one.", "es": "Se lo ofreces a quien tarda menos. Si dice que no, o si alguien se adelantó, pasas a quien sigue." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "Finding a taxi", "es": "Buscar un taxi" },
+        "source": "def book(taxis, name, trip):\n    # the store does this in one step\n    if taxis[name] != \"free\":\n        return False\n    taxis[name] = trip\n    return True\n\ndef find(mins, taxis, trip, accepts):\n    near = sorted(mins, key=mins.get)\n    for name in near:\n        if accepts(name) and \\\n           book(taxis, name, trip):\n            return name"
+      },
+      "ask": {
+        "q": { "en": "Leo doesn't answer the offer. What then?", "es": "Leo no responde a la oferta. ¿Y entonces?" },
+        "options": [
+          { "en": "After about 15 seconds it counts as a no, and you go on", "es": "A los 15 segundos, más o menos, cuenta como un no, y sigues" },
+          { "en": "You wait until there's an answer", "es": "Esperas a que responda" },
+          { "en": "You book it anyway", "es": "Lo reservas de todos modos" }
+        ],
+        "answer": 0,
+        "why": { "en": "On the other side there's somebody standing in the rain. Every wait needs a limit.", "es": "Del otro lado hay alguien bajo la lluvia. Toda espera necesita un límite." }
+      }
+    },
+    {
+      "title": { "en": "The steps of a trip", "es": "Los pasos de un viaje" },
+      "body": { "en": "The place of a taxi can be lost. A trip can't: there's money in it. It has few steps, and it only goes from one to the next.", "es": "El lugar de un taxi se puede perder. Un viaje no: hay dinero de por medio. Tiene pocos pasos, y solo pasa de uno al siguiente." },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": [
+          { "en": "Requested", "es": "Pedido" },
+          { "en": "Assigned", "es": "Asignado" },
+          { "en": "At the door", "es": "En la puerta" },
+          { "en": "On the way", "es": "En camino" },
+          { "en": "Finished", "es": "Terminado" }
+        ],
+        "frames": [
+          { "at": [0], "note": { "en": "Somebody asks for it.", "es": "Alguien lo pide." } },
+          {
+            "on": [0],
+            "at": [1],
+            "note": { "en": "Mia accepts. The two phones are told.", "es": "Mia acepta. Se les avisa a los dos teléfonos." }
+          },
+          { "on": [0, 1], "at": [2], "note": { "en": "Mia's arrived.", "es": "Mia llegó." } },
+          {
+            "on": [0, 1],
+            "at": [2],
+            "mark": [4],
+            "note": { "en": "Mia's phone says “finished”. But the trip hasn't started! The server doesn't accept it.", "es": "El teléfono de Mia dice «terminado». ¡Pero el viaje no empezó! El servidor no lo acepta." }
+          },
+          {
+            "on": [0, 1, 2, 3, 4],
+            "note": { "en": "On the way, and finished. Only now is it charged.", "es": "En camino, y terminado. Solo ahora se cobra." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Who decides which step it's at?", "es": "¿Quién decide en qué paso va?" },
+        "options": [
+          { "en": "The server, which checks each change", "es": "El servidor, que revisa cada cambio" },
+          { "en": "The driver's phone", "es": "El teléfono de quien conduce" },
+          { "en": "The passenger's phone", "es": "El teléfono de quien viaja" }
+        ],
+        "answer": 0,
+        "why": { "en": "Phones run out of battery, repeat things, and somebody may tamper with them.", "es": "Los teléfonos se quedan sin batería, repiten cosas, y alguien los puede manipular." }
+      }
+    },
+    {
+      "title": { "en": "It's started raining", "es": "Empezó a llover" },
+      "body": { "en": "Suddenly there are 30 requests and 10 taxis in one area. A higher price makes some wait, and brings taxis in from other areas. How do you work it out?", "es": "De golpe hay 30 pedidos y 10 taxis en una zona. Un precio más alto hace que algunos esperen, y trae taxis de otras zonas. ¿Cómo lo calculas?" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "You look at…", "es": "Miras…" },
+        "options": [
+          {
+            "label": { "en": "Each hexagon, this second", "es": "Cada hexágono, este segundo" },
+            "rows": [
+              { "label": { "en": "Here", "es": "Aquí" }, "value": "×3", "size": 100, "bad": true },
+              { "label": { "en": "Across the street", "es": "Al frente" }, "value": "×1", "size": 33 }
+            ],
+            "note": { "en": "On one pavement it's triple, and on the opposite one it's normal. And in ten seconds, the other way round.", "es": "En una esquina es el triple, y en la de enfrente es normal. Y en diez segundos, al revés." }
+          },
+          {
+            "label": { "en": "Also its neighbours, over some minutes", "es": "También sus vecinos, durante unos minutos" },
+            "rows": [
+              { "label": { "en": "Here", "es": "Aquí" }, "value": "×1.8", "size": 60 },
+              { "label": { "en": "Across the street", "es": "Al frente" }, "value": "×1.6", "size": 53 }
+            ],
+            "note": { "en": "It goes up and down gently, and nobody crosses the street to pay less.", "es": "Sube y baja de a poco, y nadie cruza la calle para pagar menos." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "In the interview", "es": "En la entrevista" },
+      "body": { "en": "Say it in one sentence: what moves lives in memory, and what's paid for is saved with care. And each city goes on its own: if one breaks down, the others don't notice.", "es": "Dilo en una frase: lo que se mueve vive en memoria, y lo que se cobra se guarda con cuidado. Y cada ciudad va por su lado: si una falla, las otras no se enteran." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Where does it live?", "es": "¿Dónde vive?" },
+        "bins": [
+          { "en": "In memory", "es": "En memoria" },
+          { "en": "Saved with care", "es": "Guardado con cuidado" }
+        ],
+        "items": [
+          {
+            "text": { "en": "Where Mia is now", "es": "Dónde está Mia ahora" },
+            "bin": 0,
+            "why": { "en": "In four seconds there'll be another one.", "es": "En cuatro segundos habrá otro." }
+          },
+          {
+            "text": { "en": "What Ana paid", "es": "Lo que pagó Ana" },
+            "bin": 1,
+            "why": { "en": "It's money: it can't be lost.", "es": "Es dinero: no se puede perder." }
+          },
+          {
+            "text": { "en": "How many taxis there are in this hexagon", "es": "Cuántos taxis hay en este hexágono" },
+            "bin": 0,
+            "why": { "en": "It's worked out again every time.", "es": "Se vuelve a calcular cada vez." }
+          },
+          {
+            "text": { "en": "Which step the trip is at", "es": "En qué paso va el viaje" },
+            "bin": 1,
+            "why": { "en": "If a machine goes out, somebody's halfway there.", "es": "Si una máquina se apaga, hay alguien a mitad de camino." }
+          },
+          {
+            "text": { "en": "The price for rain", "es": "El precio por lluvia" },
+            "bin": 0,
+            "why": { "en": "It changes every minute. But the one that Ana accepted is saved with the trip.", "es": "Cambia cada minuto. Pero el que aceptó Ana se guarda con el viaje." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "And for finding cafés near you?", "es": "¿Y para buscar cafeterías cerca de ti?" },
+        "options": [
+          { "en": "It's another design: cafés don't move", "es": "Es otro diseño: las cafeterías no se mueven" },
+          { "en": "The same one", "es": "El mismo" },
+          { "en": "The same one, slower", "es": "El mismo, más lento" }
+        ],
+        "answer": 0,
+        "why": { "en": "What never moves can be saved in a table and remembered for hours: [[case-proximity-service]].", "es": "Lo que no se mueve se guarda en una tabla y se recuerda durante horas: [[case-proximity-service]]." }
+      }
+    }
+  ],
   "explain": {
     "en": "### Requirements\n\n**Functional**: a rider requests a ride and sees price and ETA; nearby drivers get the offer; both see live location; the trip ends in payment. **Non-functional**: match within seconds, never give one driver two trips, locations fresh within seconds, a city's spike or outage stays in that city. Assume 1M online drivers at peak, each sending GPS every 4 s: **~250k writes/s**.\n\nQuestions I'd ask: one city or global? Shared rides? How fresh must locations be? Who owns pricing?\n\n### High-level design\n\n**Location service**: driver apps keep a persistent connection to gateways. Each update moves the driver in an **in-memory geo index** (driver → H3 cell, cell → drivers), sharded by region, keeping only the latest position. The raw stream also goes to a log for ETA models and analytics.\n\n**Dispatch**: take the rider's cell plus neighbor rings, filter fresh available drivers, rank by **road ETA**, not straight-line distance, and offer to the best one with a ~15 s timeout (assumption). Acceptance is a **conditional write**: AVAILABLE → ON_TRIP only if still available, so two dispatchers can't book one driver.\n\n**Trip service**: a durable **state machine**, REQUESTED → DRIVER_ASSIGNED → ARRIVED → IN_PROGRESS → COMPLETED (or CANCELLED). Each transition emits an event for notifications, ETA updates and billing.\n\n### The hard parts\n\n**Write-heavy, short-lived data.** A position is stale within seconds, so it lives in memory, not in a database; a lost shard refills from the next round of pings. Airports and stadiums create hot shards: split them finer.\n\n**Surge.** Every minute or so, compare open requests with available drivers per cell and set a multiplier, smoothed across neighbors and over time so prices don't flicker.",
     "es": "### Requisitos\n\n**Funcionales**: un pasajero pide un viaje y ve precio y ETA; los conductores cercanos reciben la oferta; ambos ven la ubicación en vivo; el viaje termina en un pago. **No funcionales**: asignar en segundos, nunca darle dos viajes a un conductor, ubicaciones frescas en segundos y que el pico o la caída de una ciudad quede en esa ciudad. Supón 1M de conductores conectados en el pico, cada uno enviando su GPS cada 4 s: **~250k escrituras/s**.\n\nPreguntas que haría: ¿una ciudad o global? ¿Viajes compartidos? ¿Qué tan frescas deben ser las ubicaciones? ¿Quién define los precios?\n\n### Diseño de alto nivel\n\n**Servicio de ubicación**: las apps de conductores mantienen una conexión persistente con los gateways. Cada actualización mueve al conductor en un **índice geográfico en memoria** (conductor → celda H3, celda → conductores), particionado por región, que guarda solo la última posición. El stream crudo también va a un log para los modelos de ETA y la analítica.\n\n**Despacho**: toma la celda del pasajero más los anillos vecinos, filtra conductores disponibles con datos frescos, los ordena por **ETA en ruta**, no por distancia en línea recta, y le ofrece el viaje al mejor con un timeout de ~15 s (supuesto). Aceptar es una **escritura condicional**: AVAILABLE → ON_TRIP solo si sigue disponible, así dos despachadores no pueden reservar al mismo conductor.\n\n**Servicio de viajes**: una **máquina de estados** durable, REQUESTED → DRIVER_ASSIGNED → ARRIVED → IN_PROGRESS → COMPLETED (o CANCELLED). Cada transición emite un evento para notificaciones, ETAs y cobro.\n\n### Las partes difíciles\n\n**Datos con muchas escrituras y vida corta.** Una posición queda vieja en segundos, así que vive en memoria y no en una base de datos; un shard perdido se rellena con la siguiente ronda de pings. Aeropuertos y estadios crean shards calientes: divídelos más fino.\n\n**Tarifa dinámica (surge).** Cada minuto o algo así, compara solicitudes abiertas con conductores disponibles por celda y fija un multiplicador, suavizado entre celdas vecinas y en el tiempo para que los precios no parpadeen."
   },
   "keyPoints": [
-    {
-      "en": "Assume 1M online drivers × one ping per 4 s ≈ **250k writes/s**: keep only the latest position, in memory.",
-      "es": "Supón 1M de conductores × un ping cada 4 s ≈ **250k escrituras/s**: guarda solo la última posición, en memoria."
-    },
-    {
-      "en": "Index drivers by **H3 cell**; a request searches its cell plus neighbor rings, then ranks by road ETA.",
-      "es": "Indexa a los conductores por **celda H3**; una solicitud busca en su celda y los anillos vecinos, y ordena por ETA en ruta."
-    },
-    {
-      "en": "Offer one driver at a time; acceptance is a **conditional write**, so a driver never gets two trips.",
-      "es": "Ofrece a un conductor a la vez; aceptar es una **escritura condicional**, así un conductor nunca recibe dos viajes."
-    },
-    {
-      "en": "A durable **trip state machine** emits an event per transition for notifications, ETA and billing.",
-      "es": "Una **máquina de estados** durable del viaje emite un evento por transición para notificaciones, ETA y cobro."
-    },
-    {
-      "en": "Surge compares demand with supply per cell, smoothed across neighbors and over time.",
-      "es": "El surge compara demanda con oferta por celda, suavizado entre celdas vecinas y en el tiempo."
-    }
+    { "en": "**Each taxi says where it is every few seconds.** Only the last place is kept, in memory.", "es": "**Cada taxi dice dónde está cada pocos segundos.** Solo se guarda el último lugar, en memoria." },
+    { "en": "**Look in your hexagon and in those around it,** not in the whole city.", "es": "**Mira en tu hexágono y en los de alrededor,** no en toda la ciudad." },
+    { "en": "**The closest one is the one that takes least time by road,** not in a straight line.", "es": "**El más cercano es el que tarda menos por la calle,** no en línea recta." },
+    { "en": "**Book in a single step, only if still free.** That's how nobody gets two trips.", "es": "**Reserva en un solo paso, solo si sigue libre.** Así nadie recibe dos viajes." },
+    { "en": "**The trip goes step by step, and the server's in charge.**", "es": "**El viaje va paso a paso, y manda el servidor.**" }
   ],
   "diagram": {
-    "code": "flowchart TD\n  D[Driver app] -->|GPS every 4 s| G[Location gateway]\n  G --> L[(\"In-memory geo index<br/>H3 cell to drivers\")]\n  G --> K[Location stream]\n  R[Rider app] -->|request ride| M[Dispatch service]\n  M -->|cell + neighbor rings| L\n  M -->|rank by road ETA| E[ETA service]\n  M -->|offer with timeout| D\n  D -->|accept| A{\"Driver still<br/>available?\"}\n  A -->|yes, atomic claim| T[(Trip state machine)]\n  A -.->|no, next driver| M\n  T -->|events| N[Notifications + billing]\n  K --> S[Surge per cell]\n  S -.->|multiplier| M",
-    "caption": {
-      "en": "Locations flow into an in-memory index; dispatch reads it, offers one driver at a time, and only an atomic claim creates the trip.",
-      "es": "Las ubicaciones llegan a un índice en memoria; el despacho lo lee, ofrece a un conductor a la vez y solo una reserva atómica crea el viaje."
-    }
+    "code": "flowchart TD\n  T[\"Each taxi: I'm<br/>here (every 4 s)\"] --> M[(\"In memory: who's<br/>in each hexagon\")]\n  R[\"Somebody asks<br/>for a taxi\"] --> N[\"Those nearby,<br/>by time on<br/>the road\"]\n  M --> N\n  N --> O[\"You offer it<br/>to the first\"]\n  O --> F{\"Accepts, and<br/>still free?\"}\n  F -->|no| N\n  F -->|yes| V[(\"The trip, step<br/>by step\")]\n  V --> P[\"Phones told,<br/>and payment\"]",
+    "caption": { "en": "On one side, places that change all the time and live in memory. On the other, a request that goes through offers until one accepts and is still free.", "es": "Por un lado, lugares que cambian todo el tiempo y viven en memoria. Por el otro, un pedido que hace ofertas hasta que alguien acepta y sigue libre." }
   },
   "code": {
     "lang": "python",
@@ -61,10 +326,7 @@
     },
     "source": "import h3, redis\n\nr = redis.Redis()          # one Redis per region shard\nRES = 9                    # ~0.105 km² hexagons (H3 resolution table)\n\ndef update_location(driver: str, lat: float, lng: float) -> None:\n    cell = h3.latlng_to_cell(lat, lng, RES)\n    old = r.hget(\"driver:cell\", driver)\n    pipe = r.pipeline()\n    if old and old.decode() != cell:\n        pipe.srem(f\"cell:{old.decode()}\", driver)    # moved: leave the old cell\n    pipe.sadd(f\"cell:{cell}\", driver)\n    pipe.hset(\"driver:cell\", driver, cell)\n    pipe.set(f\"fresh:{driver}\", 1, ex=15)          # stale after ~3 missed pings\n    pipe.execute()\n\ndef nearby(lat: float, lng: float, k: int = 2) -> list[str]:\n    cells = h3.grid_disk(h3.latlng_to_cell(lat, lng, RES), k)  # 19 cells for k=2\n    ids = {d.decode() for c in cells for d in r.smembers(f\"cell:{c}\")}\n    return [d for d in ids if r.exists(f\"fresh:{d}\")]\n\n# Compare-and-set in one Lua call: only one dispatcher can win a driver\nCLAIM = r.register_script(\"\"\"\nif redis.call('GET', KEYS[1]) == 'AVAILABLE' then\n  redis.call('SET', KEYS[1], 'ON_TRIP:' .. ARGV[1])\n  return 1\nend\nreturn 0\"\"\")\n\ndef claim(driver: str, trip_id: str) -> bool:\n    return CLAIM(keys=[f\"state:{driver}\"], args=[trip_id]) == 1"
   },
-  "example": {
-    "en": "A rider at a café requests a ride. Dispatch takes her res-9 cell plus two neighbor rings (19 cells, ~2 km²) and finds 12 drivers with fresh pings. The ETA service ranks them by road: driver 3 is 2 minutes away; driver 5 is closer in a straight line but across a river, 9 minutes. Driver 3 gets the offer, declines, and driver 8 accepts. The claim flips driver 8 from AVAILABLE to ON_TRIP, the trip moves to DRIVER_ASSIGNED, and both apps get the event.",
-    "es": "Una pasajera en un café pide un viaje. El despacho toma su celda de resolución 9 más dos anillos vecinos (19 celdas, ~2 km²) y encuentra 12 conductores con pings frescos. El servicio de ETA los ordena por ruta: el conductor 3 está a 2 minutos; el 5 está más cerca en línea recta, pero cruzando un río, a 9 minutos. El conductor 3 recibe la oferta y la rechaza, y el 8 acepta. La reserva cambia al 8 de AVAILABLE a ON_TRIP, el viaje pasa a DRIVER_ASSIGNED y ambas apps reciben el evento."
-  },
+  "example": { "en": "Somebody asks for a taxi from a café. (Example.)\n\n**Those nearby:** you look in 19 hexagons, about 2 km², and there are 12 taxis.\n\n**By road:** number 5 is the closest in a straight line, but there's a river: 9 minutes. Number 3 takes 2.\n\n**The offer:** number 3 says no. Number 8 says yes, and still free: booked in one step.\n\n**The trip** goes from “requested” to “assigned”, and the two phones ring.", "es": "Alguien pide un taxi desde una cafetería. (Ejemplo.)\n\n**Los cercanos:** miras en 19 hexágonos, unos 2 km², y hay 12 taxis.\n\n**Por la calle:** el 5 es el más cercano en línea recta, pero hay un río: 9 minutos. El 3 tarda 2.\n\n**La oferta:** el 3 dice que no. El 8 dice que sí, y sigue libre: reservado en un paso.\n\n**El viaje** pasa de «pedido» a «asignado», y suenan los dos teléfonos." },
   "deepDive": [
     {
       "title": {
