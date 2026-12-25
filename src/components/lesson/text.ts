@@ -191,7 +191,7 @@ export const T = {
     },
     vote: {
       q: "How many have to warn?", any: "One is enough", most: "Most of them", all: "All of them", quiet: "Nobody warned", warn: (x: string[]): string => `Warned: ${x.join(", ")}`,
-      caught: "Stopped, and it was bad", fuss: "Stopped, and it was fine", missed: "It got through, and it was bad", fine: "It went through, and it was fine",
+      caught: "Didn't pass, and it was bad", fuss: "Didn't pass, and it was fine", missed: "Passed, and it was bad", fine: "Passed, and it was fine",
       say: (got: number, bad: number, fuss: number): string => `It catches ${got} of ${bad} problems, with ${fuss === 0 ? "no false alarms" : fuss === 1 ? "1 false alarm" : `${fuss} false alarms`}.`,
     },
     plugs: {
@@ -250,6 +250,46 @@ export const T = {
     quota: {
       q: "What limit does each team have?", none: "None", calls: (n: number): string => `${n} calls a minute`, tokens: (n: number): string => `${n}k tokens a minute`, room: (n: number): string => `What everyone shares: ${n}k tokens a minute`, drawn: (x: string): string => `Thousands of tokens used. ${x}`, of: (a: number, b: number): string => `${a} of ${b} calls`,
       free: "First come, first served.", still: "The first team makes few calls, so the limit doesn't even touch it. But they're huge.", cut: (x: string[]): string => `Left without room: ${x.join(", ")}.`, right: "The one who sends huge things reaches its own limit. The others don't even notice.",
+    },
+    inspect: {
+      q: "Is the room ready for the next guest?", yes: "Ready", no: "Not ready", rule: "The rule", and: "and", compare: "Compare with the others", write: "Agree on a rule, and try again", of: (a: number, b: number): string => `${a} of ${b}`,
+      start: (n: number, all: number): string => (n ? `${n} of ${all} rooms checked.` : "Decide what you think. Nobody has given you a rule."), pair: (a: string, b: string): string => `${a} and ${b} agree`, you: (x: string): string => `You agree with ${x}`, both: (x: string, v: string): string => `${x}: ${v}.`,
+      bad: "Nobody is careless. They just understand “ready” in different ways.", good: "The same people, and other rooms. The only new thing is a rule.",
+    },
+    highlight: {
+      notes: "The museum's sheet", said: "The assistant said", q: "Which line says so?", line: (n: number): string => `Line ${n}`, nowhere: "None of them", start: "Look for it on the sheet, even if you already know the answer.", no: "Not that one. Read it again.",
+      found: (n: number): string => `Yes: it comes from line ${n}.`, lost: "The sheet doesn't say it. The assistant added it on its own.", from: (n: number): string => `Line ${n}.`, none: "No line says it.", share: "Sentences with a line behind them", of: (a: number, b: number): string => `${a} of ${b}`,
+      score: (a: number, b: number): string => `${Math.round((100 * a) / b)}% is backed.`, end: "Backed and true aren't the same thing: look at the last two.",
+    },
+    streak: {
+      q: "How many times do you try each task?", n: (n: number): string => (n === 1 ? "Once" : `${n} times`), drawn: (n: number, k: number): string => `${n} tasks, tried ${k === 1 ? "once" : `${k} times`} each`, always: "Tasks that never failed", of: (a: number, b: number): string => `${a} of ${b}`,
+      one: (a: number, b: number): string => `${a} of ${b}. It looks ready to go out.`, some: (a: number, b: number, k: number): string => `Now only ${a} of ${b} went right all ${k} times.`, all: (a: number, b: number, k: number): string => `The same agent, and only ${a} of ${b} went right all ${k} times. Each try fails just 1 in 10.`,
+    },
+    peek: {
+      drawn: (d: number, x: string, out: boolean): string => `Day ${d}: sign B is ${x} points ahead, ${out ? "outside" : "inside"} the area of luck`, from: "day 1", to: (n: number): string => `day ${n}`, area: "The area of luck: it can happen even if they're the same",
+      lead: (d: number, x: number): string => `Day ${d}: B sells ${Math.abs(x).toFixed(1)} points ${x < 0 ? "less" : "more"}.`, next: "Next day", stop: "Stop: B wins", inside: "It's inside the area: it could be luck.", out: "It's outside the area! It looks real. Do you stop here?",
+      stopped: (d: number): string => `You stopped on day ${d} and changed every sign. But I lied to you: A and B are the same sign.`, last: "The lead has melted away. And I lied to you: A and B are the same sign.",
+      cafes: (n: number): string => `${n} cafés do the same, with two signs that are identical. When do they look?`, daily: "Every day, and stop at the first lead", once: "Only on the last day", won: (a: number, b: number): string => `${a} of ${b} announce a winner.`, many: "And none of them has one. If you look every day, luck has many chances to fool you.", few: "Luck still fools a few: about 1 in 20. That's the price you accepted.",
+    },
+    league: { q: "Which test do you look at?" },
+    gate: {
+      by: "What do you look at?", mean: "The average", group: "Each group", slack: "How much may it lose?", points: (n: number): string => (n ? `Up to ${n} points` : "Nothing"), average: "Average", slipped: "Got in, and it breaks something", fine: "Got in, and it's fine", caught: "Stopped, and just in time", stopped: "Stopped, and it was fine",
+      good: "No bad one gets in, and no good one is left outside.", say: (a: number, b: number): string => `${a === 1 ? "1 bad one gets in" : `${a} bad ones get in`}, and ${b === 1 ? "1 good one is" : `${b} good ones are`} left outside.`, hidden: "The average hides them: one group sinks and the others go up.",
+    },
+    pages: {
+      q: "How do you keep the recipe?", ways: ["One sheet: erase and write", "A new page for each change"], page: (n: number): string => `Page ${n}`, sheet: "The sheet on the wall", use: "in use", start: "This is the recipe that works. But everyone in the kitchen has ideas.", change: "Someone changes something", undo: "Go back to the one before",
+    },
+    tally: {
+      q: "What do they add up?", votes: (n: number): string => (n === 1 ? "1 friend" : `${n} friends`), first: "One friend says so. Do you believe it?", ask: "Ask another friend", so: (a: number, n: number, x: string): string => `${a} of ${n} say ${x}.`,
+      end: (a: number, n: number, x: string, right: string): string => (x === right ? `${a} of ${n} say ${x}, and it was ${right}.` : `${a} of ${n} say ${x}, but it was ${right}.`),
+    },
+    tune: {
+      start: (n: number, all: number): string => `There are ${all} ways to make it. Taste ${n}, and look for the best one.`, best: (n: number, x: string): string => `The best so far: ${n} points (${x}).`, left: (n: number): string => (n === 1 ? "You can taste 1 more." : `You can taste ${n} more.`), done: (n: number): string => `You're full, and ${n} are left to taste.`, go: "Let the machine try them all",
+      machine: (n: number): string => `Your best one had ${n}. The machine didn't get tired.`, who: "Who tastes it?", me: "You, as always", them: "30 new guests", other: (x: string, n: number): string => `They prefer another one: ${x} (${n} points).`, lost: (a: number, b: number): string => `The one that won with you went from ${a} to ${b}. It was made for your taste only.`,
+    },
+    sift: {
+      q: "Out of 200 people, how many are hiding something?", nobody: "Nobody", drawn: (a: number, b: number, c: number): string => `200 people: ${a} beeps that are right, ${b} false alarms and ${c} that got away`, caught: (n: number): string => `Beeped, and it was right: ${n}`, alarms: (n: number): string => `Beeped for nothing: ${n}`, missed: (n: number): string => `Got away: ${n}`,
+      beeps: "How many it beeps at", truth: "How many are really hiding something", none: (n: number): string => `Nobody is hiding anything, and it beeps ${n} times.`, more: (a: number, b: number): string => `Of ${b} beeps, ${a} are for nothing. If you count beeps, you think there are more than there are.`, less: "Now it's the other way round: more get away than false alarms go off.",
     },
     verify: {
       sources: "The sources", answer: "The answer", keep: "Leave it", drop: "Remove it", quote: (x: string): string => `Quote: “${x}”`, look: "Look again.",
@@ -446,7 +486,7 @@ export const T = {
     },
     vote: {
       q: "¿Cuántos tienen que avisar?", any: "Basta uno", most: "La mayoría", all: "Todos", quiet: "Nadie avisó", warn: (x: string[]): string => `${x.length === 1 ? "Avisó" : "Avisaron"}: ${x.join(", ")}`,
-      caught: "Frenado, y estaba mal", fuss: "Frenado, y estaba bien", missed: "Pasó, y estaba mal", fine: "Pasó, y estaba bien",
+      caught: "No pasó, y estaba mal", fuss: "No pasó, y estaba bien", missed: "Pasó, y estaba mal", fine: "Pasó, y estaba bien",
       say: (got: number, bad: number, fuss: number): string => `Atrapa ${got} de ${bad} problemas, ${fuss === 0 ? "sin falsas alarmas" : fuss === 1 ? "con 1 falsa alarma" : `con ${fuss} falsas alarmas`}.`,
     },
     plugs: {
@@ -505,6 +545,46 @@ export const T = {
     quota: {
       q: "¿Qué tope tiene cada equipo?", none: "Ninguno", calls: (n: number): string => `${n} llamadas por minuto`, tokens: (n: number): string => `${n} mil tokens por minuto`, room: (n: number): string => `Lo que comparten: ${n} mil tokens por minuto`, drawn: (x: string): string => `Miles de tokens usados. ${x}`, of: (a: number, b: number): string => `${a} de ${b} llamadas`,
       free: "El que llega primero, pasa primero.", still: "El primer equipo hace pocas llamadas, así que el tope ni lo toca. Pero son enormes.", cut: (x: string[]): string => `Sin lugar: ${x.join(", ")}.`, right: "El que manda cosas enormes llega a su propio tope. Los demás ni se enteran.",
+    },
+    inspect: {
+      q: "¿La habitación está lista para quien llega?", yes: "Lista", no: "No está lista", rule: "La regla", and: "y", compare: "Comparar con los demás", write: "Acordar una regla y probar otra vez", of: (a: number, b: number): string => `${a} de ${b}`,
+      start: (n: number, all: number): string => (n ? `${n} de ${all} habitaciones revisadas.` : "Decide lo que te parezca. Nadie te dio una regla."), pair: (a: string, b: string): string => `${a} y ${b} coinciden`, you: (x: string): string => `Tú coincides con ${x}`, both: (x: string, v: string): string => `${x}: ${v.toLowerCase()}.`,
+      bad: "Nadie trabaja mal. Solo entienden «lista» de formas distintas.", good: "Las mismas personas, y otras habitaciones. Lo único nuevo es una regla.",
+    },
+    highlight: {
+      notes: "La hoja del museo", said: "El asistente dijo", q: "¿Qué línea lo dice?", line: (n: number): string => `Línea ${n}`, nowhere: "Ninguna", start: "Búscalo en la hoja, aunque ya sepas la respuesta.", no: "Esa no. Léela otra vez.",
+      found: (n: number): string => `Sí: sale de la línea ${n}.`, lost: "La hoja no lo dice. El asistente lo agregó por su cuenta.", from: (n: number): string => `Línea ${n}.`, none: "Ninguna línea lo dice.", share: "Frases con una línea detrás", of: (a: number, b: number): string => `${a} de ${b}`,
+      score: (a: number, b: number): string => `El ${Math.round((100 * a) / b)}% tiene respaldo.`, end: "Tener respaldo y ser verdad no es lo mismo: mira las dos últimas.",
+    },
+    streak: {
+      q: "¿Cuántas veces pruebas cada tarea?", n: (n: number): string => (n === 1 ? "Una vez" : `${n} veces`), drawn: (n: number, k: number): string => `${n} tareas, probadas ${k === 1 ? "una vez" : `${k} veces`} cada una`, always: "Tareas que nunca fallaron", of: (a: number, b: number): string => `${a} de ${b}`,
+      one: (a: number, b: number): string => `${a} de ${b}. Parece listo para salir.`, some: (a: number, b: number, k: number): string => `Ahora solo ${a} de ${b} salieron bien las ${k} veces.`, all: (a: number, b: number, k: number): string => `Es el mismo agente, y solo ${a} de ${b} salieron bien las ${k} veces. Cada intento falla apenas 1 de cada 10.`,
+    },
+    peek: {
+      drawn: (d: number, x: string, out: boolean): string => `Día ${d}: el cartel B lleva ${x} puntos de ventaja, ${out ? "fuera" : "dentro"} de la zona de la suerte`, from: "día 1", to: (n: number): string => `día ${n}`, area: "La zona de la suerte: puede pasar aunque sean iguales",
+      lead: (d: number, x: number): string => `Día ${d}: B vende ${Math.abs(x).toFixed(1)} puntos ${x < 0 ? "menos" : "más"}.`, next: "Otro día", stop: "Parar: gana B", inside: "Está dentro de la zona: puede ser suerte.", out: "¡Salió de la zona! Parece de verdad. ¿Paras aquí?",
+      stopped: (d: number): string => `Paraste el día ${d} y cambiaste todos los carteles. Pero te mentí: A y B son el mismo cartel.`, last: "La ventaja se esfumó. Y te mentí: A y B son el mismo cartel.",
+      cafes: (n: number): string => `${n} cafés hacen lo mismo, con dos carteles idénticos. ¿Cuándo miran?`, daily: "Cada día, y paran a la primera ventaja", once: "Solo el último día", won: (a: number, b: number): string => `${a} de ${b} anuncian un ganador.`, many: "Y ninguno lo tiene. Si miras cada día, la suerte tiene muchas oportunidades de engañarte.", few: "La suerte todavía engaña a unos pocos: cerca de 1 de cada 20. Es el precio que aceptaste.",
+    },
+    league: { q: "¿Qué prueba miras?" },
+    gate: {
+      by: "¿Qué miras?", mean: "El promedio", group: "Cada grupo", slack: "¿Cuánto puede perder?", points: (n: number): string => (n ? `Hasta ${n} puntos` : "Nada"), average: "Promedio", slipped: "Entró, y rompe algo", fine: "Entró, y está bien", caught: "Se quedó afuera, y a tiempo", stopped: "Se quedó afuera, y estaba bien",
+      good: "No entra ninguno malo, y no queda afuera ninguno bueno.", say: (a: number, b: number): string => `${a === 1 ? "Entra 1 malo" : `Entran ${a} malos`}, y ${b === 1 ? "queda 1 bueno" : `quedan ${b} buenos`} afuera.`, hidden: "El promedio los esconde: un grupo se hunde y los otros suben.",
+    },
+    pages: {
+      q: "¿Cómo guardas la receta?", ways: ["Una hoja: borrar y escribir", "Una página nueva por cambio"], page: (n: number): string => `Página ${n}`, sheet: "La hoja de la pared", use: "en uso", start: "Esta es la receta que funciona. Pero en la cocina todos tienen ideas.", change: "Alguien cambia algo", undo: "Volver a la anterior",
+    },
+    tally: {
+      q: "¿Qué suman?", votes: (n: number): string => (n === 1 ? "1 persona" : `${n} personas`), first: "Una persona lo dice. ¿Le crees?", ask: "Preguntar a alguien más", so: (a: number, n: number, x: string): string => `${a} de ${n} ${a === 1 ? "dice" : "dicen"} ${x}.`,
+      end: (a: number, n: number, x: string, right: string): string => (x === right ? `${a} de ${n} dicen ${x}, y eran ${right}.` : `${a} de ${n} dicen ${x}, pero eran ${right}.`),
+    },
+    tune: {
+      start: (n: number, all: number): string => `Hay ${all} formas de hacerlo. Prueba ${n}, y busca la mejor.`, best: (n: number, x: string): string => `La mejor hasta ahora: ${n} puntos (${x}).`, left: (n: number): string => (n === 1 ? "Puedes probar 1 más." : `Puedes probar ${n} más.`), done: (n: number): string => `Ya no te cabe más café, y quedan ${n} sin probar.`, go: "Que la máquina las pruebe todas",
+      machine: (n: number): string => `Tu mejor tenía ${n}. La máquina no se cansó.`, who: "¿Quién lo prueba?", me: "Tú, como siempre", them: "30 personas nuevas", other: (x: string, n: number): string => `Prefieren otra: ${x} (${n} puntos).`, lost: (a: number, b: number): string => `La que ganó contigo pasó de ${a} a ${b}. Estaba hecha solo para tu gusto.`,
+    },
+    sift: {
+      q: "De 200 personas, ¿cuántas esconden algo?", nobody: "Nadie", drawn: (a: number, b: number, c: number): string => `200 personas: ${a} pitidos acertados, ${b} falsas alarmas y ${c} que se escaparon`, caught: (n: number): string => `Pitó, y tenía razón: ${n}`, alarms: (n: number): string => `Pitó por nada: ${n}`, missed: (n: number): string => `Se escapó: ${n}`,
+      beeps: "A cuántas les pita", truth: "Cuántas esconden algo de verdad", none: (n: number): string => `Nadie esconde nada, y pita ${n} veces.`, more: (a: number, b: number): string => `De ${b} pitidos, ${a} son por nada. Si cuentas pitidos, crees que hay más de las que hay.`, less: "Ahora es al revés: se escapan más de las que pitan por nada.",
     },
     verify: {
       sources: "Las fuentes", answer: "La respuesta", keep: "Dejarla", drop: "Quitarla", quote: (x: string): string => `Cita: «${x}»`, look: "Mira de nuevo.",

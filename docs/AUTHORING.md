@@ -110,6 +110,13 @@ before its diagram.
   `resend` (what to send again when some come back and some don't), `triage` (who sees each case, what it costs and who is
   wrong), `binder` (where to cut "alike enough"), `quota` (one limit on calls, another on tokens). All are worked out in
   `src/lib/lesson-sims.ts`.
+- **About trusting a measurement:** `inspect` (check a few rooms with no rule, compare, and do it again with one),
+  `highlight` (which line of the sheet backs each sentence, or none), `streak` (try each task once, twice, eight times:
+  how many never fail), `peek` (two signs that are the same one; stop on a good day and find out), `league` (the same
+  people in three tests, each with another winner), `gate` (your rule at the door: the average or each group, and how much
+  may be lost), `pages` (one sheet that gets erased, or a page for each change and a clip), `tally` (friends add up the
+  same bill: agree, disagree, or all make the same mistake), `tune` (a few tries by hand, then the machine tries them all,
+  then other people judge; exactly 3 columns), `sift` (a detector, 200 people and its false alarms).
 - In a row of steps (`chips`), `at` is where you are now; `mark` is red, only for something that goes wrong.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.

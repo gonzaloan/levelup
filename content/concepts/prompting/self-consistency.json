@@ -4,56 +4,197 @@
   "level": "advanced",
   "title": { "en": "Self-consistency & best-of-N", "es": "Self-consistency y best-of-N" },
   "aliases": ["self-consistency", "majority voting", "best-of-N", "BoN", "maj@k", "cons@64", "universal self-consistency", "verifier reranking"],
-  "tldr": {
-    "en": "Sample several reasoning paths at temperature > 0 and keep the answer most of them agree on, or let a verifier pick the best. Buys accuracy and a confidence signal for N× the tokens.",
-    "es": "Muestrea varios caminos de razonamiento con temperature > 0 y quédate con la respuesta en la que más coinciden, o deja que un verificador elija la mejor. Compras precisión y una señal de confianza a cambio de N× tokens."
-  },
+  "tldr": { "en": "Ask the model the same thing several times and keep the answer that's repeated most. It costs several times more, but it's right more often. And if the answers don't agree, that's a warning.", "es": "Pregúntale lo mismo al modelo varias veces y quédate con la respuesta que más se repite. Cuesta varias veces más, pero acierta más. Y si las respuestas no coinciden, eso es un aviso." },
   "analogy": {
     "en": "Five accountants do the same tax return independently. If four reach the same total, trust it; if all five disagree, the case is hard, so escalate it.",
     "es": "Cinco contadores hacen la misma declaración de impuestos por separado. Si cuatro llegan al mismo total, confía en él; si los cinco discrepan, el caso es difícil y conviene escalarlo."
   },
+  "lesson": [
+    {
+      "title": { "en": "The dinner bill", "es": "La cuenta de la cena" },
+      "body": { "en": "You're having dinner with friends, and you ask them to add up the bill, each one on their own. When do you believe them?", "es": "Cenas con amigos, y les pides que sumen la cuenta, cada quien por su lado. ¿Cuándo les crees?" },
+      "show": {
+        "kind": "tally",
+        "cases": [
+          {
+            "label": { "en": "A normal bill", "es": "Una cuenta normal" },
+            "answers": ["$42", "$38", "$42", "$42", "$40", "$42", "$42"],
+            "right": "$42",
+            "note": { "en": "The first two didn't agree. With more people, the right one stood out.", "es": "Las dos primeras no coincidían. Con más gente, la correcta se destacó." }
+          },
+          {
+            "label": { "en": "A bill with a coffee stain", "es": "Una cuenta manchada de café" },
+            "answers": ["$31", "$47", "$36", "$31", "$52", "$29", "$44"],
+            "right": "$36",
+            "note": { "en": "Nobody agrees. That's also an answer: ask the waiter.", "es": "Nadie coincide. Eso también es una respuesta: pregunta en la caja." }
+          },
+          {
+            "label": { "en": "A bill with the tip apart", "es": "Una cuenta con propina aparte" },
+            "answers": ["$60", "$60", "$60", "$60", "$60", "$60", "$60"],
+            "right": "$66",
+            "note": { "en": "They all forgot the same thing. Asking more people wouldn't have helped.", "es": "A todos se les olvidó lo mismo. Preguntar a más gente no habría servido." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Why does the right one stand out?", "es": "¿Por qué se destaca la correcta?" },
+      "body": { "en": "With a model you do the same: you ask it several times, it thinks each time from zero, and you keep the most repeated answer. It's called *self-consistency*.", "es": "Con un modelo haces lo mismo: le preguntas varias veces, cada vez piensa desde cero, y te quedas con la respuesta más repetida. Se llama *self-consistency*." },
+      "ask": {
+        "q": { "en": "Why is the most repeated one usually right?", "es": "¿Por qué la más repetida suele ser la correcta?" },
+        "options": [
+          { "en": "There are many ways to be wrong, and only one to be right", "es": "Hay muchas formas de equivocarse, y una sola de acertar" },
+          { "en": "The model learns from its answers", "es": "El modelo aprende de sus respuestas" },
+          { "en": "The first answers are the bad ones", "es": "Las primeras respuestas son las malas" }
+        ],
+        "answer": 0,
+        "why": { "en": "The mistakes scatter: $38, $40… The right ones all fall on $42.", "es": "Los errores se reparten: $38, $40… Las correctas caen todas en $42." }
+      }
+    },
+    {
+      "title": { "en": "They can't copy each other", "es": "No se pueden copiar" },
+      "body": { "en": "If a friend looks at someone else's sheet, you have the same opinion twice. With a model, that depends on the *temperature*.", "es": "Si alguien mira la hoja de otra persona, tienes la misma opinión dos veces. Con un modelo, eso depende de la *temperatura*." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "What temperature do you use?", "es": "¿Qué temperatura usas?" },
+        "out": { "en": "Its five answers", "es": "Sus cinco respuestas" },
+        "options": [
+          {
+            "label": { "en": "0: always the same one", "es": "0: siempre la misma" },
+            "text": { "en": "42, 42, 42, 42, 42", "es": "42, 42, 42, 42, 42" },
+            "note": { "en": "It isn't five opinions. It's one, and you paid for it five times.", "es": "No son cinco opiniones. Es una, y la pagaste cinco veces." }
+          },
+          {
+            "label": { "en": "~0.7: it varies a bit", "es": "~0.7: varía un poco" },
+            "text": { "en": "42, 42, 38, 42, 40", "es": "42, 42, 38, 42, 40" },
+            "note": { "en": "Each time it takes another path. Now the vote does say something.", "es": "Cada vez toma otro camino. Ahora la votación sí dice algo." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "Before counting, write them all the same way. If not, \"$42\" and \"42.00\" count as different answers.", "es": "Antes de contar, escríbelas todas igual. Si no, «$42» y «42.00» cuentan como respuestas distintas." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "Vote", "es": "Votar" },
+        "source": "from collections import Counter\n\ndef vote(answers):\n    same = [float(a.strip(\"$ \"))\n            for a in answers]\n    top = Counter(same).most_common(1)\n    best, n = top[0]\n    return best, n / len(answers)\n\nvote([\"$42\", \"38\", \"42.00\", \"$42 \"])\n# (42.0, 0.75)"
+      }
+    },
+    {
+      "title": { "en": "Disagreeing is a warning", "es": "No coincidir es un aviso" },
+      "body": { "en": "A real case: an assistant works out how much to pay for each claim. They tried it with 500 that already had an answer.", "es": "Un caso real: un asistente calcula cuánto pagar por cada reclamo. Lo probaron con 500 que ya tenían respuesta." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "What do they do?", "es": "¿Qué hacen?" },
+        "options": [
+          {
+            "label": { "en": "Ask once", "es": "Preguntar una vez" },
+            "rows": [
+              { "label": { "en": "It's right", "es": "Acierta" }, "value": "~81%", "size": 81 },
+              { "label": { "en": "Cost", "es": "Costo" }, "value": "1×", "size": 14 }
+            ],
+            "note": { "en": "1 in 5 comes out wrong.", "es": "1 de cada 5 sale mal." }
+          },
+          {
+            "label": { "en": "Ask 7 times and vote", "es": "Preguntar 7 veces y votar" },
+            "rows": [
+              { "label": { "en": "It's right", "es": "Acierta" }, "value": "~89%", "size": 89 },
+              { "label": { "en": "Cost", "es": "Costo" }, "value": "7×", "size": 100 }
+            ],
+            "note": { "en": "It's better, but it costs 7 times more.", "es": "Mejora, pero cuesta 7 veces más." }
+          },
+          {
+            "label": { "en": "And if fewer than 5 agree…", "es": "Y si coinciden menos de 5…" },
+            "rows": [
+              { "label": { "en": "They go to a person", "es": "Van a una persona" }, "value": "~15%", "size": 15 }
+            ],
+            "note": { "en": "…a person looks at it. It's only 15 of every 100, and most of the mistakes were there.", "es": "…lo mira una persona. Son solo 15 de cada 100, y ahí estaba la mayoría de los errores." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "If you can check, don't vote", "es": "Si puedes comprobar, no votes" },
+      "body": { "en": "A bill can be added up with a calculator. If there's a way of checking, ask for several answers and keep the one that passes. It's called *best-of-N*.", "es": "Una cuenta se puede sumar con calculadora. Si hay cómo comprobar, pide varias respuestas y quédate con la que pasa. Se llama *best-of-N*." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "How do you choose one?", "es": "¿Cómo eliges una?" },
+        "bins": [
+          { "en": "By checking", "es": "Comprobando" },
+          { "en": "By voting", "es": "Votando" }
+        ],
+        "items": [
+          {
+            "text": { "en": "A program that has its tests", "es": "Un programa que tiene sus pruebas" },
+            "bin": 0,
+            "why": { "en": "Run them. If it passes, one vote is enough.", "es": "Córrelas. Si pasa, basta un voto." }
+          },
+          {
+            "text": { "en": "What topic an email is about", "es": "De qué tema es un correo" },
+            "bin": 1,
+            "why": { "en": "Nothing can prove it. The most repeated one wins.", "es": "Nada lo puede demostrar. Gana la más repetida." }
+          },
+          {
+            "text": { "en": "A question for the database", "es": "Una pregunta a la base de datos" },
+            "bin": 0,
+            "why": { "en": "Run it: if it gives an error, throw it away.", "es": "Ejecútala: si da error, descártala." }
+          },
+          {
+            "text": { "en": "How much a policy pays, according to its text", "es": "Cuánto paga un seguro, según su texto" },
+            "bin": 1,
+            "why": { "en": "It has to be understood. Vote, and if they don't agree, call a person.", "es": "Hay que entenderlo. Vota, y si no coinciden, llama a una persona." }
+          },
+          {
+            "text": { "en": "A form with compulsory fields", "es": "Un formulario con campos obligatorios" },
+            "bin": 0,
+            "why": { "en": "A program sees if one is missing.", "es": "Un programa ve si falta alguno." }
+          },
+          {
+            "text": { "en": "How annoyed a customer is", "es": "Qué tan molesto está un cliente" },
+            "bin": 1,
+            "why": { "en": "There's no calculator for that.", "es": "No hay calculadora para eso." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "When isn't it needed?", "es": "¿Cuándo no hace falta?" },
+      "body": { "en": "When there are many questions, or long texts: you pay for each answer N times. It's for few decisions that matter a lot. Normally between 3 and 10 times, and not 40.", "es": "Cuando hay muchas preguntas, o textos largos: pagas N veces cada respuesta. Es para pocas decisiones que importan mucho. Normalmente entre 3 y 10 veces, y no 40." },
+      "ask": {
+        "q": { "en": "Asking 7 times costs you as much as a better model once. What do you do?", "es": "Preguntar 7 veces te cuesta lo mismo que un modelo mejor una vez. ¿Qué haces?" },
+        "options": [
+          { "en": "Try both with my cases", "es": "Probar los dos con mis casos" },
+          { "en": "Vote: more opinions are better", "es": "Votar: más opiniones es mejor" },
+          { "en": "Ask 14 times", "es": "Preguntar 14 veces" }
+        ],
+        "answer": 0,
+        "why": { "en": "The better model often wins, for the same money. Measure it before paying seven times.", "es": "Muchas veces gana el modelo mejor, por el mismo dinero. Mídelo antes de pagar siete veces." }
+      }
+    }
+  ],
   "explain": {
     "en": "**Self-consistency** (Wang et al., 2022) replaces greedy decoding with a vote:\n\n1. Prompt with [[chain-of-thought]] and sample **N** completions at temperature ~0.7, so the reasoning paths actually differ.\n2. Parse each **final answer** (a number, a label, an option).\n3. Return the **majority** answer.\n\nIt works because wrong chains go wrong in many different ways, while correct chains tend to converge on the same answer. With PaLM 540B it added +17.9 points on GSM8K over single-path CoT. Returns diminish quickly; the paper used 40 samples.\n\n**Best-of-N** swaps the vote for a **verifier**: generate N candidates and keep the highest-scoring one. The verifier can be unit tests (code), SQL execution, a schema check, a reward model or an [[llm-as-judge]]. A deterministic verifier beats any vote; a weak judge just picks its favorite style.\n\n**Universal self-consistency** (Chen et al., 2023) covers free text, where answers can't be exact-matched: the model sees all N candidates and picks the one most consistent with the others.\n\nTwo bonuses: the **agreement rate** is a cheap confidence score (route low-agreement cases to a human), and samples run in **parallel**, so latency grows far less than cost.",
     "es": "**Self-consistency** (Wang et al., 2022) reemplaza la decodificación greedy por una votación:\n\n1. Haces el prompt con [[chain-of-thought]] y muestreas **N** respuestas con temperature ~0.7, para que los caminos de razonamiento realmente difieran.\n2. Extraes la **respuesta final** de cada una (un número, una etiqueta, una opción).\n3. Devuelves la respuesta **mayoritaria**.\n\nFunciona porque las cadenas incorrectas fallan de muchas formas distintas, mientras que las correctas tienden a converger en la misma respuesta. Con PaLM 540B sumó +17.9 puntos en GSM8K frente a CoT de un solo camino. Los retornos decrecen rápido; el paper usó 40 muestras.\n\n**Best-of-N** cambia la votación por un **verificador**: generas N candidatos y te quedas con el de mayor puntaje. El verificador puede ser tests unitarios (código), ejecutar el SQL, validar un esquema, un reward model o un [[llm-as-judge]]. Un verificador determinista le gana a cualquier votación; un juez débil solo elige su estilo favorito.\n\n**Universal self-consistency** (Chen et al., 2023) cubre texto libre, donde las respuestas no se pueden comparar por igualdad exacta: el modelo ve los N candidatos y elige el más consistente con los demás.\n\nDos bonus: la **tasa de acuerdo** es un puntaje de confianza barato (los casos con poco acuerdo van a un humano), y las muestras corren en **paralelo**, así que la latencia crece mucho menos que el costo."
   },
   "keyPoints": [
-    {
-      "en": "Sample at temperature ~0.7 so the paths differ, then vote only on the parsed **final answers**.",
-      "es": "Muestrea con temperatura ~0.7 para que los caminos difieran y vota solo sobre las **respuestas finales** extraídas."
-    },
-    {
-      "en": "It works because wrong chains fail in many different ways, while correct chains **converge** on one answer.",
-      "es": "Funciona porque las cadenas incorrectas fallan de muchas formas distintas, mientras que las correctas **convergen** en una misma respuesta."
-    },
-    {
-      "en": "With **best-of-N**, a verifier picks instead; a deterministic one (unit tests, SQL execution) beats any vote.",
-      "es": "En **best-of-N** elige un verificador; uno determinista (tests unitarios, ejecutar el SQL) le gana a cualquier votación."
-    },
-    {
-      "en": "The **agreement rate** is a cheap confidence score: route low-agreement cases to a human.",
-      "es": "La **tasa de acuerdo** es un puntaje de confianza barato: deriva a un humano los casos con poco acuerdo."
-    },
-    {
-      "en": "Samples run in **parallel**, so latency grows far less than cost; production usually keeps N ≈ 3–10.",
-      "es": "Las muestras corren en **paralelo**, así que la latencia crece mucho menos que el costo; en producción N suele ser ≈ 3–10."
-    }
+    { "en": "**The idea:** ask the same thing several times, and keep the most repeated answer.", "es": "**La idea:** pregunta lo mismo varias veces, y quédate con la respuesta más repetida." },
+    { "en": "**It works** because mistakes scatter, and right answers fall on the same place.", "es": "**Funciona** porque los errores se reparten, y los aciertos caen en el mismo lugar." },
+    { "en": "**With temperature ~0.7.** With 0, you get the same answer five times.", "es": "**Con temperatura ~0.7.** Con 0, recibes cinco veces la misma respuesta." },
+    { "en": "**If they don't agree**, send it to a person: that's where the mistakes are.", "es": "**Si no coinciden**, mándalo a una persona: ahí están los errores." },
+    { "en": "**Watch out:** if they all make the same mistake, more votes don't fix it.", "es": "**Ojo:** si todas cometen el mismo error, más votos no lo arreglan." }
   ],
   "diagram": {
-    "code": "flowchart LR\n  Q[Question] --> S1[\"Path 1: 42\"]\n  Q --> S2[\"Path 2: 42\"]\n  Q --> S3[\"Path 3: 38\"]\n  Q --> S4[\"Path 4: 42\"]\n  Q --> S5[\"Path 5: 40\"]\n  S1 --> V{\"Majority vote\"}\n  S2 --> V\n  S3 --> V\n  S4 --> V\n  S5 --> V\n  V -->|3 of 5 agree| A[\"Answer: 42\"]\n  V -.->|low agreement| H[\"Escalate or abstain\"]",
-    "caption": {
-      "en": "N independent paths at temperature > 0, one vote on the final answer; the agreement rate doubles as a confidence score.",
-      "es": "N caminos independientes con temperature > 0 y una votación sobre la respuesta final; la tasa de acuerdo sirve además como puntaje de confianza."
-    }
+    "code": "flowchart TD\n  Q[\"One question\"] --> A[\"It says<br/>42\"]\n  Q --> B[\"It says<br/>38\"]\n  Q --> C[\"It says<br/>42\"]\n  A --> V{\"Do they<br/>agree?\"}\n  B --> V\n  C --> V\n  V -->|\"most of them\"| R[\"42\"]\n  V -->|\"hardly\"| P[\"A person<br/>looks at it\"]",
+    "caption": { "en": "The same question goes down three paths at once, so you don't wait three times as long. What matters is below: agreeing gives you an answer, and not agreeing gives you a warning.", "es": "La misma pregunta baja por tres caminos a la vez, así que no esperas el triple. Lo importante está abajo: coincidir te da una respuesta, y no coincidir te da un aviso." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "Majority vote over N sampled reasoning paths", "es": "Votación mayoritaria sobre N caminos muestreados" },
     "source": "import re\nfrom collections import Counter\nfrom openai import OpenAI\n\nclient = OpenAI()\nMODEL = \"gpt-4.1-mini\"  # must accept temperature and n; some reasoning models do not\n\ndef final_answer(text: str) -> str | None:\n    m = re.search(r\"ANSWER:\\s*\\$?(-?[\\d,]*\\.?\\d+)\", text)\n    return m.group(1).replace(\",\", \"\") if m else None   # normalize before voting\n\ndef solve(question: str, n: int = 7) -> tuple[str | None, float]:\n    resp = client.chat.completions.create(\n        model=MODEL,\n        temperature=0.7,   # diversity is the point; T=0 gives N copies\n        n=n,               # N independent reasoning paths in one call\n        messages=[{\"role\": \"user\", \"content\":\n                   f\"{question}\\nThink step by step, then end with 'ANSWER: <number>'.\"}],\n    )\n    votes = Counter(a for c in resp.choices if (a := final_answer(c.message.content)))\n    if not votes:\n        return None, 0.0\n    best, count = votes.most_common(1)[0]\n    return best, count / n   # agreement doubles as a confidence score\n\nanswer, agreement = solve(claim_question)\nif agreement < 5 / 7:\n    send_to_human_review(answer)   # low consensus: likely wrong or ambiguous"
   },
-  "example": {
-    "en": "A claims bot computes reimbursement amounts from policy text. On a 500-claim golden set, single-sample CoT matches the adjuster's figure ~81% of the time. Sampling 7 paths at T=0.7 and voting lifts that to ~89%, at 7× the output tokens. The bigger win is routing: claims where fewer than 5 of 7 paths agree are ~15% of traffic but hold most of the remaining errors, so they go to a human and the auto-approved rest gets far more accurate.",
-    "es": "Un bot de reclamos calcula montos de reembolso a partir del texto de la póliza. En un golden set de 500 reclamos, CoT con una sola muestra coincide con la cifra del ajustador ~81% de las veces. Muestrear 7 caminos con T=0.7 y votar lo sube a ~89%, a cambio de 7× los tokens de salida. La ganancia mayor está en el ruteo: los reclamos donde menos de 5 de 7 caminos coinciden son ~15% del tráfico pero concentran la mayoría de los errores restantes, así que van a un humano y el resto, aprobado automáticamente, queda mucho más preciso."
-  },
+  "example": { "en": "**The case:** an assistant reads a policy and works out how much to pay for each claim. In 500 claims with a known answer, it gets ~81% right.\n\n**What they do:** they ask it 7 times and choose the most repeated number: ~89%, at 7 times the cost.\n\n**Result:** the best part is something else. When fewer than 5 of the 7 agree, a person looks at it. It's ~15% of the claims, and most of the mistakes were there.\n\n**Watch out:** first they compared it with a better model for the same money.", "es": "**El caso:** un asistente lee una póliza y calcula cuánto pagar por cada reclamo. En 500 reclamos con respuesta conocida, acierta ~81%.\n\n**Qué hacen:** le preguntan 7 veces y eligen el número más repetido: ~89%, con 7 veces el costo.\n\n**Resultado:** lo mejor es otra cosa. Cuando coinciden menos de 5 de las 7, lo mira una persona. Es ~15% de los reclamos, y ahí estaba la mayoría de los errores.\n\n**Ojo:** antes lo compararon con un modelo mejor por el mismo dinero." },
   "pros": [
     { "en": "Large gains on tasks with a checkable final answer: math, extraction, classification, SQL.", "es": "Mejoras grandes en tareas con una respuesta final verificable: matemática, extracción, clasificación, SQL." },
     { "en": "No training and no new model: a thin wrapper around any chat API.", "es": "Sin entrenamiento ni modelo nuevo: una capa delgada sobre cualquier API de chat." },

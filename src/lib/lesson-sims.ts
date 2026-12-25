@@ -597,3 +597,47 @@ export function quota(teams: { calls: number; size: number }[], room: number, ca
     return n;
   });
 }
+
+// ---------- Quality again: people who agree, sources, repeated tries, two versions side by side
+
+/** Two people mark the same things: how many they agree on, and Cohen's kappa, which takes away what luck alone would give. */
+export function agree(a: boolean[], b: boolean[]): { same: number; kappa: number } {
+  const n = a.length, same = a.filter((x, k) => x === b[k]).length, yes = (v: boolean[]) => v.filter(Boolean).length / n, luck = yes(a) * yes(b) + (1 - yes(a)) * (1 - yes(b));
+  return { same, kappa: luck === 1 ? 0 : (same / n - luck) / (1 - luck) };
+}
+
+/** Tasks tried several times ("." went right, "x" went wrong): how many went right in every one of their first `k` tries. */
+export const streak = (tries: string[], k: number): number => tries.filter((t) => !t.slice(0, k).includes("x")).length;
+
+/** The lead of B over A after each day, in points, when both are the same thing. `margin` is what luck alone explains on the last day. */
+export function wander(seed: number, days: number, margin: number): { lead: number; luck: number }[] {
+  const next = mulberry32(seed), out: { lead: number; luck: number }[] = [];
+  let sum = 0;
+  for (let d = 1; d <= days; d++) {
+    sum += Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next());
+    const luck = margin * Math.sqrt(days / d);
+    out.push({ lead: ((sum / Math.sqrt(d)) * luck) / 1.96, luck });
+  }
+  return out;
+}
+/** The first day that the lead looks real, or 0 if it never does. */
+export const fooled = (walk: { lead: number; luck: number }[]): number => walk.findIndex((x) => Math.abs(x.lead) > x.luck) + 1;
+
+/** Does a change get through? Its scores before and after, by group; `slack`: how many points it may lose. */
+export function enters(before: number[], after: number[], by: "mean" | "group", slack: number): boolean {
+  const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+  return by === "mean" ? mean(before) - mean(after) <= slack : before.every((x, k) => x - after[k] <= slack);
+}
+
+/** The answers given so far, from the most repeated to the least. */
+export function tally(answers: string[]): { text: string; votes: number }[] {
+  const votes = new Map<string, number>();
+  for (const x of answers) votes.set(x, (votes.get(x) ?? 0) + 1);
+  return [...votes].map(([text, n]) => ({ text, votes: n })).sort((a, b) => b.votes - a.votes);
+}
+
+/** A detector and `n` people, `bad` of them with something to hide. `catches` and `clears`: out of 100, how many of each kind it gets right. */
+export function sift(n: number, bad: number, catches: number, clears: number): { caught: number; missed: number; alarms: number } {
+  const caught = Math.round((bad * catches) / 100), alarms = Math.round(((n - bad) * (100 - clears)) / 100);
+  return { caught, missed: bad - caught, alarms };
+}

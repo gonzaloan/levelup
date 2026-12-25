@@ -346,6 +346,41 @@ test("the lessons about bigger agents can be played: table, crew, drafts, plan, 
   await expect(step(0)).toContainText("would have been a single call");
 });
 
+test("the lessons about trusting a measurement can be played: hotel, highlighter, tries, signs, exam, door, recipe, bill, coffee, detector", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  await page.goto("/en/c/human-eval/");
+  for (const part of [0, 1]) {
+    for (const room of await step(0).getByRole("listitem").filter({ has: page.getByRole("button") }).all()) await room.getByRole("button", { name: "Ready", exact: true }).click();
+    await press(0, "Compare with the others");
+    if (!part) { await expect(step(0)).toContainText("3 of 6"); await press(0, "Agree on a rule, and try again"); }
+  }
+  await expect(step(0)).toContainText("6 of 6");
+  await page.goto("/en/c/groundedness/");
+  for (const line of ["Line 1", "Line 2", "Line 3", "None of them", "Line 2"]) { await press(0, line); await press(0, "Next"); }
+  await expect(step(0)).toContainText("80% is backed.");
+  await page.goto("/en/c/agent-evals/");
+  await press(2, "8 times"); await expect(step(2)).toContainText("4 of 10");
+  await page.goto("/en/c/ab-testing/");
+  await press(0, "Next day"); await press(0, "Next day"); await press(0, "Stop: B wins"); await expect(step(0)).toContainText("A and B are the same sign.");
+  await press(0, "Every day, and stop at the first lead"); await expect(step(0)).toContainText("19 of 100 announce a winner.");
+  await press(0, "Only on the last day"); await expect(step(0)).toContainText("5 of 100 announce a winner.");
+  await page.goto("/en/c/benchmarks/");
+  await press(0, "A day in your kitchen"); await expect(step(0)).toContainText("the best one is Eva");
+  await page.goto("/en/c/eval-ci/");
+  await press(0, "Each group"); await press(0, "Up to 3 points"); await expect(step(0)).toContainText("No bad one gets in, and no good one is left outside.");
+  await page.goto("/en/c/prompt-management/");
+  await press(0, "A new page for each change"); await press(0, "Someone changes something"); await press(0, "Someone changes something"); await press(0, "Go back to the one before");
+  await expect(step(0)).toContainText("the clip is back on page 2");
+  await page.goto("/en/c/self-consistency/");
+  for (let k = 0; k < 6; k++) await press(0, "Ask another friend"); await expect(step(0)).toContainText("5 of 7 say $42, and it was $42.");
+  await page.goto("/en/c/prompt-optimization/");
+  for (const cup of ["Coarse, 2 min", "Medium, 4 min", "Fine, 3 min", "Very fine, 2 min"]) await press(0, cup);
+  await press(0, "Let the machine try them all"); await press(0, "30 new guests"); await expect(step(0)).toContainText("went from 96 to 71");
+  await page.goto("/en/c/judge-calibration/");
+  await expect(step(0)).toContainText("Nobody is hiding anything, and it beeps 10 times.");
+});
+
 test("the lessons about serving a model can be played: cards, bus, tables, ledger, picture, helper, rush, truck, triage, binder, gateway", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();

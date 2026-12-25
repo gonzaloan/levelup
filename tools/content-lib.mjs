@@ -345,6 +345,39 @@ function lessonStep(f, x, t, list, E) {
   } else if (s?.kind === "quota") {
     list(`${f}.show.teams`, s.teams, 2, 4, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); if (!(y.calls > 0 && y.size > 0)) E(`${g}: want its calls and their size`); });
     if (!(s.room > 0 && s.calls >= s.teams?.[0]?.calls && s.tokens < s.teams[0].calls * s.teams[0].size)) E(`${f}.show: want a limit on calls that the first team doesn't reach, and one on tokens that it does`);
+  } else if (s?.kind === "inspect") {
+    t(`${f}.show.rule`, s.rule, { max: 25 }); if (s.people?.length !== 2) E(`${f}.show.people: want two names`);
+    list(`${f}.show.first`, s.first, 5, 7, (g, y) => t(`${g}.text`, y.text, { max: 12, es: false }));
+    list(`${f}.show.then`, s.then, 5, 7, (g, y) => t(`${g}.text`, y.text, { max: 12, es: false }));
+    if (!(s.first?.filter((y) => y.a !== y.b).length * 2 >= s.first?.length)) E(`${f}.show.first: want the two to disagree about at least half`);
+    if (s.then?.every((y) => y.ok) || !s.then?.some((y) => y.ok)) E(`${f}.show.then: want some ready and some not`);
+  } else if (s?.kind === "highlight") {
+    list(`${f}.show.notes`, s.notes, 3, 5, (g, y) => t(g, y, { max: 16, es: false }));
+    list(`${f}.show.claims`, s.claims, 4, 7, (g, y) => { t(`${g}.text`, y.text, { max: 14, es: false }); if (y.twist) t(`${g}.twist`, y.twist, { max: 20 }); if (!(y.line >= -1 && y.line < s.notes?.length)) E(`${g}.line: no such line`); });
+    if (!s.claims?.some((y) => y.line < 0 && y.twist) || !s.claims.some((y) => y.line >= 0 && y.twist)) E(`${f}.show.claims: want one true thing that no line says, and one false thing that a line does say`);
+  } else if (s?.kind === "streak") {
+    if (!(s.tries?.length === 10 && s.tries.every((y) => /^[.x]{8}$/.test(y)))) E(`${f}.show.tries: want 10 tasks with 8 tries each ("." or "x")`);
+    if (!(s.looks?.length >= 3 && s.looks.length <= 4 && s.looks[0] === 1 && s.looks.at(-1) === 8) || !rising(s.looks)) E(`${f}.show.looks: want 3-4 rising from 1 to 8`);
+  } else if (s?.kind === "peek") {
+    if (!(s.days >= 7 && s.days <= 14 && s.margin > 0 && s.cafes === 100 && Number.isInteger(s.seed) && Number.isInteger(s.from))) E(`${f}.show: want 7-14 days, a margin, 100 cafés and two whole seeds`);
+  } else if (s?.kind === "league") {
+    list(`${f}.show.tests`, s.tests, 3, 4, (g, y) => { t(`${g}.label`, y.label, { max: 8, es: false }); t(`${g}.note`, y.note, { max: 30 }); });
+    if (!(s.people?.length >= 3 && s.people.length <= 5 && s.people.every((y) => y.name && y.scores?.length === s.tests?.length && y.scores.every((n) => n >= 0 && n <= 100)))) E(`${f}.show.people: want 3-5, with one score per test`);
+    else if (s.tests.some((_, k) => new Set(s.people.map((y) => y.scores[k])).size !== s.people.length)) E(`${f}.show.people: two of them draw`);
+  } else if (s?.kind === "gate") {
+    list(`${f}.show.groups`, s.groups, 2, 3, (g, y) => t(g, y, { max: 2, es: false }));
+    list(`${f}.show.changes`, s.changes, 4, 6, (g, y) => { t(`${g}.label`, y.label, { max: 8, es: false }); if (y.after?.length !== s.groups?.length) E(`${g}.after: want one score per group`); });
+    if (s.before?.length !== s.groups?.length || !(s.slacks?.length === 3) || !rising(s.slacks)) E(`${f}.show: want a score per group before, and three rising margins`);
+  } else if (s?.kind === "pages") {
+    list(`${f}.show.sheets`, s.sheets, 3, 4, (g, y) => t(g, y, { max: 20, es: false })); for (const k of ["trouble", "lost", "back"]) t(`${f}.show.${k}`, s[k], { max: 30 });
+  } else if (s?.kind === "tally") {
+    list(`${f}.show.cases`, s.cases, 2, 4, (g, y) => { t(`${g}.label`, y.label, { max: 6, es: false }); t(`${g}.note`, y.note, { max: 30 }); if (!(y.answers?.length >= 5 && y.answers.length <= 9)) E(`${g}.answers: want 5-9`); });
+  } else if (s?.kind === "tune") {
+    list(`${f}.show.rows`, s.rows, 3, 5, (g, y) => t(g, y, { max: 3, es: false })); list(`${f}.show.cols`, s.cols, 3, 3, (g, y) => t(g, y, { max: 3, es: false }));
+    for (const k of ["mine", "others"]) if (!(s[k]?.length === s.rows?.length && s[k].every((r) => r.length === s.cols?.length) && new Set(s[k].flat()).size === s[k].flat().length)) E(`${f}.show.${k}: want a different score for each combination`);
+    if (!(s.tries >= 3 && s.tries <= 6)) E(`${f}.show.tries: want 3-6`);
+  } else if (s?.kind === "sift") {
+    if (!(s.n === 200 && s.bad?.length === 3 && s.bad[0] === 0 && s.bad[2] <= 100 && s.catches > 50 && s.clears > 50) || !rising(s.bad)) E(`${f}.show: want 200 people, three rising counts from 0, and how often it's right`);
   } else if (s?.kind === "odds") {
     if (!(s.rates?.length >= 2 && s.rates.length <= 4) || !rising(s.rates) || !s.rates.every((x) => x > 0 && x < 100)) E(`${f}.show.rates: want 2-4 rising percentages`);
     if (!(s.steps?.length >= 2 && s.steps.length <= 4) || !rising(s.steps) || !s.steps.every((x) => Number.isInteger(x) && x > 0)) E(`${f}.show.steps: want 2-4 rising counts`);

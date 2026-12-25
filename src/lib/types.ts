@@ -105,6 +105,16 @@ export interface LessonStep {
     | { kind: "triage"; cases: { text: I18n; hard: boolean; sure: boolean }[]; small: number; doors: ("large" | "small" | "sure" | "check")[] }
     | { kind: "binder"; saved: I18n; answer: I18n; asks: { text: I18n; close: number; same: boolean }[]; cuts: number[] }
     | { kind: "quota"; room: number; teams: { label: I18n; calls: number; size: number }[]; calls: number; tokens: number }
+    | { kind: "inspect"; people: [string, string]; first: { text: I18n; a: boolean; b: boolean }[]; rule: I18n; then: { text: I18n; ok: boolean }[] }
+    | { kind: "highlight"; notes: I18n[]; claims: { text: I18n; line: number; twist?: I18n }[] }
+    | { kind: "streak"; tries: string[]; looks: number[] }
+    | { kind: "peek"; seed: number; from: number; days: number; margin: number; cafes: number }
+    | { kind: "league"; people: { name: string; scores: number[] }[]; tests: { label: I18n; note: I18n }[] }
+    | { kind: "gate"; groups: I18n[]; before: number[]; changes: { label: I18n; after: number[]; bad: boolean }[]; slacks: number[] }
+    | { kind: "pages"; sheets: I18n[]; trouble: I18n; lost: I18n; back: I18n }
+    | { kind: "tally"; cases: { label: I18n; answers: string[]; right: string; note: I18n }[] }
+    | { kind: "tune"; rows: I18n[]; cols: I18n[]; mine: number[][]; others: number[][]; tries: number }
+    | { kind: "sift"; n: number; bad: number[]; catches: number; clears: number }
     | { kind: "odds"; rates: number[]; steps: number[]; again?: boolean }
     | { kind: "clock"; tasks: { label: I18n; time: number }[]; unit: string; limit?: number }
     | { kind: "vote"; voters: I18n[]; cases: { text: I18n; bad: boolean; votes: boolean[] }[] }

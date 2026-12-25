@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { DISGUISES, arrive, atCut, beaten, bestDraft, bill, binder, blocked, bm25, border, brew, chances, checkQuote, choose, connectors, cover, crew, disguise, explore, fewest, flagged, flatten, gate, giveBack, grade, guesses, halves, hop, imitate, inARow, jot, lasts, layout, ledger, legs, load, marked, meets, mergePair, napkin, nearest, onTable, outer, pairCounts, picks, pieces, powerCuts, quota, ranking, readPage, remembered, repeats, replan, rerank, resend, resync, reused, ride, route, rrf, rush, sample, schedule, scribble, seating, send, shade, share, shrink, squeeze, stall, terms, topP, triage, truly, typical, under, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
+import { DISGUISES, agree, arrive, atCut, beaten, bestDraft, bill, binder, blocked, bm25, border, brew, chances, checkQuote, choose, connectors, cover, crew, disguise, enters, explore, fewest, flagged, flatten, fooled, gate, giveBack, grade, guesses, halves, hop, imitate, inARow, jot, lasts, layout, ledger, legs, load, marked, meets, mergePair, napkin, nearest, onTable, outer, pairCounts, picks, pieces, powerCuts, quota, ranking, readPage, remembered, repeats, replan, rerank, resend, resync, reused, ride, route, rrf, rush, sample, schedule, scribble, seating, send, shade, share, shrink, sift, squeeze, stall, streak, tally, terms, topP, triage, truly, typical, under, wander, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -888,6 +888,61 @@ describe("lessons about serving a model", () => {
   });
 });
 
+describe("lessons about trusting a measurement", () => {
+  const sum = (n: Of<"napkin">, at: number[]) => { const out = napkin(n.lines.map((x, k) => ({ op: x.op, n: x.options[at[k]].n }))).at(-1)!; return [out, n.says.findLastIndex((y) => out >= y.from)]; };
+
+  it("without a rule the two inspectors agree on half of the rooms, and that's almost luck", () => {
+    const [{ first, then }] = shows("human-eval", "inspect"), { same, kappa } = agree(first.map((x) => x.a), first.map((x) => x.b));
+    expect([same, first.length, Math.round(kappa * 100)]).toEqual([3, 6, 18]); expect(then.filter((x) => x.ok).length).toBe(3);
+    const k = (yes: number) => { const luck = yes * yes + (1 - yes) ** 2; return [luck, (0.9 - luck) / (1 - luck)].map((x) => Math.round(x * 100)); }; expect([k(0.5), k(0.9)]).toEqual([[50, 80], [82, 44]]);
+  });
+
+  it("four of the five sentences have a line behind them, and one of those is false all the same", () => {
+    const [{ notes, claims }] = shows("groundedness", "highlight"); expect(claims.map((x) => x.line)).toEqual([0, 1, 2, -1, 1]);
+    expect(claims.filter((x) => x.twist).map((x) => x.line)).toEqual([-1, 1]); for (const x of claims) expect(x.line).toBeLessThan(notes.length);
+  });
+
+  it("the more times you try each task, the fewer never fail", () => {
+    const [{ tries, looks }] = shows("agent-evals", "streak"); expect(looks.map((k) => streak(tries, k))).toEqual([9, 8, 6, 4]);
+    expect(tries.join("").split("x").length - 1).toBe(8); expect(tries.join("").length).toBe(80); expect([Math.round(100 * 0.9 ** 8), 0.1 ** 8 < 0.001]).toEqual([43, true]);
+  });
+
+  it("two identical signs: one seems to win on day 3, and looking every day fools four times as many cafés", () => {
+    const [{ seed, from, days, margin, cafes }] = shows("ab-testing", "peek"), walk = wander(seed, days, margin), last = walk[days - 1];
+    expect(fooled(walk)).toBe(3); expect(Math.abs(last.lead)).toBeLessThan(last.luck); for (const w of walk) { expect(Math.abs(w.lead)).toBeLessThan(7); expect(w.lead).toBeGreaterThan(0); }
+    const all = Array.from({ length: cafes }, (_, k) => wander(from + k, days, margin)), end = (w: typeof walk) => Math.abs(w[days - 1].lead) > w[days - 1].luck;
+    expect([all.filter((w) => fooled(w) > 0).length, all.filter(end).length]).toEqual([19, 5]);
+    const many = Array.from({ length: 20_000 }, (_, k) => wander(50_000 + k, days, margin)); expect(many.filter((w) => fooled(w) > 0).length / 20_000).toBeCloseTo(0.195, 1); expect(many.filter(end).length / 20_000).toBeCloseTo(0.05, 1);
+    const [n] = shows("ab-testing", "napkin"); expect([[0, 0, 0], [0, 0, 1], [0, 0, 2], [1, 0, 0], [1, 0, 1]].map((x) => sum(n, x))).toEqual([[1600, 0], [10_000, 1], [40_000, 2], [1024, 0], [6400, 1]]);
+    expect(Math.round(100 * (1 - 0.95 ** 20))).toBe(64);
+  });
+
+  it("each test has another winner", () => {
+    const [{ people, tests }] = shows("benchmarks", "league"); expect(tests.map((_, k) => people.reduce((a, b) => (b.scores[k] > a.scores[k] ? b : a)).name)).toEqual(["Tom", "Ana", "Eva"]);
+  });
+
+  it("only one rule at the door lets in all the good changes and none of the bad ones", () => {
+    const [{ before, changes, slacks }] = shows("eval-ci", "gate"), wrong = (by: "mean" | "group", slack: number) => changes.filter((c) => enters(before, c.after, by, slack) === c.bad).length;
+    expect((["mean", "group"] as const).map((by) => slacks.map((x) => wrong(by, x)))).toEqual([[1, 2, 3], [1, 0, 1]]);
+    const noise = (n: number) => 196 * Math.sqrt((0.85 * 0.15) / n); expect([50, 200, 800].map((n) => Math.round(noise(n) * 10) / 10)).toEqual([9.9, 4.9, 2.5]);
+  });
+
+  it("friends agree on the right bill, on nothing, or all on the same mistake", () => {
+    const [{ cases }] = shows("self-consistency", "tally"), top = cases.map((c) => tally(c.answers)[0]); expect(top.map((x) => x.votes)).toEqual([5, 2, 7]);
+    expect(top.map((x, k) => x.text === cases[k].right)).toEqual([true, false, false]); expect(cases[2].answers).not.toContain(cases[2].right);
+  });
+
+  it("the coffee that wins with one person loses with the guests", () => {
+    const [{ mine, others, tries }] = shows("prompt-optimization", "tune"), best = (g: number[][]) => g.flat().indexOf(Math.max(...g.flat())); expect([best(mine), best(others)]).toEqual([7, 5]);
+    expect([mine.flat()[7], others.flat()[7], others.flat()[5]]).toEqual([96, 71, 88]); expect(tries).toBe(4);
+  });
+
+  it("with nobody hiding anything the detector beeps all the same, and with half of them it falls short", () => {
+    const [{ n, bad, catches, clears }] = shows("judge-calibration", "sift"); expect(bad.map((b) => Object.values(sift(n, b, catches, clears)))).toEqual([[0, 0, 10], [18, 2, 9], [90, 10, 5]]);
+    expect([5, 12, 48].map((x) => Math.round((x - 5) / 0.85))).toEqual([0, 8, 51]); expect([27 / 30, 57 / 60]).toEqual([0.9, 0.95]);
+  });
+});
+
 describe("the code in a lesson runs and does what the lesson says", () => {
   let py: { runPython: (code: string, o?: { globals: unknown }) => unknown; globals: { get: (k: string) => () => unknown } };
   beforeAll(async () => {
@@ -1098,6 +1153,16 @@ finish(review("x", [no, yes, no])) is True and finish(review("x", [no, no])) is 
     "model-routing": "answer('r1') == {'topic': 'refund', 'rule': 'r1'} and answer('r9') == 'large' and answer('x' * 9000) == 'large'",
     "semantic-caching": "[reply('ana', 'q'), reply('ana', 'q'), reply('leo', 'alike'), reply('leo', 'q')] == ['new: q', 'new: q', 'old', 'new: q'] and asked == ['q', 'q']",
     "llm-gateway": "call('a', 'hello') == 'backup: hello' and (down.add('backup') or call('a', 'you') == 'Nobody is answering') and call('a', 'one more') == 'Over your limit'",
+    "human-eval": "round(kappa([1, 1, 1, 0, 1, 0], [0, 1, 0, 0, 0, 0]), 2) == 0.18 and kappa([1, 0], [1, 0]) == 1",
+    groundedness: "check('a b c', ['a', 'z', 'b', 'c'], lambda d, x: x in d) == (0.75, ['z']) and check('a', [], None) == (None, [])",
+    "agent-evals": "[grade(1, 1, ['check who it is', 'pay']), grade(1, 1, ['pay', 'check who it is']), grade(0, 1, []), grade(1, 1, ['look'])] == ['Pass', 'It broke a rule', \"It didn't get there\", 'Pass']",
+    "ab-testing": "sign('Ana') == sign('Ana') and abs([sign(str(k)) for k in range(4000)].count('B') - 2000) < 120 and any(sign(str(k)) != sign(str(k), 'other') for k in range(20))",
+    benchmarks: "(lambda q: leaked(q, 'so ' + q.upper() + ' yes') and not leaked(q, q.replace('w6', 'zz')) and not leaked('too short', 'too short'))(' '.join(f'w{k}' for k in range(13)))",
+    "eval-ci": "may_enter(was, now) == 'No: refunds -21' and may_enter(was, {'prices': 87, 'refunds': 92}) == 'Yes' and may_enter(was, {'prices': 86, 'refunds': 99}) == 'No: prices -4'",
+    "prompt-management": "(lambda a, b: (a, b, clip.update(production=a), ask('production', 'hi', lambda *x: x), clip.update(production=b), ask('production', 'hi', lambda *x: x)[1]))(save('one', 'm', 0), save('two', 'm', 0)) == (1, 2, None, (('one', 'm', 0, 'hi'), 1), None, 2)",
+    "self-consistency": "vote(['$42', '38', '42.00', '$42 ']) == (42.0, 0.75)",
+    "prompt-optimization": "best(['bad', 'good', 'also good'], [(1, 2), (2, 4)], lambda p, q: q * 2 if 'good' in p else q) == ('good', 1.0)",
+    "judge-calibration": "round(really(0.12, 0.90, 0.95), 2) == 0.08 and [right([1, 1, 0, 0, 0], [1, 0, 0, 0, 1], k) for k in (1, 0)] == [1 / 2, 2 / 3]",
     "agent-reliability": 'guard(["a", "b", "a", "c", "a", "d"]) == "repeats itself" and guard(range(99)) == "out of steps" and guard(["a", "b", "a"]) == "finished"',
     "hash-maps": "two_sum([8, 3, 5, 11, 4], 15) == (3, 4) and two_sum([5, 1], 10) is None",
     "prefix-sums": "build([3, 6, 2, 9, 4]) == [0, 3, 9, 11, 20, 24] and stretch(build([3, 6, 2, 9, 4]), 2, 4) == 11",
