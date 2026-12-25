@@ -775,3 +775,63 @@ export function muddy(nodes: { from: number[] }[], mud: number, filter: number) 
   nodes.forEach((n, k) => { dirty.push(k !== filter && (k === mud || n.from.some((f) => dirty[f]))); });
   return dirty;
 }
+
+/** Two ticket offices and a phone line that goes down: what happens to each person who asks for a seat. */
+export type Sale = "sold" | "taken" | "no" | "twice";
+export function offices(people: { at: 0 | 1; seat: number }[], cut: [number, number], how: "call" | "own"): Sale[] {
+  const lists = [new Set<number>(), new Set<number>()], share = () => { for (const x of [...lists[0], ...lists[1]]) lists.forEach((l) => l.add(x)); };
+  return people.map(({ at, seat }, k) => {
+    const down = k >= cut[0] && k < cut[1]; if (!down) share();
+    if (how === "call" && down) return "no";
+    if (lists[at].has(seat)) return "taken";
+    const twice = lists[1 - at].has(seat); lists[at].add(seat); return twice ? "twice" : "sold";
+  });
+}
+
+/** Copies that get your message late (`lags`, in seconds): which copy each look goes to, and whether the message is there. */
+export type Look = "any" | "same" | "mine" | "all";
+export const looks = (lags: number[], times: number[], how: Look): { copy: number; seen: boolean }[] =>
+  times.map((t, k) => { const copy = how === "same" ? 1 : how === "mine" ? 0 : k % lags.length; return { copy, seen: how === "all" || t >= lags[copy] }; });
+
+/** A main notebook and its copies: how many orders each copy has, and how many are lost if the main one burns. */
+export function heirs(n: number, behind: number[], wait: number): { copies: number[]; lost: number } {
+  const copies = behind.map((b, k) => (k < wait ? n : Math.max(0, n - b)));
+  return { copies, lost: n - Math.max(...copies) };
+}
+
+/** Which drawer each order goes to: by its day, by its customer, or shuffled (a hash). */
+export type Drawer = "day" | "who" | "mix";
+export const drawers = (orders: { who: number; day: number }[], how: Drawer, n: number): number[] => orders.map((o, k) => (how === "day" ? o.day : how === "who" ? o.who : (((k + 1) * 2654435761) >>> 0) >>> 16) % n);
+
+/** A round table: who serves each guest, counting (1, 2, 3, 1…) or by the next waiter round the table. */
+export const served = (guests: number[], waiters: number[], how: "count" | "round"): number[] =>
+  guests.map((g, k) => (how === "count" ? k % waiters.length : waiters.map((w) => (w - g + 360) % 360).reduce((a, d, i, all) => (d < all[a] ? i : a), 0)));
+
+/** More than half of everybody, not of those who are here. */
+export const majority = (n: number): number => Math.floor(n / 2) + 1;
+
+/** Pages read and written in a month, with an index for each question in `on`. */
+export const tabs = (pages: number, rows: number, asks: number[], on: number[]): { read: number; written: number } =>
+  ({ read: asks.reduce((a, times, k) => a + times * (on.includes(k) ? 3 : pages), 0), written: rows * (1 + on.length) });
+
+/** The balance after the first `upto` movements: nothing is kept but the movements. */
+export const balance = (moves: number[], upto = moves.length): number => moves.slice(0, upto).reduce((a, b) => a + b, 0);
+
+/** Minutes for looking up `n` numbers one by one, or for copying the whole book. */
+export const errand = (n: number, each: number, whole: number): { one: number; all: number } => ({ one: n * each, all: whole });
+
+/** What a screen shows you: everything, unless somebody filters it (each screen on its own, or the table itself). */
+export const shown = (rows: { who: number }[], me: number, forgot: boolean, guard: "screen" | "table"): number[] =>
+  rows.map((_, k) => k).filter((k) => rows[k].who === me || (forgot && guard === "screen"));
+
+/** Seconds each person waits at a corridor (one arrives every second) when somebody needs it empty: standing in line for it, or giving up soon and trying again. */
+export function doorway({ slow, from, work, limit, gap, end }: { slow: number; from: number; work: number; limit: number; gap: number; end: number }, how: "wait" | "try"): number[] {
+  const shut: [number, number][] = [];
+  if (how === "wait") shut.push([from, Math.max(slow, from) + work]);
+  else for (let at = from; at < end; at += gap) {
+    const free = at + limit >= slow;
+    shut.push([at, free ? Math.max(at, slow) + work : at + limit]);
+    if (free) break;
+  }
+  return Array.from({ length: end }, (_, k) => { const x = shut.find(([a, b]) => k >= a && k < b); return x ? x[1] - k : 0; });
+}

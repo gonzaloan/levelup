@@ -4,56 +4,183 @@
   "level": "advanced",
   "title": { "en": "Database indexes: B-tree vs LSM", "es": "Índices de bases de datos: B-tree vs LSM" },
   "aliases": ["B-tree", "B+tree", "LSM tree", "SSTable", "compaction", "write amplification", "covering index", "composite index"],
-  "tldr": {
-    "en": "A B-tree keeps keys sorted in pages updated in place: great for reads and ranges. An LSM tree buffers writes in memory and merges sorted files later: great for ingest. Every index taxes writes.",
-    "es": "Un B-tree mantiene las claves ordenadas en páginas que se actualizan en su lugar: ideal para lecturas y rangos. Un LSM tree acumula escrituras en memoria y luego fusiona archivos ordenados: ideal para ingesta. Todo índice cobra un impuesto a las escrituras."
-  },
+  "tldr": { "en": "A sorted list, kept apart, that tells the database where each thing is. That way it doesn't read the whole table. Reading gets much faster, and writing a bit slower, because the list has to be kept up to date.", "es": "Una lista ordenada, aparte, que le dice a la base de datos dónde está cada cosa. Así no lee toda la tabla. Leer se vuelve mucho más rápido, y escribir un poco más lento, porque hay que mantener la lista al día." },
   "analogy": {
     "en": "A B-tree is a dictionary kept in order: finding a word is fast, but adding one means making room on the right page. An LSM tree is a notebook you only append to, recopied neatly every night.",
     "es": "Un B-tree es un diccionario siempre ordenado: encontrar una palabra es rápido, pero agregar una exige hacerle espacio en la página correcta. Un LSM tree es una libreta donde solo agregas al final y que pasas en limpio cada noche."
   },
+  "lesson": [
+    {
+      "title": { "en": "The notebook with tabs", "es": "El cuaderno con pestañas" },
+      "body": { "en": "You keep the sales in a notebook of 100 pages, in the order in which they come in. You get questions all month. You can add tabs, but each new sale has to be written in all of them.", "es": "Anotas las ventas en un cuaderno de 100 páginas, en el orden en que llegan. Todo el mes te hacen preguntas. Puedes ponerle pestañas, pero cada venta nueva hay que anotarla en todas." },
+      "show": {
+        "kind": "tabs",
+        "pages": 100,
+        "rows": 2000,
+        "asks": [
+          { "text": { "en": "By customer", "es": "Por cliente" }, "times": 400 },
+          { "text": { "en": "By date", "es": "Por fecha" }, "times": 60 },
+          { "text": { "en": "By wrapping colour", "es": "Por color del papel" }, "times": 1 }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Why it's so fast", "es": "Por qué es tan rápido" },
+      "body": { "en": "A tab is an index: a sorted list. In a sorted list you don't read everything. You look in the middle, and throw away half.", "es": "Una pestaña es un índice: una lista ordenada. En una lista ordenada no lees todo. Miras en el medio, y descartas la mitad." },
+      "show": { "kind": "hunt", "values": [3, 8, 14, 21, 27, 33, 40, 46, 52, 61, 70, 77, 85, 92, 99], "target": 77 }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "Databases use a B-tree: the same trick, but each look throws away hundreds of parts instead of two. That's why 3 or 4 looks are enough for billions of rows.", "es": "Las bases de datos usan un B-tree: el mismo truco, pero cada mirada descarta cientos de partes en vez de dos. Por eso bastan 3 o 4 miradas para miles de millones de filas." },
+      "show": {
+        "kind": "code",
+        "lang": "sql",
+        "title": { "en": "A tab for the table", "es": "Una pestaña para la tabla" },
+        "source": "-- reads all 20 million rows: 1.8 s\nselect sum(tokens) from calls\nwhere customer = 42\n  and day >= '2026-12-24';\n\ncreate index concurrently by_cust\non calls (customer, day);\n\n-- now it reads about 3,000: 2 ms"
+      },
+      "ask": {
+        "q": { "en": "The query hasn't changed. Why does it take 2 ms now?", "es": "La consulta no cambió. ¿Por qué ahora tarda 2 ms?" },
+        "options": [
+          { "en": "It goes straight to that customer's rows", "es": "Va directo a las filas de ese cliente" },
+          { "en": "The table is smaller", "es": "La tabla es más pequeña" },
+          { "en": "It remembers the answer", "es": "Recuerda la respuesta" }
+        ],
+        "answer": 0,
+        "why": { "en": "The table is the same. What's new is a sorted list that says where to look.", "es": "La tabla es la misma. Lo nuevo es una lista ordenada que dice dónde mirar." }
+      }
+    },
+    {
+      "title": { "en": "The order matters", "es": "El orden importa" },
+      "body": { "en": "An index can have several columns, like a phone book: first by surname, and then by name. It's sorted by the first one, and the second only breaks ties.", "es": "Un índice puede tener varias columnas, como una guía telefónica: primero por apellido, y después por nombre. Está ordenado por la primera, y la segunda solo desempata." },
+      "ask": {
+        "q": { "en": "With that phone book, you look for everyone called Ana, whatever their surname. Does it help?", "es": "Con esa guía, buscas a todas las personas que se llaman Ana, sin importar el apellido. ¿Te sirve?" },
+        "options": [
+          { "en": "No: you read it whole", "es": "No: la lees entera" },
+          { "en": "Yes, straight away", "es": "Sí, enseguida" },
+          { "en": "Yes, half of it", "es": "Sí, la mitad" }
+        ],
+        "answer": 0,
+        "why": { "en": "The Anas are all over the book. That's why you put first what you know exactly, and then the range or the order.", "es": "Las Anas están por toda la guía. Por eso va primero lo que sabes exacto, y después el rango o el orden." }
+      }
+    },
+    {
+      "title": { "en": "The tabs nobody uses", "es": "Las pestañas que nadie usa" },
+      "body": { "en": "Over the years, a table collects indexes \"just in case\". Each one makes every write slower. Postgres counts how many times each one is used. Which ones do you remove?", "es": "Con los años, una tabla junta índices «por si acaso». Cada uno hace más lenta cada escritura. Postgres cuenta cuántas veces se usa cada uno. ¿Cuáles quitas?" },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Keep it or remove it?", "es": "¿Lo dejas o lo quitas?" },
+        "bins": [
+          { "en": "Keep it", "es": "Dejarlo" },
+          { "en": "Remove it", "es": "Quitarlo" }
+        ],
+        "items": [
+          {
+            "text": { "en": "By customer: used 40,000 times today", "es": "Por cliente: se usó 40,000 veces hoy" },
+            "bin": 0,
+            "why": { "en": "It pays for itself every minute.", "es": "Se paga solo cada minuto." }
+          },
+          {
+            "text": { "en": "By colour: 0 uses in six months", "es": "Por color: 0 usos en seis meses" },
+            "bin": 1,
+            "why": { "en": "It only slows down writing.", "es": "Solo frena las escrituras." }
+          },
+          {
+            "text": { "en": "By day: used by the page everyone opens", "es": "Por día: lo usa la página que todos abren" },
+            "bin": 0,
+            "why": { "en": "Without it, that page would read the whole table.", "es": "Sin él, esa página leería toda la tabla." }
+          },
+          {
+            "text": { "en": "By \"is active\": 95 out of 100 say yes", "es": "Por «está activo»: 95 de cada 100 dicen que sí" },
+            "bin": 1,
+            "why": { "en": "It's like a tab for almost the whole notebook. It doesn't narrow anything down.", "es": "Es como una pestaña para casi todo el cuaderno. No acota nada." }
+          },
+          {
+            "text": { "en": "By customer, repeated with another name", "es": "Por cliente, repetido con otro nombre" },
+            "bin": 1,
+            "why": { "en": "Two equal tabs: twice the writing, and no help.", "es": "Dos pestañas iguales: el doble de escritura, y ninguna ayuda." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Write now, tidy up later", "es": "Escribir ahora, ordenar después" },
+      "body": { "en": "Keeping a list sorted all the time is expensive if you write nonstop. Another kind, LSM, writes as it comes and sorts later. Cassandra uses it.", "es": "Mantener una lista ordenada todo el tiempo sale caro si escribes sin parar. Otro tipo, el LSM, escribe como venga y ordena después. Lo usa Cassandra." },
+      "show": {
+        "kind": "frames",
+        "values": [7, 2, 9, 4, 1, 8],
+        "frames": [
+          {
+            "at": [0, 1, 2],
+            "note": { "en": "What arrives goes to a small list in memory. Writing is instant.", "es": "Lo que llega va a una lista pequeña en memoria. Escribir es instantáneo." }
+          },
+          {
+            "values": [2, 7, 9, 4, 1, 8],
+            "on": [0, 1, 2],
+            "note": { "en": "When it's full, it's saved sorted in a file. That file never changes again.", "es": "Cuando se llena, se guarda ordenada en un archivo. Ese archivo no cambia nunca más." }
+          },
+          {
+            "values": [2, 7, 9, 1, 4, 8],
+            "on": [0, 1, 2, 3, 4, 5],
+            "note": { "en": "And it starts again with another one.", "es": "Y vuelve a empezar con otra." }
+          },
+          {
+            "values": [1, 2, 4, 7, 8, 9],
+            "on": [0, 1, 2, 3, 4, 5],
+            "note": { "en": "Later, without hurry, it joins the files into one. To read, you may have to look in several.", "es": "Más tarde, sin prisa, junta los archivos en uno. Para leer, quizás tengas que mirar en varios." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "A doorman with a good memory", "es": "Un portero con memoria" },
+      "body": { "en": "With many files, looking in all of them is slow. So each one has a doorman, called a Bloom filter. You ask \"is 42 in there?\" and it says \"no\" or \"maybe\". It takes up very little: about 10 bits for each thing.", "es": "Con muchos archivos, mirar en todos es lento. Por eso cada uno tiene un portero, el filtro de Bloom. Le preguntas «¿está el 42?», y dice «no» o «quizás». Ocupa muy poco: unos 10 bits por cada cosa." },
+      "ask": {
+        "q": { "en": "The doorman says \"no\". Do you open the file anyway?", "es": "El portero dice «no». ¿Abres el archivo de todas formas?" },
+        "options": [
+          { "en": "No: when it says no, it's certain", "es": "No: cuando dice que no, es seguro" },
+          { "en": "Yes, it may be wrong", "es": "Sí, puede equivocarse" },
+          { "en": "Yes, to check", "es": "Sí, para comprobarlo" }
+        ],
+        "answer": 0,
+        "why": { "en": "It's only wrong the other way: about 1 in 100 times it says \"maybe\" and it wasn't there.", "es": "Solo se equivoca al revés: cerca de 1 de cada 100 veces dice «quizás» y no estaba." }
+      }
+    },
+    {
+      "title": { "en": "When not to add one", "es": "Cuándo no poner uno" },
+      "body": { "en": "In a small table, reading it whole is just as fast. And never add an index if you can't say which question it's for.\n\nIn Postgres, use `concurrently` when people are using the table. Without that word, nobody can write until it's finished.", "es": "En una tabla pequeña, leerla entera es igual de rápido. Y nunca pongas un índice si no sabes decir para qué pregunta es.\n\nEn Postgres, usa `concurrently` cuando hay gente usando la tabla. Sin esa palabra, nadie puede escribir hasta que termine." },
+      "ask": {
+        "q": { "en": "You store 2,000 rows a second and look something up once a week. How many indexes do you add?", "es": "Guardas 2,000 filas por segundo y buscas algo una vez por semana. ¿Cuántos índices pones?" },
+        "options": [
+          { "en": "As few as possible", "es": "Los menos posibles" },
+          { "en": "One for each column", "es": "Uno por cada columna" },
+          { "en": "None matters: they're free", "es": "Da lo mismo: son gratis" }
+        ],
+        "answer": 0,
+        "why": { "en": "Each one is paid 2,000 times a second. The question of the week can wait a few seconds.", "es": "Cada uno se paga 2,000 veces por segundo. La pregunta de la semana puede esperar unos segundos." }
+      }
+    }
+  ],
   "explain": {
     "en": "An **index** is a second, sorted structure that lets the database find rows without scanning the table. Two designs dominate:\n\n- **B-tree** (Postgres, MySQL InnoDB): a shallow balanced tree of fixed-size pages (8 KB in Postgres, 16 KB in InnoDB). With hundreds of keys per page, 3–4 levels cover billions of rows and the top levels stay in RAM, so a lookup costs ~1 disk read. Keys stay sorted, so **range scans and ORDER BY … LIMIT** are cheap. Writes modify pages **in place** (plus the WAL).\n- **LSM tree** (RocksDB, Cassandra, ScyllaDB, Bigtable): writes go to a WAL and an in-memory **memtable**; when it fills, it is flushed as an immutable sorted **SSTable**. Background **compaction** merges SSTables and drops overwritten and deleted (tombstoned) keys. Writes are sequential and fast; a read may check several files, so per-file **Bloom filters** skip the ones that can't hold the key.\n\nThe trade-off is the **RUM conjecture**: you can minimize two of read, write (update) and space amplification, never all three. B-trees favor reads; LSMs favor writes and pay with compaction I/O and read amplification.\n\nTwo rules hold for any index: **column order matters** (equality columns first, then the range or sort column), and **every index slows writes**, because each insert must update it.",
     "es": "Un **índice** es una segunda estructura ordenada que le permite a la base encontrar filas sin recorrer toda la tabla. Dominan dos diseños:\n\n- **B-tree** (Postgres, MySQL InnoDB): un árbol balanceado y poco profundo de páginas de tamaño fijo (8 KB en Postgres, 16 KB en InnoDB). Con cientos de claves por página, 3–4 niveles cubren miles de millones de filas y los niveles superiores viven en RAM, así que una búsqueda cuesta ~1 lectura de disco. Las claves están ordenadas, por eso los **rangos y el ORDER BY … LIMIT** son baratos. Las escrituras modifican páginas **en su lugar** (más el WAL).\n- **LSM tree** (RocksDB, Cassandra, ScyllaDB, Bigtable): las escrituras van a un WAL y a una **memtable** en memoria; cuando se llena, se vuelca como un **SSTable** ordenado e inmutable. La **compactación** en segundo plano fusiona SSTables y descarta claves sobrescritas o borradas (tombstones). Escribir es secuencial y rápido; una lectura puede revisar varios archivos, así que un **Bloom filter** por archivo descarta los que no pueden tener la clave.\n\nEl trade-off es la **conjetura RUM**: puedes minimizar dos de la amplificación de lectura, de escritura y de espacio, nunca las tres. Los B-trees favorecen la lectura; los LSM favorecen la escritura y lo pagan con I/O de compactación y amplificación de lectura.\n\nDos reglas valen para cualquier índice: **el orden de las columnas importa** (primero las de igualdad, luego la de rango u orden) y **todo índice frena las escrituras**, porque cada insert tiene que actualizarlo."
   },
   "keyPoints": [
-    {
-      "en": "A **B-tree** stays 3–4 levels deep with its top levels in RAM, so a lookup costs ~1 disk read.",
-      "es": "Un **B-tree** se mantiene en 3–4 niveles con los superiores en RAM, así que una búsqueda cuesta ~1 lectura a disco."
-    },
-    {
-      "en": "An **LSM** flushes its memtable as immutable sorted SSTables; background compaction merges them and drops deleted keys.",
-      "es": "Un **LSM** vuelca su memtable como SSTables ordenados e inmutables; la compactación en segundo plano los fusiona y descarta las keys borradas."
-    },
-    {
-      "en": "LSM reads may check several files, so per-file **Bloom filters** skip those that can't hold the key.",
-      "es": "Una lectura en LSM puede revisar varios archivos, así que los **Bloom filters** por archivo saltan los que no pueden tener la key."
-    },
-    {
-      "en": "**RUM conjecture**: you can minimize two of read, write and space amplification, never all three.",
-      "es": "**Conjetura RUM**: puedes minimizar dos de la amplificación de lectura, escritura y espacio, nunca las tres."
-    },
-    {
-      "en": "In composite indexes **column order matters**: equality columns first, then the range or sort column.",
-      "es": "En índices compuestos **el orden de columnas importa**: primero las de igualdad, luego la de rango u orden."
-    }
+    { "en": "**The idea:** a sorted list, apart, that says where each thing is. You don't read the whole table.", "es": "**La idea:** una lista ordenada, aparte, que dice dónde está cada cosa. No lees toda la tabla." },
+    { "en": "**The price:** each index has to be updated with every write. Remove the ones nobody uses.", "es": "**El precio:** cada índice se actualiza con cada escritura. Quita los que nadie usa." },
+    { "en": "**B-tree:** always sorted. 3 or 4 looks for billions of rows. It's what Postgres uses.", "es": "**B-tree:** siempre ordenado. 3 o 4 miradas para miles de millones de filas. Es lo que usa Postgres." },
+    { "en": "**LSM:** writes as it comes and sorts later. For when almost everything is writing.", "es": "**LSM:** escribe como venga y ordena después. Para cuando casi todo es escribir." },
+    { "en": "**With several columns, order matters:** first what you know exactly, then the range.", "es": "**Con varias columnas, el orden importa:** primero lo que sabes exacto, después el rango." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  subgraph BT[\"B-tree: read-optimized\"]\n    BW[Read or write] --> RT[\"Root page<br/>(cached in RAM)\"]\n    RT --> BR[Branch page]\n    BR --> LF[\"Leaf page<br/>updated in place\"]\n  end\n  subgraph LSM[\"LSM tree: write-optimized\"]\n    W[Write] --> LOG[(WAL)]\n    W --> MT[\"Memtable<br/>sorted, in RAM\"]\n    MT -->|flush when full| SS[\"SSTables<br/>immutable, sorted\"]\n    SS -->|background compaction| SS\n    R[Read] -->|check first| MT\n    R -->|then newest file first| BF{\"Bloom filter<br/>per SSTable\"}\n    BF -->|maybe present| SS\n  end",
-    "caption": {
-      "en": "B-trees pay at write time to keep one sorted copy; LSM trees write sequentially and pay later in compaction and multi-file reads.",
-      "es": "Los B-trees pagan al escribir para mantener una sola copia ordenada; los LSM escriben en secuencia y pagan después con compactación y lecturas en varios archivos."
-    }
+    "code": "flowchart TD\n  Q[\"Sales of customer 42\"] --> R[\"First page:<br/>1-30, 31-60, 61-90\"]\n  R -->|\"31-60\"| B[\"Second page:<br/>31-40, 41-50, 51-60\"]\n  B -->|\"41-50\"| L[\"Last page:<br/>where 42 is\"]\n  L --> T[(\"3 rows of the table\")]",
+    "caption": { "en": "A B-tree, looking for customer 42. Each page tells you which one to go to next, and you forget about the rest. With three pages you reach the exact rows.", "es": "Un B-tree, buscando al cliente 42. Cada página te dice a cuál ir después, y te olvidas del resto. Con tres páginas llegas a las filas exactas." }
   },
   "code": {
     "lang": "sql",
     "title": { "en": "From seq scan to index-only scan (Postgres)", "es": "De seq scan a index-only scan (Postgres)" },
     "source": "-- Hot query: one tenant's LLM token usage in the last 24h\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT created_at, total_tokens\nFROM llm_calls\nWHERE tenant_id = 42\n  AND created_at > now() - interval '24 hours';\n\n-- Before (no index), 20M rows:\n--   Seq Scan on llm_calls (actual time=0.021..1843.512 rows=3100 loops=1)\n--     Filter: ((tenant_id = 42) AND (created_at > ...))\n--     Rows Removed by Filter: 19996900\n\n-- Equality column first, range column second; INCLUDE makes it covering.\n-- CONCURRENTLY: build without blocking writes on a live table.\nCREATE INDEX CONCURRENTLY llm_calls_tenant_time_idx\n  ON llm_calls (tenant_id, created_at)\n  INCLUDE (total_tokens);\n\n-- After (table recently vacuumed):\n--   Index Only Scan using llm_calls_tenant_time_idx on llm_calls\n--     (actual time=0.034..1.912 rows=3100 loops=1)\n--     Index Cond: ((tenant_id = 42) AND (created_at > ...))\n--     Heap Fetches: 0\n\n-- Reversed order (created_at, tenant_id) would walk every tenant's\n-- last 24h and filter: a range on the leading column ends the prefix.\n\n-- Every index is a write tax: find the ones nobody uses.\nSELECT indexrelname, idx_scan FROM pg_stat_user_indexes\nWHERE relname = 'llm_calls' ORDER BY idx_scan;"
   },
-  "example": {
-    "en": "An LLM call log takes ~2,000 inserts/s into Postgres. The billing dashboard's *\"tenant X, last 24 h\"* query sequentially scans 20M rows: ~1.8 s. A composite index on `(tenant_id, created_at) INCLUDE (total_tokens)` turns it into an index-only scan of ~3,000 entries: ~2 ms. Months later the table carries 9 indexes added \"just in case\"; every insert updates 9 B-trees and write latency climbs. `pg_stat_user_indexes` shows 5 with `idx_scan = 0`, so they go. When agent traces reach ~100k writes/s, they move to an LSM store (Cassandra/ScyllaDB) keyed by `(tenant_id, day)`.",
-    "es": "Un log de llamadas al LLM recibe ~2,000 inserts/s en Postgres. La consulta *\"tenant X, últimas 24 h\"* del dashboard de facturación recorre 20M de filas: ~1.8 s. Un índice compuesto `(tenant_id, created_at) INCLUDE (total_tokens)` la convierte en un index-only scan de ~3,000 entradas: ~2 ms. Meses después la tabla carga 9 índices agregados \"por si acaso\"; cada insert actualiza 9 B-trees y la latencia de escritura sube. `pg_stat_user_indexes` muestra 5 con `idx_scan = 0`, así que se eliminan. Cuando las trazas de agentes llegan a ~100k escrituras/s, pasan a un almacén LSM (Cassandra/ScyllaDB) con clave `(tenant_id, day)`."
-  },
+  "example": { "en": "A table keeps each call to an AI model: **2,000 new rows a second**. The billing page asks for \"customer X, last 24 hours\", and reads all **20 million rows**: 1.8 seconds.\n\nThey add an index on `(customer, day)`. Now it reads about 3,000 entries: **2 ms**.\n\nMonths later the table has 9 indexes, added \"just in case\", and each write updates all 9. Postgres counts how often each one is used, and **5 have never been used**. They remove them, and writing gets fast again.", "es": "Una tabla guarda cada llamada a un modelo de IA: **2,000 filas nuevas por segundo**. La página de facturas pide «cliente X, últimas 24 horas», y lee los **20 millones de filas**: 1.8 segundos.\n\nLe ponen un índice en `(cliente, día)`. Ahora lee unas 3,000 entradas: **2 ms**.\n\nMeses después la tabla tiene 9 índices, puestos «por si acaso», y cada escritura actualiza los 9. Postgres cuenta cuántas veces se usa cada uno, y **5 no se han usado nunca**. Los quitan, y escribir vuelve a ser rápido." },
   "pros": [
     { "en": "A good index turns an O(n) scan into an O(log n) lookup: seconds become milliseconds.", "es": "Un buen índice convierte un recorrido O(n) en una búsqueda O(log n): los segundos se vuelven milisegundos." },
     { "en": "B-tree: sorted order makes range queries, ORDER BY … LIMIT and uniqueness checks cheap.", "es": "B-tree: el orden hace baratos los rangos, el ORDER BY … LIMIT y la verificación de unicidad." },

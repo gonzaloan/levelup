@@ -115,6 +115,19 @@ export interface LessonStep {
     | { kind: "tally"; cases: { label: I18n; answers: string[]; right: string; note: I18n }[] }
     | { kind: "tune"; rows: I18n[]; cols: I18n[]; mine: number[][]; others: number[][]; tries: number }
     | { kind: "sift"; n: number; bad: number[]; catches: number; clears: number }
+    | { kind: "offices"; people: { at: 0 | 1; seat: number }[]; cut: [number, number] }
+    | { kind: "mirrors"; lags: number[]; times: number[] }
+    | { kind: "heirs"; names: I18n[]; behind: number[]; each: number[]; most: number }
+    | { kind: "drawers"; who: I18n[]; days: I18n[]; orders: { who: number; day: number }[] }
+    | { kind: "round"; guests: number[]; waiters: number[]; extra: number }
+    | { kind: "council"; names: I18n[]; sizes: number[] }
+    | { kind: "closet"; coats: { no: number; tags: I18n[] }[]; asks: { text: I18n; no?: number; tags?: string[] }[] }
+    | { kind: "tabs"; pages: number; rows: number; asks: { text: I18n; times: number }[] }
+    | { kind: "statement"; moves: { day: I18n; text: I18n; n: number }[]; asks: { text: I18n; upto?: number; marks?: number[]; says: I18n }[] }
+    | { kind: "unwind"; steps: { label: I18n; undo: I18n; costs: number }[]; reason: I18n; fee: number }
+    | { kind: "errand"; each: number; whole: number; says: number; real: number }
+    | { kind: "doors"; people: I18n[]; rows: { who: number; text: I18n }[]; screens: { label: I18n; forgot?: boolean }[] }
+    | { kind: "doorway"; slow: number; from: number; work: number; limit: number; gap: number; end: number }
     | { kind: "upkeep"; top: number; falls: number[] }
     | { kind: "asof"; writes: { at: number; text: string }[]; asks: number[]; end: number }
     | { kind: "twins"; rows: string[]; clues: { label: I18n; study: number[]; live: number[] }[]; why: I18n }

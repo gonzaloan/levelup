@@ -378,6 +378,45 @@ function lessonStep(f, x, t, list, E) {
     if (!(s.tries >= 3 && s.tries <= 6)) E(`${f}.show.tries: want 3-6`);
   } else if (s?.kind === "sift") {
     if (!(s.n === 200 && s.bad?.length === 3 && s.bad[0] === 0 && s.bad[2] <= 100 && s.catches > 50 && s.clears > 50) || !rising(s.bad)) E(`${f}.show: want 200 people, three rising counts from 0, and how often it's right`);
+  } else if (s?.kind === "offices") {
+    if (!(s.people?.length >= 6 && s.people.length <= 9 && s.people.every((p) => (p.at === 0 || p.at === 1) && p.seat > 0 && p.seat < 100)) || !(s.cut?.[0] > 0 && s.cut[1] - s.cut[0] === 3 && s.cut[1] < s.people.length)) E(`${f}.show: want 6-9 people at two offices, and a cut of 3 of them in the middle`);
+    else if (new Set(s.people.slice(...s.cut).map((p) => p.seat)).size === 3) E(`${f}.show: during the cut, both offices must want the same seat`);
+  } else if (s?.kind === "mirrors") {
+    if (!(s.lags?.length === 3 && s.lags[0] === 0) || !rising(s.lags) || !(s.times?.length >= 5 && s.times.length <= 7) || !rising(s.times)) E(`${f}.show: want three copies, from 0 s late on, and 5-7 looks in order`);
+  } else if (s?.kind === "heirs") {
+    list(`${f}.show.names`, s.names, 2, 2, (g, y) => t(g, y, { max: 1, es: false }));
+    if (!(s.behind?.length === 2 && s.behind.every((n) => n >= 1 && n <= 3)) || !(s.each?.length === 3) || !rising(s.each) || !(s.most >= 6 && s.most <= 9)) E(`${f}.show: want two copies 1-3 behind, seconds for each of the three ways, and 6-9 orders at most`);
+  } else if (s?.kind === "drawers") {
+    list(`${f}.show.who`, s.who, 4, 4, (g, y) => t(g, y, { max: 1, es: false })); list(`${f}.show.days`, s.days, 4, 4, (g, y) => t(g, y, { max: 1, es: false }));
+    if (!(s.orders?.length >= 12 && s.orders.length <= 20 && s.orders.every((o) => o.who >= 0 && o.who < 4 && o.day >= 0 && o.day < 4)) || s.orders.filter((o) => o.who === 0).length * 5 < s.orders.length * 2) E(`${f}.show.orders: want 12-20, and the first customer with at least 40%`);
+  } else if (s?.kind === "round") {
+    if (!(s.guests?.length === 12 && s.waiters?.length >= 3 && s.waiters.length <= 4) || [...s.guests, ...s.waiters, s.extra].some((x) => !(x >= 0 && x < 360)) || new Set([...s.guests, ...s.waiters, s.extra]).size !== 13 + s.waiters.length) E(`${f}.show: want 12 guests, 3-4 waiters and one more, each at its own angle`);
+  } else if (s?.kind === "council") {
+    list(`${f}.show.names`, s.names, 5, 5, (g, y) => t(g, y, { max: 1, es: false }));
+    if (String(s.sizes) !== "3,4,5") E(`${f}.show.sizes: want 3, 4 and 5, so the even one can disappoint`);
+  } else if (s?.kind === "closet") {
+    list(`${f}.show.coats`, s.coats, 6, 8, (g, y) => { if (!(y.no > 0)) E(`${g}.no: missing`); list(`${g}.tags`, y.tags, 2, 3, (h, z) => t(h, z, { max: 2, es: false })); });
+    list(`${f}.show.asks`, s.asks, 3, 4, (g, y) => { t(`${g}.text`, y.text, { max: 8, es: false }); if (!s.coats?.some((c) => (y.no !== undefined ? c.no === y.no : y.tags?.every((x) => c.tags.some((z) => z.en === x))))) E(`${g}: no coat answers it`); });
+    if (s.asks?.filter((y) => y.no !== undefined).length !== 1) E(`${f}.show.asks: want one by number, and the rest by what the coat is like`);
+  } else if (s?.kind === "tabs") {
+    list(`${f}.show.asks`, s.asks, 3, 4, (g, y) => t(`${g}.text`, y.text, { max: 6, es: false }));
+    const pays = s.asks?.filter((y) => y.times * (s.pages - 3) > s.rows).length;
+    if (!(s.pages >= 50 && s.rows > 0) || !(pays >= 1 && pays < s.asks?.length)) E(`${f}.show: want some tabs that pay for themselves, and at least one that doesn't`);
+  } else if (s?.kind === "statement") {
+    list(`${f}.show.moves`, s.moves, 4, 7, (g, y) => { t(`${g}.day`, y.day, { max: 1, es: false }); t(`${g}.text`, y.text, { max: 3, es: false }); });
+    list(`${f}.show.asks`, s.asks, 3, 4, (g, y) => { t(`${g}.text`, y.text, { max: 10 }); t(`${g}.says`, y.says, { max: 25 }); if (y.upto !== undefined && !(y.upto > 0 && y.upto < s.moves?.length)) E(`${g}.upto: want a moment before the end`); if (y.marks?.some((k) => !s.moves?.[k])) E(`${g}.marks: no such movement`); });
+    if (s.asks?.[0]?.upto !== undefined || s.asks?.[0]?.marks || s.asks?.slice(1).some((y) => y.upto === undefined && !y.marks)) E(`${f}.show.asks: the first asks what is left; the rest need the movements`);
+  } else if (s?.kind === "unwind") {
+    list(`${f}.show.steps`, s.steps, 3, 3, (g, y) => { t(`${g}.label`, y.label, { max: 3, es: false }); t(`${g}.undo`, y.undo, { max: 5, es: false }); if (!(y.costs >= 0)) E(`${g}.costs: missing`); });
+    t(`${f}.show.reason`, s.reason, { max: 8, es: false }); if (!(s.fee > 0)) E(`${f}.show.fee: want what is not given back`);
+  } else if (s?.kind === "errand") {
+    if (!(s.says * s.each < s.whole && s.real * s.each > s.whole * 2)) E(`${f}.show: one by one must win with what you believe, and lose clearly with what is true`);
+  } else if (s?.kind === "doors") {
+    list(`${f}.show.people`, s.people, 2, 2, (g, y) => t(g, y, { max: 3, es: false })); list(`${f}.show.rows`, s.rows, 4, 6, (g, y) => { t(`${g}.text`, y.text, { max: 6, es: false }); if (!s.people?.[y.who]) E(`${g}.who: no such one`); });
+    list(`${f}.show.screens`, s.screens, 3, 4, (g, y) => t(`${g}.label`, y.label, { max: 4, es: false }));
+    if (s.screens?.filter((y) => y.forgot).length !== 1 || s.screens[0].forgot) E(`${f}.show.screens: want exactly one that forgets, not the first`);
+  } else if (s?.kind === "doorway") {
+    if (!(s.from > 0 && s.slow > s.from + s.gap && s.end > s.slow + s.gap && s.end <= 60 && s.limit > 0 && s.limit < s.gap && s.work >= 1)) E(`${f}.show: want the slow one to outlast at least one try, and up to 60 s`);
   } else if (s?.kind === "upkeep") {
     if (!(s.top > 80 && s.top <= 100 && s.falls?.length === 12 && s.falls.every((n) => n >= 0 && n <= 15))) E(`${f}.show: want a mark from 80 to 100, and what is lost in each of 12 months`);
   } else if (s?.kind === "asof") {

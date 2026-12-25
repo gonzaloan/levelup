@@ -130,6 +130,12 @@ before its diagram.
   then the same recipe that comes out worse), `dials` (five dials, room for three, days without knowing), `counter` (before
   opening, when they ask, or half and half), `feed` (a page that ends up looking too much like you), `pipes` (one filter,
   and how many houses get mud).
+- **About data that live in several places:** `offices` (two ticket offices, and the phone goes down), `mirrors` (a message in
+  three copies, seen second by second), `heirs` (a notebook that burns: how many copies did you wait for?), `drawers` (by day, by
+  customer or shuffled, and then the questions), `round` (a new waiter: who changes hands), `council` (a group cut in two), `closet`
+  (coats by ticket or with a catalogue), `tabs` (which indexes pay for themselves), `statement` (the balance, or every movement),
+  `unwind` (a trip whose third booking fails), `errand` (one by one or all at once: it depends on the count), `doors` (a screen that
+  forgot to filter), `doorway` (one person who needs the corridor empty, and everyone behind).
 - In a row of steps (`chips`), `at` is where you are now; `mark` is red, only for something that goes wrong.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.

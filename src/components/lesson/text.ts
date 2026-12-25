@@ -382,6 +382,80 @@ export const T = {
     pipes: {
       q: "Where do you put the only filter?", none: "Nowhere", filter: "filter", dirty: "with mud", clean: "clean", start: "One of the two rivers brings mud when it rains.", rain: "It rains", hit: (a: number, b: number): string => (a === 0 ? "No house gets mud." : a === b ? `Mud in all ${b} houses.` : `Mud in ${a} of ${b} houses.`), alone: "Whatever comes in at the top gets to everyone.",
     },
+    offices: {
+      q: "The line goes down for three customers. What do the offices do?", call: "Never sell without calling", own: "Sell with their own list",
+      asks: (at: number, seat: number): string => `Office ${at}: seat ${seat}`, down: "no phone",
+      sold: "sold", taken: "already taken", no: "“come back later”", twice: "sold twice",
+      start: "The offices call each other before each sale. Choose what happens without a phone.",
+      none: (n: number): string => `${n} customers left without a ticket.`, slow: "But no seat was sold twice: the two lists always say the same.",
+      double: (n: number): string => (n === 1 ? "One seat now has two owners." : `${n} seats now have two owners.`), fast: "But nobody had to wait. When the phone came back, the lists matched again.",
+    },
+    mirrors: {
+      q: "Which copy do you look at?", ways: ["Any of them", "Always the same one", "The one I wrote to", "Send only when all have it"],
+      second: (n: number): string => `Second ${n}`, copy: (n: number): string => `copy ${n}`, seen: "there it is", not: "it isn't there",
+      notes: (late: number): string[] => [
+        "It's there, it's gone, it's back. Nobody deleted anything: each time you ask a different copy.",
+        "It takes a moment to show up. But once it's there, it never goes away again.",
+        "You always see what you wrote. Other people may still have to wait.",
+        `Everyone sees it from the first second. But the “send” button kept you waiting ${late} seconds.`,
+      ],
+    },
+    heirs: {
+      q: "When do you tell the customer “noted”?", ways: ["As soon as I write it", "When one copy has it", "When both copies have it"], main: "Your notebook", copy: (x: string): string => `${x}'s copy`,
+      order: "New order", burn: "The notebook burns", takes: (n: number): string => `Each order takes ${n} s.`, hint: "Take a few orders, then burn the notebook.",
+      lost: (n: number): string => (n ? `${n} orders are lost.` : "No order is lost."),
+      after: ["You had told those customers “noted”, and nobody else had written them down.", "The copy you waited for has every one of them. It becomes the new notebook.", "Both copies have every one of them. But each order was slow."],
+    },
+    drawers: {
+      q: "How do you share out the orders?", ways: ["By day", "By customer", "Shuffled"], then: "What do you need now?", of: (x: string): string => `All of ${x}'s orders`, on: (x: string): string => `The orders from ${x}`, today: "To write down today's orders",
+      drawer: (n: number): string => `Drawer ${n}`, open: (k: number, n: number): string => (k === 1 ? "You open one drawer." : `You open ${k} of the ${n} drawers.`), go: (k: number): string => (k === 1 ? "They all go into one drawer." : `They go into ${k} drawers.`),
+      hot: "Everyone lines up in front of it, while the other drawers have nothing to do.", even: "The work is shared out.", one: "Everything you want is together.", all: "What you want could be in any of them, so you look in every one.",
+      big: (x: string, n: number, of: number): string => `But look how full it is: ${x} alone fills it with ${n} of the ${of} orders.`,
+    },
+    round: {
+      q: "Who serves each guest?", count: "By counting: 1, 2, 3, 1, 2, 3…", round: "The next waiter around the table", waiter: "waiter", guest: "guest, with the number of their waiter", changed: "changed waiter",
+      drawn: (g: number, w: number, m: number): string => `A round table with ${g} guests and ${w} waiters. ${m} guests changed waiter.`,
+      start: { count: "You count the guests one by one and give each of them a number.", round: "From each guest, go clockwise: the first waiter you meet serves them." },
+      add: "A new waiter arrives", moved: (n: number, of: number): string => `${n} of the ${of} guests change waiter.`, chaos: "Almost the whole table has to start again with somebody who doesn't know their order.", calm: "Only the ones just before the new waiter. Nobody else notices.",
+    },
+    council: {
+      q: "How many are in the group?", who: "A storm cuts the building in two. Who is on the other side?", nobody: "nobody", can: "can decide", cannot: (k: number, need: number): string => `can't decide: they are ${k}, and it takes ${need}`,
+      start: (need: number, n: number): string => `With ${n} in the group, a decision takes ${need} votes. Send somebody to the other side.`,
+      one: "Only one side can decide.", tie: "Neither side can decide, so everyone waits.", stands: (n: number, k: number): string => `A group of ${n} can go on without ${k === 1 ? "one of them" : `${k} of them`}.`,
+    },
+    closet: {
+      q: "How do you keep the coats?", ticket: "By ticket number", list: "With a catalogue", ask: "What do they ask you for?",
+      look: "Coats you have to look at", of: (n: number, of: number): string => `${n} of ${of}`, leave: "Things to write for each new coat", notes: (n: number): string => String(n),
+      direct: "With the number you go straight to it. Both ways are just as good.", everything: "A number doesn't tell you what the coat is like. You look at them one by one.", catalogue: "The catalogue says which ones. But somebody has to fill it in for every coat that comes in.",
+    },
+    tabs: {
+      q: "Which tabs do you add to the notebook?", times: (n: number): string => (n === 1 ? "once a month" : `${n} times a month`), read: "Pages you turn in a month", written: "Lines you write in a month",
+      start: (n: string): string => `With no tabs, every question means turning all the pages. And there are ${n} new lines a month.`, good: "This tab saves much more than it costs.", waste: (n: string): string => `This one saves almost nothing, and it's ${n} more lines to write every month.`, off: "Without it, that question means turning all the pages again.",
+      best: "That's the best mix.", why: "Every tab you left saves more than it costs.",
+    },
+    statement: {
+      q: "What do you keep?", only: "Only what's left", every: "Every movement", ask: "What do you want to know?", day: "Day", move: "Movement", left: "Left",
+      unknown: "You can't tell.", gone: "Each new number erased the one before it.",
+    },
+    unwind: {
+      later: "not yet", booked: (n: number): string => `booked, $${n} paid`, failed: (x: string): string => x, undone: "cancelled", start: "Three bookings, in three different companies. Make them one at a time.", book: "Make the next booking", leave: "Leave it like this",
+      broke: (n: number): string => `The trip can't happen, and you've already paid $${n}. What do you do?`, stuck: (n: number): string => `You've paid $${n} for a trip you can't take.`, nobody: "None of the companies knows about the others, so nobody will undo it for you.",
+      retry: "The airline doesn't answer. Try again: a cancellation has to get done, however many times it takes.", clean: "Everything is cancelled.", fee: (n: number): string => `It isn't as if nothing had happened: the airline kept $${n}. But nothing is left half done.`,
+    },
+    errand: {
+      think: (n: number): string => `You think there are ${n} numbers to look up.`, count: (n: number): string => `You counted them: there are ${n}.`, one: "Look them up one by one", all: "Copy the whole phone book", about: (n: number): string => `about ${n} min`, took: (n: number): string => `it took ${n} min`,
+      q: "What do you do?", start: "Choose the quickest way, with what you know.", first: "Count them first", good: "The quickest way.", why: "Same phone book and same rule. Only the count changed.",
+      lucky: (n: number): string => `That was the quickest. But you couldn't know it: there were ${n}, not what you thought.`, were: (n: number): string => `There were ${n}!`, blind: "You chose well with what you believed. What was wrong was the count.", silly: "You knew it, and still went one by one.",
+    },
+    doors: {
+      q: "Who takes care that you see only yours?", screen: "Each screen", table: "The table itself", open: (x: string): string => `You are the ${x}. Which screen do you open?`, of: (x: string): string => `of the ${x}`,
+      leak: (n: number): string => `You're seeing ${n} rows that aren't yours.`, forgot: "Whoever made this screen forgot to filter.", held: "Only yours.", anyway: "This screen forgot to filter too. But the table hands over only what's yours.", fine: "Only yours: this screen remembered to filter.",
+    },
+    doorway: {
+      q: "The corridor is busy. What does the painter do?", wait: "Stand in line until it's empty", quit: (n: number): string => `Give up after ${n} s, try again later`, at: (n: number): string => `${n} s`,
+      start: (slow: number, from: number): string => `One person goes through every second. Somebody with boxes takes until second ${slow} to cross. At second ${from}, the painter needs the corridor empty.`,
+      stuck: (n: number, s: number): string => `${n} people had to stop. The unluckiest one waited ${s} s.`, line: "Nobody can go past the painter, so everyone waits for the person with the boxes.", small: "Each try stops only a few, for a moment. In the end the painter gets it done.",
+    },
     verify: {
       sources: "The sources", answer: "The answer", keep: "Leave it", drop: "Remove it", quote: (x: string): string => `Quote: “${x}”`, look: "Look again.",
       fine: (id: string): string => `${id} exists, the sentence is there, and it says that.`, "no-source": (id: string): string => `${id} doesn't exist. A program catches this one.`, "no-quote": (id: string): string => `That sentence isn't in ${id}. A program catches this one.`,
@@ -767,6 +841,80 @@ export const T = {
     },
     pipes: {
       q: "¿Dónde pones el único filtro?", none: "En ninguna parte", filter: "filtro", dirty: "con barro", clean: "limpia", start: "Uno de los dos ríos trae barro cuando llueve.", rain: "Llueve", hit: (a: number, b: number): string => (a === 0 ? "A ninguna casa le llega barro." : a === b ? `Barro en las ${b} casas.` : `Barro en ${a} de ${b} casas.`), alone: "Lo que entra arriba les llega a todos.",
+    },
+    offices: {
+      q: "El teléfono se corta durante tres clientes. ¿Qué hacen las taquillas?", call: "Nunca vender sin llamar", own: "Vender con su propia lista",
+      asks: (at: number, seat: number): string => `Taquilla ${at}: asiento ${seat}`, down: "sin teléfono",
+      sold: "vendido", taken: "ya está ocupado", no: "«vuelva más tarde»", twice: "vendido dos veces",
+      start: "Las taquillas se llaman antes de cada venta. Elige qué pasa cuando no hay teléfono.",
+      none: (n: number): string => `${n} clientes se fueron sin entrada.`, slow: "Pero ningún asiento se vendió dos veces: las dos listas siempre dicen lo mismo.",
+      double: (n: number): string => (n === 1 ? "Un asiento quedó con dos dueños." : `${n} asientos quedaron con dos dueños.`), fast: "Pero nadie tuvo que esperar. Cuando volvió el teléfono, las listas se pusieron de acuerdo.",
+    },
+    mirrors: {
+      q: "¿Qué copia miras?", ways: ["Cualquiera", "Siempre la misma", "La copia donde escribí", "Enviar solo si todas lo tienen"],
+      second: (n: number): string => `Segundo ${n}`, copy: (n: number): string => `copia ${n}`, seen: "ahí está", not: "no está",
+      notes: (late: number): string[] => [
+        "Está, desaparece y vuelve. Nadie borró nada: cada vez le preguntas a una copia distinta.",
+        "Tarda un poco en aparecer. Pero una vez que está, ya no vuelve a desaparecer.",
+        "Siempre ves lo que escribiste. Puede que los demás todavía tengan que esperar.",
+        `Todo el mundo lo ve desde el primer segundo. Pero el botón «enviar» te hizo esperar ${late} segundos.`,
+      ],
+    },
+    heirs: {
+      q: "¿Cuándo le dices al cliente «anotado»?", ways: ["Apenas lo escribo", "Cuando una copia lo tiene", "Cuando las dos lo tienen"], main: "Tu cuaderno", copy: (x: string): string => `Copia de ${x}`,
+      order: "Nuevo pedido", burn: "El cuaderno se quema", takes: (n: number): string => `Cada pedido tarda ${n} s.`, hint: "Toma unos cuantos pedidos y luego quema el cuaderno.",
+      lost: (n: number): string => (n ? `Se pierden ${n} pedidos.` : "No se pierde ningún pedido."),
+      after: ["A esos clientes les habías dicho «anotado», y nadie más los había escrito.", "La copia que esperaste los tiene todos. Pasa a ser el nuevo cuaderno.", "Las dos copias los tienen todos. Pero cada pedido fue lento."],
+    },
+    drawers: {
+      q: "¿Cómo repartes los pedidos?", ways: ["Por día", "Por cliente", "Mezclados"], then: "¿Qué necesitas ahora?", of: (x: string): string => `Todos los pedidos de ${x}`, on: (x: string): string => `Los pedidos del ${x}`, today: "Anotar los pedidos de hoy",
+      drawer: (n: number): string => `Cajón ${n}`, open: (k: number, n: number): string => (k === 1 ? "Abres un solo cajón." : `Abres ${k} de los ${n} cajones.`), go: (k: number): string => (k === 1 ? "Van todos a un solo cajón." : `Van a ${k} cajones.`),
+      hot: "Todo el mundo hace fila delante de él, y los otros cajones no tienen nada que hacer.", even: "El trabajo queda repartido.", one: "Todo lo que buscas está junto.", all: "Lo que buscas puede estar en cualquiera, así que miras en todos.",
+      big: (x: string, n: number, of: number): string => `Pero mira qué lleno está: ${x} ocupa ${n} de los ${of} pedidos.`,
+    },
+    round: {
+      q: "¿Quién atiende a cada invitado?", count: "Contando: 1, 2, 3, 1, 2, 3…", round: "El siguiente mesero alrededor de la mesa", waiter: "mesero", guest: "invitado, con el número de su mesero", changed: "cambió de mesero",
+      drawn: (g: number, w: number, m: number): string => `Una mesa redonda con ${g} invitados y ${w} meseros. ${m} invitados cambiaron de mesero.`,
+      start: { count: "Cuentas a los invitados uno por uno y le das un número a cada uno.", round: "Desde cada invitado, avanza como las agujas del reloj: lo atiende el primer mesero que encuentres." },
+      add: "Llega un mesero nuevo", moved: (n: number, of: number): string => `${n} de los ${of} invitados cambian de mesero.`, chaos: "Casi toda la mesa tiene que empezar de nuevo con alguien que no conoce su pedido.", calm: "Solo los que están justo antes del nuevo. Nadie más lo nota.",
+    },
+    council: {
+      q: "¿Cuántas personas hay en el grupo?", who: "Una tormenta parte el edificio en dos. ¿Quién queda del otro lado?", nobody: "nadie", can: "pueden decidir", cannot: (k: number, need: number): string => (k === 1 ? `no puede decidir: es 1 persona, y hacen falta ${need}` : `no pueden decidir: son ${k}, y hacen falta ${need}`),
+      start: (need: number, n: number): string => `Con ${n} en el grupo, una decisión necesita ${need} votos. Manda a alguien al otro lado.`,
+      one: "Solo un lado puede decidir.", tie: "Ningún lado puede decidir, así que todos esperan.", stands: (n: number, k: number): string => `Un grupo de ${n} puede seguir aunque ${k === 1 ? "le falte 1 persona" : `le falten ${k}`}.`,
+    },
+    closet: {
+      q: "¿Cómo guardas los abrigos?", ticket: "Por número de ficha", list: "Con un catálogo", ask: "¿Qué te piden?",
+      look: "Abrigos que tienes que mirar", of: (n: number, of: number): string => `${n} de ${of}`, leave: "Datos que anotas por cada abrigo", notes: (n: number): string => String(n),
+      direct: "Con el número vas directo. Las dos formas sirven igual de bien.", everything: "Un número no te dice cómo es el abrigo. Los miras uno por uno.", catalogue: "El catálogo te dice cuáles son. Pero alguien tiene que llenarlo con cada abrigo que entra.",
+    },
+    tabs: {
+      q: "¿Qué pestañas le pones al cuaderno?", times: (n: number): string => (n === 1 ? "una vez al mes" : `${n} veces al mes`), read: "Páginas que pasas al mes", written: "Líneas que escribes al mes",
+      start: (n: string): string => `Sin pestañas, cada pregunta es pasar todas las páginas. Y hay ${n} líneas nuevas al mes.`, good: "Esta pestaña ahorra mucho más de lo que cuesta.", waste: (n: string): string => `Esta no ahorra casi nada, y son ${n} líneas más que escribir cada mes.`, off: "Sin ella, esa pregunta vuelve a ser pasar todas las páginas.",
+      best: "Esa es la mejor mezcla.", why: "Cada pestaña que dejaste ahorra más de lo que cuesta.",
+    },
+    statement: {
+      q: "¿Qué guardas?", only: "Solo lo que queda", every: "Cada movimiento", ask: "¿Qué quieres saber?", day: "Día", move: "Movimiento", left: "Queda",
+      unknown: "No se puede saber.", gone: "Cada número nuevo borró el anterior.",
+    },
+    unwind: {
+      later: "todavía no", booked: (n: number): string => `reservado, pagaste $${n}`, failed: (x: string): string => x, undone: "cancelado", start: "Tres reservas, en tres empresas distintas. Hazlas de una en una.", book: "Hacer la siguiente reserva", leave: "Dejarlo así",
+      broke: (n: number): string => `El viaje no se puede hacer, y ya pagaste $${n}. ¿Qué haces?`, stuck: (n: number): string => `Pagaste $${n} por un viaje que no puedes hacer.`, nobody: "Ninguna empresa sabe de las otras, así que nadie lo va a deshacer por ti.",
+      retry: "La aerolínea no contesta. Prueba otra vez: una cancelación tiene que quedar hecha, las veces que haga falta.", clean: "Todo quedó cancelado.", fee: (n: number): string => `No es como si no hubiera pasado nada: la aerolínea se quedó con $${n}. Pero nada quedó a medias.`,
+    },
+    errand: {
+      think: (n: number): string => `Crees que hay que buscar ${n} números.`, count: (n: number): string => `Los contaste: son ${n}.`, one: "Buscarlos uno por uno", all: "Copiar toda la guía", about: (n: number): string => `unos ${n} min`, took: (n: number): string => `tardaste ${n} min`,
+      q: "¿Qué haces?", start: "Elige lo más rápido, con lo que sabes.", first: "Contarlos primero", good: "Lo más rápido.", why: "La misma guía y la misma regla. Solo cambió la cuenta.",
+      lucky: (n: number): string => `Fue lo más rápido. Pero no podías saberlo: eran ${n}, no los que creías.`, were: (n: number): string => `¡Eran ${n}!`, blind: "Elegiste bien con lo que creías. Lo que estaba mal era la cuenta.", silly: "Lo sabías, y aun así fuiste uno por uno.",
+    },
+    doors: {
+      q: "¿Quién cuida que veas solo lo tuyo?", screen: "Cada pantalla", table: "La tabla misma", open: (x: string): string => `Eres la ${x}. ¿Qué pantalla abres?`, of: (x: string): string => `de la ${x}`,
+      leak: (n: number): string => `Estás viendo ${n} filas que no son tuyas.`, forgot: "Quien hizo esta pantalla olvidó filtrar.", held: "Solo lo tuyo.", anyway: "Esta pantalla también olvidó filtrar. Pero la tabla entrega solo lo que es tuyo.", fine: "Solo lo tuyo: esta pantalla sí se acordó de filtrar.",
+    },
+    doorway: {
+      q: "El pasillo está ocupado. ¿Qué hace el pintor?", wait: "Hacer fila hasta que se vacíe", quit: (n: number): string => `Rendirse a los ${n} s y volver luego`, at: (n: number): string => `${n} s`,
+      start: (slow: number, from: number): string => `Pasa una persona por segundo. Alguien con cajas tarda hasta el segundo ${slow} en cruzar. En el segundo ${from}, el pintor necesita el pasillo vacío.`,
+      stuck: (n: number, s: number): string => `${n} personas tuvieron que parar. La que más esperó, ${s} s.`, line: "Nadie puede pasar por delante del pintor, así que todos esperan a la persona de las cajas.", small: "Cada intento frena a pocos, y por un momento. Al final el pintor lo logra.",
     },
     verify: {
       sources: "Las fuentes", answer: "La respuesta", keep: "Dejarla", drop: "Quitarla", quote: (x: string): string => `Cita: «${x}»`, look: "Mira de nuevo.",

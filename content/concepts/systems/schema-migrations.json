@@ -4,56 +4,220 @@
   "level": "advanced",
   "title": { "en": "Zero-downtime schema migrations", "es": "Migraciones de esquema sin downtime" },
   "aliases": ["expand and contract", "parallel change", "online schema change", "CREATE INDEX CONCURRENTLY", "lock_timeout", "backfill", "NOT VALID", "database migrations"],
-  "tldr": {
-    "en": "Change a live schema in small backward-compatible steps: expand (add), migrate (dual-write, batched backfill), contract (remove). Every step works with old and new code, and no step holds a heavy lock for long.",
-    "es": "Cambia un esquema en producción con pasos chicos y compatibles hacia atrás: expandir (agregar), migrar (doble escritura, backfill por lotes) y contraer (quitar). Cada paso funciona con código viejo y nuevo, y ninguno retiene un lock pesado por mucho tiempo."
-  },
+  "tldr": { "en": "Changing the shape of a table while people are using it, without stopping anything. The trick is to go in small steps: first add the new, then have both for a while, and only at the end remove the old.", "es": "Cambiar la forma de una tabla mientras la gente la usa, sin parar nada. El truco es ir en pasos pequeños: primero agregas lo nuevo, después convives un tiempo con los dos, y solo al final quitas lo viejo." },
   "analogy": {
     "en": "Replacing a bridge while traffic flows: build the new lanes beside the old ones, move cars over lane by lane, and demolish the old lanes only once nobody drives on them.",
     "es": "Reemplazar un puente sin cortar el tránsito: construyes los carriles nuevos al lado de los viejos, pasas los autos carril por carril y demueles los viejos solo cuando ya nadie circula por ellos."
   },
+  "lesson": [
+    {
+      "title": { "en": "Changing your phone number", "es": "Cambiar de número" },
+      "body": { "en": "Your shop is going to change its phone number, and you don't want to miss a single call. What do you do first?", "es": "Tu tienda va a cambiar de número de teléfono, y no quieres perder ni una llamada. ¿Qué haces primero?" },
+      "show": {
+        "kind": "quest",
+        "goal": { "en": "Change the number without missing a call.", "es": "Cambiar de número sin perder una llamada." },
+        "actions": [
+          {
+            "label": { "en": "Cancel the old number", "es": "Cancelar el número viejo" },
+            "needs": [3],
+            "got": { "en": "Nobody was using it any more. Nobody noticed.", "es": "Ya nadie lo usaba. Nadie lo notó." },
+            "early": { "en": "Half of your customers would call a dead number.", "es": "La mitad de tus clientes llamaría a un número muerto." }
+          },
+          {
+            "label": { "en": "Get the new number", "es": "Contratar el número nuevo" },
+            "needs": [],
+            "got": { "en": "It rings, but nobody knows it yet. Nothing has changed for anybody.", "es": "Suena, pero nadie lo conoce todavía. No cambió nada para nadie." }
+          },
+          {
+            "label": { "en": "Answer both", "es": "Contestar los dos" },
+            "needs": [1],
+            "got": { "en": "Whichever they call, you're there.", "es": "Llamen al que llamen, ahí estás." },
+            "early": { "en": "You can't answer a phone that you don't have yet.", "es": "No puedes contestar un teléfono que todavía no tienes." }
+          },
+          {
+            "label": { "en": "Tell customers, little by little", "es": "Avisar a los clientes, poco a poco" },
+            "needs": [2],
+            "got": { "en": "A few every day. A month later, nobody calls the old one.", "es": "Unos pocos cada día. Un mes después, nadie llama al viejo." },
+            "early": { "en": "They'd call a number that nobody answers.", "es": "Llamarían a un número que nadie contesta." }
+          }
+        ],
+        "end": 0,
+        "done": { "en": "Four small steps. At any moment you could have stopped, and the shop would have gone on working.", "es": "Cuatro pasos pequeños. En cualquier momento podías parar, y la tienda seguía funcionando." }
+      }
+    },
+    {
+      "title": { "en": "Two versions at once", "es": "Dos versiones a la vez" },
+      "body": { "en": "With a table it's the same. When you publish a new version, for a few minutes there are machines with the old code and others with the new. And if it goes wrong, you go back to the old one.", "es": "Con una tabla es igual. Cuando publicas una versión nueva, durante unos minutos hay máquinas con el código viejo y otras con el nuevo. Y si sale mal, vuelves al viejo." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "You want “name” to be called “full_name”", "es": "Quieres que «name» se llame «full_name»" },
+        "out": { "en": "The old machines", "es": "Las máquinas viejas" },
+        "options": [
+          {
+            "label": { "en": "Change its name", "es": "Cambiarle el nombre" },
+            "text": { "en": "Error: there's no column \"name\".", "es": "Error: no existe la columna «name»." },
+            "note": { "en": "The old code asks for something that's no longer there.", "es": "El código viejo pide algo que ya no está." }
+          },
+          {
+            "label": { "en": "Add another one, and keep both", "es": "Agregar otra, y tener las dos" },
+            "text": { "en": "They go on working with \"name\".", "es": "Siguen trabajando con «name»." },
+            "note": { "en": "Each version finds what it's looking for. Nobody notices.", "es": "Cada versión encuentra lo que busca. Nadie se entera." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Expand, copy, remove", "es": "Agregar, copiar, quitar" },
+      "body": { "en": "This is called expand and contract. It has three moments: you add the new one, you copy little by little while both are alive, and at the end you remove the old one.", "es": "Esto se llama expand/contract: ensanchar y encoger. Tiene tres momentos: agregas lo nuevo, copias poco a poco mientras conviven, y al final quitas lo viejo." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Which moment is it?", "es": "¿Qué momento es?" },
+        "bins": [
+          { "en": "1. Add", "es": "1. Agregar" },
+          { "en": "2. Copy", "es": "2. Copiar" },
+          { "en": "3. Remove", "es": "3. Quitar" }
+        ],
+        "items": [
+          {
+            "text": { "en": "Create the new column, empty", "es": "Crear la columna nueva, vacía" },
+            "bin": 0,
+            "why": { "en": "It bothers nobody: no code knows it yet.", "es": "No molesta a nadie: ningún código la conoce todavía." }
+          },
+          {
+            "text": { "en": "Write in both columns", "es": "Escribir en las dos columnas" },
+            "bin": 1,
+            "why": { "en": "From now on, what's new is in both places.", "es": "Desde ahora, lo nuevo queda en los dos lugares." }
+          },
+          {
+            "text": { "en": "Fill in the old rows, a few at a time", "es": "Llenar las filas viejas, de a pocas" },
+            "bin": 1,
+            "why": { "en": "What was there before also has to get to the new one.", "es": "Lo que ya estaba también tiene que llegar a la nueva." }
+          },
+          {
+            "text": { "en": "Start reading from the new one", "es": "Empezar a leer de la nueva" },
+            "bin": 1,
+            "why": { "en": "Only when it has everything. The old one is still there, just in case.", "es": "Solo cuando lo tiene todo. La vieja sigue ahí, por si acaso." }
+          },
+          {
+            "text": { "en": "Check that nobody reads the old one", "es": "Comprobar que nadie lee la vieja" },
+            "bin": 2,
+            "why": { "en": "Before removing something, make sure nobody misses it.", "es": "Antes de quitar algo, asegúrate de que nadie lo eche de menos." }
+          },
+          {
+            "text": { "en": "Delete the old column", "es": "Borrar la columna vieja" },
+            "bin": 2,
+            "why": { "en": "In a later version, never in the same one.", "es": "En una versión posterior, nunca en la misma." }
+          },
+          {
+            "text": { "en": "Create an index for the new one", "es": "Crear un índice para la nueva" },
+            "bin": 0,
+            "why": { "en": "It's also adding: nothing breaks if it's there.", "es": "También es agregar: nada se rompe porque esté." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "Copying is done in small bites, with a rest between them. That way, people can go on using the table.", "es": "Copiar se hace a bocados pequeños, con un descanso entre uno y otro. Así la gente puede seguir usando la tabla." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "Little by little", "es": "Poco a poco" },
+        "source": "def copy_old(t, bite=1000):\n    last = 0\n    while True:\n        rows = t.after(last, bite)\n        if not rows:\n            return\n        for r in rows:\n            r.full_name = r.name\n        t.save(rows)\n        last = rows[-1].id\n        rest(0.1)"
+      },
+      "ask": {
+        "q": { "en": "It stops halfway, at row 3,200,000. What do you do?", "es": "Se detiene a medias, en la fila 3,200,000. ¿Qué haces?" },
+        "options": [
+          { "en": "Go on from there", "es": "Seguir desde ahí" },
+          { "en": "Start again from zero", "es": "Empezar de cero" },
+          { "en": "Restore the backup", "es": "Restaurar el respaldo" }
+        ],
+        "answer": 0,
+        "why": { "en": "Each bite was saved. In a single giant go, you'd have lost everything.", "es": "Cada bocado quedó guardado. De una sola vez, lo habrías perdido todo." }
+      }
+    },
+    {
+      "title": { "en": "The door that has to be empty", "es": "La puerta que tiene que quedar libre" },
+      "body": { "en": "Adding a column takes an instant, but for that instant it needs the table all to itself. Think of a corridor where people never stop going by.", "es": "Agregar una columna tarda un instante, pero en ese instante necesita la tabla para ella sola. Imagina un pasillo por el que no deja de pasar gente." },
+      "show": { "kind": "doorway", "slow": 38, "from": 10, "work": 1, "limit": 2, "gap": 10, "end": 60 }
+    },
+    {
+      "title": { "en": "Two seconds, and try again", "es": "Dos segundos, y otra vez" },
+      "body": { "en": "The person with the boxes is a long query. The painter is your change. And the queue behind is all your customers. In Postgres, one line avoids it.", "es": "La persona de las cajas es una consulta larga. El pintor es tu cambio. Y la fila de atrás son todos tus clientes. En Postgres, una línea lo evita." },
+      "show": {
+        "kind": "code",
+        "lang": "sql",
+        "title": { "en": "Give up soon", "es": "Rendirse pronto" },
+        "source": "set lock_timeout = '2s';\n\nalter table payments\n  add column amount_big bigint;\n\n-- if it gives up after 2 s:\n-- wait a minute, and try again"
+      },
+      "ask": {
+        "q": { "en": "Without that line, a report has been reading the table for 40 minutes, and you launch the change. What happens to the payments?", "es": "Sin esa línea, un informe lleva 40 minutos leyendo la tabla, y lanzas el cambio. ¿Qué pasa con los pagos?" },
+        "options": [
+          { "en": "They queue up behind your change", "es": "Hacen fila detrás de tu cambio" },
+          { "en": "They go on as usual", "es": "Siguen como siempre" },
+          { "en": "They cancel the report", "es": "Cancelan el informe" }
+        ],
+        "answer": 0,
+        "why": { "en": "By default it waits forever, and nobody can go past it. A change that takes an instant leaves the shop at a standstill.", "es": "Por defecto espera para siempre, y nadie puede adelantarlo. Un cambio de un instante deja parada la tienda." }
+      }
+    },
+    {
+      "title": { "en": "500 million payments", "es": "500 millones de pagos" },
+      "body": { "en": "The payments table has 500 million rows, and the `amount` column has become too small for the biggest numbers. It has to be changed for a wider one. (Example.)", "es": "La tabla de pagos tiene 500 millones de filas, y la columna `amount` se quedó chica para los números más grandes. Hay que cambiarla por una más ancha. (Ejemplo.)" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "How do you do it?", "es": "¿Cómo lo haces?" },
+        "out": { "en": "For your customers", "es": "Para tus clientes" },
+        "options": [
+          {
+            "label": { "en": "Change the type of the column", "es": "Cambiar el tipo de la columna" },
+            "text": { "en": "Hours without being able to pay.", "es": "Horas sin poder pagar." },
+            "note": { "en": "Postgres has to write all 500 million again, with the table closed.", "es": "Postgres tiene que volver a escribir los 500 millones, con la tabla cerrada." }
+          },
+          {
+            "label": { "en": "A new column next to it", "es": "Una columna nueva al lado" },
+            "text": { "en": "Nobody notices anything.", "es": "Nadie nota nada." },
+            "note": { "en": "1,000 rows at a time, for days if necessary. Two versions later, you delete the old one.", "es": "De 1,000 en 1,000 filas, durante días si hace falta. Dos versiones después, borras la vieja." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "When you can skip it", "es": "Cuándo te lo puedes saltar" },
+      "body": { "en": "If the table is new and nobody uses it, change it and that's it. If it's tiny, too. Or if you can close for a while at night without bothering anyone.\n\nFor everything else, go step by step. It takes longer, and lets you sleep.", "es": "Si la tabla es nueva y nadie la usa, cámbiala y ya. Si es pequeñita, también. O si puedes cerrar un rato de noche sin molestar a nadie.\n\nPara todo lo demás, paso a paso. Se tarda más, y te deja dormir." },
+      "ask": {
+        "q": { "en": "The new version is out, and you've already deleted the old column. An hour later there's a bug, and you want to go back. Can you?", "es": "Salió la versión nueva, y ya borraste la columna vieja. Una hora después hay un error, y quieres volver atrás. ¿Puedes?" },
+        "options": [
+          { "en": "No: the old code needs that column", "es": "No: el código viejo necesita esa columna" },
+          { "en": "Yes, as always", "es": "Sí, como siempre" },
+          { "en": "Yes, if it's quick", "es": "Sí, si es rápido" }
+        ],
+        "answer": 0,
+        "why": { "en": "That's why deleting goes in a later version, when nobody can want to go back any more.", "es": "Por eso borrar va en una versión posterior, cuando ya nadie pueda querer volver." }
+      }
+    }
+  ],
   "explain": {
     "en": "A **zero-downtime migration** changes a live database's schema without errors or long pauses. Two rules drive it.\n\n**1. Old and new code must both work at every step.** During a rolling deploy both versions run, and a rollback brings old code back. So use **expand/contract** (*parallel change*):\n\n1. **Expand**: add the new column or table, nullable, unused.\n2. **Migrate**: deploy code that writes both shapes, then **backfill** old rows in small batches, one short transaction each, with pauses so WAL and replicas keep up.\n3. Switch reads to the new shape, then stop writing the old one.\n4. **Contract**: drop the old column in a later release.\n\nSchema ships **before** the code that needs it; removals ship **after** the code stops using it. If a step goes wrong, fix forward with the next small step.\n\n**2. Never hold a heavy lock for long.** Most `ALTER TABLE` forms take an `ACCESS EXCLUSIVE` lock. One that waits behind a long transaction blocks every later query on the table, so an instant DDL becomes an outage. In Postgres:\n\n- `SET lock_timeout = '2s'` and retry, so a blocked DDL gives up instead of queueing everyone.\n- `CREATE INDEX CONCURRENTLY` instead of a write-blocking build.\n- `NOT NULL` via `CHECK (col IS NOT NULL) NOT VALID`, then `VALIDATE CONSTRAINT`, which doesn't block writes.\n- Avoid rewrites: `integer` → `bigint` rewrites the table; add a new column instead.",
     "es": "Una **migración sin downtime** cambia el esquema de una base en producción sin errores ni pausas largas. La guían dos reglas.\n\n**1. El código viejo y el nuevo tienen que funcionar en cada paso.** Durante un rolling deploy corren ambas versiones, y un rollback trae de vuelta el código viejo. Por eso se usa **expand/contract** (*parallel change*):\n\n1. **Expandir**: agrega la columna o tabla nueva, nullable y sin uso.\n2. **Migrar**: despliega código que escribe en ambas formas y luego haz el **backfill** de las filas viejas en lotes chicos, una transacción corta cada uno, con pausas para que el WAL y las réplicas no se atrasen.\n3. Pasa las lecturas a la forma nueva y después deja de escribir en la vieja.\n4. **Contraer**: elimina la columna vieja en un release posterior.\n\nEl esquema sale **antes** que el código que lo necesita; lo que se elimina sale **después** de que el código deja de usarlo. Si un paso sale mal, corrige hacia adelante con el siguiente paso chico.\n\n**2. Nunca retengas un lock pesado por mucho tiempo.** La mayoría de los `ALTER TABLE` toman un lock `ACCESS EXCLUSIVE`. Si espera detrás de una transacción larga, bloquea todas las consultas que llegan después a esa tabla, y un DDL instantáneo se vuelve una caída. En Postgres:\n\n- `SET lock_timeout = '2s'` y reintenta, para que un DDL bloqueado se rinda en vez de encolar a todos.\n- `CREATE INDEX CONCURRENTLY` en vez de una creación que bloquea escrituras.\n- `NOT NULL` vía `CHECK (col IS NOT NULL) NOT VALID` y después `VALIDATE CONSTRAINT`, que no bloquea escrituras.\n- Evita reescrituras: pasar de `integer` a `bigint` reescribe la tabla; mejor agrega una columna nueva."
   },
   "keyPoints": [
-    {
-      "en": "Every step must work with both old and new code, because deploys overlap and rollbacks happen.",
-      "es": "Cada paso tiene que funcionar con el código viejo y el nuevo, porque los deploys se solapan y los rollbacks ocurren."
-    },
-    {
-      "en": "**Expand/contract**: add the new shape, dual-write, backfill in batches, switch reads, then drop the old.",
-      "es": "**Expand/contract**: agrega la forma nueva, escribe en ambas, haz backfill por lotes, cambia las lecturas y elimina la vieja."
-    },
-    {
-      "en": "Ship schema before the code that needs it; drop columns only after no code reads them.",
-      "es": "Publica el esquema antes que el código que lo necesita; elimina columnas solo cuando ningún código las lee."
-    },
-    {
-      "en": "A DDL waiting for its lock blocks every query behind it: set **lock_timeout** and retry.",
-      "es": "Un DDL que espera su lock bloquea todas las consultas detrás de él: fija **lock_timeout** y reintenta."
-    },
-    {
-      "en": "Build indexes CONCURRENTLY, add constraints NOT VALID then VALIDATE, and avoid changes that rewrite the table.",
-      "es": "Crea índices con CONCURRENTLY, agrega constraints NOT VALID y luego VALIDATE, y evita cambios que reescriben la tabla."
-    }
+    { "en": "**The problem:** for a while, there's old and new code at once. The table has to work for both.", "es": "**El problema:** durante un rato hay código viejo y nuevo a la vez. La tabla tiene que servirles a los dos." },
+    { "en": "**Expand and contract:** add the new, write to both, copy little by little, and at the end remove the old.", "es": "**Expand/contract:** agrega lo nuevo, escribe en los dos, copia poco a poco, y al final quita lo viejo." },
+    { "en": "**In small bites:** 1,000 rows at a time, with a rest in between. Never all at once.", "es": "**A bocados pequeños:** de 1,000 en 1,000 filas, con un descanso. Nunca todo de una vez." },
+    { "en": "**`lock_timeout`:** if your change has to wait, let it give up soon. Otherwise, everyone queues behind it.", "es": "**`lock_timeout`:** si tu cambio tiene que esperar, que se rinda pronto. Si no, todos hacen fila detrás." },
+    { "en": "**Deleting goes later:** in another version, when nobody uses the old one any more.", "es": "**Borrar va después:** en otra versión, cuando ya nadie use lo viejo." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  E[\"Expand: add nullable column\"] --> W[\"Deploy: write both shapes\"]\n  W --> B[\"Backfill in small batches\"]\n  B --> V[\"Validate constraint,<br/>index CONCURRENTLY\"]\n  V --> R[\"Deploy: read new shape\"]\n  R --> S[\"Deploy: stop old writes\"]\n  S --> C[\"Contract: drop old column\"]\n  T[\"lock_timeout + retry\"] -.-> E\n  T -.-> V\n  T -.-> C",
-    "caption": {
-      "en": "Each box is its own deploy or migration, and each one is safe to pause or roll back on its own.",
-      "es": "Cada caja es su propio deploy o migración, y cada una se puede pausar o revertir por separado."
-    }
+    "code": "flowchart TD\n  A[\"Add the new column\"] --> B[\"Write to both\"]\n  B --> C[\"Copy old rows,<br/>little by little\"]\n  C --> D[\"Read from the new one\"]\n  D --> E{\"Does anyone still<br/>use the old one?\"}\n  E -->|yes| D\n  E -->|no| F[\"Delete it\"]",
+    "caption": { "en": "Five small steps. After any of them you can stop, or go back, and everything goes on working. The old column is only deleted when nobody uses it.", "es": "Cinco pasos pequeños. Después de cualquiera puedes parar, o volver atrás, y todo sigue funcionando. La columna vieja solo se borra cuando ya nadie la usa." }
   },
   "code": {
     "lang": "sql",
     "title": { "en": "Widen a column without a rewrite (Postgres)", "es": "Ampliar una columna sin reescribir la tabla (Postgres)" },
     "source": "-- Goal: payments.amount integer -> bigint, no downtime.\n-- ALTER COLUMN TYPE would rewrite the table under ACCESS EXCLUSIVE.\n\n-- 1. Expand (release N). Catalog-only, but still needs a brief lock:\nSET lock_timeout = '2s';  -- fail fast instead of queueing every query\nALTER TABLE payments ADD COLUMN amount_big bigint;  -- nullable, no rewrite\n-- deploy: app writes amount AND amount_big\n\n-- 2. Backfill: one short transaction per batch, sleep between batches\nUPDATE payments SET amount_big = amount\nWHERE id IN (SELECT id FROM payments\n             WHERE amount_big IS NULL\n             ORDER BY id LIMIT 1000);\n-- repeat until 0 rows; watch replica lag\n\n-- 3. Constraint and index without blocking writes\nALTER TABLE payments ADD CONSTRAINT amount_big_nn\n  CHECK (amount_big IS NOT NULL) NOT VALID;          -- new rows only\nALTER TABLE payments VALIDATE CONSTRAINT amount_big_nn;  -- writes continue\nALTER TABLE payments ALTER COLUMN amount_big SET NOT NULL;  -- scan skipped\nALTER TABLE payments DROP CONSTRAINT amount_big_nn;  -- separate statement\nCREATE INDEX CONCURRENTLY payments_amount_big_idx  -- not in a transaction\n  ON payments (amount_big);\n-- deploy: read amount_big; next deploy: stop writing amount\n\n-- 4. Contract (release N+3): no running code reads or writes it\nALTER TABLE payments DROP COLUMN amount;"
   },
-  "example": {
-    "en": "A `payments` table of ~500M rows needs `amount` widened from `integer` to `bigint`. A plain `ALTER COLUMN TYPE` would rewrite the table and its indexes under an exclusive lock: hours of downtime. Instead the team adds `amount_big`, ships dual writes, backfills 1,000 rows per batch while watching replica lag, validates a `NOT VALID` check, switches reads and drops `amount` two releases later. On day one, the first `ADD COLUMN` queued behind a 40-minute analytics query and checkout requests started piling up behind it; `lock_timeout = '2s'` made it fail, the runner retried a minute later, and it succeeded.",
-    "es": "Una tabla `payments` de ~500M de filas necesita ampliar `amount` de `integer` a `bigint`. Un `ALTER COLUMN TYPE` directo reescribiría la tabla y sus índices bajo un lock exclusivo: horas de downtime. En cambio, el equipo agrega `amount_big`, despliega doble escritura, hace backfill de 1,000 filas por lote vigilando el lag de las réplicas, valida un check `NOT VALID`, cambia las lecturas y elimina `amount` dos releases después. El primer día, el `ADD COLUMN` quedó en cola detrás de una consulta analítica de 40 minutos y los requests de checkout empezaron a apilarse detrás; `lock_timeout = '2s'` lo hizo fallar, el runner reintentó un minuto después y funcionó."
-  },
+  "example": { "en": "A payments table with **500 million rows** needs a wider `amount` column. Changing its type would mean writing the whole table again with the door closed: **hours** without payments.\n\nInstead, they add `amount_big`, write to both, and copy the old rows **1,000 at a time**. When they match, they read from the new one. Two versions later, they delete the old one.\n\nOn the first day, adding the column got stuck behind a **40-minute** report, and the payments started to queue. With `lock_timeout = '2s'` the change gave up by itself, tried again a minute later, and got in.", "es": "Una tabla de pagos con **500 millones de filas** necesita una columna `amount` más ancha. Cambiarle el tipo sería volver a escribir toda la tabla con la puerta cerrada: **horas** sin pagos.\n\nEn vez de eso, agregan `amount_big`, escriben en las dos, y copian las filas viejas **de 1,000 en 1,000**. Cuando coinciden, leen de la nueva. Dos versiones después, borran la vieja.\n\nEl primer día, agregar la columna se quedó detrás de un informe de **40 minutos**, y los pagos empezaron a hacer fila. Con `lock_timeout = '2s'` el cambio se rindió solo, lo intentó un minuto después, y entró." },
   "pros": [
     { "en": "No maintenance window: users never notice the migration.", "es": "Sin ventana de mantenimiento: los usuarios nunca notan la migración." },
     { "en": "Each step is small, so a failure is cheap and fixed by the next deploy.", "es": "Cada paso es chico, así que una falla es barata y se arregla con el siguiente deploy." },

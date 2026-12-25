@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { DISGUISES, agree, arrive, asOf, atCut, beaten, bestDraft, bestQuestion, bill, binder, blocked, bm25, boost, border, brew, chances, checkQuote, choose, connectors, cover, crew, curve, develop, disguise, downhill, duel, enters, explore, fewest, flagged, flatten, fooled, gate, giveBack, goodSide, grade, guesses, halves, hop, imitate, inARow, jot, lasts, layout, ledger, legs, load, lunches, marked, meets, mergePair, mingle, misses, muddy, napkin, nearest, nextFeed, noticed, offBy, onTable, outer, pairCounts, picks, pieces, powerCuts, psi, quota, ranking, readPage, remembered, repeats, replan, rerank, resend, resync, reused, ride, route, rrf, rush, sample, schedule, scribble, seating, send, shade, share, shrink, sift, sold, squeeze, stall, stamp, streak, tally, terms, thompson, topP, triage, truly, twins, typical, umbrella, under, upkeep, wander, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
+import { DISGUISES, agree, arrive, asOf, atCut, balance, beaten, bestDraft, bestQuestion, bill, binder, blocked, bm25, boost, border, brew, chances, checkQuote, choose, connectors, cover, crew, curve, develop, disguise, doorway, downhill, drawers, duel, enters, errand, explore, fewest, flagged, flatten, fooled, gate, giveBack, goodSide, grade, guesses, halves, heirs, hop, imitate, inARow, jot, lasts, layout, ledger, legs, load, looks, lunches, majority, marked, meets, mergePair, mingle, misses, muddy, napkin, nearest, nextFeed, noticed, offBy, offices, onTable, outer, pairCounts, picks, pieces, powerCuts, psi, quota, ranking, readPage, remembered, repeats, replan, rerank, resend, resync, reused, ride, route, rrf, rush, sample, schedule, scribble, seating, send, served, shade, share, shown, shrink, sift, sold, squeeze, stall, stamp, streak, tabs, tally, terms, thompson, topP, triage, truly, twins, typical, umbrella, under, upkeep, wander, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -1020,6 +1020,64 @@ describe("lessons about how models learn", () => {
   });
 });
 
+describe("lessons about data that live in several places", () => {
+  const range = (n: number) => Array.from({ length: n }, (_, k) => k), sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
+
+  it("without a phone, you either turn people away or sell a seat twice", () => {
+    const [{ people, cut }] = shows("cap-pacelc", "offices"), call = offices(people, cut, "call"), own = offices(people, cut, "own");
+    expect(call.filter((x) => x === "no")).toHaveLength(3); expect(call).not.toContain("twice"); expect(own.filter((x) => x === "twice")).toHaveLength(1); expect(own).not.toContain("no");
+    expect(own[6]).toBe("taken"); // the phone is back, and so is what the other office sold
+    expect(offices(people, [9, 9], "own")).not.toContain("twice");
+  });
+
+  it("a message comes and goes only if you ask any copy", () => {
+    const [{ lags, times }] = shows("consistency-models", "mirrors"), back = (how: "any" | "same" | "mine" | "all") => looks(lags, times, how).map((x) => x.seen).some((x, k, a) => k > 0 && a[k - 1] && !x);
+    expect(back("any")).toBe(true); expect([back("same"), back("mine"), back("all")]).toEqual([false, false, false]); expect(looks(lags, times, "same")[0].seen).toBe(false); expect(looks(lags, times, "mine").every((x) => x.seen)).toBe(true);
+    for (let n = 2; n <= 5; n++) for (let w = 1; w <= n; w++) for (let r = 1; r <= n; r++) expect(range(2 ** n).filter((b) => range(n).filter((k) => b & (1 << k)).length === r).every((b) => b & (2 ** w - 1))).toBe(w + r > n); // whichever ones you read, one of them was written
+  });
+
+  it("waiting for one copy is enough to lose nothing", () => {
+    const [{ behind, each, most }] = shows("replication", "heirs"); for (let n = 3; n <= most; n++) expect([0, 1, 2].map((w) => heirs(n, behind, w).lost)).toEqual([2, 0, 0]); expect(each[1]).toBeLessThan(each[2] / 2);
+  });
+
+  it("each way of sharing out orders is good for one question and bad for another", () => {
+    const [{ orders, days }] = shows("sharding", "drawers"), n = days.length, count = (how: "day" | "who" | "mix") => range(n).map((d) => drawers(orders, how, n).filter((x) => x === d).length), today = (how: "day" | "who" | "mix") => new Set(drawers(orders, how, n).filter((_, k) => orders[k].day === n - 1)).size;
+    expect(count("day")).toEqual([4, 4, 4, 4]); expect(count("who")).toEqual([7, 3, 3, 3]); expect(count("mix")).toEqual([4, 4, 4, 4]); expect([today("day"), today("who"), today("mix")]).toEqual([1, 4, 3]);
+    expect(range(110).filter((k) => k % 10 !== k % 11).length / 110).toBeCloseTo(10 / 11); // from 10 to 11 machines, 91% moves
+  });
+
+  it("a new waiter changes 9 guests by counting, and 3 around the table", () => {
+    const [{ guests, waiters, extra }] = shows("consistent-hashing", "round"), moved = (how: "count" | "round") => { const a = served(guests, waiters, how), b = served(guests, [...waiters, extra], how); return a.filter((x, k) => x !== b[k]).length; };
+    expect(moved("count")).toBe(9); expect(moved("round")).toBe(3); expect(new Set(served(guests, waiters, "round")).size).toBe(waiters.length);
+  });
+
+  it("two majorities always share somebody, and a fourth member adds nothing", () => {
+    for (let n = 3; n <= 9; n++) expect(2 * majority(n)).toBeGreaterThan(n); expect([3, 4, 5].map((n) => n - majority(n))).toEqual([1, 1, 2]);
+  });
+
+  it("two tabs pay for themselves, and the third one doesn't", () => {
+    const [{ pages, rows, asks }] = shows("indexes", "tabs"), times = asks.map((a) => a.times), cost = (on: number[]) => { const c = tabs(pages, rows, times, on); return c.read + c.written; }, sets = range(2 ** asks.length).map((b) => range(asks.length).filter((k) => b & (1 << k)));
+    expect(sets.sort((a, b) => cost(a) - cost(b))[0]).toEqual([0, 1]);
+  });
+
+  it("the statement says what its questions say", () => {
+    const [{ moves, asks }] = shows("event-driven", "statement"), n = moves.map((m) => m.n); expect(asks[0].says.en).toContain(`$${balance(n)}`); expect(asks[1].says.en).toContain(`$${balance(n, asks[1].upto)}`); const [a, b] = asks[2].marks!; expect(moves[a].text.en).toBe(moves[b].text.en); expect(n[a]).toBe(n[b]);
+  });
+
+  it("the quickest way with 3 numbers is the slowest with 400", () => {
+    const [{ each, whole, says, real }] = shows("query-plans", "errand"), a = errand(says, each, whole), b = errand(real, each, whole); expect(a.one).toBeLessThan(a.all); expect(b.one).toBeGreaterThan(b.all); expect(Math.round(0.29 * 8034)).toBeGreaterThan(2000);
+  });
+
+  it("only one screen leaks, and only while each screen filters", () => {
+    const [{ rows, screens }] = shows("postgres-rls", "doors"), leaks = (guard: "screen" | "table") => screens.map((x) => shown(rows, 0, !!x.forgot, guard).filter((k) => rows[k].who !== 0).length); expect(leaks("screen")).toEqual([0, 0, 2]); expect(leaks("table")).toEqual([0, 0, 0]);
+  });
+
+  it("giving up after 2 seconds stops 7 people instead of 29", () => {
+    const [d] = shows("schema-migrations", "doorway"), wait = doorway(d, "wait"), again = doorway(d, "try"); expect(wait.filter((x) => x > 0)).toHaveLength(29); expect(again.filter((x) => x > 0)).toHaveLength(7); expect(Math.max(...again)).toBe(d.limit); expect(sum(wait)).toBeGreaterThan(20 * sum(again));
+    const [{ actions, end }] = shows("schema-migrations", "quest"), done: number[] = []; for (const k of [1, 2, 3, 0]) { expect(actions[k].needs.every((x) => done.includes(x))).toBe(true); done.push(k); } expect(done.at(-1)).toBe(end);
+  });
+});
+
 describe("lessons about looking after a model", () => {
   const range = (n: number) => Array.from({ length: n }, (_, k) => k);
 
@@ -1157,6 +1215,12 @@ def model(question, effort, limit):
     "encoder-vs-decoder": 'small = lambda ad: ("ok", 0.97) if "bike" in ad else ("ok", 0.4)\nbig = lambda ad: "rule 7"\n',
     "model-selection": 'score = {"best": 94, "medium": 91, "small": 78}.get\n',
     distillation: 'turn = [0]\ndef big(m):\n    turn[0] += 1\n    return "billing" if m != "odd" else turn[0]\nsmall = lambda m: ("small says", 0.9 if m == "clear" else 0.5)\n',
+    sharding: 'from hashlib import md5\nnumber = lambda key: int(md5(key.encode()).hexdigest()[:8], 16)\n',
+    "consistent-hashing": 'machines = ["Ana", "Leo", "Mia"]\n',
+    consensus: "log, term = [], 5\n",
+    "event-driven": 'events = [("came in", 200), ("went out", 60), ("went out", 15), ("went out", 40), ("went out", 40)]\n',
+    "sagas-outbox": 'seen = []\ninsist = lambda u: u()\nbook_flight, book_hotel = lambda: True, lambda: False\ncancel_flight, cancel_hotel = lambda: seen.append("flight"), lambda: seen.append("hotel")\n',
+    "schema-migrations": "rest = lambda s: None\n",
     "synthetic-data": 'todo = [("a", 1), ("b", 2), ("a", 1), ("c", 3)]\nwrite = lambda: todo.pop(0)\nother_ai = {"a": 1, "b": 9, "c": 3}.get\n',
     "back-of-envelope": "from math import ceil\n",
     "llm-reference-architecture": `class Down(Exception): pass
@@ -1284,6 +1348,15 @@ finish(review("x", [no, yes, no])) is True and finish(review("x", [no, no])) is 
     "model-routing": "answer('r1') == {'topic': 'refund', 'rule': 'r1'} and answer('r9') == 'large' and answer('x' * 9000) == 'large'",
     "semantic-caching": "[reply('ana', 'q'), reply('ana', 'q'), reply('leo', 'alike'), reply('leo', 'q')] == ['new: q', 'new: q', 'old', 'new: q'] and asked == ['q', 'q']",
     "llm-gateway": "call('a', 'hello') == 'backup: hello' and (down.add('backup') or call('a', 'you') == 'Nobody is answering') and call('a', 'one more') == 'Over your limit'",
+    "cap-pacelc": "(lambda C: [read('photo', [C(1, 'old', False), C(2, 'new', True)]), read('permission', [C(1, 'yes', True), C(2, 'no', True), C(1, 'yes', False)]), read('permission', [C(1, 'yes', True), C(2, 'no', False), C(1, 'yes', False)])] == ['old', 'no', 'no'])(lambda v, x, ok: type('C', (), {'version': v, 'value': x, 'answers': lambda s: ok})())",
+    "consistency-models": "(lambda main, slow: [save('ana', 'hi', main), read('ana', [slow], main), read('leo', [slow], main)] == [None, ['hi'], []])(type('M', (), {'t': [], 'add': lambda s, x: s.t.append(x) or len(s.t), 'all': lambda s: s.t})(), type('S', (), {'position': 0, 'all': lambda s: []})())",
+    replication: "(lambda C: [save('cup', [], [C(0), C(1)], 1), save('cup', [], [C(0), C(1)], 2), save('cup', [], [C(1), C(1)], 2)] == ['noted', 'not sure', 'noted'])(lambda ok: type('C', (), {'send': lambda s, o: ok})())",
+    sharding: "[drawer('leo', 1) == drawer('leo', 2), len({f'ana#{o % 3}' for o in (71, 72, 73)}), 71 % 3, 72 % 3] == [True, 3, 2, 0]",
+    "consistent-hashing": "[len(ring), who('Mia') == who('Mia'), {who(f'chat {k}') for k in range(200)} == set(machines), sorted(ring) == ring] == [300, True, True, True]",
+    consensus: "(lambda M: [decide('x', [M(1), M(1), M(0), M(0)]), decide('x', [M(1), M(0), M(0), M(0)]), decide('x', [M(1), M(0)]), decide('x', [M(1), M(0), M(0)])] == [True, False, True, False])(lambda ok: type('M', (), {'store': lambda s, t, e: ok})())",
+    "event-driven": "[left, apply(10, ('went out', 4)), apply(10, ('note', 4))] == [45, 6, 10]",
+    "sagas-outbox": "[seen[:], saga([(lambda: True, lambda: seen.append('flight')), (lambda: True, lambda: seen.append('hotel')), (lambda: False, None)]), seen, saga([(lambda: True, None)])] == [['flight'], 'cancelled', ['flight', 'hotel', 'flight'], 'done']",
+    "schema-migrations": "(lambda R, T: [copy_old(t := T([R(k) for k in range(1, 26)]), 10), {r.full_name for r in t.rows}, t.saved] == [None, {'ana'}, 3])(lambda k: type('R', (), {'id': k, 'name': 'ana', 'full_name': None})(), lambda rows: type('T', (), {'rows': rows, 'saved': 0, 'after': lambda s, last, n: [r for r in s.rows if r.id > last][:n], 'save': lambda s, r: setattr(s, 'saved', s.saved + 1)})())",
     "ml-lifecycle": "[ship(new, old), ship(old, old), ship({**new, 'new people': 83.5}, old)] == ['no: new people', 'yes', 'yes']",
     llmops: "[changed(today, new), changed(today, today)] == [['prompt'], []]",
     "feature-store": "[as_of(kitchen, now=t) for t in (690, 800, 700, 600, 500)] == [18, None, 25, 12, None]",
@@ -1353,7 +1426,7 @@ finish(review("x", [no, yes, no])) is True and finish(review("x", [no, no])) is 
     "intervals": "merge([[8, 10], [2, 6], [9, 12], [1, 3]]) == [[1, 6], [8, 12]] and merge([[1, 9], [4, 5]]) == [[1, 9]]",
   };
   it.each(Object.entries(CHECKS))("%s", (id, check) => {
-    const code = shows(id, "code").map((x) => x.source).join("\n");
+    const code = shows(id, "code").filter((x) => x.lang === "python").map((x) => x.source).join("\n");
     expect(py.runPython(`${NODE}${BEFORE[id] ?? ""}${code}\n${check}`, { globals: py.globals.get("dict")() })).toBe(true);
   });
 });

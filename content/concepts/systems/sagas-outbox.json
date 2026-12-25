@@ -16,46 +16,171 @@
     "orchestration vs choreography",
     "2PC"
   ],
-  "tldr": {
-    "en": "Without distributed transactions, a saga chains local transactions and undoes completed steps with compensating actions on failure; the outbox makes each \"update DB + publish event\" atomic by writing both in one local transaction.",
-    "es": "Sin transacciones distribuidas, una saga encadena transacciones locales y deshace los pasos completados con acciones compensatorias si algo falla; el outbox hace atómico cada \"actualizar la base + publicar evento\" escribiendo ambos en una sola transacción local."
-  },
+  "tldr": { "en": "When something takes several steps in different systems, you can't undo it all at once. A saga gives each step its way of being undone. The outbox makes sure that, if you save something, the notice to the others also goes out.", "es": "Cuando algo son varios pasos en sistemas distintos, no puedes deshacerlo todo de una vez. Una saga le da a cada paso su forma de deshacerse. El outbox asegura que, si guardas algo, el aviso a los demás también salga." },
   "analogy": {
     "en": "Booking a trip yourself: flight first, then hotel. If the hotel is full you don't rewind time, you cancel the flight, maybe paying a fee. That cancellation is a compensation.",
     "es": "Organizar un viaje por tu cuenta: primero el vuelo, luego el hotel. Si el hotel está lleno, no rebobinas el tiempo: cancelas el vuelo, quizá pagando una penalidad. Esa cancelación es una compensación."
   },
+  "lesson": [
+    {
+      "title": { "en": "The trip that couldn't be", "es": "El viaje que no pudo ser" },
+      "body": { "en": "You're organising a trip: flight, hotel and car. They're three companies, and none of them knows about the others. Book them, and see what happens.", "es": "Organizas un viaje: vuelo, hotel y auto. Son tres empresas, y ninguna sabe de las otras. Reserva, y mira qué pasa." },
+      "show": {
+        "kind": "unwind",
+        "steps": [
+          {
+            "label": { "en": "Flight", "es": "Vuelo" },
+            "undo": { "en": "Cancel the flight", "es": "Cancelar el vuelo" },
+            "costs": 420
+          },
+          {
+            "label": { "en": "Hotel", "es": "Hotel" },
+            "undo": { "en": "Cancel the hotel", "es": "Cancelar el hotel" },
+            "costs": 310
+          },
+          { "label": { "en": "Car", "es": "Auto" }, "undo": { "en": "Cancel the car", "es": "Cancelar el auto" }, "costs": 0 }
+        ],
+        "reason": { "en": "there are none left", "es": "no queda ninguno" },
+        "fee": 30
+      }
+    },
+    {
+      "title": { "en": "Each step, with its way back", "es": "Cada paso, con su vuelta" },
+      "body": { "en": "That's a saga: a chain of steps where each one has a second one that makes up for it, called a compensation. It isn't going back in time. It's doing something new that sets things right.", "es": "Eso es una saga: una cadena de pasos donde cada uno tiene otro que lo compensa, la compensación. No es volver atrás en el tiempo. Es hacer algo nuevo que deja las cosas en orden." },
+      "ask": {
+        "q": { "en": "You charged a card, and you have to undo it. What's its compensation?", "es": "Cobraste una tarjeta, y hay que deshacerlo. ¿Cuál es su compensación?" },
+        "options": [
+          { "en": "Giving the money back", "es": "Devolver el dinero" },
+          { "en": "Deleting the charge", "es": "Borrar el cobro" },
+          { "en": "Charging zero", "es": "Cobrar cero" }
+        ],
+        "answer": 0,
+        "why": { "en": "The charge happened, and it stays in the statement. The refund is another movement.", "es": "El cobro ocurrió, y queda en el estado de cuenta. La devolución es otro movimiento." }
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "After each step that goes well, you note down how to undo it. If one fails, you go through that list from the end to the beginning.", "es": "Después de cada paso que sale bien, anotas cómo deshacerlo. Si uno falla, recorres esa lista desde el final hasta el principio." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "A saga", "es": "Una saga" },
+        "source": "def saga(steps):\n    undos = []\n    for do, undo in steps:\n        if do():\n            undos.append(undo)\n        else:\n            for u in undos[::-1]:\n                insist(u)\n            return \"cancelled\"\n    return \"done\"\n\nsaga([(book_flight, cancel_flight),\n      (book_hotel, cancel_hotel)])"
+      },
+      "ask": {
+        "q": { "en": "Why `insist(u)` and not just `u()`?", "es": "¿Por qué `insist(u)` y no solo `u()`?" },
+        "options": [
+          { "en": "Cancelling can fail too, and it has to get done", "es": "Cancelar también puede fallar, y tiene que quedar hecho" },
+          { "en": "So it's faster", "es": "Para que sea más rápido" },
+          { "en": "To cancel twice", "es": "Para cancelar dos veces" }
+        ],
+        "answer": 0,
+        "why": { "en": "And as it may arrive twice, cancelling something already cancelled must do nothing. See [[idempotency]].", "es": "Y como puede llegar dos veces, cancelar algo ya cancelado no debe hacer nada. Mira [[idempotency]]." }
+      }
+    },
+    {
+      "title": { "en": "What can't be undone goes last", "es": "Lo que no se deshace va al final" },
+      "body": { "en": "Between the first step and the last, others can see the job half done. That's why a booking is saved as \"pending\" until everything is ready. And whatever has no way back is left for the end.", "es": "Entre el primer paso y el último, otros pueden ver el trabajo a medias. Por eso una reserva se guarda como «pendiente» hasta que esté todo. Y lo que no tiene vuelta atrás se deja para el final." },
+      "ask": {
+        "q": { "en": "An order has three steps: set the cup aside, send the \"it's on its way!\" email, and check the address. Which goes last?", "es": "Un pedido tiene tres pasos: apartar la taza, enviar el correo «¡va en camino!», y revisar la dirección. ¿Cuál va al final?" },
+        "options": [
+          { "en": "The email", "es": "El correo" },
+          { "en": "Setting the cup aside", "es": "Apartar la taza" },
+          { "en": "Checking the address", "es": "Revisar la dirección" }
+        ],
+        "answer": 0,
+        "why": { "en": "The cup goes back on the shelf. An email that's been read can't be unread.", "es": "La taza vuelve al estante. Un correo leído ya no se puede «desleer»." }
+      }
+    },
+    {
+      "title": { "en": "Save it and tell the others", "es": "Guardar y avisar" },
+      "body": { "en": "Inside each step there's another trap. You save the order in your database, and tell the shipping team. They're two things. And if the power goes out just between them?", "es": "Dentro de cada paso hay otra trampa. Guardas el pedido en tu base de datos, y le avisas al equipo de envíos. Son dos cosas. ¿Y si se corta la luz justo entre las dos?" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "In which order?", "es": "¿En qué orden?" },
+        "out": { "en": "After the power cut", "es": "Después del corte" },
+        "options": [
+          {
+            "label": { "en": "Save, and then tell", "es": "Guardar, y luego avisar" },
+            "text": { "en": "The order is saved. Shipping never found out.", "es": "El pedido está guardado. Envíos nunca se enteró." },
+            "note": { "en": "The customer paid and waits for a parcel that nobody is preparing.", "es": "El cliente pagó, y espera un paquete que nadie está preparando." }
+          },
+          {
+            "label": { "en": "Tell, and then save", "es": "Avisar, y luego guardar" },
+            "text": { "en": "Shipping prepares an order that doesn't exist.", "es": "Envíos prepara un pedido que no existe." },
+            "note": { "en": "Even worse: you send something that nobody has ordered.", "es": "Peor todavía: envías algo que nadie pidió." }
+          },
+          {
+            "label": { "en": "Save both together", "es": "Guardar las dos juntas" },
+            "text": { "en": "The order and its notice are there. It goes out when the power is back.", "es": "El pedido y su aviso están ahí. Sale cuando vuelve la luz." },
+            "note": { "en": "The notice waits in your database until somebody sends it. It's called an outbox.", "es": "El aviso espera en tu base de datos hasta que alguien lo envíe. Se llama outbox, o bandeja de salida." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The outbox, in code", "es": "El outbox, en código" },
+      "body": { "en": "The order and the notice go into the same database, in the same transaction: both or neither. Then a small program reads the notices and sends them.", "es": "El pedido y el aviso van a la misma base de datos, en la misma transacción: los dos o ninguno. Después, un programa pequeño lee los avisos y los envía." },
+      "show": {
+        "kind": "code",
+        "lang": "sql",
+        "title": { "en": "Both or neither", "es": "Los dos o ninguno" },
+        "source": "begin;\n\ninsert into orders (id, status)\nvalues (42, 'paid');\n\ninsert into outbox (id, message)\nvalues (9001, 'order 42 is paid');\n\ncommit;"
+      },
+      "ask": {
+        "q": { "en": "The program sends notice 9001 and shuts down before marking it as sent. What does it do when it comes back?", "es": "El programa envía el aviso 9001 y se apaga antes de marcarlo como enviado. ¿Qué hace al volver?" },
+        "options": [
+          { "en": "It sends it again", "es": "Lo envía otra vez" },
+          { "en": "It loses it", "es": "Lo pierde" },
+          { "en": "It cancels the order", "es": "Cancela el pedido" }
+        ],
+        "answer": 0,
+        "why": { "en": "It arrives at least once, sometimes twice. Whoever receives it notes the number, and ignores 9001 if they already had it.", "es": "Llega al menos una vez, a veces dos. Quien lo recibe anota el número, e ignora el 9001 si ya lo tenía." }
+      }
+    },
+    {
+      "title": { "en": "An assistant that books trips", "es": "Un asistente que reserva viajes" },
+      "body": { "en": "Now it's an AI that books. The flight went well, and the hotel says \"sold out\". Somebody has to cancel the flight. (Example.)", "es": "Ahora reserva una IA. El vuelo salió bien, y el hotel dice «agotado». Alguien tiene que cancelar el vuelo. (Ejemplo.)" },
+      "ask": {
+        "q": { "en": "Who cancels it?", "es": "¿Quién lo cancela?" },
+        "options": [
+          { "en": "The program, with the undo it noted down", "es": "El programa, con la vuelta que anotó" },
+          { "en": "The model, as it sees fit", "es": "El modelo, como le parezca" },
+          { "en": "The customer, by phone", "es": "El cliente, por teléfono" }
+        ],
+        "answer": 0,
+        "why": { "en": "The model chooses the trip and looks for another hotel. Undoing is code that's already written and tested, not something to improvise.", "es": "El modelo elige el viaje y busca otro hotel. Deshacer es código ya escrito y probado, no algo que se improvisa." }
+      }
+    },
+    {
+      "title": { "en": "When it's too much", "es": "Cuándo sobra" },
+      "body": { "en": "If everything is in the same database, you don't need any of this. A normal transaction undoes everything by itself, and better.\n\nThat's why it's worth thinking twice before splitting a system in two.", "es": "Si todo está en la misma base de datos, no necesitas nada de esto. Una transacción normal lo deshace todo sola, y mejor.\n\nPor eso conviene pensarlo dos veces antes de partir un sistema en dos." },
+      "ask": {
+        "q": { "en": "Orders and stock are two tables of the same database. How do you make sure both change, or neither?", "es": "Pedidos y existencias son dos tablas de la misma base de datos. ¿Cómo aseguras que cambien las dos, o ninguna?" },
+        "options": [
+          { "en": "With a transaction", "es": "Con una transacción" },
+          { "en": "With a saga", "es": "Con una saga" },
+          { "en": "With an outbox", "es": "Con un outbox" }
+        ],
+        "answer": 0,
+        "why": { "en": "`begin`, both changes, `commit`. If something fails in the middle, it's as if nothing had happened.", "es": "`begin`, los dos cambios, `commit`. Si algo falla en el medio, es como si no hubiera pasado nada." }
+      }
+    }
+  ],
   "explain": {
     "en": "A business action often spans services that each own their database: reserve stock, charge the card, create the shipment. **Two-phase commit** across them is rarely available (brokers and SaaS APIs don't join an XA transaction) and blocks participants if the coordinator dies. Instead:\n\n**Saga**: a sequence of *local* transactions, each paired with a **compensating action** that semantically undoes it (a refund, not a DELETE). If step 3 fails, run the compensations for steps 2 and 1. Sagas have **no isolation**: others can see the in-between state, so mark it (`status = PENDING`) and put the irreversible step last.\n\n- **Orchestration**: one coordinator (Temporal, AWS Step Functions) tells each service what to do. The flow is explicit and testable.\n- **Choreography**: each service reacts to the previous one's event. No central brain, but the flow lives nowhere and cycles creep in.\n\n**Transactional outbox** solves the **dual-write problem** inside every step: \"update my DB, then publish an event\" is two writes, and a crash in between leaves them disagreeing. Write the event to an `outbox` table *in the same transaction* as the business change; a relay publishes it by polling or by **CDC** (Debezium tailing the WAL). Delivery is at-least-once, so consumers must be idempotent ([[idempotency]]).",
     "es": "Una acción de negocio suele cruzar servicios que tienen cada uno su propia base: reservar stock, cobrar la tarjeta, crear el envío. El **two-phase commit** entre ellos casi nunca está disponible (los brokers y las APIs SaaS no participan en una transacción XA) y bloquea a los participantes si el coordinador muere. En su lugar:\n\n**Saga**: una secuencia de transacciones *locales*, cada una con una **acción compensatoria** que la deshace en términos de negocio (un reembolso, no un DELETE). Si falla el paso 3, ejecutas las compensaciones de los pasos 2 y 1. Las sagas **no tienen aislamiento**: otros pueden ver el estado intermedio, así que márcalo (`status = PENDING`) y deja el paso irreversible para el final.\n\n- **Orquestación**: un coordinador (Temporal, AWS Step Functions) le dice a cada servicio qué hacer. El flujo es explícito y se puede probar.\n- **Coreografía**: cada servicio reacciona al evento del anterior. No hay un cerebro central, pero el flujo no vive en ningún lado y aparecen ciclos.\n\nEl **transactional outbox** resuelve el **problema de la doble escritura** dentro de cada paso: \"actualizo mi base y luego publico un evento\" son dos escrituras, y una caída entre ambas las deja en desacuerdo. Escribe el evento en una tabla `outbox` *en la misma transacción* que el cambio de negocio; un relay lo publica haciendo polling o con **CDC** (Debezium leyendo el WAL). La entrega es at-least-once, así que los consumidores deben ser idempotentes ([[idempotency]])."
   },
   "keyPoints": [
-    {
-      "en": "**2PC** is rarely available across services: brokers and SaaS APIs don't join an XA transaction.",
-      "es": "**2PC** casi nunca está disponible entre servicios: los brokers y las APIs SaaS no se suman a una transacción XA."
-    },
-    {
-      "en": "A **compensating action** undoes a step semantically: a refund, not a DELETE.",
-      "es": "Una **acción compensatoria** deshace un paso en lo semántico: un reembolso, no un DELETE."
-    },
-    {
-      "en": "Sagas have **no isolation**: mark in-between state as PENDING and put the irreversible step last.",
-      "es": "Las sagas **no tienen aislamiento**: marca el estado intermedio como PENDING y deja el paso irreversible al final."
-    },
-    {
-      "en": "**Orchestration** (Temporal, Step Functions) keeps the flow explicit; choreography has no central brain, so the flow lives nowhere.",
-      "es": "La **orquestación** (Temporal, Step Functions) deja el flujo explícito; la coreografía no tiene cerebro central y el flujo no vive en ningún lado."
-    },
-    {
-      "en": "The **outbox** relay publishes by polling or CDC, at least once, so consumers must be idempotent.",
-      "es": "El relay del **outbox** publica por polling o CDC, al menos una vez, así que los consumidores deben ser idempotentes."
-    }
+    { "en": "**The problem:** several steps in several systems. If the third fails, nobody undoes the other two for you.", "es": "**El problema:** varios pasos en varios sistemas. Si falla el tercero, nadie deshace los otros dos por ti." },
+    { "en": "**Saga:** each step has its compensation. If one fails, you do them from the last to the first.", "es": "**Saga:** cada paso tiene su compensación. Si uno falla, las haces desde la última hasta la primera." },
+    { "en": "**What has no way back goes last,** and in the meantime everything is \"pending\".", "es": "**Lo que no tiene vuelta va al final,** y mientras tanto todo está «pendiente»." },
+    { "en": "**Outbox:** save the change and its notice together, in the same transaction. Another program sends it.", "es": "**Outbox:** guarda el cambio y su aviso juntos, en la misma transacción. Otro programa lo envía." },
+    { "en": "**A notice can arrive twice:** whoever receives it recognises it by its number.", "es": "**Un aviso puede llegar dos veces:** quien lo recibe lo reconoce por su número." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  subgraph SAGA[\"Orchestrated saga\"]\n    O[Orchestrator] -->|step 1 ok| F[Reserve flight]\n    O -->|step 2 ok| H[Reserve hotel]\n    O -->|step 3 fails| P[Charge card]\n    O -->|compensate 2| CH[Cancel hotel]\n    O -->|compensate 1| CF[Cancel flight]\n  end\n  subgraph OUTBOX[\"Transactional outbox, inside each step\"]\n    S[Service] -->|one local transaction| DB[(\"Business row<br/>+ outbox row\")]\n    DB -->|CDC reads WAL| R[\"Relay (Debezium)\"]\n    R --> K[(Kafka topic)]\n    K --> C[\"Consumer<br/>dedupes by event id\"]\n  end",
-    "caption": {
-      "en": "The saga undoes completed steps in reverse order; the outbox guarantees each step's state change and its event commit together.",
-      "es": "La saga deshace los pasos completados en orden inverso; el outbox garantiza que el cambio de estado de cada paso y su evento se confirmen juntos."
-    }
+    "code": "flowchart TD\n  F[\"1. Book flight\"] -->|ok| H[\"2. Book hotel\"]\n  H -->|ok| P[\"3. Charge card\"]\n  P -->|fails| CH[Cancel hotel]\n  CH --> CF[Cancel flight]\n  CF --> X[Nothing left half done]\n  P -->|ok| OK[Trip booked]",
+    "caption": { "en": "On the way down, the three steps. If the last one fails, you go back through the ones that went well, starting from the last. The charge goes at the end because it's the hardest to undo.", "es": "De bajada, los tres pasos. Si falla el último, vuelves por los que salieron bien, empezando por el último. El cobro va al final porque es lo más difícil de deshacer." }
   },
   "code": {
     "lang": "python",
@@ -65,10 +190,7 @@
     },
     "source": "import json, uuid\nimport psycopg\nfrom psycopg.types.json import Jsonb\n\ndef place_order(conn: psycopg.Connection, user_id: int, total: int) -> int:\n    # Order row and its event commit together or not at all: no dual write\n    with conn.transaction():\n        order_id = conn.execute(\n            \"INSERT INTO orders (user_id, total, status) \"\n            \"VALUES (%s, %s, 'PENDING') RETURNING id\", (user_id, total)).fetchone()[0]\n        conn.execute(\n            \"INSERT INTO outbox (id, aggregate_id, type, payload) VALUES (%s, %s, %s, %s)\",\n            (uuid.uuid4(), order_id, \"OrderPlaced\",\n             Jsonb({\"order_id\": order_id, \"total\": total})))\n    return order_id\n\ndef relay_once(conn: psycopg.Connection, producer, batch: int = 100) -> None:\n    # Debezium would tail the WAL instead of polling. At-least-once: a crash\n    # after flush() but before DELETE re-publishes, so consumers dedupe by id.\n    with conn.transaction():\n        rows = conn.execute(\n            \"SELECT id, aggregate_id, type, payload FROM outbox \"\n            \"ORDER BY created_at LIMIT %s FOR UPDATE\", (batch,)).fetchall()\n        for id_, agg, type_, payload in rows:\n            producer.send(\"orders\",\n                          key=str(agg).encode(),   # same key = same partition = ordered\n                          value=json.dumps({\"id\": str(id_), \"type\": type_, **payload}).encode())\n        producer.flush()\n        conn.execute(\"DELETE FROM outbox WHERE id = ANY(%s)\", ([r[0] for r in rows],))"
   },
-  "example": {
-    "en": "A travel agent (LLM) plans three tool calls: reserve a flight ($420), reserve a hotel ($310), charge the card. The hotel API returns *sold out*. The orchestrator (Temporal), not the model, runs the registered compensation `cancel_flight(booking_id)`, retrying until it succeeds, and the agent replans with another hotel. Each tool's DB write and its `ToolExecuted` event go through an outbox, so billing never charges for a booking that was rolled back and never misses one that committed. Charging the card is the pivot: last, and behind user confirmation.",
-    "es": "Un agente de viajes (LLM) planea tres tool calls: reservar un vuelo ($420), reservar un hotel ($310) y cobrar la tarjeta. La API del hotel responde *agotado*. El orquestador (Temporal), no el modelo, ejecuta la compensación registrada `cancel_flight(booking_id)`, reintentando hasta que funcione, y el agente vuelve a planear con otro hotel. La escritura en la base de cada herramienta y su evento `ToolExecuted` pasan por un outbox, así que facturación nunca cobra una reserva revertida ni se pierde una confirmada. Cobrar la tarjeta es el pivote: va al final y detrás de la confirmación del usuario."
-  },
+  "example": { "en": "An assistant plans a trip in three steps: book a flight (**$420**), book a hotel (**$310**) and charge the card. The hotel answers *\"sold out\"*.\n\nThe program, not the model, cancels the flight, and tries until it succeeds. Then the assistant looks for another hotel.\n\nEach step saves its change and its notice together, with an outbox. So the billing team never charges for a cancelled booking, and never misses one that went well.\n\nThe charge is the last step, and a person confirms it first.", "es": "Un asistente organiza un viaje en tres pasos: reservar un vuelo (**$420**), reservar un hotel (**$310**) y cobrar la tarjeta. El hotel responde *«agotado»*.\n\nEl programa, no el modelo, cancela el vuelo, y lo intenta hasta lograrlo. Después el asistente busca otro hotel.\n\nCada paso guarda su cambio y su aviso juntos, con un outbox. Así el equipo de facturación nunca cobra una reserva cancelada, ni se pierde una que salió bien.\n\nEl cobro es el último paso, y antes lo confirma una persona." },
   "pros": [
     {
       "en": "Cross-service consistency without 2PC or distributed locks; each service keeps its own database.",

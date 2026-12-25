@@ -346,6 +346,38 @@ test("the lessons about bigger agents can be played: table, crew, drafts, plan, 
   await expect(step(0)).toContainText("would have been a single call");
 });
 
+test("the lessons about data in several places can be played: ticket offices, copies, a fire, drawers, waiters, a storm, coats, tabs, a statement, a trip, a phone book, two clinics, a corridor", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  const says = (i: number, text: string) => expect(step(i)).toContainText(text);
+  await page.goto("/en/c/cap-pacelc/");
+  await press(0, "Never sell without calling"); await says(0, "3 customers left without a ticket."); await press(0, "Sell with their own list"); await says(0, "One seat now has two owners.");
+  await page.goto("/en/c/consistency-models/");
+  await says(0, "It's there, it's gone, it's back."); await press(0, "Send only when all have it"); await says(0, "kept you waiting 9 seconds");
+  await page.goto("/en/c/replication/");
+  await press(0, "New order"); await press(0, "The notebook burns"); await says(0, "2 orders are lost."); await press(0, "When one copy has it"); await press(0, "The notebook burns"); await says(0, "No order is lost.");
+  await page.goto("/en/c/sharding/");
+  await press(0, "To write down today's orders"); await says(0, "They all go into one drawer."); await press(0, "By customer"); await press(0, "All of Ana's orders"); await says(0, "Ana alone fills it with 7 of the 16 orders.");
+  await page.goto("/en/c/consistent-hashing/");
+  await press(0, "A new waiter arrives"); await says(0, "9 of the 12 guests change waiter."); await press(0, "The next waiter around the table"); await press(0, "A new waiter arrives"); await says(0, "3 of the 12 guests change waiter.");
+  await page.goto("/en/c/consensus/");
+  await press(0, "4"); await press(0, "Ana"); await says(0, "Only one side can decide."); await press(0, "Leo"); await says(0, "Neither side can decide");
+  await page.goto("/en/c/sql-vs-nosql/");
+  await press(0, "The red ones"); await says(0, "8 of 8"); await press(0, "With a catalogue"); await says(0, "3 of 8");
+  await page.goto("/en/c/indexes/");
+  await step(0).getByRole("button", { name: "By customer" }).click(); await says(0, "saves much more than it costs"); await step(0).getByRole("button", { name: "By date" }).click(); await says(0, "That's the best mix.");
+  await page.goto("/en/c/event-driven/");
+  await press(0, "Why is there so little?"); await says(0, "You can't tell."); await press(0, "Every movement"); await says(0, "You were charged for dinner twice!");
+  await page.goto("/en/c/sagas-outbox/");
+  for (let k = 0; k < 3; k++) await press(0, "Make the next booking"); await says(0, "you've already paid $730"); await press(0, "Cancel the hotel"); await press(0, "Cancel the flight"); await says(0, "The airline doesn't answer."); await press(0, "Cancel the flight"); await says(0, "Everything is cancelled.");
+  await page.goto("/en/c/query-plans/");
+  await press(0, "Look them up one by one"); await says(0, "There were 400!"); await press(0, "Count them first"); await press(0, "Copy the whole phone book"); await says(0, "Only the count changed.");
+  await page.goto("/en/c/postgres-rls/");
+  await press(0, "Monthly report"); await says(0, "You're seeing 2 rows that aren't yours."); await press(0, "The table itself"); await says(0, "This screen forgot to filter too.");
+  await page.goto("/en/c/schema-migrations/");
+  await press(4, "Stand in line until it's empty"); await says(4, "29 people had to stop."); await press(4, "Give up after 2 s, try again later"); await says(4, "7 people had to stop.");
+});
+
 test("the lessons about looking after a model can be played: a year, a match, twin columns, a café, a freezer, a cake, dials, a bakery, videos, pipes", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();

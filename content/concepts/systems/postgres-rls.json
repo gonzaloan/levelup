@@ -4,56 +4,233 @@
   "level": "advanced",
   "title": { "en": "Postgres row-level security (RLS)", "es": "Row-level security (RLS) en Postgres" },
   "aliases": ["RLS", "row-level security", "CREATE POLICY", "FORCE ROW LEVEL SECURITY", "BYPASSRLS", "Supabase RLS", "auth.uid()", "SET LOCAL"],
-  "tldr": {
-    "en": "Row-level security makes Postgres add a policy's condition to every query on a table, so a tenant only reads and writes its own rows even when the application forgets the filter.",
-    "es": "Row-level security hace que Postgres agregue la condición de una policy a cada consulta sobre una tabla, así un tenant solo lee y escribe sus propias filas aunque la aplicación olvide el filtro."
-  },
+  "tldr": { "en": "A rule that lives in the table itself: each person only sees and changes their own rows. Even if a screen forgets to filter, the database doesn't hand over other people's data.", "es": "Una regla que vive en la tabla misma: cada quien solo ve y cambia sus propias filas. Aunque una pantalla olvide filtrar, la base de datos no entrega datos ajenos." },
   "analogy": {
     "en": "A hotel key card: the elevator decides which floors you reach, whatever button you press. The app can send any query; the database still only opens your floor.",
     "es": "Una tarjeta de hotel: el ascensor decide a qué pisos llegas, aprietes el botón que aprietes. La app puede mandar cualquier consulta; la base igual solo abre tu piso."
   },
+  "lesson": [
+    {
+      "title": { "en": "The screen that forgot", "es": "La pantalla que olvidó" },
+      "body": { "en": "Two clinics use the same program, and their appointments are in the same table. Each one must see only its own. You are the Sol clinic: open the screens.", "es": "Dos clínicas usan el mismo programa, y sus citas están en la misma tabla. Cada una debe ver solo las suyas. Eres la clínica Sol: abre las pantallas." },
+      "show": {
+        "kind": "doors",
+        "people": [
+          { "en": "Sol clinic", "es": "clínica Sol" },
+          { "en": "Luna clinic", "es": "clínica Luna" }
+        ],
+        "rows": [
+          { "who": 0, "text": { "en": "Ana, Monday 9:00", "es": "Ana, lunes 9:00" } },
+          { "who": 1, "text": { "en": "Teo, Monday 9:30", "es": "Teo, lunes 9:30" } },
+          { "who": 0, "text": { "en": "Leo, Tuesday 11:00", "es": "Leo, martes 11:00" } },
+          { "who": 1, "text": { "en": "Mia, Friday 16:00", "es": "Mia, viernes 16:00" } }
+        ],
+        "screens": [
+          { "label": { "en": "Diary", "es": "Agenda" } },
+          { "label": { "en": "Search", "es": "Buscador" } },
+          { "label": { "en": "Monthly report", "es": "Informe del mes" }, "forgot": true }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The hotel's key card", "es": "La tarjeta del hotel" },
+      "body": { "en": "In a hotel, your card only opens your floor, whichever button you press. This is the same. It's called row-level security, or RLS. And by default the door is closed.", "es": "En un hotel, tu tarjeta solo abre tu piso, aprietes el botón que aprietes. Esto es igual. Se llama row-level security, o RLS. Y por defecto, la puerta está cerrada." },
+      "ask": {
+        "q": { "en": "You turn on RLS on a table, and haven't written any rule yet. What does the app see?", "es": "Activas RLS en una tabla, y todavía no escribiste ninguna regla. ¿Qué ve la app?" },
+        "options": [
+          { "en": "Nothing", "es": "Nada" },
+          { "en": "Everything", "es": "Todo" },
+          { "en": "Only the new rows", "es": "Solo las filas nuevas" }
+        ],
+        "answer": 0,
+        "why": { "en": "If nobody has said who can come in, nobody does. It's annoying, but it's the safe mistake.", "es": "Si nadie dijo quién puede entrar, no entra nadie. Es molesto, pero es el error seguro." }
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "You turn it on, and write the rule: a row can be seen if its clinic is the one that's connected. Postgres adds it to all the queries.", "es": "La activas, y escribes la regla: una fila se ve si su clínica es la que está conectada. Postgres se la agrega a todas las consultas." },
+      "show": {
+        "kind": "code",
+        "lang": "sql",
+        "title": { "en": "The rule of the table", "es": "La regla de la tabla" },
+        "source": "alter table visits\n  enable row level security;\n\ncreate policy only_mine on visits\nusing (\n  clinic = current_setting(\n    'app.clinic')::int\n);\n\nselect * from visits;  -- only mine"
+      },
+      "ask": {
+        "q": { "en": "The last line has no `where`. What does the Sol clinic see?", "es": "La última línea no tiene `where`. ¿Qué ve la clínica Sol?" },
+        "options": [
+          { "en": "Only its visits", "es": "Solo sus citas" },
+          { "en": "Everyone's visits", "es": "Las citas de todas" },
+          { "en": "An error", "es": "Un error" }
+        ],
+        "answer": 0,
+        "why": { "en": "It's as if Postgres wrote the `where` for you, every time.", "es": "Es como si Postgres escribiera el `where` por ti, siempre." }
+      }
+    },
+    {
+      "title": { "en": "Looking and writing", "es": "Mirar y escribir" },
+      "body": { "en": "The rule has two parts. With `USING` you decide which rows can be seen. With `WITH CHECK`, which ones can be written. And they don't behave the same.", "es": "La regla tiene dos partes. Con `USING` decides qué filas se pueden ver. Con `WITH CHECK`, las que se pueden escribir. Y no se portan igual." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "The Sol clinic tries to…", "es": "La clínica Sol intenta…" },
+        "out": { "en": "What Postgres does", "es": "Lo que hace Postgres" },
+        "options": [
+          {
+            "label": { "en": "See one of Luna's visits", "es": "Ver una cita de Luna" },
+            "text": { "en": "0 rows.", "es": "0 filas." },
+            "note": { "en": "There's no warning. For Sol, that row doesn't exist.", "es": "No hay aviso. Para Sol, esa fila no existe." }
+          },
+          {
+            "label": { "en": "Write a visit for Luna", "es": "Escribir una cita para Luna" },
+            "text": { "en": "Error: that row breaks the rule.", "es": "Error: esa fila rompe la regla." },
+            "note": { "en": "Here it does complain: somebody is trying to leave something in another's house.", "es": "Aquí sí protesta: alguien intenta dejar algo en casa ajena." }
+          },
+          {
+            "label": { "en": "Delete all the visits", "es": "Borrar todas las citas" },
+            "text": { "en": "Sol's are deleted. Luna's are still there.", "es": "Se borran las de Sol. Las de Luna siguen ahí." },
+            "note": { "en": "It only finds its own. It can only hurt itself.", "es": "Solo encuentra las suyas. Solo puede hacerse daño a sí misma." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Who says who you are?", "es": "¿Quién dice quién eres?" },
+      "body": { "en": "The rule believes whoever says \"I'm the Sol clinic\". The program says it, after checking the password. But connections are shared: when one finishes, another uses it.", "es": "La regla le cree a quien dice «soy la clínica Sol». Lo dice el programa, después de revisar la contraseña. Pero las conexiones se comparten: cuando una termina, la usa otra." },
+      "show": {
+        "kind": "talk",
+        "people": [
+          { "en": "The program", "es": "El programa" },
+          { "en": "Postgres", "es": "Postgres" }
+        ],
+        "runs": [
+          {
+            "label": { "en": "With SET", "es": "Con SET" },
+            "lines": [
+              { "who": 0, "text": { "en": "SET clinic = Sol", "es": "SET clínica = Sol" } },
+              { "who": 1, "text": { "en": "OK.", "es": "Listo." } },
+              { "who": 0, "text": { "en": "(Sol finishes. Now Luna comes in.)", "es": "(Sol termina. Ahora entra Luna.)" } },
+              { "who": 0, "text": { "en": "Give me the visits.", "es": "Dame las citas." } },
+              { "who": 1, "text": { "en": "Here are Sol's.", "es": "Aquí van las de Sol." } }
+            ],
+            "note": { "en": "The connection kept the last clinic's name. Luna is seeing Sol's data.", "es": "La conexión se quedó con el nombre de la clínica anterior. Luna está viendo los datos de Sol." }
+          },
+          {
+            "label": { "en": "With SET LOCAL", "es": "Con SET LOCAL" },
+            "lines": [
+              { "who": 0, "text": { "en": "SET LOCAL clinic = Sol", "es": "SET LOCAL clínica = Sol" } },
+              { "who": 1, "text": { "en": "OK. Only until you finish.", "es": "Listo. Solo hasta que termines." } },
+              { "who": 0, "text": { "en": "(Sol finishes. Now Luna comes in.)", "es": "(Sol termina. Ahora entra Luna.)" } },
+              { "who": 0, "text": { "en": "Give me the visits.", "es": "Dame las citas." } },
+              { "who": 1, "text": { "en": "You haven't said who you are.", "es": "No me dijiste quién eres." } }
+            ],
+            "note": { "en": "It only lasts for one transaction. If somebody forgets, they see nothing, not what isn't theirs.", "es": "Solo dura una transacción. Si alguien se olvida, no ve nada, en vez de ver lo ajeno." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Who has the master key", "es": "Quién tiene la llave maestra" },
+      "body": { "en": "Some users go through without the rule stopping them. If your program connects with one of those, it's as if there were no rule. And nothing warns you.", "es": "Algunos usuarios pasan sin que la regla los detenga. Si tu programa se conecta con uno de esos, es como si no hubiera regla. Y nada te avisa." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Does the rule stop it?", "es": "¿La regla lo detiene?" },
+        "bins": [
+          { "en": "Yes, it stops it", "es": "Sí, lo detiene" },
+          { "en": "No, it goes through", "es": "No, pasa de largo" }
+        ],
+        "items": [
+          {
+            "text": { "en": "The app, with its own simple user", "es": "La app, con su propio usuario sencillo" },
+            "bin": 0,
+            "why": { "en": "This is how it should be.", "es": "Así es como tiene que ser." }
+          },
+          {
+            "text": { "en": "The owner of the table", "es": "El dueño de la tabla" },
+            "bin": 1,
+            "why": { "en": "It's the most common trap: the app uses the same user that created the tables.", "es": "Es la trampa más común: la app usa el mismo usuario que creó las tablas." }
+          },
+          {
+            "text": { "en": "The owner, with FORCE turned on", "es": "El dueño, con FORCE activado" },
+            "bin": 0,
+            "why": { "en": "FORCE makes the rule count for the owner too.", "es": "FORCE hace que la regla valga también para el dueño." }
+          },
+          {
+            "text": { "en": "The administrator (superuser)", "es": "El administrador (superusuario)" },
+            "bin": 1,
+            "why": { "en": "Always. That's why an app never connects with it.", "es": "Siempre. Por eso una app nunca se conecta con él." }
+          },
+          {
+            "text": { "en": "A screen that forgot to filter", "es": "Una pantalla que olvidó filtrar" },
+            "bin": 0,
+            "why": { "en": "That's exactly what it's for.", "es": "Es justo para lo que sirve." }
+          },
+          {
+            "text": { "en": "A user with BYPASSRLS", "es": "Un usuario con BYPASSRLS" },
+            "bin": 1,
+            "why": { "en": "The name says so: it skips it.", "es": "Lo dice su nombre: se la salta." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "40 million rows", "es": "40 millones de filas" },
+      "body": { "en": "The rule is one more condition in each query. 300 companies share a table with 40 million rows. What does it cost to see your own? (Example.)", "es": "La regla es una condición más en cada consulta. 300 empresas comparten una tabla de 40 millones de filas. ¿Cuánto cuesta ver las tuyas? (Ejemplo.)" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "Is there an index by company?", "es": "¿Hay un índice por empresa?" },
+        "options": [
+          {
+            "label": { "en": "No", "es": "No" },
+            "rows": [
+              { "label": { "en": "Rows it looks at", "es": "Filas que mira" }, "value": "40,000,000", "size": 100, "bad": true }
+            ],
+            "note": { "en": "To know which ones are yours, it looks at them all. In each query.", "es": "Para saber cuáles son tuyas, las mira todas. En cada consulta." }
+          },
+          {
+            "label": { "en": "Yes", "es": "Sí" },
+            "rows": [
+              { "label": { "en": "Rows it looks at", "es": "Filas que mira" }, "value": "~130,000", "size": 1 }
+            ],
+            "note": { "en": "It goes straight to yours. With RLS, that index isn't optional.", "es": "Va directo a las tuyas. Con RLS, ese índice no es opcional." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "When not to use it", "es": "Cuándo no usarla" },
+      "body": { "en": "If each customer has their own database, there's nothing to separate. And if the permissions are complicated (\"whoever has the link, but not on weekends\"), it's better to have a service just for that.\n\nAnd it doesn't replace filtering: it's the net underneath.", "es": "Si cada cliente tiene su propia base de datos, no hay nada que separar. Y si los permisos son enredados («quien tenga el enlace, pero no los fines de semana»), es mejor un servicio aparte.\n\nY no reemplaza a filtrar: es la red de abajo." },
+      "ask": {
+        "q": { "en": "Your team needs a report with the visits of all the clinics. What do you do?", "es": "Tu equipo necesita un informe con las citas de todas las clínicas. ¿Qué haces?" },
+        "options": [
+          { "en": "A separate user, only for that", "es": "Un usuario aparte, solo para eso" },
+          { "en": "Turn RLS off for a while", "es": "Apagar RLS un rato" },
+          { "en": "Give the app the master key", "es": "Darle a la app la llave maestra" }
+        ],
+        "answer": 0,
+        "why": { "en": "Few people use it, and it's written down. The app goes on with its simple user.", "es": "Lo usan pocas personas, y queda anotado. La app sigue con su usuario sencillo." }
+      }
+    }
+  ],
   "explain": {
     "en": "**Row-level security (RLS)** moves the tenant filter from application code into the database. After `ALTER TABLE … ENABLE ROW LEVEL SECURITY`, Postgres adds the table's policies to every query. With RLS on and no policy, the default is **deny all**.\n\n- `USING (expr)` filters **existing** rows for `SELECT`, `UPDATE` and `DELETE`: failing rows are skipped silently.\n- `WITH CHECK (expr)` validates **new** rows from `INSERT` and `UPDATE`: a failing row raises an error, so nobody writes into another tenant.\n- **Permissive** policies combine with OR; **restrictive** ones with AND.\n\nThe tenant must come from verified auth, never from the client:\n\n- **Session setting**: after checking the token, the app runs `SET LOCAL app.tenant_id = '42'` inside the transaction and the policy reads `current_setting('app.tenant_id')`. `SET LOCAL` ends with the transaction, so a pooler like PgBouncer in transaction mode can't hand it to the next client.\n- **Supabase**: policies call `auth.uid()`, the user id from the request's JWT.\n\nThe big trap: **superusers and `BYPASSRLS` roles always skip policies**, and so does the **table owner** unless you set `FORCE ROW LEVEL SECURITY`. Run the app as a separate, non-owner role.\n\nA policy is an extra `WHERE`, so **index the policy column**, and write `(select auth.uid())` so the function runs once per query, not once per row.",
     "es": "**Row-level security (RLS)** lleva el filtro por tenant del código de la aplicación a la base de datos. Después de `ALTER TABLE … ENABLE ROW LEVEL SECURITY`, Postgres agrega las policies de la tabla a cada consulta. Con RLS activo y sin policies, el default es **denegar todo**.\n\n- `USING (expr)` filtra filas **existentes** en `SELECT`, `UPDATE` y `DELETE`: las que no pasan se omiten en silencio.\n- `WITH CHECK (expr)` valida filas **nuevas** de `INSERT` y `UPDATE`: una fila que no pasa lanza un error, así nadie escribe en otro tenant.\n- Las policies **permisivas** se combinan con OR; las **restrictivas**, con AND.\n\nEl tenant tiene que salir de la autenticación verificada, nunca del cliente:\n\n- **Setting de sesión**: tras validar el token, la app ejecuta `SET LOCAL app.tenant_id = '42'` dentro de la transacción y la policy lee `current_setting('app.tenant_id')`. `SET LOCAL` muere con la transacción, así un pooler como PgBouncer en modo transacción no se lo pasa al siguiente cliente.\n- **Supabase**: las policies llaman a `auth.uid()`, el id de usuario que viene en el JWT del request.\n\nLa gran trampa: **los superusuarios y los roles con `BYPASSRLS` siempre se saltan las policies**, y también el **dueño de la tabla**, salvo que actives `FORCE ROW LEVEL SECURITY`. Conecta la app con un rol aparte que no sea dueño.\n\nUna policy es un `WHERE` extra, así que **indexa la columna de la policy** y escribe `(select auth.uid())` para que la función corra una vez por consulta y no una vez por fila."
   },
   "keyPoints": [
-    {
-      "en": "Enable RLS and Postgres adds each policy to every query; with no policy, nothing is visible.",
-      "es": "Activa RLS y Postgres agrega cada policy a cada consulta; sin policies, no se ve nada."
-    },
-    {
-      "en": "`USING` silently filters existing rows; `WITH CHECK` rejects new rows that would land in another tenant.",
-      "es": "`USING` filtra en silencio las filas existentes; `WITH CHECK` rechaza filas nuevas que caerían en otro tenant."
-    },
-    {
-      "en": "Set the tenant with **SET LOCAL** inside the transaction, from verified auth, so a pooler can't leak it.",
-      "es": "Fija el tenant con **SET LOCAL** dentro de la transacción, desde la auth verificada, para que un pooler no lo filtre."
-    },
-    {
-      "en": "Superusers, `BYPASSRLS` roles and the table owner skip policies; use **FORCE** and a non-owner app role.",
-      "es": "Superusuarios, roles `BYPASSRLS` y el dueño de la tabla se saltan las policies: usa **FORCE** y un rol de app distinto del dueño."
-    },
-    {
-      "en": "Index the policy column and wrap calls as `(select auth.uid())` so they run once per query.",
-      "es": "Indexa la columna de la policy y envuelve las llamadas como `(select auth.uid())` para que corran una vez por consulta."
-    }
+    { "en": "**The problem:** many customers in one table. One screen that forgets to filter shows other people's data.", "es": "**El problema:** muchos clientes en una tabla. Una pantalla que olvida filtrar muestra datos ajenos." },
+    { "en": "**The idea:** the rule lives in the table. Postgres adds it to every query. With no rule, nothing is seen.", "es": "**La idea:** la regla vive en la tabla. Postgres la agrega a cada consulta. Sin regla, no se ve nada." },
+    { "en": "**`USING`** hides the rows that aren't yours. **`WITH CHECK`** stops you from writing them.", "es": "**`USING`** esconde las filas que no son tuyas. **`WITH CHECK`** impide escribirlas." },
+    { "en": "**Say who you are with `SET LOCAL`,** so it isn't left behind for the next one on that connection.", "es": "**Di quién eres con `SET LOCAL`,** para que no le quede al siguiente que use esa conexión." },
+    { "en": "**Careful:** the table's owner skips the rule. Use another user for the app, and an index on that column.", "es": "**Cuidado:** el dueño de la tabla se salta la regla. Usa otro usuario para la app, y un índice en esa columna." }
   ],
   "diagram": {
-    "code": "sequenceDiagram\n  participant C as Client\n  participant A as API\n  participant P as Pooler\n  participant D as Postgres\n  C->>A: Request + JWT\n  A->>A: Verify JWT, tenant 42\n  A->>P: BEGIN, SET LOCAL tenant 42\n  A->>P: SELECT FROM documents\n  P->>D: Same server connection\n  D->>D: Add policy tenant_id = 42\n  D-->>A: Only tenant 42 rows\n  A->>P: COMMIT\n  P->>D: Setting gone, connection reused\n  A-->>C: Response",
-    "caption": {
-      "en": "The tenant comes from the verified token and lives only for one transaction; the database, not the app, applies the filter.",
-      "es": "El tenant sale del token verificado y vive solo durante una transacción; el filtro lo aplica la base, no la app."
-    }
+    "code": "flowchart TD\n  A[\"App: I am clinic 7\"] --> Q[\"select * from visits\"]\n  Q --> P{\"Rule of the table:<br/>clinic = 7?\"}\n  P -->|yes| R[These rows come back]\n  P -->|no| H[As if they<br/>did not exist]",
+    "caption": { "en": "The query doesn't filter anything. The table does it: it checks each row against the clinic that's connected, and only hands over the ones that match.", "es": "La consulta no filtra nada. Lo hace la tabla: compara cada fila con la clínica que está conectada, y solo entrega las que coinciden." }
   },
   "code": {
     "lang": "sql",
     "title": { "en": "Tenant isolation with RLS and SET LOCAL", "es": "Aislamiento por tenant con RLS y SET LOCAL" },
     "source": "-- Pool model: every row carries tenant_id\nCREATE TABLE documents (\n  id        bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  tenant_id bigint NOT NULL,\n  body      text\n);\nCREATE INDEX ON documents (tenant_id);  -- the policy is a WHERE: index it\n\nALTER TABLE documents ENABLE ROW LEVEL SECURITY;\nALTER TABLE documents FORCE ROW LEVEL SECURITY;  -- the owner obeys too\n\nCREATE POLICY tenant_isolation ON documents\n  FOR ALL TO app_user  -- app_user: not the owner, no BYPASSRLS\n  USING      (tenant_id = current_setting('app.tenant_id')::bigint)\n  WITH CHECK (tenant_id = current_setting('app.tenant_id')::bigint);\n\n-- Per request, after verifying the JWT (never a client-sent id)\nBEGIN;\nSELECT set_config('app.tenant_id', $1, true);  -- = SET LOCAL, takes a bind param\nSELECT count(*) FROM documents;    -- counts only tenant 42's rows\nINSERT INTO documents (tenant_id, body) VALUES (7, 'x');\n-- fails WITH CHECK: error, nothing written into tenant 7\nROLLBACK;  -- the setting dies with the transaction\n\n-- Supabase: wrap the call so Postgres evaluates it once, not per row\nCREATE POLICY own_profile ON profiles FOR SELECT TO authenticated\n  USING ((select auth.uid()) = user_id);"
   },
-  "example": {
-    "en": "A B2B SaaS keeps 300 tenants in one `documents` table of ~40M rows. A developer ships an export endpoint and forgets `WHERE tenant_id = $1`. Because the app connects as `app_user` and the table has RLS enabled and forced, the export still returns only the caller's rows: a bug, not a breach. Load testing then shows every query seq-scanning all 40M rows to apply the policy; an index on `tenant_id` makes it an index scan over one tenant's ~130k rows. Migrations run under a separate owner role that never serves traffic.",
-    "es": "Un SaaS B2B guarda 300 tenants en una tabla `documents` de ~40M de filas. Un dev publica un endpoint de exportación y olvida `WHERE tenant_id = $1`. Como la app se conecta como `app_user` y la tabla tiene RLS activado y forzado, la exportación igual devuelve solo las filas de quien llama: un bug, no una filtración. Luego, una prueba de carga muestra que cada consulta hace seq scan de los 40M de filas para aplicar la policy; un índice en `tenant_id` lo convierte en un index scan sobre las ~130k filas de un tenant. Las migraciones corren con un rol dueño aparte que nunca atiende tráfico."
-  },
+  "example": { "en": "A company keeps the documents of **300 customers** in one table with **40 million rows**. Somebody adds an \"export\" button, and forgets the `where`.\n\nAs the app connects with a simple user, and the table has its rule, the file comes out with only that customer's documents. It's a small mistake, not a data leak.\n\nThen they measure, and see that each query looks at all 40 million rows to apply the rule. With an index on the customer's column, it looks at about **130,000**.", "es": "Una empresa guarda los documentos de **300 clientes** en una tabla de **40 millones de filas**. Alguien agrega un botón de «exportar», y olvida el `where`.\n\nComo la app se conecta con un usuario sencillo, y la tabla tiene su regla, el archivo sale solo con los documentos de ese cliente. Es un error pequeño, no una fuga de datos.\n\nDespués miden, y ven que cada consulta mira los 40 millones de filas para aplicar la regla. Con un índice en la columna del cliente, mira unas **130,000**." },
   "pros": [
     { "en": "Defense in depth: a forgotten WHERE returns nothing extra instead of another tenant's data.", "es": "Defensa en profundidad: un WHERE olvidado no devuelve nada de más en vez de datos de otro tenant." },
     { "en": "One rule per table covers every path: ORM, raw SQL, BI tools, scripts.", "es": "Una regla por tabla cubre todos los caminos: ORM, SQL directo, herramientas de BI, scripts." },
