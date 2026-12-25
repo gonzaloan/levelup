@@ -16,42 +16,322 @@
     "high cardinality",
     "Datadog"
   ],
-  "tldr": {
-    "en": "Buffer samples through an ingest pipeline into a compressed time-series store sharded by series, downsample old data for long ranges, cap label cardinality, and evaluate alert rules on recent data, independently of what they watch.",
-    "es": "Pasa las muestras por un pipeline de ingesta con buffer hacia un almacén de series temporales comprimido y particionado por serie, reduce la resolución de los datos viejos, limita la cardinalidad de labels y evalúa alertas sobre datos recientes, sin depender de lo que vigilan."
-  },
+  "tldr": { "en": "It writes down numbers all the time (how many visits, how many errors, how slow), keeps them in very little space, and wakes somebody up when something's wrong. It has to keep working on the very day that everything else is failing.", "es": "Anota números todo el tiempo (cuántas visitas, cuántos errores, qué tan lento), los guarda en poquísimo espacio y despierta a alguien cuando algo va mal. Tiene que funcionar justo el día en que todo lo demás falla." },
+  "lesson": [
+    {
+      "title": { "en": "The vaccine fridge", "es": "El refrigerador de las vacunas" },
+      "body": { "en": "The vaccines have to be cold. Somebody writes down the temperature each minute. Find a way of writing little, but so that you'd notice if the thermometer broke.", "es": "Las vacunas tienen que estar frías. Alguien anota la temperatura cada minuto. Busca una forma de escribir poco, pero que se note si se rompe el termómetro." },
+      "show": { "kind": "fridge", "temps": [5, 5, 5, 5, 6, 6, 5, 5, 5, 5, 5, 5], "breaks": 8 }
+    },
+    {
+      "title": { "en": "A lot of fridges", "es": "Muchos refrigeradores" },
+      "body": { "en": "Now they're 10,000 machines, and in each one you measure 1,000 things: visits, errors, memory… Every 15 seconds. (Example.)", "es": "Ahora son 10,000 máquinas, y en cada una mides 1,000 cosas: visitas, errores, memoria… Cada 15 segundos. (Ejemplo.)" },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "Numbers you measure", "es": "Números que mides" },
+            "options": [
+              { "n": 1, "text": { "en": "1 million", "es": "1 millón" } },
+              { "n": 10, "text": { "en": "10 million", "es": "10 millones" } }
+            ]
+          },
+          {
+            "label": { "en": "One every", "es": "Uno cada" },
+            "op": "÷",
+            "options": [
+              { "n": 60, "text": { "en": "minute", "es": "minuto" } },
+              { "n": 15, "text": { "en": "15 seconds", "es": "15 segundos" } }
+            ],
+            "gives": { "en": "{} million a second", "es": "{} millones por segundo" }
+          },
+          {
+            "label": { "en": "In a day", "es": "En un día" },
+            "op": "×",
+            "options": [
+              { "n": 86400, "text": { "en": "86,400 seconds", "es": "86,400 segundos" } }
+            ],
+            "gives": { "en": "{} million a day", "es": "{} millones por día" }
+          },
+          {
+            "label": { "en": "With the dots trick", "es": "Con el truco de los puntos" },
+            "op": "×",
+            "options": [
+              { "n": 0.00137, "text": { "en": "1.37 bytes each", "es": "1.37 bytes cada uno" } }
+            ],
+            "gives": { "en": "{} GB a day", "es": "{} GB por día" }
+          }
+        ],
+        "says": [
+          {
+            "from": 0,
+            "text": { "en": "It's nothing: it fits on a memory stick.", "es": "No es nada: cabe en una memoria USB." }
+          },
+          {
+            "from": 40,
+            "text": { "en": "It fits on one disk. In the raw it would be twelve times as much.", "es": "Cabe en un disco. Sin apretar sería doce veces más." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Why so little, 1.37 bytes?", "es": "¿Por qué tan poco, 1.37 bytes?" },
+        "options": [
+          { "en": "The time and the number are nearly always as expected", "es": "La hora y el número son casi siempre los esperables" },
+          { "en": "Because they throw some away", "es": "Porque tiran algunos" },
+          { "en": "Because the numbers are small", "es": "Porque los números son chicos" }
+        ],
+        "answer": 0,
+        "why": { "en": "Writing everything takes up 16 bytes. Facebook published this trick in 2015 (Gorilla), and nearly everybody uses it.", "es": "Anotar todo ocupa 16 bytes. Facebook publicó este truco en 2015 (Gorilla), y lo usa casi todo el mundo." }
+      }
+    },
+    {
+      "title": { "en": "The label that sinks everything", "es": "La etiqueta que hunde todo" },
+      "body": { "en": "You put labels on each number, so that you can separate them. Each different combination is one more list to keep. (Example.)", "es": "A cada número le pones etiquetas, para poder separarlos. Cada combinación distinta es una lista más que guardar. (Ejemplo.)" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "You separate the visits by…", "es": "Separas las visitas por…" },
+        "options": [
+          {
+            "label": { "en": "Page and answer", "es": "Página y respuesta" },
+            "rows": [
+              { "label": { "en": "Lists", "es": "Listas" }, "value": "100", "size": 1 }
+            ],
+            "note": { "en": "20 pages and 5 kinds of answer. It fits on a screen.", "es": "20 páginas y 5 tipos de respuesta. Cabe en una pantalla." }
+          },
+          {
+            "label": { "en": "And also by machine", "es": "Y además por máquina" },
+            "rows": [
+              { "label": { "en": "Lists", "es": "Listas" }, "value": "5,000", "size": 8 }
+            ],
+            "note": { "en": "It's multiplied by 50. It's still fine, and it's useful: you see which one's failing.", "es": "Se multiplica por 50. Todavía está bien, y es útil: ves cuál falla." }
+          },
+          {
+            "label": { "en": "And also by customer", "es": "Y además por cliente" },
+            "rows": [
+              {
+                "label": { "en": "Lists", "es": "Listas" },
+                "value": { "en": "5 billion", "es": "5,000 millones" },
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "Multiplied by a million customers. The memory runs out, and you lose all the rest too.", "es": "Se multiplica por un millón de clientes. Se acaba la memoria, y pierdes también todo lo demás." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "You want to know what happened to customer 8812. Where do you look?", "es": "Quieres saber qué le pasó al cliente 8812. ¿Dónde miras?" },
+        "options": [
+          { "en": "In the notes (logs): that's where the details are", "es": "En las notas (logs): ahí están los detalles" },
+          { "en": "In a new label", "es": "En una etiqueta nueva" },
+          { "en": "Nowhere", "es": "En ninguna parte" }
+        ],
+        "answer": 0,
+        "why": { "en": "The numbers say that something's happening. The notes, to whom. And at the door, turn away any label with thousands of values.", "es": "Los números dicen que algo pasa. Las notas, a quién. Y en la puerta, rechaza cualquier etiqueta con miles de valores." }
+      }
+    },
+    {
+      "title": { "en": "The path of a number", "es": "El camino de un número" },
+      "body": { "en": "A number goes through several places before being kept for good. Each one's there for a reason.", "es": "Un número pasa por varios lugares antes de quedar guardado para siempre. Cada uno está por algo." },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": [
+          { "en": "Line", "es": "Fila" },
+          { "en": "Memory", "es": "Memoria" },
+          { "en": "Disk", "es": "Disco" },
+          { "en": "Small copy", "es": "Copia chica" }
+        ],
+        "frames": [
+          {
+            "at": [0],
+            "note": { "en": "It comes in and waits in line. If what comes next is slow, nothing's lost.", "es": "Entra y espera en una fila. Si lo que sigue está lento, no se pierde nada." }
+          },
+          {
+            "on": [0],
+            "at": [1],
+            "note": { "en": "The last two hours live in memory. It's what's looked at most, and what the alarms use.", "es": "Las últimas dos horas viven en memoria. Es lo que más se mira, y lo que usan las alarmas." }
+          },
+          {
+            "on": [0, 1],
+            "at": [2],
+            "note": { "en": "Every two hours, a package is closed, squeezed and saved on disk.", "es": "Cada dos horas se cierra un paquete, se aprieta y se guarda en disco." }
+          },
+          {
+            "on": [0, 1, 2],
+            "at": [3],
+            "note": { "en": "And from what's old, a small copy is made: one number for every hour.", "es": "Y de lo viejo se hace una copia chica: un número por cada hora." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "The light goes out, and memory's erased. Do you lose two hours?", "es": "Se corta la luz, y la memoria se borra. ¿Pierdes dos horas?" },
+        "options": [
+          { "en": "No: each number's also jotted down on disk as it comes in", "es": "No: cada número también se apunta en disco al llegar" },
+          { "en": "Yes: it's the price of being fast", "es": "Sí: es el precio de ser rápido" },
+          { "en": "No: memory isn't erased", "es": "No: la memoria no se borra" }
+        ],
+        "answer": 0,
+        "why": { "en": "It's a rough notebook, without squeezing. On coming back, it's read and the memory's filled in again.", "es": "Es un borrador, sin apretar. Al volver se lee, y se llena la memoria otra vez." }
+      }
+    },
+    {
+      "title": { "en": "Nobody looks at 500,000 dots", "es": "Nadie mira 500,000 puntos" },
+      "body": { "en": "You ask for the graph of the last 90 days. On your screen there's room for about a thousand dots.", "es": "Pides el gráfico de los últimos 90 días. En tu pantalla caben unos mil puntos." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "For each line, you read…", "es": "Por cada línea, lees…" },
+        "options": [
+          {
+            "label": { "en": "One every 15 seconds", "es": "Uno cada 15 segundos" },
+            "rows": [
+              { "label": { "en": "Numbers", "es": "Números" }, "value": "518,400", "size": 100, "bad": true }
+            ],
+            "note": { "en": "The graph takes for ever, and it's drawn just the same.", "es": "El gráfico tarda muchísimo, y se dibuja igual." }
+          },
+          {
+            "label": { "en": "One every 5 minutes", "es": "Uno cada 5 minutos" },
+            "rows": [
+              { "label": { "en": "Numbers", "es": "Números" }, "value": "25,920", "size": 14 }
+            ],
+            "note": { "en": "Good for the last few days.", "es": "Bien para los últimos días." }
+          },
+          {
+            "label": { "en": "One every hour", "es": "Uno cada hora" },
+            "rows": [
+              { "label": { "en": "Numbers", "es": "Números" }, "value": "2,160", "size": 2 }
+            ],
+            "note": { "en": "It comes out straight away, and on the screen it looks the same.", "es": "Sale enseguida, y en la pantalla se ve igual." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "In one minute of that hour, everything failed. Does it show in the average?", "es": "En un minuto de esa hora falló todo. ¿Se ve en el promedio?" },
+        "options": [
+          { "en": "Hardly: that's why the highest one's kept too", "es": "Casi nada: por eso se guarda también el más alto" },
+          { "en": "Yes, perfectly", "es": "Sí, perfecto" },
+          { "en": "No, and there's nothing to be done", "es": "No, y no hay nada que hacer" }
+        ],
+        "answer": 0,
+        "why": { "en": "A bad minute among sixty gets lost. For each hour you keep the average, the lowest and the highest.", "es": "Un minuto malo entre sesenta se pierde. De cada hora guardas el promedio, el más bajo y el más alto." }
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "You don't wake anybody up for one bad minute. The rule: more than 2 errors in every 100, for five minutes in a row.", "es": "No despiertas a nadie por un minuto malo. La regla: más de 2 errores de cada 100, durante cinco minutos seguidos." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "Do we wake somebody up?", "es": "¿Despertamos a alguien?" },
+        "source": "def alarm(errors, limit=2, wait=5):\n    bad = 0\n    for minute, e in enumerate(errors):\n        bad += 1\n        if e <= limit:\n            bad = 0\n        if bad == wait:\n            return minute\n    return None\n\nprint(alarm([1, 9, 1, 1, 1, 1, 1]))\n# None: it was only one minute\nprint(alarm([1, 3, 4, 4, 5, 6, 6]))\n# 5: five in a row"
+      },
+      "ask": {
+        "q": { "en": "At 2 o'clock, 40 machines fail at once, all for the same reason. What does whoever's asleep get?", "es": "A las 2 fallan 40 máquinas a la vez, todas por lo mismo. ¿Qué recibe quien duerme?" },
+        "options": [
+          { "en": "One call: “the basket is failing, on 40 machines”", "es": "Una llamada: «falla la canasta, en 40 máquinas»" },
+          { "en": "40 calls", "es": "40 llamadas" },
+          { "en": "None: it's too late", "es": "Ninguna: es muy tarde" }
+        ],
+        "answer": 0,
+        "why": { "en": "They're grouped. And you call because people can't pay, not because a machine's hot.", "es": "Se agrupan. Y llamas porque la gente no puede pagar, no porque una máquina está caliente." }
+      }
+    },
+    {
+      "title": { "en": "Who watches the watchman?", "es": "¿Quién vigila al vigilante?" },
+      "body": { "en": "The alarm system also breaks down. And when it does, the phone's silent: the same as when everything's fine. It's the fridge's empty box.", "es": "El sistema de alarmas también se rompe. Y cuando pasa, el teléfono está en silencio: igual que cuando todo va bien. Es el cuadro vacío del refrigerador." },
+      "show": {
+        "kind": "talk",
+        "people": [
+          { "en": "Your alarms", "es": "Tus alarmas" },
+          { "en": "A service outside", "es": "Un servicio de afuera" },
+          { "en": "You", "es": "Tú" }
+        ],
+        "runs": [
+          {
+            "label": { "en": "Without “I'm alive”", "es": "Sin «estoy viva»" },
+            "lines": [
+              { "who": 0, "text": { "en": "(they've gone down)", "es": "(se cayeron)" } },
+              { "who": 2, "text": { "en": "What a quiet night!", "es": "¡Qué noche tranquila!" } },
+              { "who": 2, "text": { "en": "It's 8. Why can't anybody pay?", "es": "Son las 8. ¿Por qué nadie puede pagar?" } }
+            ],
+            "note": { "en": "You find out in the morning, from the customers.", "es": "Te enteras en la mañana, por los clientes." }
+          },
+          {
+            "label": { "en": "With “I'm alive”", "es": "Con «estoy viva»" },
+            "lines": [
+              { "who": 0, "text": { "en": "I'm alive.", "es": "Estoy viva." } },
+              { "who": 0, "text": { "en": "I'm alive.", "es": "Estoy viva." } },
+              { "who": 0, "text": { "en": "(they've gone down)", "es": "(se cayeron)" } },
+              {
+                "who": 1,
+                "text": { "en": "It's been quiet for 5 minutes. I'm calling.", "es": "Lleva 5 minutos callada. Llamo." }
+              },
+              { "who": 2, "text": { "en": "I'm on it!", "es": "¡Voy!" } }
+            ],
+            "note": { "en": "The one who calls lives in another house. If it were in the same one, they'd go down together.", "es": "Quien llama vive en otra casa. Si estuviera en la misma, se caerían juntos." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "When not to", "es": "Cuándo no" },
+      "body": { "en": "These are numbers for knowing how things are going. They're not for everything.", "es": "Son números para saber cómo va todo. No sirven para cualquier cosa." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Is this the right place?", "es": "¿Es el lugar indicado?" },
+        "bins": [
+          { "en": "Yes", "es": "Sí" },
+          { "en": "No, somewhere else", "es": "No, otro lugar" }
+        ],
+        "items": [
+          {
+            "text": { "en": "Errors per minute on each page", "es": "Errores por minuto de cada página" },
+            "bin": 0,
+            "why": { "en": "Few labels, and it's worth an alarm.", "es": "Pocas etiquetas, y merece una alarma." }
+          },
+          {
+            "text": { "en": "What to charge each customer", "es": "Cuánto cobrarle a cada cliente" },
+            "bin": 1,
+            "why": { "en": "Here one can go missing now and then. An invoice can't.", "es": "Aquí de vez en cuando puede faltar uno. En una factura, no." }
+          },
+          {
+            "text": { "en": "How much memory each machine has left", "es": "Cuánta memoria le queda a cada máquina" },
+            "bin": 0,
+            "why": { "en": "It's a number that you follow over time.", "es": "Es un número que sigues en el tiempo." }
+          },
+          {
+            "text": { "en": "Why Ana's payment failed", "es": "Por qué falló el pago de Ana" },
+            "bin": 1,
+            "why": { "en": "It's one case: look at the notes.", "es": "Es un caso: mira las notas." }
+          },
+          {
+            "text": { "en": "How long it takes to pay, this week and last", "es": "Cuánto tarda en pagar, esta semana y la pasada" },
+            "bin": 0,
+            "why": { "en": "It's just what it's for.", "es": "Es justo para lo que sirve." }
+          },
+          {
+            "text": { "en": "A small shop, with one machine", "es": "Una tienda pequeña, con una máquina" },
+            "bin": 1,
+            "why": { "en": "A single Prometheus, or something hired. Don't build this.", "es": "Un solo Prometheus, o algo contratado. No construyas esto." }
+          }
+        ]
+      }
+    }
+  ],
   "explain": {
     "en": "### Requirements\n\n**Functional**: ingest counters, gauges and histograms with labels; query and graph them; alert on rules; keep a year or more of history. **Non-functional**: emitting metrics never slows the service; new data is queryable within seconds; alerts keep working while the system is degraded. Assume 10k hosts × 1,000 series = **10M active series**, sampled every 15 s ≈ **670k samples/s**.\n\n### Data model and API\n\nA **series** is a metric name plus a label set, `http_requests_total{service=\"cart\", code=\"500\"}`; a sample is `(timestamp, float64)`. Writes arrive as batches (pushed, or scraped from `/metrics` in the Prometheus style); reads are `query(expr, start, end, step)`.\n\n### Architecture\n\n1. Agents send batches to an ingest tier that enforces limits, backed by a Kafka buffer so a storage hiccup drops nothing.\n2. Writers shard by `hash(series)`; each keeps the last ~2 h in memory behind a write-ahead log, then flushes immutable compressed blocks.\n3. Blocks move to object storage; a compactor merges them and writes **5 m and 1 h** downsampled copies for long-range queries.\n4. A query tier fans out and merges. A rule engine evaluates alerts every ~1 min and hands firing ones to a notifier that dedups, groups and routes them.\n\n### The hard parts\n\n**Compression.** Facebook's Gorilla stores timestamps as delta-of-deltas and values as an XOR with the previous one: 16 bytes per point down to ~1.37 (12×). Prometheus reports 1–2 bytes per sample.\n\n**Cardinality.** Every unique label combination is a new series. One `user_id` label can turn 10 series into 10M and exhaust writer memory. Enforce series limits per tenant at ingest; per-user detail belongs in logs and traces.\n\n**Independent alerting.** Alerts can't depend on the outage they report: run the rule engine redundantly, and add a dead man's switch alert that pages when the pipeline goes quiet.",
     "es": "### Requisitos\n\n**Funcionales**: ingerir counters, gauges e histogramas con labels; consultarlos y graficarlos; alertar con reglas; guardar un año o más de historial. **No funcionales**: emitir métricas nunca frena al servicio; los datos nuevos se pueden consultar en segundos; las alertas siguen funcionando aunque el sistema esté degradado. Supón 10k hosts × 1,000 series = **10M de series activas**, muestreadas cada 15 s ≈ **670k muestras/s**.\n\n### Modelo de datos y API\n\nUna **serie** es un nombre de métrica más un conjunto de labels, `http_requests_total{service=\"cart\", code=\"500\"}`; una muestra es `(timestamp, float64)`. Las escrituras llegan en lotes (enviadas, o leídas de `/metrics` al estilo Prometheus); las lecturas son `query(expr, start, end, step)`.\n\n### Arquitectura\n\n1. Los agentes mandan lotes a una capa de ingesta que aplica límites, respaldada por un buffer en Kafka para que un tropiezo del almacenamiento no pierda nada.\n2. Los writers se reparten por `hash(series)`; cada uno guarda las últimas ~2 h en memoria detrás de un write-ahead log y luego vuelca bloques comprimidos inmutables.\n3. Los bloques pasan a object storage; un compactor los fusiona y escribe copias con resolución reducida a **5 m y 1 h** para consultas de rangos largos.\n4. Una capa de consulta reparte y fusiona. Un motor de reglas evalúa las alertas cada ~1 min y entrega las que se disparan a un notificador que deduplica, agrupa y enruta.\n\n### Las partes difíciles\n\n**Compresión.** Gorilla, de Facebook, guarda los timestamps como delta de deltas y los valores como XOR con el anterior: de 16 bytes por punto a ~1.37 (12×). Prometheus reporta 1–2 bytes por muestra.\n\n**Cardinalidad.** Cada combinación única de labels es una serie nueva. Un solo label `user_id` puede convertir 10 series en 10M y agotar la memoria de los writers. Aplica límites de series por tenant en la ingesta; el detalle por usuario va en logs y trazas.\n\n**Alertas independientes.** Las alertas no pueden depender de la caída que reportan: corre el motor de reglas con redundancia y agrega una alerta dead man's switch que avisa cuando el pipeline se queda en silencio."
   },
   "keyPoints": [
-    {
-      "en": "A **series** is a metric name plus labels; scale (assumed) is 10M active series, ~670k samples/s.",
-      "es": "Una **serie** es un nombre de métrica más labels; la escala (supuesta) es 10M de series activas, ~670k muestras/s."
-    },
-    {
-      "en": "Buffer ingest in Kafka, shard writers by series hash, keep ~2 h in memory, flush compressed blocks.",
-      "es": "Pon la ingesta detrás de Kafka, reparte los writers por hash de serie, guarda ~2 h en memoria y vuelca bloques comprimidos."
-    },
-    {
-      "en": "**Gorilla** compression cuts 16 bytes per point to ~1.37 by storing only what changed.",
-      "es": "La compresión **Gorilla** baja de 16 bytes por punto a ~1.37 guardando solo lo que cambió."
-    },
-    {
-      "en": "Downsample to 5 m and 1 h for long ranges; shorter raw retention is what saves disk.",
-      "es": "Reduce la resolución a 5 m y 1 h para rangos largos; lo que ahorra disco es retener menos tiempo los datos crudos."
-    },
-    {
-      "en": "Cap **label cardinality** at ingest, and make alerting survive the outage it should report.",
-      "es": "Limita la **cardinalidad de labels** en la ingesta y haz que las alertas sobrevivan a la caída que deben reportar."
-    }
+    { "en": "**Write down only how much it changed.** From 16 bytes to about 1.4.", "es": "**Anota solo cuánto cambió.** De 16 bytes a unos 1.4." },
+    { "en": "**Each combination of labels is one more list.** Never one with each customer.", "es": "**Cada combinación de etiquetas es una lista más.** Nunca una por cliente." },
+    { "en": "**What's recent, in memory; what's old, in a small copy.**", "es": "**Lo reciente, en memoria; lo viejo, en una copia chica.**" },
+    { "en": "**Wake somebody up if it hurts people,** and if it lasts some minutes.", "es": "**Despierta a alguien si le duele a la gente,** y si dura unos minutos." },
+    { "en": "**Silence is an alarm:** somebody outside listens for “I'm alive”.", "es": "**El silencio es una alarma:** alguien de afuera espera el «estoy viva»." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  A[\"Hosts and services<br/>agents, exporters\"] -->|\"push batches<br/>or scrape\"| I[\"Ingest gateway<br/>cardinality limits\"]\n  I --> K[(\"Kafka buffer\")]\n  K --> W[\"TSDB writers<br/>shard by series hash\"]\n  W --> H[\"In-memory head<br/>~2 h + WAL\"]\n  H -->|\"flush compressed blocks\"| O[(\"Object storage\")]\n  O --> C[\"Compactor<br/>5m and 1h downsample\"]\n  C --> O\n  Q[\"Query tier<br/>fan-out + merge\"] --> H\n  Q --> O\n  R[\"Rule engine<br/>every ~1 min\"] --> Q\n  R -->|firing| N[\"Notifier<br/>dedup, group, route\"]\n  N --> P[\"Pager, chat\"]",
-    "caption": {
-      "en": "Samples flow through a buffer into sharded in-memory heads, then compressed blocks; queries and alert rules read both tiers.",
-      "es": "Las muestras pasan por un buffer hacia heads en memoria particionados y luego a bloques comprimidos; las consultas y las reglas de alerta leen ambos niveles."
-    }
+    "code": "flowchart TD\n  M[\"10,000 machines\"] --> G{\"Too many<br/>labels?\"}\n  G -->|yes| X[\"No, thanks\"]\n  G -->|no| K[\"A waiting line\"]\n  K --> H[\"Last 2 hours,<br/>in memory\"]\n  H --> O[(\"Packages<br/>on disk\")]\n  O --> S[\"Small copy:<br/>1 every hour\"]\n  H --> R[\"Each minute:<br/>is it bad?\"]\n  R -->|\"5 in a row\"| P[\"Wake<br/>somebody up\"]",
+    "caption": { "en": "The recent numbers are in memory, and the alarms look there. The old ones go to disk, and from them a small copy is made for long graphs.", "es": "Los números recientes están en memoria, y ahí miran las alarmas. Los viejos van a disco, y de ellos sale una copia chica para los gráficos largos." }
   },
   "code": {
     "lang": "python",
@@ -61,10 +341,7 @@
     },
     "source": "import struct\n\ndef f64_bits(x: float) -> int:\n    return struct.unpack(\">Q\", struct.pack(\">d\", x))[0]\n\ndef gorilla_fields(points: list[tuple[int, float]]):\n    \"\"\"Gorilla's idea: store how each point differs from the previous one.\n    On real metrics these are mostly 0, and Gorilla encodes a 0 in a single bit.\"\"\"\n    t0, v0 = points[0]\n    out = [(\"header\", t0, v0)]                    # first point stored in full\n    prev_t, prev_delta, prev_v = t0, 0, v0\n    for t, v in points[1:]:\n        delta = t - prev_t\n        dod = delta - prev_delta                  # steady 15 s scrapes -> 0\n        xor = f64_bits(v) ^ f64_bits(prev_v)      # unchanged value -> 0\n        out.append((dod, hex(xor)))\n        prev_t, prev_delta, prev_v = t, delta, v\n    return out\n\n# 15 s scrapes, the last one 1 s late; a gauge that barely moves\nfor row in gorilla_fields([(1000, 42.0), (1015, 42.0), (1030, 42.0), (1046, 43.0)]):\n    print(row)\n# ('header', 1000, 42.0)\n# (15, '0x0')             first delta: stored once\n# (0, '0x0')              2 bits for the whole point\n# (1, '0x800000000000')   small dod + one short run of meaningful XOR bits"
   },
-  "example": {
-    "en": "At 02:10 the cart service's error ratio climbs. Its agent sends `http_requests_total{service=\"cart\",code=\"500\"}` every 15 s; samples pass through Kafka to the writer that owns that series. A rule \"error ratio > 2% `for: 5m`\" is evaluated every minute and goes from pending to firing at 02:15. The notifier groups 40 per-pod alerts into one page for the cart team and inhibits the downstream checkout-latency alert. The on-call's 90-day graph reads ~2k hourly points per series instead of ~520k raw ones.",
-    "es": "A las 02:10 sube la tasa de errores del servicio de carrito. Su agente envía `http_requests_total{service=\"cart\",code=\"500\"}` cada 15 s; las muestras pasan por Kafka hasta el writer dueño de esa serie. Una regla \"tasa de errores > 2% `for: 5m`\" se evalúa cada minuto y pasa de pendiente a disparada a las 02:15. El notificador agrupa 40 alertas por pod en un solo aviso para el equipo de carrito e inhibe la alerta de latencia de checkout que depende de él. La gráfica de 90 días de la persona de on-call lee ~2k puntos horarios por serie en lugar de ~520k crudos."
-  },
+  "example": { "en": "At **2:10**, people start to have trouble with the basket.\n\n**Each machine** sends its count of errors every 15 seconds. They go through the line and get to memory.\n\n**The rule** says “more than 2%, for 5 minutes”. At 2:10 it's noted down; at **2:15** it's still bad, and the alarm goes off.\n\n**40 machines** are complaining about the same thing. The person on call gets **one** message.\n\n**They open the graph of 90 days**, to see whether it's happened before. For each line, about 2,000 numbers are read, one for each hour, and not 500,000. It comes out straight away.", "es": "A las **2:10**, la gente empieza a tener problemas con la canasta.\n\n**Cada máquina** manda su cuenta de errores cada 15 segundos. Pasan por la fila y llegan a la memoria.\n\n**La regla** dice «más de 2%, durante 5 minutos». A las 2:10 se anota; a las **2:15** sigue mal, y suena la alarma.\n\n**40 máquinas** se quejan de lo mismo. Quien está de guardia recibe **un** mensaje.\n\n**Abre el gráfico de 90 días**, para ver si ya había pasado. Por cada línea se leen unos 2,000 números, uno por hora, y no 500,000. Sale enseguida." },
   "deepDive": [
     {
       "title": {

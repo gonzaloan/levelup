@@ -346,6 +346,22 @@ test("the lessons about bigger agents can be played: table, crew, drafts, plan, 
   await expect(step(0)).toContainText("would have been a single call");
 });
 
+test("the lessons that design something that counts can be played: letters, a fridge, flyers, a vote, a line of players", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  const says = (i: number, text: string) => expect(step(i)).toContainText(text);
+  await page.goto("/en/c/case-message-queue/");
+  await says(0, "Ana, Luis and Mia got letter 2 before letter 1"); await press(0, "Always the same line for each person"); await press(0, "6"); await says(0, "2 clerks have nothing to do."); await press(0, "4"); await says(0, "All in order, and in 4 minutes.");
+  await page.goto("/en/c/case-metrics-monitoring/");
+  await press(0, "It breaks at 10:08"); await press(0, "Only when it changes"); await says(0, "You can't tell."); await press(0, "A dot if it's the same, and if not, how much it changed"); await says(0, "You can tell straight away.");
+  await page.goto("/en/c/case-ad-click-aggregator/");
+  await says(0, "$17, and only 10 people came."); await press(0, "You look at its number: if you've already got it, no"); await press(0, "You erase that minute's number, and write it again"); await says(0, "one's missing"); await press(0, "Count the whole box at night"); await says(0, "$10: exactly right.");
+  await page.goto("/en/c/case-top-k/");
+  await press(0, "The first 2"); await says(0, "It isn't true: mango got 24."); await press(0, "All the votes for some flavours"); await press(0, "Only the first"); await says(0, "Mango, with 24.");
+  await page.goto("/en/c/case-leaderboard/");
+  await press(0, "Leo"); await says(0, "You have to count 13 people."); await press(0, "With a sign every four people"); await says(0, "4 looks, and 3 signs to change.");
+});
+
 test("the lessons that design a service can be played: ice creams, recipes, neighbours, waiters, a till, a courier, jackets, supper, a list in pieces", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();

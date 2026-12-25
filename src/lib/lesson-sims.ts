@@ -1356,3 +1356,39 @@ export function supper(rule: "none" | "name" | "clock" | "bowl", leo: "well" | "
 export const cutUp = (text: string, byComma: boolean, size: number) => (byComma ? text.match(/[^,]+,?\s*/g) ?? [] : text.match(new RegExp(`.{1,${size}}`, "g")) ?? []);
 /** Which pieces of the new version did the other side not have? */
 export const unseen = (before: string[], now: string[]) => now.map((x) => !before.includes(x));
+export type Mail = { who: number; n: number };
+/** Letters shared out over several lines, and each line with one clerk (one of them is slow). Which clerk hands each one over, and in which minute? */
+export function clerks(mail: Mail[], lines: number, workers: number, byName: boolean): { line: number; by: number; done: number }[] {
+  const busy = Math.min(workers, lines), clock = Array.from({ length: busy }, () => 0);
+  return mail.map((m, k) => { const line = (byName ? m.who : k) % lines, by = line % busy; clock[by] += by === 0 ? 2 : 1; return { line, by, done: clock[by] }; });
+}
+
+/** A fridge's temperature, minute by minute. What's written down: everything, only the changes, or a dot when it's the same? Null is a broken thermometer. */
+export function fridge(temps: (number | null)[], how: "all" | "skip" | "dot"): string[] {
+  let last: number | null = null;
+  return temps.map((x, k) => {
+    if (x === null) return "";
+    const was = last, full = `10:${String(k).padStart(2, "0")} ${x}°`; last = x;
+    return how === "all" || was === null ? full : how === "skip" ? (x === was ? "" : full) : x === was ? "·" : `${x > was ? "+" : "−"}${Math.abs(x - was)}`;
+  });
+}
+
+/** Flyers counted minute by minute: some handed in twice, a minute that's gone over again, and one that comes in late. What does the day's count say, and the night's? */
+export function flyers(real: number[], twice: number, late: number, byNumber: boolean, replace: boolean): { minutes: number[]; night: number } {
+  return { minutes: real.map((x, k) => (k === 1 ? (x + (byNumber ? 0 : twice)) * (replace ? 1 : 2) : k === real.length - 1 ? x - late : x)), night: real.reduce((a, b) => a + b, 0) };
+}
+
+/** A vote in several classes. Does each one count its own votes, or all the votes for some of the flavours? And how many names does it send? */
+export function ballots(votes: number[][], shared: boolean, first: number): { lists: { what: number; n: number; sent: boolean }[][]; winner: { what: number; n: number } } {
+  const classes = votes.length, all = votes[0].map((_, f) => votes.reduce((a, v) => a + v[f], 0));
+  const lists = votes.map((v, c) => (shared ? all : v).map((n, what) => ({ what, n })).filter((x) => (shared ? x.what % classes === c : x.n > 0)).sort((a, b) => b.n - a.n).map((x, k) => ({ ...x, sent: k < first })));
+  const sum = all.map((_, what) => ({ what, n: lists.flat().filter((x) => x.sent && x.what === what).reduce((a, x) => a + x.n, 0) }));
+  return { lists, winner: sum.reduce((a, x) => (x.n > a.n ? x : a)) };
+}
+
+/** People in a line by points. How many things do you look at to know your place, and how many are rewritten when the one in `from` goes up to `to`? */
+export function lineup(way: "count" | "shirt" | "signs", place: number, every: number, from: number, to: number): { looks: number; writes: number } {
+  if (way === "count") return { looks: place - 1, writes: 0 };
+  if (way === "shirt") return { looks: 1, writes: from - to + 1 };
+  return { looks: Math.floor((place - 1) / every) + ((place - 1) % every), writes: Math.floor((from - 1) / every) - Math.floor((to - 1) / every) };
+}

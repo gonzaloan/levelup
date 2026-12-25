@@ -15,42 +15,344 @@
     "lambda architecture",
     "batch reconciliation"
   ],
-  "tldr": {
-    "en": "Log clicks to Kafka, drop duplicates by click id, count per ad per minute by event time with exactly-once output into an OLAP store, and reconcile against a batch recount of the raw log.",
-    "es": "Registra los clics en Kafka, descarta duplicados por click id, cuenta por anuncio y por minuto según event time con salida exactly-once hacia un store OLAP, y reconcilia contra un reconteo batch del log crudo."
-  },
+  "tldr": { "en": "It counts how many times each ad is pressed, and somebody pays for each one. So you count twice: quickly, to look at during the day, and calmly at night, to charge.", "es": "Cuenta cuántas veces se toca cada anuncio, y alguien paga por cada una. Por eso se cuenta dos veces: rápido, para mirar durante el día, y con calma de noche, para cobrar." },
+  "lesson": [
+    {
+      "title": { "en": "A dollar for each flyer", "es": "Un dólar por volante" },
+      "body": { "en": "You have a pizzeria, and Nico hands out flyers in the street. You pay him $1 for each person who comes with one. Each flyer has a number. Pay him exactly what's fair.", "es": "Tienes una pizzería, y Nico reparte volantes en la calle. Le pagas $1 por cada persona que viene con uno. Cada volante tiene un número. Págale exactamente lo justo." },
+      "show": { "kind": "flyers", "real": [3, 4, 3], "twice": 2, "late": 1 }
+    },
+    {
+      "title": { "en": "Don't make anybody wait", "es": "No hagas esperar a nadie" },
+      "body": { "en": "On the internet, the flyer's an ad, and handing it in is a click. Whoever clicks wants to see the shop, not to wait while you do sums.", "es": "En internet, el volante es un anuncio, y entregarlo es un clic. Quien hace clic quiere ver la tienda, no esperar a que hagas cuentas." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "On getting a click, you…", "es": "Al recibir un clic…" },
+        "options": [
+          {
+            "label": { "en": "Count it, and then send them", "es": "Lo cuentas, y después los mandas" },
+            "rows": [
+              {
+                "label": { "en": "Wait", "es": "Espera" },
+                "value": { "en": "whatever the count takes", "es": "lo que tarde la cuenta" },
+                "size": 90,
+                "bad": true
+              },
+              {
+                "label": { "en": "Clicks lost", "es": "Clics perdidos" },
+                "value": { "en": "some", "es": "algunos" },
+                "size": 40,
+                "bad": true
+              }
+            ],
+            "note": { "en": "On the day with the most people, counting gets slow. And the shop's ad doesn't open.", "es": "El día con más gente, contar se pone lento. Y el anuncio de la tienda no abre." }
+          },
+          {
+            "label": { "en": "Send them, and then note it", "es": "Los mandas, y después anotas" },
+            "rows": [
+              { "label": { "en": "Wait", "es": "Espera" }, "value": { "en": "nothing", "es": "nada" }, "size": 0 },
+              {
+                "label": { "en": "Clicks lost", "es": "Clics perdidos" },
+                "value": { "en": "some", "es": "algunos" },
+                "size": 40,
+                "bad": true
+              }
+            ],
+            "note": { "en": "Fast. But if you fall over just then, that click never existed.", "es": "Rápido. Pero si te caes justo ahí, ese clic nunca existió." }
+          },
+          {
+            "label": { "en": "Note it, and send them", "es": "Lo anotas, y los mandas" },
+            "rows": [
+              { "label": { "en": "Wait", "es": "Espera" }, "value": { "en": "very little", "es": "poquísima" }, "size": 6 },
+              { "label": { "en": "Clicks lost", "es": "Clics perdidos" }, "value": { "en": "none", "es": "ninguno" }, "size": 0 }
+            ],
+            "note": { "en": "One line at the end of a notebook. Counting is somebody else's job, a moment later.", "es": "Una línea al final de un cuaderno. Contar es trabajo de alguien más, un momento después." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "What else is that notebook good for?", "es": "¿Para qué más sirve ese cuaderno?" },
+        "options": [
+          { "en": "For counting it all again if there's a mistake", "es": "Para contar todo otra vez si hay un error" },
+          { "en": "For nothing", "es": "Para nada" },
+          { "en": "For making the ad open faster", "es": "Para que el anuncio abra más rápido" }
+        ],
+        "answer": 0,
+        "why": { "en": "It's the pizzeria's box. The counts can be thrown away; the clicks can't. See [[case-message-queue]].", "es": "Es la caja de la pizzería. Las cuentas se pueden tirar; los clics no. Mira [[case-message-queue]]." }
+      }
+    },
+    {
+      "title": { "en": "The number comes from before", "es": "El número viene de antes" },
+      "body": { "en": "To recognise a repeated click you need its number. When do you give it one?", "es": "Para reconocer un clic repetido necesitas su número. ¿Cuándo se lo pones?" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "The number's given…", "es": "El número se pone…" },
+        "options": [
+          {
+            "label": { "en": "When the click reaches you", "es": "Cuando el clic te llega" },
+            "rows": [
+              { "label": { "en": "Count", "es": "Cuenta" }, "value": "2", "size": 100, "bad": true }
+            ],
+            "note": { "en": "The phone lost the signal, and sent it twice. They arrive as two different numbers.", "es": "El teléfono perdió la señal, y lo mandó dos veces. Llegan como dos números distintos." }
+          },
+          {
+            "label": { "en": "When the ad's shown", "es": "Cuando se muestra el anuncio" },
+            "rows": [
+              { "label": { "en": "Count", "es": "Cuenta" }, "value": "1", "size": 50 }
+            ],
+            "note": { "en": "Like the flyer: it comes with its number printed on it. If it's sent twice, it's the same one.", "es": "Como el volante: ya viene con su número impreso. Si se manda dos veces, es el mismo." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "And with that, is anybody who cheats caught?", "es": "¿Y con eso atrapas a quien hace trampa?" },
+        "options": [
+          { "en": "Not all: a robot can press a thousand different ads", "es": "No del todo: un robot puede tocar mil anuncios distintos" },
+          { "en": "Yes: nobody can repeat a number", "es": "Sí: nadie puede repetir un número" },
+          { "en": "Yes, if the number's long", "es": "Sí, si el número es largo" }
+        ],
+        "answer": 0,
+        "why": { "en": "It's a different job: [[case-fraud-detection]]. What matters is that the day's count and the night's use the same rule.", "es": "Es otro trabajo: [[case-fraud-detection]]. Lo que importa: que la cuenta del día y la de la noche usen la misma regla." }
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "Skip the repeated ones, and count by ad and minute. What's kept is the minute's total, not “add one”.", "es": "Saltar los repetidos, y contar por anuncio y minuto. Lo que se guarda es el total del minuto, no «suma uno»." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "One minute's total", "es": "El total de un minuto" },
+        "source": "from collections import Counter\ndef minute_total(clicks):\n    seen, total = set(), Counter()\n    for number, ad, minute in clicks:\n        if number not in seen:\n            total[ad, minute] += 1\n        seen.add(number)\n    return total\n\na, b = (1, \"cake\", 0), (2, \"cake\", 0)\ntable = {}\ntable.update(minute_total([a, b, b]))\ntable.update(minute_total([a, b, b]))\nprint(table)  # {('cake', 0): 2}"
+      },
+      "ask": {
+        "q": { "en": "Why's `update` called twice?", "es": "¿Por qué se llama dos veces a `update`?" },
+        "options": [
+          { "en": "It's the faint: going over the minute again changes nothing", "es": "Es el desmayo: repasar el minuto no cambia nada" },
+          { "en": "It's a mistake", "es": "Es un error" },
+          { "en": "To count twice as much", "es": "Para contar el doble" }
+        ],
+        "answer": 0,
+        "why": { "en": "You write “it was 2”, and not “add 2”. You can write it as many times as you like.", "es": "Escribes «fueron 2», y no «suma 2». Puedes escribirlo las veces que quieras." }
+      }
+    },
+    {
+      "title": { "en": "How long do you remember them?", "es": "¿Cuánto tiempo los recuerdas?" },
+      "body": { "en": "To know if a number's repeated, you have to keep the ones you've seen. For ever isn't possible. How much memory does it take up? (Example: 50 bytes each.)", "es": "Para saber si un número se repite, hay que guardar los que ya viste. Para siempre no se puede. ¿Cuánta memoria ocupa? (Ejemplo: 50 bytes cada uno.)" },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "Clicks a day", "es": "Clics por día" },
+            "options": [
+              { "n": 100, "text": { "en": "100 million", "es": "100 millones" } },
+              { "n": 1000, "text": { "en": "1 billion", "es": "1,000 millones" } }
+            ]
+          },
+          {
+            "label": { "en": "A day has", "es": "Un día tiene" },
+            "op": "÷",
+            "options": [
+              { "n": 24, "text": { "en": "24 hours", "es": "24 horas" } }
+            ],
+            "gives": { "en": "{} million an hour", "es": "{} millones por hora" }
+          },
+          {
+            "label": { "en": "You remember them for", "es": "Los recuerdas por" },
+            "op": "×",
+            "options": [
+              { "n": 1, "text": { "en": "1 hour", "es": "1 hora" } },
+              { "n": 2, "text": { "en": "2 hours", "es": "2 horas" } },
+              { "n": 24, "text": { "en": "1 day", "es": "1 día" } }
+            ],
+            "gives": { "en": "{} million numbers", "es": "{} millones de números" }
+          },
+          {
+            "label": { "en": "Each one takes up", "es": "Cada uno ocupa" },
+            "op": "×",
+            "options": [
+              { "n": 0.05, "text": { "en": "50 bytes", "es": "50 bytes" } }
+            ],
+            "gives": { "en": "{} GB", "es": "{} GB" }
+          }
+        ],
+        "says": [
+          { "from": 0, "text": { "en": "It fits in any machine's memory.", "es": "Cabe en la memoria de cualquier máquina." } },
+          {
+            "from": 3,
+            "text": { "en": "It fits. Nearly all the repeats arrive in the first few minutes.", "es": "Cabe. Casi todos los repetidos llegan en los primeros minutos." }
+          },
+          {
+            "from": 40,
+            "text": { "en": "You'd have to share it out over several machines.", "es": "Habría que repartirlo en varias máquinas." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "You remember them for two hours. One repeats after five. What happens?", "es": "Los recuerdas por dos horas. Uno se repite a las cinco. ¿Qué pasa?" },
+        "options": [
+          { "en": "The day's count adds it, and the night's puts it right", "es": "La del día lo suma, y la de la noche lo corrige" },
+          { "en": "It's always caught", "es": "Siempre se detecta" },
+          { "en": "Nobody ever finds out", "es": "Nadie se entera nunca" }
+        ],
+        "answer": 0,
+        "why": { "en": "At night there's no hurry: you can compare all of them. That's why there are two counts.", "es": "De noche no hay prisa: puedes compararlos todos. Por eso hay dos cuentas." }
+      }
+    },
+    {
+      "title": { "en": "The ad that everybody presses", "es": "El anuncio que todos tocan" },
+      "body": { "en": "It's the night of the final, and half of all the clicks are for a single ad. Each ad's counted by one machine.", "es": "Es la noche de la final, y la mitad de todos los clics son de un solo anuncio. Cada anuncio lo cuenta una máquina." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "What do you do?", "es": "¿Qué haces?" },
+        "options": [
+          {
+            "label": { "en": "Add more machines", "es": "Pones más máquinas" },
+            "rows": [
+              {
+                "label": { "en": "For the busiest one", "es": "Para la más ocupada" },
+                "value": { "en": "half", "es": "la mitad" },
+                "size": 50,
+                "bad": true
+              }
+            ],
+            "note": { "en": "They're for the other ads. This one is still counted by a single machine.", "es": "Son para los otros anuncios. Este lo sigue contando una sola." }
+          },
+          {
+            "label": { "en": "Split it in ten", "es": "Lo partes en diez" },
+            "rows": [
+              {
+                "label": { "en": "For the busiest one", "es": "Para la más ocupada" },
+                "value": { "en": "1 in 20", "es": "1 de cada 20" },
+                "size": 5
+              }
+            ],
+            "note": { "en": "Ten machines count a part each. Then somebody adds ten numbers, which is nothing.", "es": "Diez máquinas cuentan una parte cada una. Después alguien suma diez números, que no es nada." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "In which part does each click go?", "es": "¿A qué parte va cada clic?" },
+        "options": [
+          { "en": "The one that its number says: a repeat goes to the same one", "es": "La que diga su número: el repetido cae en la misma" },
+          { "en": "Any, at random", "es": "Cualquiera, al azar" },
+          { "en": "The emptiest one", "es": "La más vacía" }
+        ],
+        "answer": 0,
+        "why": { "en": "At random, the two copies of a click could go to different machines, and neither would notice.", "es": "Al azar, las dos copias de un clic podrían ir a máquinas distintas, y ninguna se daría cuenta." }
+      }
+    },
+    {
+      "title": { "en": "The day's or the night's?", "es": "¿La del día o la de la noche?" },
+      "body": { "en": "You have two counts: one from a minute ago, which may be a little off, and another from last night, which is exact. Which one do you use?", "es": "Tienes dos cuentas: una de hace un minuto, que puede fallar por poco, y otra de anoche, que es exacta. ¿Cuál usas?" },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Which count do you use?", "es": "¿Qué cuenta usas?" },
+        "bins": [
+          { "en": "The day's", "es": "La del día" },
+          { "en": "The night's", "es": "La de la noche" }
+        ],
+        "items": [
+          {
+            "text": { "en": "The screen that the shop looks at each morning", "es": "La pantalla que la tienda mira cada mañana" },
+            "bin": 0,
+            "why": { "en": "They want to see whether the ad works, now.", "es": "Quieren ver si el anuncio funciona, ahora." }
+          },
+          {
+            "text": { "en": "The invoice at the end of the month", "es": "La factura de fin de mes" },
+            "bin": 1,
+            "why": { "en": "Each click is money. And it includes the late ones.", "es": "Cada clic es dinero. E incluye los que llegaron tarde." }
+          },
+          {
+            "text": { "en": "Stopping the ad when its money runs out", "es": "Frenar el anuncio cuando se acaba su dinero" },
+            "bin": 0,
+            "why": { "en": "Tomorrow it'd be too late: you'd have given clicks away.", "es": "Mañana sería tarde: habrías regalado clics." }
+          },
+          {
+            "text": { "en": "“You've charged us 300 clicks too many”", "es": "«Nos cobraron 300 clics de más»" },
+            "bin": 1,
+            "why": { "en": "You need the exact one, and the notebook to prove it.", "es": "Necesitas la exacta, y el cuaderno para demostrarlo." }
+          },
+          {
+            "text": { "en": "Finding out that the ad's link is broken", "es": "Darte cuenta de que el enlace está roto" },
+            "bin": 0,
+            "why": { "en": "In a minute it goes from a thousand to zero.", "es": "En un minuto pasa de mil a cero." }
+          },
+          {
+            "text": { "en": "The report for whoever keeps the accounts", "es": "El informe para quien lleva la contabilidad" },
+            "bin": 1,
+            "why": { "en": "It must be the same as the invoices.", "es": "Tiene que ser igual a las facturas." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Every day, the two differ by 5%. What do you do?", "es": "Todos los días difieren en un 5%. ¿Qué haces?" },
+        "options": [
+          { "en": "Look for why: they should be nearly the same", "es": "Buscar por qué: deberían ser casi iguales" },
+          { "en": "Nothing: the night's is the one that counts", "es": "Nada: vale la de la noche" },
+          { "en": "Use the average", "es": "Usar el promedio" }
+        ],
+        "answer": 0,
+        "why": { "en": "They're usually two versions of the same rule. That difference is the best alarm you've got.", "es": "Suelen ser dos versiones de la misma regla. Esa diferencia es la mejor alarma que tienes." }
+      }
+    },
+    {
+      "title": { "en": "When not to", "es": "Cuándo no" },
+      "body": { "en": "Two counts are twice as much work. Do you need both? It depends on how many there are, and on who's looking.", "es": "Dos cuentas son el doble de trabajo. ¿Necesitas las dos? Depende de cuántos son, y de quién mira." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "You have…", "es": "Tienes…" },
+        "options": [
+          {
+            "label": { "en": "3,000 clicks a day", "es": "3,000 clics por día" },
+            "rows": [
+              {
+                "label": { "en": "What you build", "es": "Lo que construyes" },
+                "value": { "en": "a table", "es": "una tabla" },
+                "size": 5
+              }
+            ],
+            "note": { "en": "A table, and a question that adds up when somebody looks.", "es": "Una tabla, y una pregunta que suma cuando alguien mira." }
+          },
+          {
+            "label": { "en": "Millions, looked at tomorrow", "es": "Millones, y se miran mañana" },
+            "rows": [
+              {
+                "label": { "en": "What you build", "es": "Lo que construyes" },
+                "value": { "en": "one count", "es": "una cuenta" },
+                "size": 35
+              }
+            ],
+            "note": { "en": "Only the night's count. One job, and that's it.", "es": "Solo la cuenta de la noche. Un trabajo, y listo." }
+          },
+          {
+            "label": { "en": "Millions, looked at now, and paid", "es": "Millones, se miran ya y se pagan" },
+            "rows": [
+              {
+                "label": { "en": "What you build", "es": "Lo que construyes" },
+                "value": { "en": "both", "es": "las dos" },
+                "size": 100
+              }
+            ],
+            "note": { "en": "This design. In 2021 Uber told how it does it: minute by minute, with numbers so as not to repeat.", "es": "Este diseño. En 2021 Uber contó cómo lo hace: minuto a minuto, con números para no repetir." }
+          }
+        ]
+      }
+    }
+  ],
   "explain": {
     "en": "### Requirements\n\n**Functional**: record every ad click; show advertisers clicks per ad per minute, sliced by campaign or country, and the top ads; feed **billing**. **Non-functional**: no click lost or counted twice; dashboards about a minute behind; queries under a second; the click redirect never waits on analytics.\n\nScale (assumed): 1B clicks/day ≈ 11.6k/s average, ~58k/s at a 5× peak; ~0.5 KB per event ≈ 500 GB/day of raw log.\n\nQuestions I'd ask:\n\n1. How fresh and how exact? A dashboard tolerates a small error for a minute; an invoice doesn't.\n2. Which dimensions do queries filter and group by?\n3. How late can a click arrive (offline mobile SDKs)?\n\n### API and data model\n\nEvent: `{click_id, ad_id, user_id, ts, country}`. The `click_id` is minted when the ad is served, so a retried click carries the same id. Aggregate row: `(ad_id, minute, country) → clicks`. Query: `GET /ads/{id}/clicks?from&to&granularity`.\n\n### Architecture\n\n1. **Click service**: appends the event to Kafka and redirects the user ([[case-message-queue]]).\n2. **Stream job** (Flink): drops duplicate `click_id`s, then counts per `(ad_id, minute)` in 1-minute tumbling event-time windows ([[stream-processing]]).\n3. **OLAP store** (Pinot, Druid, ClickHouse): keeps the minute rows, rolls them up to hours and days, and serves dashboards.\n4. **Batch recount**: the raw log is archived to object storage; an hourly and daily job recounts it and overwrites the stream's totals.\n\n### The hard parts\n\n1. **Exactly-once counts**: client retries, redelivery and job restarts all create duplicates.\n2. **Late events**: the watermark closes a window, but a click that arrives later must still be billed.\n3. **Hot ads**: one viral ad overloads a single partition and subtask.",
     "es": "### Requisitos\n\n**Funcionales**: registrar cada clic en un anuncio; mostrar a los anunciantes los clics por anuncio y por minuto, filtrados por campaña o país, y los anuncios top; alimentar la **facturación**. **No funcionales**: ningún clic perdido ni contado dos veces; dashboards con cerca de un minuto de atraso; consultas en menos de un segundo; la redirección del clic nunca espera a la analítica.\n\nEscala (supuesta): 1,000M de clics/día ≈ 11.6k/s en promedio, ~58k/s con un pico de 5×; ~0.5 KB por evento ≈ 500 GB/día de log crudo.\n\nPreguntas que haría:\n\n1. ¿Qué tan fresco y qué tan exacto? Un dashboard tolera un error pequeño durante un minuto; una factura no.\n2. ¿Por qué dimensiones filtran y agrupan las consultas?\n3. ¿Qué tan tarde puede llegar un clic (SDKs móviles sin conexión)?\n\n### API y modelo de datos\n\nEvento: `{click_id, ad_id, user_id, ts, country}`. El `click_id` se genera cuando se sirve el anuncio, así que un clic reintentado lleva el mismo id. Fila agregada: `(ad_id, minute, country) → clicks`. Consulta: `GET /ads/{id}/clicks?from&to&granularity`.\n\n### Arquitectura\n\n1. **Servicio de clics**: agrega el evento a Kafka y redirige al usuario ([[case-message-queue]]).\n2. **Job de streaming** (Flink): descarta los `click_id` duplicados y luego cuenta por `(ad_id, minute)` en ventanas tumbling de 1 minuto por event time ([[stream-processing]]).\n3. **Store OLAP** (Pinot, Druid, ClickHouse): guarda las filas por minuto, las agrega a horas y días, y sirve los dashboards.\n4. **Reconteo batch**: el log crudo se archiva en object storage; un job horario y otro diario lo recuentan y sobrescriben los totales del stream.\n\n### Las partes difíciles\n\n1. **Conteos exactly-once**: los reintentos del cliente, las reentregas y los reinicios del job crean duplicados.\n2. **Eventos tardíos**: el watermark cierra una ventana, pero un clic que llega después igual se tiene que facturar.\n3. **Anuncios calientes**: un anuncio viral sobrecarga una sola partición y una sola subtarea."
   },
   "keyPoints": [
-    {
-      "en": "The click path only appends to Kafka and redirects; all counting is asynchronous.",
-      "es": "El camino del clic solo agrega a Kafka y redirige; todo el conteo es asíncrono."
-    },
-    {
-      "en": "Drop duplicates by **click id**, then count per ad per minute in event-time windows.",
-      "es": "Descarta duplicados por **click id** y luego cuenta por anuncio y por minuto en ventanas de event time."
-    },
-    {
-      "en": "Checkpoints plus a transactional or upsert sink keep counts **exactly-once** across restarts.",
-      "es": "Los checkpoints más un sink transaccional o con upsert mantienen los conteos **exactly-once** entre reinicios."
-    },
-    {
-      "en": "Late clicks miss their window; a **batch recount** of the raw log corrects the totals.",
-      "es": "Los clics tardíos pierden su ventana; un **reconteo batch** del log crudo corrige los totales."
-    },
-    {
-      "en": "Dashboards read fresh stream counts; invoices read reconciled ones.",
-      "es": "Los dashboards leen los conteos frescos del stream; las facturas leen los reconciliados."
-    }
+    { "en": "**First note the click, and count it later.** Nobody waits for the sums.", "es": "**Primero anota el clic, y cuéntalo después.** Nadie espera las cuentas." },
+    { "en": "**Each click brings its number.** If you've already seen it, skip it.", "es": "**Cada clic trae su número.** Si ya lo viste, sáltalo." },
+    { "en": "**Write “there were 40”, not “add 40”.** That way repeating does nothing.", "es": "**Escribe «fueron 40», no «suma 40».** Así, repetir no hace nada." },
+    { "en": "**Late ones miss their minute.** The night's count picks them up.", "es": "**Los tardíos pierden su minuto.** La cuenta de la noche los recoge." },
+    { "en": "**The screen uses the quick count; the invoice, the exact one.**", "es": "**La pantalla usa la cuenta rápida; la factura, la exacta.**" }
   ],
   "diagram": {
-    "code": "flowchart TD\n  U[User clicks ad] --> C[\"Click service<br/>append + redirect\"]\n  C --> K[(\"Kafka<br/>raw clicks\")]\n  K --> D[Dedupe by click_id]\n  D --> W[\"1-min event-time<br/>windows per ad\"]\n  W -->|\"upsert (ad, minute)\"| O[(\"OLAP store<br/>minute rows\")]\n  K --> R[(\"Object storage<br/>raw log\")]\n  R --> B[\"Batch recount<br/>hourly and daily\"]\n  B -->|overwrite totals| O\n  O --> Q[\"Dashboards<br/>and billing\"]",
-    "caption": {
-      "en": "The stream path gives per-minute counts within about a minute; the batch path recounts the raw log, late clicks included, and overwrites the same rows.",
-      "es": "El camino de streaming entrega conteos por minuto en cerca de un minuto; el camino batch recuenta el log crudo, con los clics tardíos incluidos, y sobrescribe las mismas filas."
-    }
+    "code": "flowchart TD\n  U[\"A click\"] --> K[(\"The notebook<br/>of clicks\")]\n  U --> T[\"Off to<br/>the shop\"]\n  K --> D[\"Skip the<br/>repeated ones\"]\n  D --> W[\"This minute's<br/>total\"]\n  W --> S[\"The screen\"]\n  K -->|at night| B[\"Count them<br/>all again\"]\n  B --> I[\"The invoice\"]",
+    "caption": { "en": "From the same notebook come two counts. The quick one is for the screen. The night's includes the late ones, and it's the one that's charged.", "es": "Del mismo cuaderno salen dos cuentas. La rápida es para la pantalla. La de la noche incluye los tardíos, y es la que se cobra." }
   },
   "code": {
     "lang": "python",
@@ -60,10 +362,7 @@
     },
     "source": "from collections import defaultdict\n\nWINDOW, ALLOWED_DELAY, DEDUPE_TTL = 60, 30, 3600   # seconds, by event time\n\n# In Flink, seen and counts are keyed state, checkpointed together with the Kafka offsets\nseen: dict[str, float] = {}          # click_id -> event time\ncounts = defaultdict(int)            # (ad_id, minute) -> clicks in open windows\nmax_ts = 0.0\n\ndef on_click(e: dict) -> None:       # e = {click_id, ad_id, ts}\n    global max_ts\n    if e[\"click_id\"] in seen:        # client retry or redelivery: count it once\n        return\n    seen[e[\"click_id\"]] = e[\"ts\"]\n    minute = int(e[\"ts\"] // WINDOW) * WINDOW\n    if minute + WINDOW <= max_ts - ALLOWED_DELAY:   # its window was already emitted\n        late_clicks.send(e)          # not lost: the batch recount reads the raw log\n        return\n    counts[(e[\"ad_id\"], minute)] += 1\n    max_ts = max(max_ts, e[\"ts\"])\n    advance(watermark=max_ts - ALLOWED_DELAY)\n\ndef advance(watermark: float) -> None:\n    for ad_id, minute in [k for k in counts if k[1] + WINDOW <= watermark]:\n        # Deterministic key + absolute value: a replay overwrites, it never adds\n        olap.upsert(key=(ad_id, minute), clicks=counts.pop((ad_id, minute)))\n    for click_id in [c for c, ts in seen.items() if ts < watermark - DEDUPE_TTL]:\n        del seen[click_id]           # bounded dedupe state"
   },
-  "example": {
-    "en": "Uber's pipeline for ads on UberEats (2021): Flink reads ad clicks and impressions from Kafka, removes duplicates with keyed state, and counts them in one-minute tumbling windows. Each aggregated row gets a record UUID: Pinot upserts on it and the ad-budget service uses it as an idempotency key, so a replay never counts twice. Output goes to Kafka in transactions that commit on each Flink checkpoint, every 2 minutes, and readers use `read_committed`. Uber calls the checkpoint interval its main latency bottleneck: exactly-once, but not quite real time.",
-    "es": "El pipeline de Uber para anuncios en UberEats (2021): Flink lee clics e impresiones de anuncios desde Kafka, elimina duplicados con keyed state y los cuenta en ventanas tumbling de un minuto. Cada fila agregada recibe un UUID de registro: Pinot hace upsert sobre él y el servicio de presupuesto de anuncios lo usa como idempotency key, así que un replay nunca cuenta dos veces. La salida va a Kafka en transacciones que se confirman en cada checkpoint de Flink, cada 2 minutos, y los lectores usan `read_committed`. Uber señala el intervalo de checkpoint como su principal cuello de botella de latencia: exactly-once, pero no del todo en tiempo real."
-  },
+  "example": { "en": "Uber told in **2021** how it counts the clicks on the ads of its food app.\n\n**The clicks** go into a line of messages. A program throws away the repeats and counts them **minute by minute**.\n\n**Each total goes out with a number of its own.** If the program faints and sends it again, whoever receives it replaces it instead of adding it.\n\n**Every two minutes** it saves how far it's got. Only then is what's been counted shown.\n\nThat's its price: the numbers are exact, but they aren't from this very second. For stopping an ad when its money runs out, that's enough.", "es": "Uber contó en **2021** cómo cuenta los clics en los anuncios de su app de comida.\n\n**Los clics** entran en una fila de mensajes. Un programa tira los repetidos y los cuenta **minuto a minuto**.\n\n**Cada total sale con un número propio.** Si el programa se desmaya y lo manda otra vez, quien lo recibe lo reemplaza en vez de sumarlo.\n\n**Cada dos minutos** guarda por dónde va. Solo entonces se ve lo que se contó.\n\nEse es su precio: los números son exactos, pero no son de este mismo segundo. Para frenar un anuncio cuando se acaba su dinero, alcanza." },
   "deepDive": [
     {
       "title": {

@@ -378,6 +378,16 @@ function lessonStep(f, x, t, list, E) {
     if (!(s.tries >= 3 && s.tries <= 6)) E(`${f}.show.tries: want 3-6`);
   } else if (s?.kind === "sift") {
     if (!(s.n === 200 && s.bad?.length === 3 && s.bad[0] === 0 && s.bad[2] <= 100 && s.catches > 50 && s.clears > 50) || !rising(s.bad)) E(`${f}.show: want 200 people, three rising counts from 0, and how often it's right`);
+  } else if (s?.kind === "clerks") {
+    if (s.lines !== 4 || s.people?.length !== 4 || s.workers?.join() !== "2,4,6" || s.mail?.length !== 8 || s.people.some((_, w) => s.mail.filter((m) => m.who === w).map((m) => m.n).join() !== "1,2")) E(`${f}.show: want four people with two letters each (1 before 2), four lines, and 2, 4 or 6 clerks`);
+  } else if (s?.kind === "fridge") {
+    if (s.temps?.length !== 12 || !s.temps.every(Number.isInteger) || s.temps[0] !== 5 || !(s.breaks > 0 && s.breaks < 12) || s.temps[s.breaks] !== s.temps[s.breaks - 1]) E(`${f}.show: want twelve whole temperatures from 5 up, and a thermometer that breaks when nothing's changing`);
+  } else if (s?.kind === "flyers") {
+    if (s.real?.length !== 3 || !(s.twice > 0) || s.late !== 1 || s.real.some((x) => !(x > 1))) E(`${f}.show: want three minutes, some flyers that come twice, and a late one`);
+  } else if (s?.kind === "ballots") {
+    s.flavours?.forEach((x, k) => t(`${f}.show.flavours[${k}]`, x, { max: 2, es: false })); if (s.votes?.length !== 3 || s.votes.some((v) => v.length !== s.flavours?.length)) E(`${f}.show.votes: want three classes, with a number for each flavour`);
+  } else if (s?.kind === "lineup") {
+    if (s.every !== 4 || s.you?.length !== 2 || !(s.you[0].place < s.every && s.you[1].place > s.size / 2) || !(s.from > s.to && s.from <= s.size)) E(`${f}.show: want signs every four, somebody at the front, somebody at the back, and somebody who overtakes`);
   } else if (s?.kind === "scoops") {
     if (s.stands !== 4 || !(s.limit > s.stands && s.limit < 2 * s.stands)) E(`${f}.show: want four stands, and a limit that isn't reached in the first round but is in the second`);
   } else if (s?.kind === "doorsteps") {

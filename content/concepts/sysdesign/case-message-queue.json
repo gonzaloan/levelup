@@ -16,42 +16,336 @@
     "consumer offsets",
     "pub/sub"
   ],
-  "tldr": {
-    "en": "Store each topic as partitioned append-only logs, replicate every partition from a leader to in-sync followers, acknowledge once they have the write, and let consumer groups pull by offset and commit their own position.",
-    "es": "Guarda cada topic como logs append-only particionados, replica cada partición desde un líder hacia seguidores in-sync, confirma cuando ellos tienen la escritura y deja que los consumer groups lean por offset y guarden su propia posición."
-  },
+  "tldr": { "en": "It's a post office for programs: some leave messages, and others collect them when they can. Inside, each line is a notebook that's only written at the end, with copies on several machines. And each reader keeps a bookmark.", "es": "Es una oficina de correos para programas: unos dejan mensajes, y otros los recogen cuando pueden. Por dentro, cada fila es un cuaderno donde solo se escribe al final, con copias en varias máquinas. Y cada lector tiene su marcador." },
+  "lesson": [
+    {
+      "title": { "en": "Four lines at the post office", "es": "Cuatro filas en el correo" },
+      "body": { "en": "There are two letters for each person, and letter 2 changes what letter 1 said. You want everybody to get theirs in order, and soon. Decide how to share them out, and how many clerks there are.", "es": "Hay dos cartas para cada persona, y la 2 cambia lo que decía la 1. Quieres que cada una reciba las suyas en orden, y pronto. Decide cómo repartirlas, y cuánta gente atiende." },
+      "show": {
+        "kind": "clerks",
+        "people": ["Ana", "Luis", "Mia", "Nico"],
+        "lines": 4,
+        "workers": [2, 4, 6],
+        "mail": [
+          { "who": 1, "n": 1 },
+          { "who": 3, "n": 1 },
+          { "who": 2, "n": 1 },
+          { "who": 1, "n": 2 },
+          { "who": 0, "n": 1 },
+          { "who": 0, "n": 2 },
+          { "who": 3, "n": 2 },
+          { "who": 2, "n": 2 }
+        ]
+      }
+    },
+    {
+      "title": { "en": "A notebook, and bookmarks", "es": "Un cuaderno, y marcadores" },
+      "body": { "en": "Each line is a notebook. You only write at the end, and nothing's rubbed out. Whoever reads puts in a bookmark: “I've got to here”.", "es": "Cada fila es un cuaderno. Solo se escribe al final, y no se borra nada. Quien lee pone un marcador: «voy por aquí»." },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": ["1", "2", "3", "·", "·"],
+        "frames": [
+          {
+            "on": [0],
+            "note": { "en": "There are three messages. Accounts has read all three. Emails, only the first.", "es": "Hay tres mensajes. Contabilidad leyó los tres. Correos, solo el primero." }
+          },
+          {
+            "values": ["1", "2", "3", "4", "5"],
+            "on": [0],
+            "at": [3, 4],
+            "note": { "en": "Two more come in. They go at the end.", "es": "Llegan dos más. Van al final." }
+          },
+          {
+            "values": ["1", "2", "3", "4", "5"],
+            "on": [0, 1, 2, 3, 4],
+            "note": { "en": "Emails comes back from a break, and carries on from the 2. Nobody had to wait.", "es": "Correos vuelve de un descanso, y sigue desde el 2. Nadie tuvo que esperar." }
+          },
+          {
+            "values": ["1", "2", "3", "4", "5"],
+            "at": [0],
+            "note": { "en": "There was a mistake in Accounts. It moves its bookmark to the 1, and reads it all again.", "es": "Hubo un error en Contabilidad. Mueve su marcador al 1, y lee todo otra vez." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Everybody's read message 1. Is it deleted?", "es": "Todos leyeron el mensaje 1. ¿Se borra?" },
+        "options": [
+          { "en": "No: it's kept for some days, whoever's read it", "es": "No: se guarda unos días, lo haya leído quien lo haya leído" },
+          { "en": "Yes: it's no longer any use", "es": "Sí: ya no sirve" },
+          { "en": "Yes, if it's short", "es": "Sí, si es corto" }
+        ],
+        "answer": 0,
+        "why": { "en": "In Kafka, 7 days unless you change it. That's why a new team can read what's happened from the start.", "es": "En Kafka, 7 días si no lo cambias. Por eso un equipo nuevo puede leer lo que pasó desde el principio." }
+      }
+    },
+    {
+      "title": { "en": "And with ordinary disks?", "es": "¿Y con discos comunes?" },
+      "body": { "en": "A million messages a second sounds like a job for special machines. It isn't, because of one detail: where it's written.", "es": "Un millón de mensajes por segundo suena a máquinas especiales. No hacen falta, por un detalle: dónde se escribe." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "On the disk, you write…", "es": "En el disco, escribes…" },
+        "options": [
+          {
+            "label": { "en": "Here and there", "es": "Aquí y allá" },
+            "rows": [
+              { "label": { "en": "A second", "es": "Por segundo" }, "value": "~0.1 MB", "size": 1, "bad": true }
+            ],
+            "note": { "en": "For each piece, the disk has to go and find the place. Nearly all the time goes on getting there.", "es": "Para cada dato, el disco tiene que ir a buscar el lugar. Casi todo el tiempo se va en llegar." }
+          },
+          {
+            "label": { "en": "Always at the end", "es": "Siempre al final" },
+            "rows": [
+              { "label": { "en": "A second", "es": "Por segundo" }, "value": "~600 MB", "size": 100 }
+            ],
+            "note": { "en": "It's already in the right place. It's what's in Kafka's own design notes, with six disks.", "es": "Ya está en el lugar. Es lo que dicen las notas de diseño de Kafka, con seis discos." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "What else makes it faster?", "es": "¿Qué más lo hace rápido?" },
+        "options": [
+          { "en": "Sending many messages in one package", "es": "Mandar muchos mensajes en un solo paquete" },
+          { "en": "Writing each one twice", "es": "Escribir cada uno dos veces" },
+          { "en": "Sorting them by size", "es": "Ordenarlos por tamaño" }
+        ],
+        "answer": 0,
+        "why": { "en": "One trip with a thousand letters, and not a thousand trips. The price: each letter waits a moment for the rest.", "es": "Un viaje con mil cartas, y no mil viajes. El precio: cada carta espera un momento a las demás." }
+      }
+    },
+    {
+      "title": { "en": "When do you say “noted”?", "es": "¿Cuándo dices «anotado»?" },
+      "body": { "en": "Each notebook has someone in charge and two people who copy it. Somebody brings you a message, and is waiting for you to say “noted”. After that, they'll forget it.", "es": "Cada cuaderno tiene a alguien a cargo y dos personas que lo copian. Alguien te trae un mensaje, y espera que digas «anotado». Después de eso, lo olvida." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "You say “noted” when…", "es": "Dices «anotado» cuando…" },
+        "options": [
+          {
+            "label": { "en": "You've written it", "es": "Lo escribiste tú" },
+            "rows": [
+              { "label": { "en": "Wait", "es": "Espera" }, "value": { "en": "very short", "es": "cortísima" }, "size": 5 },
+              {
+                "label": { "en": "You lose it if one burns", "es": "Se pierde si uno se quema" },
+                "value": { "en": "yes", "es": "sí" },
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "If your notebook burns a second later, nobody else has it.", "es": "Si tu cuaderno se quema un segundo después, nadie más lo tiene." }
+          },
+          {
+            "label": { "en": "Two of you have it", "es": "Lo tienen dos" },
+            "rows": [
+              { "label": { "en": "Wait", "es": "Espera" }, "value": { "en": "short", "es": "corta" }, "size": 20 },
+              { "label": { "en": "You lose it if one burns", "es": "Se pierde si uno se quema" }, "value": "no", "size": 0 }
+            ],
+            "note": { "en": "One can burn and nothing's lost. It's what people usually choose.", "es": "Se puede quemar uno, y no se pierde nada. Es lo que se suele elegir." }
+          },
+          {
+            "label": { "en": "All three have it", "es": "Lo tienen los tres" },
+            "rows": [
+              {
+                "label": { "en": "Wait", "es": "Espera" },
+                "value": { "en": "the slowest one's", "es": "la de quien más tarda" },
+                "size": 60,
+                "bad": true
+              },
+              { "label": { "en": "You lose it if one burns", "es": "Se pierde si uno se quema" }, "value": "no", "size": 0 }
+            ],
+            "note": { "en": "Safer still. But if one is ill, nobody can leave messages any more.", "es": "Todavía más seguro. Pero si alguien se enferma, ya nadie puede dejar mensajes." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "There's only one notebook left. Do you accept messages?", "es": "Queda un solo cuaderno. ¿Aceptas mensajes?" },
+        "options": [
+          { "en": "No: better to say “not now” than to lose them", "es": "No: mejor decir «ahora no» que perderlos" },
+          { "en": "Yes: and hope it doesn't burn", "es": "Sí: y ojalá no se queme" },
+          { "en": "Yes, but only short ones", "es": "Sí, pero solo cortos" }
+        ],
+        "answer": 0,
+        "why": { "en": "It can still be read. This rule is called `min.insync.replicas=2`: with fewer than two up to date, nothing's written.", "es": "Se puede seguir leyendo. Esta regla se llama `min.insync.replicas=2`: con menos de dos al día, no se escribe." }
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "A line, with nothing else. Writing gives you a number, and reading is “give me what comes after mine”.", "es": "Una fila, sin nada más. Escribir te da un número, y leer es «dame lo que sigue al mío»." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "A line", "es": "Una fila" },
+        "source": "lines = [[], [], [], []]\n\ndef leave(who, text):\n    n = sum(map(ord, who)) % len(lines)\n    lines[n].append(text)\n    return n, len(lines[n]) - 1\n\ndef read(n, mark, most=10):\n    new = lines[n][mark:mark + most]\n    return new, mark + len(new)\n\nleave(\"ana\", \"party at 8\")\nn, _ = leave(\"ana\", \"no party\")\nprint(read(n, mark=0))"
+      },
+      "ask": {
+        "q": { "en": "You read, do the work, and only then move your bookmark. You fall over in the middle. What happens?", "es": "Lees, haces el trabajo, y solo entonces mueves tu marcador. Te caes en el medio. ¿Qué pasa?" },
+        "options": [
+          { "en": "On coming back, you do some of it twice", "es": "Al volver, haces una parte dos veces" },
+          { "en": "You lose some messages", "es": "Pierdes algunos mensajes" },
+          { "en": "Nothing", "es": "Nada" }
+        ],
+        "answer": 0,
+        "why": { "en": "It's the good way round. Moving it first would lose them. That's why doing it twice mustn't matter: [[idempotency]].", "es": "Es el buen orden. Moverlo antes los perdería. Por eso, hacerlo dos veces no debe importar: [[idempotency]]." }
+      }
+    },
+    {
+      "title": { "en": "Who takes over?", "es": "¿Quién queda a cargo?" },
+      "body": { "en": "The notebook of whoever was in charge burns. There are two copies left: Leo's, up to date, and Mia's, which is two messages behind.", "es": "Se quema el cuaderno de quien estaba a cargo. Quedan dos copias: la de Leo, al día, y la de Mia, que va dos mensajes atrás." },
+      "show": {
+        "kind": "talk",
+        "people": [
+          { "en": "The sender", "es": "Quien lo mandó" },
+          { "en": "Who's in charge", "es": "Quien está a cargo" }
+        ],
+        "runs": [
+          {
+            "label": { "en": "Leo takes over", "es": "Queda Leo" },
+            "lines": [
+              {
+                "who": 0,
+                "text": { "en": "You told me 41 and 42 were noted.", "es": "Me dijiste que el 41 y el 42 estaban anotados." }
+              },
+              { "who": 1, "text": { "en": "I've got both. Send me the 43.", "es": "Tengo los dos. Mándame el 43." } },
+              { "who": 0, "text": { "en": "Here's the 43.", "es": "Ahí va el 43." } }
+            ],
+            "note": { "en": "You may only choose from those who are up to date. That list is called ISR.", "es": "Solo puedes elegir entre quienes están al día. Esa lista se llama ISR." }
+          },
+          {
+            "label": { "en": "Mia takes over", "es": "Queda Mia" },
+            "lines": [
+              {
+                "who": 0,
+                "text": { "en": "You told me 41 and 42 were noted.", "es": "Me dijiste que el 41 y el 42 estaban anotados." }
+              },
+              { "who": 1, "text": { "en": "My notebook ends at the 40.", "es": "Mi cuaderno termina en el 40." } },
+              {
+                "who": 0,
+                "text": { "en": "And who's going to tell me now what they said?", "es": "¿Y ahora quién me dice qué decían?" }
+              }
+            ],
+            "note": { "en": "It's faster than waiting for someone, and you lose what you'd promised to keep.", "es": "Es más rápido que esperar a alguien, y pierdes lo que prometiste guardar." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Leo's notebook has burned too. Only Mia's is left. What do you do?", "es": "También se quemó el de Leo. Solo queda el de Mia. ¿Qué haces?" },
+        "options": [
+          { "en": "It depends: for orders, wait; for clicks, carry on with hers", "es": "Depende: con pedidos, esperar; con clics, seguir con el suyo" },
+          { "en": "Always carry on with hers", "es": "Seguir siempre con el suyo" },
+          { "en": "Delete everything", "es": "Borrar todo" }
+        ],
+        "answer": 0,
+        "why": { "en": "Losing two or being closed. It's a decision for the business, and it's better to make it beforehand.", "es": "Perder dos o estar cerrado. Es una decisión del negocio, y conviene tomarla antes." }
+      }
+    },
+    {
+      "title": { "en": "How many disks?", "es": "¿Cuántos discos?" },
+      "body": { "en": "Everything's kept for some days, and more than once. Look at how it grows. (Example: each message takes up 1 KB.)", "es": "Todo se guarda unos días, y más de una vez. Mira cómo crece. (Ejemplo: cada mensaje ocupa 1 KB.)" },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "Messages a second", "es": "Mensajes por segundo" },
+            "options": [
+              { "n": 0.1, "text": "100,000" },
+              { "n": 1, "text": { "en": "1 million", "es": "1 millón" } }
+            ]
+          },
+          {
+            "label": { "en": "In a day, at 1 KB each", "es": "En un día, de 1 KB cada uno" },
+            "op": "×",
+            "options": [
+              { "n": 86.4, "text": { "en": "86,400 seconds", "es": "86,400 segundos" } }
+            ],
+            "gives": { "en": "{} TB", "es": "{} TB" }
+          },
+          {
+            "label": { "en": "You keep them", "es": "Los guardas" },
+            "op": "×",
+            "options": [
+              { "n": 1, "text": { "en": "1 day", "es": "1 día" } },
+              { "n": 7, "text": { "en": "7 days", "es": "7 días" } }
+            ],
+            "gives": { "en": "{} TB", "es": "{} TB" }
+          },
+          {
+            "label": { "en": "Copies", "es": "Copias" },
+            "op": "×",
+            "options": [
+              { "n": 1, "text": { "en": "1", "es": "1" } },
+              { "n": 3, "text": { "en": "3", "es": "3" } }
+            ],
+            "gives": { "en": "{} TB of disk", "es": "{} TB de disco" }
+          }
+        ],
+        "says": [
+          { "from": 0, "text": { "en": "It fits on a few ordinary disks.", "es": "Cabe en unos pocos discos comunes." } },
+          { "from": 100, "text": { "en": "That's already a group of machines.", "es": "Eso ya es un grupo de máquinas." } },
+          {
+            "from": 1000,
+            "text": { "en": "Nearly two million GB. Is there anybody who reads what's from a week ago?", "es": "Casi dos millones de GB. ¿Alguien lee lo de hace una semana?" }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "When not to", "es": "Cuándo no" },
+      "body": { "en": "It's good for many messages, that several teams read, and that are worth reading again. For the rest there are simpler things.", "es": "Sirve para muchos mensajes, que leen varios equipos, y que vale la pena releer. Para lo demás hay cosas más simples." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Do you need this post office?", "es": "¿Necesitas esta oficina de correos?" },
+        "bins": [
+          { "en": "Yes", "es": "Sí" },
+          { "en": "No, something simpler", "es": "No, algo más simple" }
+        ],
+        "items": [
+          {
+            "text": { "en": "Each click in the app: four teams look at it", "es": "Cada clic de la app: lo miran cuatro equipos" },
+            "bin": 0,
+            "why": { "en": "Each team has its own bookmark.", "es": "Cada equipo tiene su marcador." }
+          },
+          {
+            "text": { "en": "Sending 200 emails a day", "es": "Mandar 200 correos por día" },
+            "bin": 1,
+            "why": { "en": "One table in your database is enough.", "es": "Alcanza con una tabla en tu base de datos." }
+          },
+          {
+            "text": { "en": "The changes in the orders, to redo a report", "es": "Los cambios en los pedidos, para rehacer un informe" },
+            "bin": 0,
+            "why": { "en": "Reading them again from the start is just what it does well.", "es": "Releer desde el principio es justo lo que hace bien." }
+          },
+          {
+            "text": { "en": "“Resize this photo, and forget it”", "es": "«Achica esta foto, y olvídala»" },
+            "bin": 1,
+            "why": { "en": "It's a job for one: SQS or RabbitMQ, which delete it once done.", "es": "Es un trabajo para uno: SQS o RabbitMQ, que lo borran al terminar." }
+          },
+          {
+            "text": { "en": "What 10,000 machines measure each second", "es": "Lo que miden 10,000 máquinas cada segundo" },
+            "bin": 0,
+            "why": { "en": "It's a lot, and it never stops.", "es": "Es mucho, y no para nunca." }
+          },
+          {
+            "text": { "en": "“Remind Ana in three days”", "es": "«Recuérdale a Ana en tres días»" },
+            "bin": 1,
+            "why": { "en": "It needs a time. A line of messages only knows about order.", "es": "Necesita una hora. Una fila de mensajes solo sabe de orden." }
+          }
+        ]
+      }
+    }
+  ],
   "explain": {
     "en": "### Requirements\n\n**Functional**: producers publish to a topic; every consumer group reads every message, in order per key; messages are retained for days and can be replayed. **Non-functional**: no acknowledged message is lost when a broker dies; throughput near disk and network limits; publish latency of a few ms.\n\nScale (assumed): 1M messages/s × 1 KB ≈ 1 GB/s ≈ 86 TB/day; 7 days × 3 replicas ≈ 1.8 PB.\n\nQuestions I'd ask:\n\n1. Task queue (one worker per message, deleted on ack) or log (retained, replayable)? [[queues-streams]] covers the difference; here I design the log.\n2. Ordering: global, or per key?\n3. May a producer trade durability for latency?\n\n### API and data model\n\n`produce(topic, key, value) → (partition, offset)`, `fetch(topic, partition, offset, max_bytes)`, `commit(group, partition, offset)`. A **topic** is split into **partitions**; `hash(key) % partitions` picks one, so order holds per key. A partition is an append-only log and a message's id is its **offset**.\n\n### Architecture\n\n1. **Storage**: a partition is a directory of **segment files** (1 GiB by default in Kafka) with a sparse offset index. Writes append to the last segment; retention deletes whole old segments.\n2. **Replication**: each partition has a **leader** and followers that fetch from it. The **in-sync replicas (ISR)** are the ones keeping up. A write is *committed* once every ISR member has it, and consumers only see committed messages ([[replication]]).\n3. **Consumers** pull. A group coordinator gives each partition to one member of the group, and members commit their offsets to an internal topic.\n4. **Metadata** (brokers, partition leaders, ISR) lives in a small Raft quorum: KRaft in Kafka, which dropped ZooKeeper in 4.0 (March 2025) ([[consensus]]).\n\n### The hard parts\n\n1. **Throughput from disks**: sequential I/O, the OS page cache, batching and zero-copy.\n2. **Durability vs availability** when replicas fall behind: `acks`, `min.insync.replicas` and who may become leader.\n3. **Duplicates**: retries and rebalances redeliver, so exactly-once needs idempotent producers and transactions.",
     "es": "### Requisitos\n\n**Funcionales**: los productores publican en un topic; cada consumer group lee todos los mensajes, en orden por key; los mensajes se retienen por días y se pueden reprocesar. **No funcionales**: no se pierde ningún mensaje confirmado cuando muere un broker; throughput cercano al límite del disco y de la red; latencia de publicación de pocos ms.\n\nEscala (supuesta): 1M de mensajes/s × 1 KB ≈ 1 GB/s ≈ 86 TB/día; 7 días × 3 réplicas ≈ 1.8 PB.\n\nPreguntas que haría:\n\n1. ¿Cola de tareas (un worker por mensaje, que se borra con el ack) o log (retenido y reproducible)? [[queues-streams]] explica la diferencia; aquí diseño el log.\n2. Orden: ¿global o por key?\n3. ¿Puede un productor ceder durabilidad a cambio de latencia?\n\n### API y modelo de datos\n\n`produce(topic, key, value) → (partition, offset)`, `fetch(topic, partition, offset, max_bytes)`, `commit(group, partition, offset)`. Un **topic** se divide en **particiones**; `hash(key) % partitions` elige una, así que el orden se mantiene por key. Una partición es un log append-only y el id de un mensaje es su **offset**.\n\n### Arquitectura\n\n1. **Almacenamiento**: una partición es un directorio de **archivos de segmento** (1 GiB por defecto en Kafka) con un índice disperso de offsets. Las escrituras se agregan al último segmento; la retención borra segmentos viejos completos.\n2. **Replicación**: cada partición tiene un **líder** y seguidores que le piden los datos (fetch). Las **réplicas in-sync (ISR)** son las que van al día. Una escritura queda *committed* cuando la tienen todas las réplicas del ISR, y los consumidores solo ven mensajes committed ([[replication]]).\n3. Los **consumidores** hacen pull. Un coordinador de grupo asigna cada partición a un miembro del grupo, y los miembros guardan sus offsets en un topic interno.\n4. La **metadata** (brokers, líderes de partición, ISR) vive en un quorum Raft pequeño: KRaft en Kafka, que eliminó ZooKeeper en la versión 4.0 (marzo de 2025) ([[consensus]]).\n\n### Las partes difíciles\n\n1. **Throughput con discos**: I/O secuencial, el page cache del sistema operativo, batching y zero-copy.\n2. **Durabilidad vs disponibilidad** cuando las réplicas se atrasan: `acks`, `min.insync.replicas` y quién puede ser líder.\n3. **Duplicados**: los reintentos y los rebalanceos reentregan, así que el exactly-once necesita productores idempotentes y transacciones."
   },
   "keyPoints": [
-    {
-      "en": "A partition is an **append-only log** of segment files; a message's id is its offset.",
-      "es": "Una partición es un **log append-only** de archivos de segmento; el id de un mensaje es su offset."
-    },
-    {
-      "en": "Sequential writes, the OS page cache, batching and zero-copy `sendfile` make plain disks fast.",
-      "es": "Escrituras secuenciales, el page cache del sistema operativo, batching y `sendfile` zero-copy hacen rápidos los discos comunes."
-    },
-    {
-      "en": "A write is **committed** once every in-sync replica has it; consumers only see committed messages.",
-      "es": "Una escritura queda **committed** cuando la tienen todas las réplicas in-sync; los consumidores solo ven mensajes committed."
-    },
-    {
-      "en": "Replication factor 3, `min.insync.replicas=2` and `acks=all` survive a broker loss without losing acknowledged data.",
-      "es": "Con factor de replicación 3, `min.insync.replicas=2` y `acks=all` sobrevives a la caída de un broker sin perder datos confirmados."
-    },
-    {
-      "en": "Consumers **pull** at their own pace: the broker tracks one offset per group and partition, not per-message acks.",
-      "es": "Los consumidores hacen **pull** a su ritmo: el broker guarda un offset por grupo y partición, no un ack por mensaje."
-    }
+    { "en": "**Each line is a notebook:** you write at the end, and nothing's rubbed out.", "es": "**Cada fila es un cuaderno:** se escribe al final, y no se borra nada." },
+    { "en": "**There's order inside a line,** not between lines. The same person, always in the same one.", "es": "**Hay orden dentro de una fila,** no entre filas. La misma persona, siempre en la misma." },
+    { "en": "**One clerk per line.** The number of lines is your limit.", "es": "**Una persona por fila.** La cantidad de filas es tu límite." },
+    { "en": "**“Noted” when two have it.** With only one left, don't accept any.", "es": "**«Anotado» cuando lo tienen dos.** Si queda uno solo, no aceptes." },
+    { "en": "**Each reader has a bookmark,** and can go back.", "es": "**Cada lector tiene su marcador,** y puede volver atrás." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  P[Producer] -->|\"batch, acks=all\"| L[\"Leader broker<br/>partition 0\"]\n  L -->|append| S[(\"Segment files<br/>+ offset index\")]\n  F1[Follower 1] -->|fetch| L\n  F2[Follower 2] -->|fetch| L\n  L -->|\"ack once ISR has it\"| P\n  C[\"Controller quorum<br/>(Raft)\"] -.->|\"leader and ISR\"| L\n  G[\"Consumer group<br/>member\"] -->|\"fetch from offset\"| L\n  G -->|commit offset| O[(Offsets topic)]\n  CO[Group coordinator] -.->|assign partitions| G",
-    "caption": {
-      "en": "Producers append to the partition leader; followers fetch from it, and the ack returns once the in-sync replicas have the batch. Consumers pull by offset and commit their position.",
-      "es": "Los productores escriben en el líder de la partición; los seguidores le piden los datos y el ack vuelve cuando las réplicas in-sync tienen el batch. Los consumidores leen por offset y guardan su posición."
-    }
+    "code": "flowchart TD\n  P[\"A message\"] --> L[\"The notebook<br/>in charge\"]\n  L --> A[\"Leo's copy\"]\n  L --> B[\"Mia's copy\"]\n  A --> N[\"Two have it:<br/>“noted: 42”\"]\n  B -.-> N\n  N --> R1[\"Accounts:<br/>I'm at 42\"]\n  N --> R2[\"Emails:<br/>I'm at 17\"]",
+    "caption": { "en": "“Noted” is only said when another copy has it. Each reader goes at their own pace, with their own bookmark.", "es": "«Anotado» se dice solo cuando otra copia lo tiene. Cada lector va a su ritmo, con su propio marcador." }
   },
   "code": {
     "lang": "python",
@@ -61,10 +355,7 @@
     },
     "source": "import bisect, os, struct\n\nclass PartitionLog:\n    \"\"\"One replica of a partition: an append-only file plus a sparse offset index.\"\"\"\n    def __init__(self, path: str):\n        self.f = open(path, \"ab+\")          # append-only: every write goes to the tail\n        self.index = [(0, 0)]               # sparse (offset, byte position), sorted\n        self.next_offset = self.unindexed = 0\n        self.high_watermark = 0             # first offset NOT yet committed\n\n    def append(self, value: bytes) -> int:\n        pos = self.f.seek(0, os.SEEK_END)\n        self.f.write(struct.pack(\">QI\", self.next_offset, len(value)) + value)\n        self.unindexed += 12 + len(value)\n        if self.unindexed >= 4096:          # one index entry per ~4 KB of log\n            self.index.append((self.next_offset, pos))\n            self.unindexed = 0\n        self.next_offset += 1\n        return self.next_offset - 1         # the message's id is its offset\n\n    def on_replica_progress(self, isr_log_ends: list[int]) -> None:\n        self.high_watermark = min(isr_log_ends)   # committed = on every in-sync replica\n\n    def read(self, offset: int, max_msgs: int = 100) -> list[tuple[int, bytes]]:\n        i = bisect.bisect_right(self.index, (offset, float(\"inf\"))) - 1\n        self.f.seek(self.index[i][1])       # jump near the offset, then scan forward\n        out = []\n        while len(out) < max_msgs and len(head := self.f.read(12)) == 12:\n            off, size = struct.unpack(\">QI\", head)\n            value = self.f.read(size)\n            if off >= self.high_watermark:  # never serve uncommitted messages\n                break\n            if off >= offset:\n                out.append((off, value))\n        return out"
   },
-  "example": {
-    "en": "Topic `orders`: 12 partitions, replication factor 3, `min.insync.replicas=2`, producers with `acks=all`. Broker B2, leader of partition 7, dies. B1 and B3 are in the ISR, so both hold every committed message; the controller makes B1 leader and producers retry against it. Sequence numbers let B1 drop a batch it already stored. Consumers continue from their committed offsets. If B3 then falls behind, the ISR shrinks to one and `acks=all` writes fail with `NotEnoughReplicas`: the partition stays readable but refuses writes rather than risk losing them.",
-    "es": "Topic `orders`: 12 particiones, factor de replicación 3, `min.insync.replicas=2` y productores con `acks=all`. El broker B2, líder de la partición 7, muere. B1 y B3 están en el ISR, así que ambos tienen todos los mensajes committed; el controller nombra líder a B1 y los productores reintentan contra él. Los números de secuencia le permiten a B1 descartar un batch que ya guardó. Los consumidores siguen desde sus offsets guardados. Si después B3 se atrasa, el ISR se reduce a uno y las escrituras con `acks=all` fallan con `NotEnoughReplicas`: la partición se puede leer, pero rechaza escrituras antes que arriesgarse a perderlas."
-  },
+  "example": { "en": "The `orders` line is shared out over **12 notebooks**, each with 3 copies. “Noted” is said when at least 2 have it.\n\n**The machine in charge of number 7 dies.** The other two copies are up to date, so one of them takes over in a moment.\n\n**A shop hadn't heard “noted”**, and sends its message again. It carries a number, so the new one says: “I've already got that one”.\n\n**The readers** carry on from their bookmark.\n\n**Now another copy falls behind.** There's only one left up to date: it can still be read, but it says no to new messages. Better that than losing them.", "es": "La fila `orders` se reparte en **12 cuadernos**, cada uno con 3 copias. Se dice «anotado» cuando lo tienen al menos 2.\n\n**Muere la máquina a cargo del número 7.** Las otras dos copias están al día, así que una queda a cargo en un momento.\n\n**Una tienda no había oído «anotado»**, y manda su mensaje otra vez. Lleva un número, así que la nueva dice: «ese ya lo tengo».\n\n**Los lectores** siguen desde su marcador.\n\n**Ahora otra copia se atrasa.** Queda una sola al día: se puede seguir leyendo, pero dice que no a los mensajes nuevos. Mejor eso que perderlos." },
   "deepDive": [
     {
       "title": {

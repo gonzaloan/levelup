@@ -15,42 +15,334 @@
     "skip list",
     "top 10 players"
   ],
-  "tldr": {
-    "en": "Keep scores in a Redis sorted set: score updates and rank lookups are O(log N), the top 10 is one range read, and the set is a view rebuilt from the durable score store.",
-    "es": "Guarda los puntajes en un sorted set de Redis: actualizar un puntaje y consultar un rank cuestan O(log N), el top 10 es una sola lectura de rango y el set es una vista que se reconstruye desde el store durable de puntajes."
-  },
+  "tldr": { "en": "It's a game's table of points: who are the ten best, and what place am I in? The first is easy. The second, with millions of players who keep moving, needs a list that's always in order and can be jumped through.", "es": "Es la tabla de puntos de un juego: ¿quiénes son los diez mejores, y en qué lugar voy yo? Lo primero es fácil. Lo segundo, con millones de personas que se mueven, pide una lista siempre ordenada, y que se recorra a saltos." },
+  "lesson": [
+    {
+      "title": { "en": "What place am I in?", "es": "¿En qué lugar voy?" },
+      "body": { "en": "Sixteen players stand in a line, from the most points to the fewest. You want to know your place without asking everybody, and without having to redo it all each time somebody goes ahead.", "es": "Dieciséis jugadores están en fila, de más a menos puntos. Quieres saber tu lugar sin preguntarles a todos, y sin rehacer todo cada vez que alguien pasa adelante." },
+      "show": {
+        "kind": "lineup",
+        "size": 16,
+        "every": 4,
+        "you": [
+          { "who": "Ana", "place": 3 },
+          { "who": "Leo", "place": 14 }
+        ],
+        "from": 15,
+        "to": 2
+      }
+    },
+    {
+      "title": { "en": "It has a name", "es": "Tiene nombre" },
+      "body": { "en": "The line with signs exists already made. Redis calls it a sorted set: you give it a name and some points, and it stays in order by itself.", "es": "La fila con carteles ya existe hecha. Redis la llama sorted set: le das un nombre y unos puntos, y se mantiene ordenada sola." },
+      "show": {
+        "kind": "code",
+        "lang": "bash",
+        "title": { "en": "Four sentences are enough", "es": "Alcanzan cuatro frases" },
+        "source": "# Ana has won 120 points\nZINCRBY week48 120 ana\n\n# the ten best\nZRANGE week48 0 9 REV WITHSCORES\n\n# how many are ahead of Ana?\nZREVRANK week48 ana        # 1204551\n\n# her neighbours: 5 up and 5 down\nZRANGE week48 1204546 1204556 REV"
+      },
+      "ask": {
+        "q": { "en": "With twice as many players, how much longer does it take to find your place?", "es": "Con el doble de jugadores, ¿cuánto más tarda en encontrar tu lugar?" },
+        "options": [
+          { "en": "One more jump, or so", "es": "Un salto más, más o menos" },
+          { "en": "Twice as long", "es": "El doble" },
+          { "en": "Four times as long", "es": "Cuatro veces más" }
+        ],
+        "answer": 0,
+        "why": { "en": "Each jump skips about half of what's left. 50 million are about 26 jumps, and 100 million, 27.", "es": "Cada salto deja atrás cerca de la mitad de lo que queda. 50 millones son unos 26 saltos, y 100 millones, 27." }
+      }
+    },
+    {
+      "title": { "en": "Who says how many points?", "es": "¿Quién dice cuántos puntos?" },
+      "body": { "en": "The game's on Leo's phone, and Leo knows how to program. If the phone sends the points, on Monday there'll be a very odd champion.", "es": "El juego está en el teléfono de Leo, y Leo sabe programar. Si los puntos los manda el teléfono, el lunes habrá un campeón muy raro." },
+      "show": {
+        "kind": "talk",
+        "people": [
+          { "en": "Leo's phone", "es": "El teléfono de Leo" },
+          { "en": "Your server", "es": "Tu servidor" }
+        ],
+        "runs": [
+          {
+            "label": { "en": "It sends points", "es": "Manda los puntos" },
+            "lines": [
+              { "who": 0, "text": { "en": "I'm Leo. I've got 999,999 points.", "es": "Soy Leo. Hice 999,999 puntos." } },
+              { "who": 1, "text": { "en": "Noted!", "es": "¡Anotado!" } },
+              { "who": 0, "text": { "en": "I'm first.", "es": "Voy primero." } }
+            ],
+            "note": { "en": "You believed it. Anything that comes from a phone can be invented.", "es": "Le creíste. Todo lo que viene de un teléfono se puede inventar." }
+          },
+          {
+            "label": { "en": "It sends its moves", "es": "Manda sus jugadas" },
+            "lines": [
+              {
+                "who": 0,
+                "text": { "en": "In game 77 I did this, this and this.", "es": "En la partida 77 hice esto, esto y esto." }
+              },
+              {
+                "who": 1,
+                "text": { "en": "It adds up: 120 points. I'll note down game 77.", "es": "Cierra: 120 puntos. Anoto la partida 77." }
+              },
+              { "who": 0, "text": { "en": "In game 77 I did this…", "es": "En la partida 77 hice esto…" } },
+              { "who": 1, "text": { "en": "I've already counted 77.", "es": "La 77 ya la conté." } }
+            ],
+            "note": { "en": "The server knows the rules, and it does the sum itself.", "es": "El servidor conoce las reglas, y hace la cuenta por sí mismo." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "First the book, then the board", "es": "Primero el libro, después la pizarra" },
+      "body": { "en": "The line lives in memory: very fast, and it can be erased. That's why the points are also in a book, on disk.", "es": "La fila vive en memoria: rapidísima, y se puede borrar. Por eso los puntos están también en un libro, en disco." },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": [
+          { "en": "Book: 0", "es": "Libro: 0" },
+          { "en": "Board: 0", "es": "Pizarra: 0" }
+        ],
+        "frames": [
+          {
+            "values": [
+              { "en": "Book: 120", "es": "Libro: 120" },
+              { "en": "Board: 0", "es": "Pizarra: 0" }
+            ],
+            "at": [0],
+            "note": { "en": "Ana wins 120. First they're noted in the book.", "es": "Ana gana 120. Primero se anotan en el libro." }
+          },
+          {
+            "values": [
+              { "en": "Book: 120", "es": "Libro: 120" },
+              { "en": "Board: 120", "es": "Pizarra: 120" }
+            ],
+            "on": [0],
+            "at": [1],
+            "note": { "en": "And a moment later, on the board. Now she can see her place.", "es": "Y un momento después, en la pizarra. Ahora ve su lugar." }
+          },
+          {
+            "values": [
+              { "en": "Book: 120", "es": "Libro: 120" },
+              { "en": "Board: ?", "es": "Pizarra: ?" }
+            ],
+            "on": [0],
+            "mark": [1],
+            "note": { "en": "The machine with the board breaks down. Everything's erased.", "es": "Se rompe la máquina de la pizarra. Se borra todo." }
+          },
+          {
+            "values": [
+              { "en": "Book: 120", "es": "Libro: 120" },
+              { "en": "Board: 120", "es": "Pizarra: 120" }
+            ],
+            "on": [0, 1],
+            "note": { "en": "It's filled in again from the book. Nobody's lost a single point.", "es": "Se llena de nuevo desde el libro. Nadie perdió ni un punto." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "And the other way round, first the board?", "es": "¿Y al revés, primero la pizarra?" },
+        "options": [
+          { "en": "If it fell over in the middle, those points would be lost", "es": "Si se cayera en el medio, esos puntos se perderían" },
+          { "en": "It'd be the same", "es": "Sería lo mismo" },
+          { "en": "It'd be safer", "es": "Sería más seguro" }
+        ],
+        "answer": 0,
+        "why": { "en": "What can't be lost goes first to the place that isn't erased. The rest can be made again.", "es": "Lo que no se puede perder va primero al lugar que no se borra. Lo demás se rehace." }
+      }
+    },
+    {
+      "title": { "en": "Two with 120", "es": "Dos con 120" },
+      "body": { "en": "Ana and Zoe both have 120 points. Who goes first? If you don't decide, the machine decides for you.", "es": "Ana y Zoe tienen 120 puntos las dos. ¿Quién va primero? Si no lo decides tú, lo decide la máquina." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "On a tie, the one ahead is…", "es": "Si empatan, va adelante…" },
+        "options": [
+          {
+            "label": { "en": "Whoever Redis says", "es": "Quien diga Redis" },
+            "rows": [
+              { "label": { "en": "First", "es": "Primero" }, "value": "Zoe", "size": 100, "bad": true }
+            ],
+            "note": { "en": "By the letters of the name. Zoe always beats Ana, and she'll never know why.", "es": "Por las letras del nombre. Zoe siempre le gana a Ana, que nunca sabrá por qué." }
+          },
+          {
+            "label": { "en": "Whoever got there first", "es": "Quien llegó antes" },
+            "rows": [
+              {
+                "label": { "en": "First", "es": "Primero" },
+                "value": { "en": "the earliest", "es": "quien llegó antes" },
+                "size": 100
+              }
+            ],
+            "note": { "en": "You add a tiny bit to the points for having got there earlier: 120.7 against 120.4.", "es": "A los puntos les sumas un poquito por haber llegado antes: 120.7 contra 120.4." }
+          },
+          {
+            "label": { "en": "Both share the place", "es": "Comparten el lugar" },
+            "rows": [
+              { "label": { "en": "First", "es": "Primero" }, "value": { "en": "both", "es": "las dos" }, "size": 100 }
+            ],
+            "note": { "en": "Both are first, and there's no second. It's fair, and you have to count differently.", "es": "Las dos van primeras, y no hay segunda. Es justo, y hay que contar distinto." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Can you put as much as you like in that number?", "es": "¿Se puede meter todo lo que quieras en ese número?" },
+        "options": [
+          { "en": "No: past 16 digits it starts to round off", "es": "No: pasados los 16 dígitos empieza a redondear" },
+          { "en": "Yes, any amount", "es": "Sí, lo que sea" },
+          { "en": "No: it only takes whole ones", "es": "No: solo acepta enteros" }
+        ],
+        "answer": 0,
+        "why": { "en": "It's exact up to about 9,000,000,000,000,000 (2⁵³). After that, two different players may look tied.", "es": "Es exacto hasta unos 9,000,000,000,000,000 (2⁵³). Después, dos distintos pueden parecer empatados." }
+      }
+    },
+    {
+      "title": { "en": "Is it a lot of work?", "es": "¿Es mucho trabajo?" },
+      "body": { "en": "Each game that ends moves somebody. It sounds terrible with millions of players. Do the sum before being afraid. (Example.)", "es": "Cada partida que termina mueve a alguien. Con millones de personas suena terrible. Haz la cuenta antes de tener miedo. (Ejemplo.)" },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "Players a day", "es": "Jugadores por día" },
+            "options": [
+              { "n": 0.5, "text": "500,000" },
+              { "n": 5, "text": { "en": "5 million", "es": "5 millones" } }
+            ]
+          },
+          {
+            "label": { "en": "Games each one plays", "es": "Partidas de cada uno" },
+            "op": "×",
+            "options": [
+              { "n": 10, "text": { "en": "10", "es": "10" } },
+              { "n": 30, "text": { "en": "30", "es": "30" } }
+            ],
+            "gives": { "en": "{} million games", "es": "{} millones de partidas" }
+          },
+          {
+            "label": { "en": "A day has", "es": "Un día tiene" },
+            "op": "÷",
+            "options": [
+              { "n": 0.0864, "text": { "en": "86,400 seconds", "es": "86,400 segundos" } }
+            ],
+            "gives": { "en": "{} changes a second", "es": "{} cambios por segundo" }
+          }
+        ],
+        "says": [
+          { "from": 0, "text": { "en": "A single machine doesn't even notice.", "es": "Una sola máquina ni lo nota." } },
+          {
+            "from": 1000,
+            "text": { "en": "One machine still copes. At the busiest time it may be five times as many.", "es": "Una máquina todavía puede. A la hora pico pueden ser cinco veces más." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "And the ten best? Everybody asks for them, all the time.", "es": "¿Y los diez mejores? Los pide todo el mundo, todo el tiempo." },
+        "options": [
+          { "en": "They're the same for everybody: keep them for one second", "es": "Son iguales para todos: guárdalos un segundo" },
+          { "en": "Work them out each time", "es": "Calcularlos cada vez" },
+          { "en": "Show them once a day", "es": "Mostrarlos una vez por día" }
+        ],
+        "answer": 0,
+        "why": { "en": "A million requests in a second, and only one gets to the line. It's a cache: [[caching]].", "es": "Un millón de pedidos en un segundo, y uno solo llega a la fila. Es una caché: [[caching]]." }
+      }
+    },
+    {
+      "title": { "en": "One line's no longer enough", "es": "Una fila ya no alcanza" },
+      "body": { "en": "50 million players take up about 5 GB: they fit in one machine. Now imagine a billion. One line can't be split just like that.", "es": "50 millones de jugadores ocupan unos 5 GB: caben en una máquina. Ahora imagina mil millones. Una fila no se puede partir sin más." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "You share out the players…", "es": "Repartes a los jugadores…" },
+        "options": [
+          {
+            "label": { "en": "At random, in ten lines", "es": "Al azar, en diez filas" },
+            "rows": [
+              { "label": { "en": "Lines you ask", "es": "Filas que preguntas" }, "value": "10", "size": 100 }
+            ],
+            "note": { "en": "To know your place, you ask all ten “how many have more than me?”, and add up.", "es": "Para saber tu lugar, les preguntas a las diez «¿cuántos tienen más que yo?», y sumas." }
+          },
+          {
+            "label": { "en": "By points", "es": "Por puntos" },
+            "rows": [
+              { "label": { "en": "Lines you ask", "es": "Filas que preguntas" }, "value": "1", "size": 10 }
+            ],
+            "note": { "en": "From 0 to 100 in one, from 100 to 200 in another. You look at your own, and add how many there are in the ones above.", "es": "De 0 a 100 en una, de 100 a 200 en otra. Miras la tuya, y sumas cuántos hay en las de arriba." }
+          },
+          {
+            "label": { "en": "Only the first million exactly", "es": "Exacto, solo el primer millón" },
+            "rows": [
+              { "label": { "en": "Lines you ask", "es": "Filas que preguntas" }, "value": "1", "size": 10 }
+            ],
+            "note": { "en": "The rest see “you're in the top 12%”. For whoever's number 40 million, it's even nicer.", "es": "El resto ve «estás entre el 12% mejor». Para quien va en el 40 millones, hasta es más agradable." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "By points: in the first line there's hardly anybody, and in the last, nearly all. Why?", "es": "Por puntos: en la primera fila no hay casi nadie, y en la última, casi todos. ¿Por qué?" },
+        "options": [
+          { "en": "Most people have few points: make the cuts uneven", "es": "La mayoría tiene pocos puntos: haz los cortes desiguales" },
+          { "en": "It's a mistake in Redis", "es": "Es un error de Redis" },
+          { "en": "Because of the ties", "es": "Por los empates" }
+        ],
+        "answer": 0,
+        "why": { "en": "Cut so that there's the same number of people in each one, not the same number of points.", "es": "Corta para que en cada una haya la misma cantidad de gente, no de puntos." }
+      }
+    },
+    {
+      "title": { "en": "When not to", "es": "Cuándo no" },
+      "body": { "en": "What makes it difficult is a single question: “and what place am I in?”. If nobody asks it, there are easier ways.", "es": "Lo que lo hace difícil es una sola pregunta: «¿y yo en qué lugar voy?». Si nadie la hace, hay formas más fáciles." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Do you need the line with signs?", "es": "¿Necesitas la fila con carteles?" },
+        "bins": [
+          { "en": "Yes", "es": "Sí" },
+          { "en": "No, something simpler", "es": "No, algo más simple" }
+        ],
+        "items": [
+          {
+            "text": { "en": "A game with millions, where each person sees their place", "es": "Un juego con millones, donde cada persona ve su lugar" },
+            "bin": 0,
+            "why": { "en": "It's exactly this.", "es": "Es justo esto." }
+          },
+          {
+            "text": { "en": "The points of a class of 30", "es": "Los puntos de una clase de 30" },
+            "bin": 1,
+            "why": { "en": "Put them in order each time: it takes nothing.", "es": "Ordénalos cada vez: no cuesta nada." }
+          },
+          {
+            "text": { "en": "“The ten most watched videos”, and nothing else", "es": "«Los diez videos más vistos», y nada más" },
+            "bin": 1,
+            "why": { "en": "Nobody asks what place they're in: see the design of the favourites.", "es": "Nadie pregunta su lugar: mira el diseño de los favoritos." }
+          },
+          {
+            "text": { "en": "A competition that changes every second", "es": "Una competencia que cambia cada segundo" },
+            "bin": 0,
+            "why": { "en": "The points move, and people look at them all the time.", "es": "Los puntos se mueven, y la gente los mira todo el tiempo." }
+          },
+          {
+            "text": { "en": "The best sellers, in Monday's report", "es": "Los mejores vendedores, en el informe del lunes" },
+            "bin": 1,
+            "why": { "en": "One question to the database, once a week.", "es": "Una pregunta a la base de datos, una vez por semana." }
+          },
+          {
+            "text": { "en": "Your place among your friends and in your country", "es": "Tu lugar entre tus amigos y en tu país" },
+            "bin": 0,
+            "why": { "en": "One line for each group.", "es": "Una fila para cada grupo." }
+          }
+        ]
+      }
+    }
+  ],
   "explain": {
     "en": "### Requirements\n\n**Functional**: update a player's score when a match ends; show the **top 10**; show **my rank** with the players just above and below; daily, weekly and all-time boards. **Non-functional**: a new score is visible within about a second; reads take a few ms; no score is lost if the cache dies.\n\nScale (assumed): 50M players; 5M DAU × 10 matches ≈ 50M updates/day ≈ 580/s average, ~3k/s at peak.\n\nQuestions I'd ask:\n\n1. Does every player need an exact rank, or is \"top 12%\" enough beyond the first pages?\n2. One global board, or also per region, per season, per friend group?\n3. How are ties ordered?\n\n### API and data model\n\n`POST /scores {match_id, player_id, points}` comes from the game server, never from the client. `GET /leaderboard?top=10`, `GET /leaderboard/me?around=5`. Source of truth: a `scores(player_id, season, score)` table and the log of match results. Serving copy: one Redis **sorted set** per board, member = player id, score = points.\n\n### Architecture\n\n1. The game service validates the match, writes the result to the database and publishes an event.\n2. A worker applies each event to Redis with `ZINCRBY`, deduplicated by `match_id` ([[idempotency]]).\n3. Reads: `ZRANGE board 0 9 REV WITHSCORES` for the top 10; `ZREVRANK` for my rank, then a range around it. Names and avatars come from a profile cache.\n\n### The hard parts\n\n1. **Rank at scale**: counting the players above me in SQL scans all of them; a sorted set answers in O(log N).\n2. **Ties**, and what the score encodes.\n3. **A board too big for one node**, and **rebuilding** it when Redis loses it.",
     "es": "### Requisitos\n\n**Funcionales**: actualizar el puntaje de un jugador cuando termina una partida; mostrar el **top 10**; mostrar **mi rank** con los jugadores justo arriba y abajo; tablas diarias, semanales e históricas. **No funcionales**: un puntaje nuevo se ve en cerca de un segundo; las lecturas tardan pocos ms; no se pierde ningún puntaje si muere la cache.\n\nEscala (supuesta): 50M de jugadores; 5M de DAU × 10 partidas ≈ 50M de actualizaciones/día ≈ 580/s en promedio, ~3k/s en el pico.\n\nPreguntas que haría:\n\n1. ¿Cada jugador necesita un rank exacto, o basta con \"top 12%\" después de las primeras páginas?\n2. ¿Una sola tabla global, o también por región, por temporada y por grupo de amigos?\n3. ¿Cómo se ordenan los empates?\n\n### API y modelo de datos\n\n`POST /scores {match_id, player_id, points}` lo llama el servidor del juego, nunca el cliente. `GET /leaderboard?top=10`, `GET /leaderboard/me?around=5`. Fuente de verdad: una tabla `scores(player_id, season, score)` y el log de resultados de partidas. Copia de consulta: un **sorted set** de Redis por tabla, con miembro = id del jugador y score = puntos.\n\n### Arquitectura\n\n1. El servicio del juego valida la partida, escribe el resultado en la base de datos y publica un evento.\n2. Un worker aplica cada evento en Redis con `ZINCRBY`, deduplicado por `match_id` ([[idempotency]]).\n3. Lecturas: `ZRANGE board 0 9 REV WITHSCORES` para el top 10; `ZREVRANK` para mi rank y luego un rango alrededor. Los nombres y avatares salen de una cache de perfiles.\n\n### Las partes difíciles\n\n1. **El rank a escala**: contar en SQL a los jugadores que están arriba de mí los recorre a todos; un sorted set responde en O(log N).\n2. **Los empates**, y qué codifica el score.\n3. **Una tabla demasiado grande para un nodo**, y cómo **reconstruirla** cuando Redis la pierde."
   },
   "keyPoints": [
-    {
-      "en": "A Redis **sorted set** is a skip list plus a hash: update and rank in O(log N).",
-      "es": "Un **sorted set** de Redis es una skip list más un hash: actualizar y obtener el rank cuestan O(log N)."
-    },
-    {
-      "en": "Top 10 is one range read; my rank is `ZREVRANK`, then a range around it.",
-      "es": "El top 10 es una lectura de rango; mi rank es `ZREVRANK` y luego un rango alrededor."
-    },
-    {
-      "en": "Equal scores sort by member bytes; pack a timestamp into the score to rank the earlier player first.",
-      "es": "Los scores iguales se ordenan por los bytes del miembro; mete un timestamp en el score para que gane quien llegó antes."
-    },
-    {
-      "en": "Redis is a rebuildable view: scores live in a database and replay from the match log.",
-      "es": "Redis es una vista reconstruible: los puntajes viven en una base de datos y se reprocesan desde el log de partidas."
-    },
-    {
-      "en": "Past one node, shard by player and scatter-gather, or bucket by score range.",
-      "es": "Más allá de un nodo, particiona por jugador con scatter-gather, o usa buckets por rango de score."
-    }
+    { "en": "**A list that's always in order,** with signs: about 26 steps for 50 million.", "es": "**Una lista siempre ordenada,** con carteles: unos 26 pasos para 50 millones." },
+    { "en": "**The points are worked out by the server,** never by the phone.", "es": "**Los puntos los calcula el servidor,** nunca el teléfono." },
+    { "en": "**First the book, then the board.** The board can be made again.", "es": "**Primero el libro, después la pizarra.** La pizarra se rehace." },
+    { "en": "**Decide who wins a tie.** If not, the machine decides.", "es": "**Decide quién gana un empate.** Si no, decide la máquina." },
+    { "en": "**The ten best are the same for everybody:** keep them for a second.", "es": "**Los diez mejores son iguales para todos:** guárdalos un segundo." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  G[Game service] -->|match result| DB[(\"Scores DB<br/>source of truth\")]\n  G --> K[(Match event log)]\n  K --> W[\"Score worker<br/>dedupe by match_id\"]\n  W -->|ZINCRBY| R[(\"Redis sorted set<br/>skip list + hash\")]\n  C[Client] --> A[Leaderboard API]\n  A -->|\"ZRANGE 0 9 REV\"| R\n  A -->|\"ZREVRANK + range\"| R\n  A --> P[(\"Profile cache<br/>names, avatars\")]\n  DB -.->|rebuild after loss| R",
-    "caption": {
-      "en": "Match results are stored durably first; a worker applies them to the sorted set, which serves the top 10 and each player's rank and can be rebuilt from the database.",
-      "es": "Los resultados de las partidas se guardan primero de forma durable; un worker los aplica al sorted set, que sirve el top 10 y el rank de cada jugador y se puede reconstruir desde la base de datos."
-    }
+    "code": "flowchart TD\n  G[\"Ana ends<br/>a game\"] --> S{\"Does it<br/>add up?\"}\n  S -->|no| X[\"Not counted\"]\n  S -->|\"yes: 120\"| B[(\"The book,<br/>on disk\")]\n  B --> L[\"The line,<br/>in memory\"]\n  B -.->|\"if it's erased,<br/>fill it in\"| L\n  L --> T[\"The 10 best:<br/>kept for 1 s\"]\n  L --> M[\"My place:<br/>about 26 jumps\"]",
+    "caption": { "en": "The points go first to the book, which isn't erased. The line in memory answers fast, and if it's lost it's filled in again.", "es": "Los puntos van primero al libro, que no se borra. La fila en memoria responde rápido, y si se pierde, se llena de nuevo." }
   },
   "code": {
     "lang": "python",
@@ -60,10 +352,7 @@
     },
     "source": "import redis\n\nr = redis.Redis(decode_responses=True)\nBOARD = \"lb:2026-W48\"                      # one sorted set per board and period\n\n# Atomic: mark the match as applied and add its points; a redelivery does nothing\nAPPLY = r.register_script(\"\"\"\nif redis.call('SET', KEYS[2], 1, 'NX', 'EX', 604800) then\n  return redis.call('ZINCRBY', KEYS[1], ARGV[1], ARGV[2])\nend\"\"\")\n\ndef record_match(match_id: str, player: str, points: int) -> None:\n    APPLY(keys=[BOARD, f\"applied:{match_id}:{player}\"], args=[points, player])  # O(log N)\n\ndef top(n: int = 10):\n    return r.zrange(BOARD, 0, n - 1, desc=True, withscores=True)   # O(log N + n)\n\ndef around_me(player: str, span: int = 5):\n    rank = r.zrevrank(BOARD, player)       # 0-based, O(log N); None if unranked\n    if rank is None:\n        return None, []\n    rows = r.zrange(BOARD, max(0, rank - span), rank + span, desc=True, withscores=True)\n    return rank + 1, rows                  # 1-based rank plus neighbours\n\ndef rebuild(scores_db) -> None:\n    \"\"\"Redis lost the board: reload it from the source of truth, then swap.\"\"\"\n    tmp = BOARD + \":rebuild\"\n    r.delete(tmp)\n    for batch in scores_db.iter_scores(batch_size=10_000):   # [(player, score), ...]\n        r.zadd(tmp, dict(batch))\n    r.rename(tmp, BOARD)                   # atomic switch; then replay newer matches"
   },
-  "example": {
-    "en": "Weekly board `lb:2026-W48` with 50M players (assumed). Ana finishes a match worth 120 points: `ZINCRBY lb:2026-W48 120 ana` is one O(log N) update, and log₂(50M) ≈ 26. Her client asks for her position: `ZREVRANK` returns 1,204,551 (0-based), then `ZRANGE lb:2026-W48 1204546 1204556 REV WITHSCORES` returns the five players above and below her. The home screen's top 10 is `ZRANGE … 0 9 REV`, cached for a second because everyone requests it. At ~100 B per member (assumed) the set takes ~5 GB: one node plus a replica.",
-    "es": "Tabla semanal `lb:2026-W48` con 50M de jugadores (supuesto). Ana termina una partida de 120 puntos: `ZINCRBY lb:2026-W48 120 ana` es una actualización O(log N), y log₂(50M) ≈ 26. Su cliente pide su posición: `ZREVRANK` devuelve 1,204,551 (base 0) y luego `ZRANGE lb:2026-W48 1204546 1204556 REV WITHSCORES` devuelve los cinco jugadores de arriba y los cinco de abajo. El top 10 de la pantalla de inicio es `ZRANGE … 0 9 REV`, cacheado un segundo porque todos lo piden. Con ~100 B por miembro (supuesto), el set ocupa ~5 GB: un nodo más una réplica."
-  },
+  "example": { "en": "This week's table has **50 million** players. (Example.)\n\n**Ana finishes a game** worth 120 points. The server checks it and notes it down in the book. A moment later it's in the line.\n\n**She asks what place she's in.** In about 26 jumps: there are 1,204,551 ahead of her, so she's number **1,204,552**.\n\n**She wants to see her neighbours.** You ask for the five above and the five below.\n\n**The ten best** are on the main screen, and everybody asks for them. They're kept for a second.\n\nThe whole line takes up about **5 GB**: one machine, and another one just in case.", "es": "La tabla de esta semana tiene **50 millones** de jugadores. (Ejemplo.)\n\n**Ana termina una partida** de 120 puntos. El servidor la revisa y la anota en el libro. Un momento después está en la fila.\n\n**Pregunta en qué lugar va.** En unos 26 saltos: hay 1,204,551 adelante, así que es la número **1,204,552**.\n\n**Quiere ver a sus vecinos.** Pides los cinco de arriba y los cinco de abajo.\n\n**Los diez mejores** están en la pantalla principal, y los pide todo el mundo. Se guardan un segundo.\n\nLa fila entera ocupa unos **5 GB**: una máquina, y otra por si acaso." },
   "deepDive": [
     {
       "title": {
