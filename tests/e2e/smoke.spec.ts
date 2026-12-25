@@ -346,6 +346,38 @@ test("the lessons about bigger agents can be played: table, crew, drafts, plan, 
   await expect(step(0)).toContainText("would have been a single call");
 });
 
+test("the lessons about the pieces of a system can be played: a book, a video on a bus, a cabinet, lamps, a fast watch, a rumour, a pen, a tunnel, a doorbell, pizzerias, hotel cards, secret writing, a new recipe", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  const says = (i: number, text: string) => expect(step(i)).toContainText(text);
+  await page.goto("/en/c/cdn/");
+  await press(0, "In a shop in each city"); await press(0, "Order from Tokyo"); await says(0, "Nobody there had asked for it"); await press(0, "Order from Tokyo"); await says(0, "It was on the shelf.");
+  await page.goto("/en/c/object-storage/");
+  await press(0, "In 4 parts"); await press(0, "One more minute"); await press(0, "One more minute"); await press(0, "The network drops"); await says(0, "Only the part that was on i"); await press(0, "All in one go"); await press(0, "One more minute"); await press(0, "The network drops"); await says(0, "Back to zero.");
+  await page.goto("/en/c/storage-engines/");
+  await press(0, "In a tray first"); for (const n of [42, 7, 88, 15, 63, 29, 91, 50, 11, 76, 34, 68]) await press(0, `File paper ${n}`); await says(0, "Only 3 trips."); await press(0, "Join the packs"); await says(0, "all 12 papers");
+  await page.goto("/en/c/probabilistic-structures/");
+  await press(0, "Ana?"); await says(0, "nobody has been added"); for (const x of ["Ana", "Leo", "Mia", "Sam"]) await press(0, `${x} is coming`); await press(0, "Max?"); await says(0, "Max: no, for sure."); await press(0, "Eva?"); await says(0, "Eva: maybe.");
+  await page.goto("/en/c/clocks-ordering/");
+  await press(0, "5 minutes fast"); await says(0, "Some answers come before the question."); await press(0, "By a number: the last one you saw, plus one"); await says(0, "Nobody looks at the time.");
+  await page.goto("/en/c/gossip-membership/");
+  await press(0, "300"); await press(0, "One person calls everyone"); await press(0, "To the end"); await says(0, "Everyone knows after 299 minutes."); await press(0, "Everyone tells 3 others"); await press(0, "To the end"); await says(0, "Everyone knows after 7 minutes.");
+  await page.goto("/en/c/distributed-locks/");
+  await press(0, "40 minutes"); await press(0, "Whatever is written"); await says(0, "Leo's work is gone."); await press(0, "Only the highest pen so far"); await says(0, "The late one stays out.");
+  await page.goto("/en/c/stream-processing/");
+  await press(0, "When it reaches you"); await says(0, "At 8:04 it looks like a crowd."); await press(0, "When it was sent"); await press(0, "1 min"); await says(0, "5 are missing."); await press(0, "3 min"); await says(0, "Every minute is right.");
+  await page.goto("/en/c/realtime-delivery/");
+  await press(0, "I go down every 5 minutes"); await says(0, "almost every trip is for nothing"); await press(0, "They ring the bell"); await says(0, "just in time");
+  await page.goto("/en/c/geospatial-indexing/");
+  await press(0, "At the station"); await press(0, "Those in my square"); await says(0, "There was one 100 m away."); await press(0, "My square and the ones around it"); await says(0, "the line no longer matters");
+  await page.goto("/en/c/authn-authz/");
+  await press(0, "That you have a card"); await says(0, "8 times somebody gets in"); await press(0, "And the desk says it's still good"); await says(0, "Everyone goes where they should.");
+  await page.goto("/en/c/encryption-secrets/");
+  await says(0, "MEET AT NINE"); await press(0, "Somebody finds the paper"); while (await step(0).getByRole("button", { name: "Try the next key" }).count()) await press(0, "Try the next key"); await says(0, "There are only 25 keys.");
+  await page.goto("/en/c/deployment-strategies/");
+  await press(0, "The one with lemon"); await press(0, "5 of every 100"); await press(0, "Give it to 5 of every 100"); await press(0, "Go back to the old one"); await says(0, "You stopped it in time.");
+});
+
 test("the lessons about services that keep working can be played: a counter, a rail, a payment, a busy phone, a card, a full restaurant, checkouts, a month, a fire, two questions, a late pizza, a pool, a cake, a kitchen, a fair", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();

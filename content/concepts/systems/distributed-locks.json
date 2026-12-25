@@ -4,52 +4,257 @@
   "level": "advanced",
   "title": { "en": "Distributed locks and fencing tokens", "es": "Locks distribuidos y fencing tokens" },
   "aliases": ["distributed lock", "lease", "fencing token", "Redlock", "advisory lock", "lock service", "mutual exclusion", "sequencer"],
-  "tldr": {
-    "en": "A distributed lock is really a lease that expires, so a paused holder can outlive it; for correctness, take the lease from a consensus store or database and have storage reject stale fencing tokens.",
-    "es": "Un lock distribuido es en realidad un lease que expira, así que un dueño pausado puede sobrevivirlo; para la correctitud, toma el lease de un almacén con consenso o de la base de datos y haz que el almacenamiento rechace fencing tokens viejos."
-  },
+  "tldr": { "en": "How to make sure that only one machine does something. You lend it a permission that runs out. But whoever fell asleep may wake up believing they still have it. So each loan has a number, and old numbers are turned away.", "es": "Cómo lograr que solo una máquina haga algo. Le prestas un permiso que vence. Pero quien se durmió puede despertar creyendo que todavía lo tiene. Por eso cada préstamo lleva un número, y los números viejos se rechazan." },
   "analogy": {
     "en": "A hotel key card works until checkout. When the next guest checks in, their new card tells the door to reject every older card, even if you overslept and are still inside.",
     "es": "La tarjeta de un hotel funciona hasta el checkout. Cuando el siguiente huésped hace check-in, su tarjeta nueva le indica a la puerta que rechace todas las anteriores, aunque te hayas quedado dormido adentro."
   },
+  "lesson": [
+    {
+      "title": { "en": "The pen and the nap", "es": "El lápiz y la siesta" },
+      "body": { "en": "Ana and Leo add up the bills in one notebook. To write in it you borrow a pen, for 30 minutes. Ana takes it, falls asleep, and wakes up. Try a short nap and a long one, with and without numbers.", "es": "Ana y Leo suman las cuentas en un cuaderno. Para escribir se pide un lápiz prestado, por 30 minutos. Ana lo toma, se duerme, y despierta. Prueba una siesta corta y una larga, con números y sin ellos." },
+      "show": { "kind": "pen", "people": ["Ana", "Leo"], "lent": 30, "naps": [10, 40], "first": 33, "writes": [300, 500] }
+    },
+    {
+      "title": { "en": "Why does the loan run out?", "es": "¿Por qué vence el préstamo?" },
+      "body": { "en": "It'd be simpler to lend the pen with no time limit. The permission is called a lock, and with a time limit, a lease.", "es": "Sería más simple prestar el lápiz sin plazo. El permiso se llama lock, y con plazo, lease." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "Ana takes the pen, and her computer dies.", "es": "Ana toma el lápiz, y su computadora se muere." },
+        "out": { "en": "What happens next", "es": "Lo que pasa después" },
+        "options": [
+          {
+            "label": { "en": "With no time limit", "es": "Sin plazo" },
+            "text": { "en": "The pen is still Ana's. For ever.", "es": "El lápiz sigue siendo de Ana. Para siempre." },
+            "note": { "en": "Nobody can write until somebody comes and fixes it by hand.", "es": "No escribe nadie hasta que alguien venga a arreglarlo a mano." }
+          },
+          {
+            "label": { "en": "For 30 minutes", "es": "Por 30 minutos" },
+            "text": { "en": "In a while, it's Leo's turn.", "es": "En un rato, le toca a Leo." },
+            "note": { "en": "It fixes itself. The price is what you've just seen: Ana may come back without knowing.", "es": "Se arregla solo. El precio es lo que acabas de ver: Ana puede volver sin saberlo." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Machines nap too", "es": "Las máquinas también se duermen" },
+      "body": { "en": "A program can stop for a while without noticing. It cleans up its memory (a GC pause), it's moved to another machine, or the disk is slow. When it comes back, for it no time has passed.", "es": "Un programa puede detenerse un rato sin darse cuenta. Limpia su memoria (una pausa de GC), lo mudan a otra máquina, o el disco va lento. Cuando vuelve, para él no pasó el tiempo." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "It's happened for real. How long?", "es": "Pasó de verdad. ¿Cuánto duró?" },
+        "options": [
+          {
+            "label": { "en": "The usual loan", "es": "El préstamo de siempre" },
+            "rows": [
+              { "label": { "en": "Time", "es": "Tiempo" }, "value": "30 s", "size": 33 }
+            ],
+            "note": { "en": "Many people use 30 seconds.", "es": "Mucha gente usa 30 segundos." }
+          },
+          {
+            "label": { "en": "A problem at GitHub", "es": "Un problema en GitHub" },
+            "rows": [
+              { "label": { "en": "Time", "es": "Tiempo" }, "value": "~90 s", "size": 100, "bad": true }
+            ],
+            "note": { "en": "The network held on to messages for about a minute and a half, and then delivered them.", "es": "La red retuvo mensajes cerca de un minuto y medio, y después los entregó." }
+          },
+          {
+            "label": { "en": "A long cleanup", "es": "Una limpieza larga" },
+            "rows": [
+              {
+                "label": { "en": "Time", "es": "Tiempo" },
+                "value": { "en": "minutes", "es": "minutos" },
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "There have been pauses of whole minutes.", "es": "Ha habido pausas de minutos enteros." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Ana asks “is the pen still mine?” just before writing. Does that fix it?", "es": "Ana pregunta «¿el lápiz sigue siendo mío?» justo antes de escribir. ¿Con eso se arregla?" },
+        "options": [
+          { "en": "No: she can fall asleep right after asking", "es": "No: puede dormirse justo después de preguntar" },
+          { "en": "Yes, always", "es": "Sí, siempre" },
+          { "en": "Yes, if she asks twice", "es": "Sí, si pregunta dos veces" }
+        ],
+        "answer": 0,
+        "why": { "en": "Between asking and writing there's always a moment. Whoever keeps the notebook has to do the checking.", "es": "Entre preguntar y escribir siempre hay un momento. Tiene que revisar quien guarda el cuaderno." }
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "The one who lends the pen gives a number that only goes up. The one who keeps the notebook remembers the highest. It's called a fencing token.", "es": "Quien presta el lápiz da un número que solo sube. Quien guarda el cuaderno recuerda el más alto. Se llama fencing token." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "The notebook checks", "es": "El cuaderno revisa" },
+        "source": "class Notebook:\n    highest = 0\n    text = \"\"\n\n    def write(self, number, text):\n        if number < self.highest:\n            return \"too old\"\n        self.highest = number\n        self.text = text\n        return \"written\""
+      },
+      "ask": {
+        "q": { "en": "Leo has number 34, but hasn't written yet. Ana wakes up and writes with 33. What does the notebook say?", "es": "Leo tiene el número 34, pero todavía no escribió. Ana despierta y escribe con el 33. ¿Qué dice el cuaderno?" },
+        "options": [
+          { "en": "“written”: it hasn't seen the 34", "es": "«written»: todavía no vio el 34" },
+          { "en": "“too old”", "es": "«too old»" },
+          { "en": "Nothing", "es": "Nada" }
+        ],
+        "answer": 0,
+        "why": { "en": "And nothing is lost: Leo hasn't touched anything yet. When he writes with 34, he'll see what Ana left.", "es": "Y no se pierde nada: Leo todavía no tocó nada. Cuando escriba con el 34, verá lo que dejó Ana." }
+      }
+    },
+    {
+      "title": { "en": "Give back only what's yours", "es": "Devuelve solo lo tuyo" },
+      "body": { "en": "In Redis, a lock is a line with an owner and a time limit. When you finish, you delete it. But what if it isn't yours any more?", "es": "En Redis, un lock es una línea con dueño y con plazo. Cuando terminas, la borras. Pero ¿y si ya no es tuya?" },
+      "show": {
+        "kind": "talk",
+        "people": [
+          { "en": "Ana", "es": "Ana" },
+          { "en": "Redis", "es": "Redis" },
+          { "en": "Leo", "es": "Leo" }
+        ],
+        "runs": [
+          {
+            "label": { "en": "Ana just deletes", "es": "Ana borra y ya" },
+            "lines": [
+              {
+                "who": 0,
+                "text": { "en": "(wakes up) I've finished. Delete the lock.", "es": "(despierta) Terminé. Borra el lock." }
+              },
+              { "who": 1, "text": { "en": "Deleted.", "es": "Borrado." } },
+              { "who": 2, "text": { "en": "Hey! It was mine!", "es": "¡Oye! ¡Era mío!" } }
+            ],
+            "note": { "en": "Ana gave back Leo's pen. Now a third person can take it, while he's writing.", "es": "Ana devolvió el lápiz de Leo. Ahora puede tomarlo alguien más, mientras él escribe." }
+          },
+          {
+            "label": { "en": "Ana gives her word", "es": "Ana dice su palabra" },
+            "lines": [
+              {
+                "who": 0,
+                "text": { "en": "(wakes up) Delete the lock, if it says “ana-7f3”.", "es": "(despierta) Borra el lock, si dice «ana-7f3»." }
+              },
+              { "who": 1, "text": { "en": "It says “leo-91c”. I'm not deleting it.", "es": "Dice «leo-91c». No lo borro." } },
+              { "who": 2, "text": { "en": "(goes on writing)", "es": "(sigue escribiendo)" } }
+            ],
+            "note": { "en": "When you take it, you leave a random word that only you know. To delete it, you say it.", "es": "Al tomarlo, dejas una palabra al azar que solo tú conoces. Para borrarlo, la dices." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "What happens if two do it?", "es": "¿Qué pasa si lo hacen dos?" },
+      "body": { "en": "Before choosing a lock, ask yourself that. If you only waste some work, a simple one is enough. If something breaks, you need numbers.", "es": "Antes de elegir un lock, pregúntate eso. Si solo pierdes trabajo, alcanza con uno simple. Si se rompe algo, necesitas los números." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "What if two do it at once?", "es": "¿Y si lo hacen dos a la vez?" },
+        "bins": [
+          { "en": "Wasted work", "es": "Trabajo de más" },
+          { "en": "Something breaks", "es": "Se rompe algo" }
+        ],
+        "items": [
+          {
+            "text": { "en": "Preparing the same report", "es": "Preparar el mismo reporte" },
+            "bin": 0,
+            "why": { "en": "Two identical reports. One is thrown away.", "es": "Dos reportes iguales. Uno se tira." }
+          },
+          {
+            "text": { "en": "Charging a customer's card", "es": "Cobrarle a la tarjeta de un cliente" },
+            "bin": 1,
+            "why": { "en": "They pay twice.", "es": "Paga dos veces." }
+          },
+          {
+            "text": { "en": "Making the photo smaller", "es": "Achicar una foto" },
+            "bin": 0,
+            "why": { "en": "It comes out the same twice.", "es": "Sale igual las dos veces." }
+          },
+          {
+            "text": { "en": "Changing the structure of the database", "es": "Cambiar la estructura de la base de datos" },
+            "bin": 1,
+            "why": { "en": "One steps on the other, halfway through.", "es": "Una pisa a la otra, a mitad de camino." }
+          },
+          {
+            "text": { "en": "Refreshing the weather that's saved", "es": "Actualizar el clima guardado" },
+            "bin": 0,
+            "why": { "en": "You ask for it twice. No harm done.", "es": "Lo pides dos veces. No pasa nada." }
+          },
+          {
+            "text": { "en": "Taking money out of an account", "es": "Sacar dinero de una cuenta" },
+            "bin": 1,
+            "why": { "en": "The balance ends up wrong.", "es": "El saldo queda mal." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The invoices that went out twice", "es": "Las facturas que salieron dos veces" },
+      "body": { "en": "Three machines, and only one should send the invoices. They use a lock of 30 seconds in Redis. One night, one of them stops for 40 seconds in the middle of it. (Example.) Put it right.", "es": "Tres máquinas, y solo una debe enviar las facturas. Usan un lock de 30 segundos en Redis. Una noche, una se detiene 40 segundos en plena tarea. (Ejemplo.) Arréglalo." },
+      "show": {
+        "kind": "quest",
+        "goal": { "en": "Nobody gets charged twice again.", "es": "Que no se le cobre dos veces a nadie más." },
+        "actions": [
+          {
+            "label": { "en": "Have each invoice turn away old numbers", "es": "Que cada factura rechace números viejos" },
+            "needs": [1],
+            "got": { "en": "The one that wakes up arrives with an old number, and can't write.", "es": "La que despierta llega con un número viejo, y no puede escribir." },
+            "early": { "en": "Which numbers? Nobody hands them out yet.", "es": "¿Qué números? Todavía nadie los da." }
+          },
+          {
+            "label": { "en": "Give out a number with each loan", "es": "Dar un número con cada préstamo" },
+            "needs": [2],
+            "got": { "en": "The database lends the permission, and counts: 33, 34, 35…", "es": "La base de datos presta el permiso, y va contando: 33, 34, 35…" },
+            "early": { "en": "First find out what happened.", "es": "Primero averigua qué pasó." }
+          },
+          {
+            "label": { "en": "Look at who sent each invoice", "es": "Mirar quién envió cada factura" },
+            "needs": [],
+            "got": { "en": "Two different machines, 10 seconds apart. The loan had run out.", "es": "Dos máquinas distintas, con 10 segundos de diferencia. El préstamo había vencido." }
+          },
+          {
+            "label": { "en": "Put a key on each payment", "es": "Ponerle una clave a cada cobro" },
+            "needs": [0],
+            "got": { "en": "The bank recognizes the second one, and doesn't charge again.", "es": "El banco reconoce el segundo, y no cobra otra vez." },
+            "early": { "en": "Good idea, but look after the invoices first.", "es": "Buena idea, pero primero cuida las facturas." }
+          }
+        ],
+        "end": 3,
+        "done": { "en": "The number protects your notebook. The key, what's outside: the bank doesn't look at your numbers.", "es": "El número protege tu cuaderno. La clave, lo de afuera: el banco no mira tus números." }
+      }
+    },
+    {
+      "title": { "en": "The best lock is no lock", "es": "El mejor lock es ninguno" },
+      "body": { "en": "Very often you can ask whoever keeps the data: “change it, but only if it still says 300”. If somebody else got there first, it says no, and you try again. No pen needed.", "es": "Muchas veces puedes pedírselo a quien guarda los datos: «cámbialo, pero solo si todavía dice 300». Si alguien llegó antes, te dice que no, y pruebas otra vez. Sin lápiz." },
+      "ask": {
+        "q": { "en": "Two people want the last seat on a flight. What do you use?", "es": "Dos personas quieren el último asiento de un vuelo. ¿Qué usas?" },
+        "options": [
+          { "en": "“Give it to me if it's still free”", "es": "«Dámelo si sigue libre»" },
+          { "en": "A lock of 30 seconds in Redis", "es": "Un lock de 30 segundos en Redis" },
+          { "en": "Whoever has the earlier time", "es": "Quien tenga la hora más temprana" }
+        ],
+        "answer": 0,
+        "why": { "en": "The database does it in one go, and only one wins. The lock is for what can't be asked like that.", "es": "La base de datos lo hace de una vez, y gana una sola. El lock es para lo que no se puede pedir así." }
+      }
+    }
+  ],
   "explain": {
     "en": "A **distributed lock** lets one process at a time act on a shared resource across machines. The holder can crash, so every real lock is a **lease**: it expires after a TTL unless renewed.\n\nThat creates the core problem. A holder can **pause** (GC, VM migration, a slow disk) longer than the TTL, lose the lease without knowing, then wake up and write while a new holder also writes. No lock service can prevent this on its own.\n\n**Fencing tokens** fix it: every grant returns a number that only grows (etcd revision, ZooKeeper zxid, a database counter; Chubby calls them *sequencers*). Each write carries the token, and the **storage rejects** anything older than the highest it has seen.\n\nFirst ask what the lock protects (Kleppmann's split):\n- **Efficiency**, where a rare double run only wastes work: one Redis `SET key value NX PX 30000` is fine.\n- **Correctness**, where a double run corrupts data: a lease from **etcd, ZooKeeper or the database**, plus fencing. Redlock depends on timing assumptions and issues no tokens.\n\nOften the best lock is none: a **conditional write** on the resource itself ([[idempotency]]).",
     "es": "Un **lock distribuido** deja que un solo proceso a la vez actúe sobre un recurso compartido entre máquinas. El dueño puede caerse, así que todo lock real es un **lease**: expira tras un TTL si no se renueva.\n\nAhí está el problema de fondo. El dueño puede **pausarse** (GC, migración de VM, un disco lento) más que el TTL, perder el lease sin enterarse y luego despertar y escribir mientras un nuevo dueño también escribe. Ningún servicio de locks lo evita por sí solo.\n\nLos **fencing tokens** lo resuelven: cada concesión devuelve un número que solo crece (la revisión de etcd, el zxid de ZooKeeper, un contador en la base de datos; Chubby los llama *sequencers*). Cada escritura lleva el token, y el **almacenamiento rechaza** cualquiera menor que el más alto que ya vio.\n\nPrimero pregúntate qué protege el lock (la división de Kleppmann):\n- **Eficiencia**, cuando una doble ejecución ocasional solo desperdicia trabajo: basta con un `SET key value NX PX 30000` en Redis.\n- **Correctitud**, cuando una doble ejecución corrompe datos: un lease de **etcd, ZooKeeper o la base de datos**, más fencing. Redlock depende de supuestos de tiempo y no emite tokens.\n\nMuchas veces el mejor lock es ninguno: una **escritura condicional** sobre el propio recurso ([[idempotency]])."
   },
   "keyPoints": [
-    {
-      "en": "A GC pause, VM migration or slow disk can outlast the **TTL**; the old holder wakes and still writes.",
-      "es": "Una pausa de GC, una migración de VM o un disco lento pueden durar más que el **TTL**; el dueño anterior despierta y sigue escribiendo."
-    },
-    {
-      "en": "**Fencing tokens**: each grant returns a growing number, and storage rejects writes carrying an older one.",
-      "es": "**Fencing tokens**: cada concesión devuelve un número creciente, y el almacenamiento rechaza escrituras con uno menor."
-    },
-    {
-      "en": "Efficiency lock: one Redis `SET NX PX` is fine. Correctness lock: etcd, ZooKeeper or the database, plus fencing.",
-      "es": "Lock de eficiencia: basta con un `SET NX PX` en Redis. Lock de correctitud: etcd, ZooKeeper o la base de datos, más fencing."
-    },
-    {
-      "en": "Often the best lock is none: a **conditional write** on the resource itself.",
-      "es": "Muchas veces el mejor lock es ninguno: una **escritura condicional** sobre el propio recurso."
-    }
+    { "en": "**A lock is a loan that runs out.** If not, whoever dies with it leaves everyone waiting.", "es": "**Un lock es un préstamo que vence.** Si no, quien muere con él deja a todos esperando." },
+    { "en": "**The danger:** a machine stops for longer than the loan, comes back, and writes as if nothing had happened.", "es": "**El peligro:** una máquina se detiene más que el préstamo, vuelve, y escribe como si nada." },
+    { "en": "**The fix:** a number that goes up with each loan. Whoever keeps the data turns the old ones away.", "es": "**El arreglo:** un número que sube con cada préstamo. Quien guarda los datos rechaza los viejos." },
+    { "en": "**If two at once only wastes work,** one Redis is enough. If it breaks something, database or etcd, and numbers.", "es": "**Si dos a la vez solo es trabajo de más,** basta un Redis. Si rompe algo, base de datos o etcd, y números." },
+    { "en": "**Better still:** “change it only if it hasn't changed”, and no lock at all.", "es": "**Mejor todavía:** «cámbialo solo si no cambió», y ningún lock." }
   ],
   "diagram": {
-    "code": "sequenceDiagram\n  participant A as Client A\n  participant L as Lock service\n  participant B as Client B\n  participant S as Storage\n  A->>L: acquire lease\n  L-->>A: granted, token 33\n  Note over A: GC pause, lease expires\n  B->>L: acquire lease\n  L-->>B: granted, token 34\n  B->>S: write, token 34\n  S-->>B: OK, highest token is 34\n  A->>S: write, token 33\n  S-->>A: rejected, 33 is older than 34",
-    "caption": {
-      "en": "Client A's lease expires during a pause. Its late write fails because storage has already seen token 34 (Kleppmann's example).",
-      "es": "El lease del cliente A expira durante una pausa. Su escritura tardía falla porque el almacenamiento ya vio el token 34 (el ejemplo de Kleppmann)."
-    }
+    "code": "flowchart TD\n  A[\"Ana gets the lock:<br/>number 33\"] --> N[\"She stops for<br/>longer than the loan\"]\n  N --> B[\"Leo gets it:<br/>number 34\"]\n  B --> W[\"Leo writes with 34\"]\n  W --> S[(\"Notebook: the highest<br/>I've seen is 34\")]\n  N -->|\"she wakes up\"| X[\"Ana writes<br/>with 33\"]\n  X --> S\n  S --> R[\"Turned away:<br/>33 is old\"]",
+    "caption": { "en": "Ana doesn't know that her loan has run out, and nobody can tell her in time. That's why the notebook checks: it has already seen a 34, so the 33 doesn't get in.", "es": "Ana no sabe que su préstamo venció, y nadie puede avisarle a tiempo. Por eso revisa el cuaderno: ya vio un 34, así que el 33 no entra." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "A Postgres lease with a fencing token checked by storage", "es": "Un lease en Postgres con fencing token validado por el almacenamiento" },
     "source": "import psycopg\n\n# One row per lock. The token grows on every new holder: it is the fencing token.\nACQUIRE = \"\"\"\nINSERT INTO leases (name, holder, token, expires_at)\nVALUES (%(name)s, %(me)s, 1, now() + interval '30 seconds')\nON CONFLICT (name) DO UPDATE\n   SET holder = EXCLUDED.holder, token = leases.token + 1,\n       expires_at = EXCLUDED.expires_at\n WHERE leases.expires_at < now()          -- only take over an expired lease\nRETURNING token\n\"\"\"\n\n# The resource enforces the fence: a writer with an older token changes nothing.\nFENCED_WRITE = \"\"\"\nUPDATE invoices SET status = %(status)s, fence = %(token)s\n WHERE id = %(id)s AND fence <= %(token)s\n\"\"\"\n\ndef acquire(conn: psycopg.Connection, name: str, me: str) -> int | None:\n    row = conn.execute(ACQUIRE, {\"name\": name, \"me\": me}).fetchone()\n    return row[0] if row else None         # None: someone holds a live lease\n\ndef mark_paid(conn: psycopg.Connection, invoice_id: int, token: int) -> bool:\n    cur = conn.execute(FENCED_WRITE, {\"id\": invoice_id, \"status\": \"paid\", \"token\": token})\n    return cur.rowcount == 1               # 0 rows: we were fenced off, stop working\n\n# Expiry is judged by one clock, the database's, not by each client's.\nconn = psycopg.connect(DSN, autocommit=True)"
   },
-  "example": {
-    "en": "A billing job runs on 3 pods and uses a Redis `SET NX PX 30000` lock so only one sends invoice batches. One night a pod stalls 40 s in a GC pause mid-batch. The key expires, a second pod takes the lock and sends the same batch, then the first pod wakes and finishes: customers get two emails and two charges. Duplicate emails are an efficiency problem; double charges are a correctness one. Fix: a database lease with a fencing token checked on each invoice row, plus an idempotency key on the payment call.",
-    "es": "Un job de facturación corre en 3 pods y usa un lock `SET NX PX 30000` de Redis para que solo uno envíe los lotes de facturas. Una noche, un pod se congela 40 s en una pausa de GC a mitad de un lote. La clave expira, un segundo pod toma el lock y envía el mismo lote, y luego el primero despierta y termina: los clientes reciben dos correos y dos cobros. Los correos duplicados son un problema de eficiencia; los cobros dobles, de correctitud. Solución: un lease en la base de datos con fencing token validado en cada fila de factura, más una idempotency key en la llamada de pago."
-  },
+  "example": { "en": "Three machines, and only one should send the invoices. They use a lock of **30 seconds** in Redis. (Example.)\n\n**What goes wrong:** one night, the one with the lock stops for **40 seconds** to clean up its memory. The loan runs out, another one takes it, and sends the same invoices. Then the first wakes up and finishes. Customers get two emails and two charges.\n\n**What each thing is:** a repeated email is a nuisance. A repeated charge is serious.\n\n**The fix:** the database lends the permission, with a number. Each invoice turns away the old ones. And the payment has a key, so that the bank doesn't charge twice.", "es": "Tres máquinas, y solo una debe enviar las facturas. Usan un lock de **30 segundos** en Redis. (Ejemplo.)\n\n**Qué sale mal:** una noche, la que tiene el lock se detiene **40 segundos** para limpiar su memoria. El préstamo vence, lo toma otra, y envía las mismas facturas. Después la primera despierta y termina. La gente recibe dos correos y dos cobros.\n\n**Qué es cada cosa:** un correo repetido molesta. Un cobro repetido es grave.\n\n**El arreglo:** el permiso lo presta la base de datos, con un número. Cada factura rechaza los viejos. Y el cobro lleva una clave, para que el banco no cobre dos veces." },
   "pros": [
     { "en": "Simple model for singleton work: one cron run, one leader, one migration at a time.", "es": "Modelo simple para trabajo único: una sola ejecución de cron, un líder, una migración a la vez." },
     { "en": "With fencing, stays safe under pauses, clock jumps and network delays.", "es": "Con fencing, sigue siendo seguro ante pausas, saltos de reloj y demoras de red." },

@@ -4,56 +4,266 @@
   "level": "advanced",
   "title": { "en": "Stream processing: windows, watermarks, state", "es": "Stream processing: ventanas, watermarks, estado" },
   "aliases": ["Apache Flink", "Kafka Streams", "Spark Structured Streaming", "watermark", "event time", "windowing", "exactly-once", "stateful streaming"],
-  "tldr": {
-    "en": "Compute continuously over unbounded event streams: group events into windows by event time, use watermarks to decide when a window is complete, and checkpoint state so results survive failures exactly once.",
-    "es": "Calcula de forma continua sobre streams de eventos sin fin: agrupa eventos en ventanas por event time, usa watermarks para decidir cuándo una ventana está completa y haz checkpoints del estado para que los resultados sobrevivan a fallas exactamente una vez."
-  },
+  "tldr": { "en": "Counting things that never stop coming in. You put them in boxes by the time they happened, not the time they arrived. And you wait a little before closing each box, in case something comes late.", "es": "Contar cosas que nunca paran de llegar. Las pones en cajas según la hora en que pasaron, no la hora en que llegaron. Y esperas un poco antes de cerrar cada caja, por si algo llega tarde." },
   "analogy": {
     "en": "Counting mailed ballots: you tally by postmark date, not arrival date, and declare a day closed only when you're confident no more ballots from that day are coming.",
     "es": "Contar votos por correo: los cuentas por la fecha del matasellos, no por la de llegada, y das un día por cerrado solo cuando confías en que no llegarán más votos de ese día."
   },
+  "lesson": [
+    {
+      "title": { "en": "The train and the tunnel", "es": "El tren y el túnel" },
+      "body": { "en": "You count how many people ask for a taxi each minute. At 8:01 a train goes into a tunnel, with no network. What they asked for arrives when it comes out. Count by one time and the other, and wait more or less.", "es": "Cuentas cuánta gente pide un taxi cada minuto. A las 8:01 un tren entra en un túnel, sin red. Lo que pidieron llega cuando sale. Cuenta con una hora y con la otra, y espera más o menos." },
+      "show": {
+        "kind": "tunnel",
+        "real": [4, 4, 5, 4, 4, 4],
+        "late": [
+          { "at": 1, "arrives": 4, "n": 2 },
+          { "at": 2, "arrives": 4, "n": 3 },
+          { "at": 3, "arrives": 4, "n": 2 }
+        ],
+        "waits": [0, 1, 3],
+        "hour": 8
+      }
+    },
+    {
+      "title": { "en": "Two times for everything", "es": "Todo tiene dos horas" },
+      "body": { "en": "The time it happened is called event time. The time it arrived, processing time. Almost always you want the first. (Flink and Kafka Streams are programs that count like this.)", "es": "La hora en que pasó se llama event time. La hora en que llegó, processing time. Casi siempre quieres la primera. (Flink y Kafka Streams son programas que cuentan así.)" },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Which time do you want?", "es": "¿Qué hora quieres?" },
+        "bins": [
+          { "en": "When it happened", "es": "Cuándo pasó" },
+          { "en": "When it arrived", "es": "Cuándo llegó" }
+        ],
+        "items": [
+          {
+            "text": { "en": "How many people asked for a taxi at 8:01", "es": "Cuánta gente pidió un taxi a las 8:01" },
+            "bin": 0,
+            "why": { "en": "If you use the other one, the tunnel gives you a rush that never was.", "es": "Con la otra, el túnel te inventa una hora pico." }
+          },
+          {
+            "text": { "en": "Whether our servers can keep up", "es": "Si nuestros servidores dan abasto" },
+            "bin": 1,
+            "why": { "en": "This is about your machines: what they receive, and when.", "es": "Esto es sobre tus máquinas: qué reciben, y cuándo." }
+          },
+          {
+            "text": { "en": "What was sold on Monday", "es": "Lo que se vendió el lunes" },
+            "bin": 0,
+            "why": { "en": "A sale from Monday that arrives on Tuesday is still Monday's.", "es": "Una venta del lunes que llega el martes sigue siendo del lunes." }
+          },
+          {
+            "text": { "en": "How late the messages arrive", "es": "Con cuánto retraso llegan los mensajes" },
+            "bin": 1,
+            "why": { "en": "It's the difference between the two times.", "es": "Es la diferencia entre las dos horas." }
+          },
+          {
+            "text": { "en": "Two payments from two countries in one minute", "es": "Dos pagos desde dos países en un minuto" },
+            "bin": 0,
+            "why": { "en": "To catch fraud, what matters is when they paid.", "es": "Para detectar fraude, importa cuándo pagaron." }
+          },
+          {
+            "text": { "en": "How many messages come in per second", "es": "Cuántos mensajes entran por segundo" },
+            "bin": 1,
+            "why": { "en": "It's to know how many machines you need.", "es": "Es para saber cuántas máquinas necesitas." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "When do you close the box?", "es": "¿Cuándo cierras la caja?" },
+      "body": { "en": "Nobody rings to say “there's nothing left from 8:01”. So you make a rule: look at the latest time you've seen, and take away 30 seconds. Everything before that is closed. It's called a watermark.", "es": "Nadie avisa «ya no queda nada de las 8:01». Entonces te pones una regla: miras la hora más tarde que has visto, y le restas 30 segundos. Todo lo anterior se cierra. Se llama watermark." },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": ["8:00", "8:01", "8:02"],
+        "frames": [
+          {
+            "at": [1],
+            "note": { "en": "You see something from 8:01:10. Minus 30 seconds: 8:00:40. Nothing's closed yet.", "es": "Ves algo de las 8:01:10. Menos 30 segundos: 8:00:40. Todavía no se cierra nada." }
+          },
+          {
+            "at": [1],
+            "on": [0],
+            "note": { "en": "Now something from 8:01:31. Minus 30: 8:01:01. The 8:00 box is closed.", "es": "Ahora algo de las 8:01:31. Menos 30: 8:01:01. Se cierra la caja de las 8:00." }
+          },
+          {
+            "at": [1],
+            "on": [0],
+            "note": { "en": "Something from 8:01:05 arrives, a bit late. Its box is still open: it goes in.", "es": "Llega algo de las 8:01:05, un poco tarde. Su caja sigue abierta: entra." }
+          },
+          {
+            "mark": [0],
+            "note": { "en": "Something from 8:00:50 arrives. Its box is already closed: it's too late.", "es": "Llega algo de las 8:00:50. Su caja ya está cerrada: es demasiado tarde." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "What do you do with what comes too late?", "es": "¿Qué haces con lo que llega demasiado tarde?" },
+        "options": [
+          { "en": "Put it aside, and correct later", "es": "Apartarlo, y corregir después" },
+          { "en": "Put it in the box that's open", "es": "Meterlo en la caja que esté abierta" },
+          { "en": "Wait for ever", "es": "Esperar para siempre" }
+        ],
+        "answer": 0,
+        "why": { "en": "In another box, you'd be lying about both. Put aside, you can still correct the total tonight.", "es": "En otra caja, mentirías en las dos. Apartado, todavía puedes corregir el total esta noche." }
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "Each thing brings the time it happened. With that you find its box. Then you see which boxes can be closed.", "es": "Cada cosa trae la hora en que pasó. Con esa hora encuentras su caja. Después miras qué cajas se pueden cerrar." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "Boxes of one minute", "es": "Cajas de un minuto" },
+        "source": "latest = 0\n\ndef take(happened):\n    global latest\n    minute = happened // 60\n    if minute in closed:\n        return \"too late\"\n    boxes[minute] += 1\n    latest = max(latest, happened)\n    for m in list(boxes):\n        if (m + 1) * 60 <= latest - 30:\n            closed[m] = boxes.pop(m)"
+      }
+    },
+    {
+      "title": { "en": "Three kinds of box", "es": "Tres tipos de caja" },
+      "body": { "en": "Not everything is counted by the clock minute. It depends on the question. In this trade the boxes are called windows.", "es": "No todo se cuenta por minuto de reloj. Depende de la pregunta. En este oficio las cajas se llaman ventanas." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "What do you want to know?", "es": "¿Qué quieres saber?" },
+        "out": { "en": "The box", "es": "La caja" },
+        "options": [
+          {
+            "label": { "en": "Taxis asked for each minute", "es": "Taxis pedidos cada minuto" },
+            "text": { "en": "8:00 to 8:01. 8:01 to 8:02. 8:02 to 8:03.", "es": "De 8:00 a 8:01. De 8:01 a 8:02. De 8:02 a 8:03." },
+            "note": { "en": "One after another, without overlapping. It's called tumbling.", "es": "Una detrás de otra, sin encimarse. Se llama tumbling." }
+          },
+          {
+            "label": { "en": "The last hour, every five minutes", "es": "La última hora, cada cinco minutos" },
+            "text": { "en": "7:00 to 8:00. 7:05 to 8:05. 7:10 to 8:10.", "es": "De 7:00 a 8:00. De 7:05 a 8:05. De 7:10 a 8:10." },
+            "note": { "en": "They overlap: the same taxi is in several. It's called hopping.", "es": "Se enciman: el mismo taxi está en varias. Se llama hopping." }
+          },
+          {
+            "label": { "en": "How long each visit lasts", "es": "Cuánto dura cada visita" },
+            "text": { "en": "From the first click until 30 minutes with none.", "es": "Desde el primer clic hasta que pasan 30 minutos sin ninguno." },
+            "note": { "en": "It ends when the person goes quiet for a while. It's called session.", "es": "Termina cuando la persona se queda quieta un rato. Se llama session." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "And if the program falls over?", "es": "¿Y si el programa se cae?" },
+      "body": { "en": "The totals are in memory. Every so often it takes a photo: the totals, and how far it had read. It's called a checkpoint. Then it falls over.", "es": "Los totales están en memoria. Cada tanto saca una foto: los totales, y hasta dónde había leído. Se llama checkpoint. Entonces se cae." },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": [
+          { "en": "read: 0", "es": "leídos: 0" },
+          "total: 0"
+        ],
+        "frames": [
+          {
+            "values": [
+              { "en": "read: 100", "es": "leídos: 100" },
+              "total: 100"
+            ],
+            "on": [0, 1],
+            "note": { "en": "It has read 100 taxis, and has counted 100. It takes a photo.", "es": "Leyó 100 taxis, y contó 100. Saca una foto." }
+          },
+          {
+            "values": [
+              { "en": "read: 130", "es": "leídos: 130" },
+              "total: 130"
+            ],
+            "mark": [0, 1],
+            "note": { "en": "It goes on up to 130, and falls over.", "es": "Sigue hasta 130, y se cae." }
+          },
+          {
+            "values": [
+              { "en": "read: 100", "es": "leídos: 100" },
+              "total: 100"
+            ],
+            "at": [0, 1],
+            "note": { "en": "It comes back with the photo. Both numbers go back together.", "es": "Vuelve con la foto. Los dos números retroceden juntos." }
+          },
+          {
+            "values": [
+              { "en": "read: 130", "es": "leídos: 130" },
+              "total: 130"
+            ],
+            "on": [0, 1],
+            "note": { "en": "It reads the last 30 again. 130: none missing, none twice.", "es": "Lee otra vez los últimos 30. 130: no falta ninguno, y ninguno está dos veces." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "For each taxi, it also sent a text message to the driver. What happens with those 30?", "es": "Por cada taxi, también le enviaba un mensaje al conductor. ¿Qué pasa con esos 30?" },
+        "options": [
+          { "en": "They're sent twice", "es": "Se envían dos veces" },
+          { "en": "They're not sent", "es": "No se envían" },
+          { "en": "They come back too", "es": "También retroceden" }
+        ],
+        "answer": 0,
+        "why": { "en": "The photo makes the totals go back, not the messages. That's why each one carries [[idempotency|a key]], so it can be recognized.", "es": "La foto hace retroceder los totales, no los mensajes. Por eso cada uno lleva [[idempotency|una clave]], para reconocerlo." }
+      }
+    },
+    {
+      "title": { "en": "The box that never closed", "es": "La caja que no cerraba" },
+      "body": { "en": "Since last night, the minutes don't come out any more. Things are still coming in, and there's no error. (Example.) Look at the paths they come in by, and find out which one is to blame.", "es": "Desde anoche, los minutos ya no salen. Siguen entrando cosas, y no hay ningún error. (Ejemplo.) Mira los caminos por donde entran, y averigua cuál tiene la culpa." },
+      "show": {
+        "kind": "trace",
+        "q": { "en": "Which path is holding everything up?", "es": "¿Qué camino detiene todo?" },
+        "spans": [
+          {
+            "label": { "en": "The taxis in Lima", "es": "Los taxis de Lima" },
+            "saw": { "en": "Latest thing: 10:42. Lots coming in.", "es": "Lo último: 10:42. Entra mucho." }
+          },
+          {
+            "label": { "en": "The taxis in Quito", "es": "Los taxis de Quito" },
+            "saw": { "en": "Latest thing: 10:41. Fine.", "es": "Lo último: 10:41. Bien." }
+          },
+          {
+            "label": { "en": "The taxis in a village", "es": "Los taxis de un pueblo" },
+            "saw": { "en": "Latest thing: 23:15 last night. Nobody has asked for a taxi since.", "es": "Lo último: 23:15 de anoche. Nadie pidió un taxi desde entonces." }
+          },
+          {
+            "label": { "en": "The taxis in Bogotá", "es": "Los taxis de Bogotá" },
+            "saw": { "en": "Latest thing: 10:42. Fine.", "es": "Lo último: 10:42. Bien." }
+          }
+        ],
+        "guilty": 2,
+        "why": { "en": "To close a box, it waits for the slowest path, and that one has gone quiet. You have to tell it: if a path says nothing for a while, go on without it.", "es": "Para cerrar una caja espera al camino más lento, y ese se quedó callado. Hay que decirle: si un camino no dice nada por un rato, sigue sin él." }
+      }
+    },
+    {
+      "title": { "en": "When you don't need it", "es": "Cuándo no te hace falta" },
+      "body": { "en": "If the report is read tomorrow, count everything tonight, in one go. It's easier to do, and to do again if it goes wrong.\n\nThis is for when knowing it in seconds changes what you do: raising a price, stopping a fraud.", "es": "Si el reporte se lee mañana, cuéntalo todo esta noche, de una vez. Es más fácil de hacer, y de repetir si sale mal.\n\nEsto es para cuando saberlo en segundos cambia lo que haces: subir un precio, frenar un fraude." },
+      "ask": {
+        "q": { "en": "The boss looks at the sales every Monday. Do you count as they come in?", "es": "La jefatura mira las ventas todos los lunes. ¿Las cuentas a medida que llegan?" },
+        "options": [
+          { "en": "No: once a week is enough", "es": "No: alcanza una vez por semana" },
+          { "en": "Yes: the sooner the better", "es": "Sí: cuanto antes, mejor" },
+          { "en": "Yes, with boxes of a minute", "es": "Sí, con cajas de un minuto" }
+        ],
+        "answer": 0,
+        "why": { "en": "A program that never stops needs somebody to look after it day and night. Here nobody would notice the difference.", "es": "Un programa que nunca para necesita que alguien lo cuide día y noche. Aquí nadie notaría la diferencia." }
+      }
+    }
+  ],
   "explain": {
     "en": "A **stream processor** (Flink, Kafka Streams, Spark Structured Streaming) runs a long-lived job that reads events, usually from Kafka ([[queues-streams]]), keeps **state** and emits results continuously.\n\n**Event time vs processing time.** Event time is when something happened on the device; processing time is when your job sees it. Phones go offline and partitions lag, so events arrive **out of order**. Aggregate by event time, or results change with every backlog and replay.\n\n**Windows** cut the infinite stream into groups: **tumbling** (fixed, no overlap), **hopping** (fixed, overlapping) and **session** (closed by a gap of inactivity).\n\n**Watermarks** decide when a window is complete: `Watermark(t)` declares no more events at or before *t*. A common one is the max event time seen minus an allowed delay; Kafka Streams calls that delay a **grace period**. Events behind it are **late**: drop them, side-output them or update the result.\n\n**State and exactly-once.** Per-key state (counts, joins) lives locally, often in RocksDB. Flink snapshots state plus source offsets in periodic **checkpoints** and rewinds to the last one after a crash. Exactly-once covers state and transactional sinks such as Kafka, not side effects like emails.",
     "es": "Un **stream processor** (Flink, Kafka Streams, Spark Structured Streaming) corre un job de larga vida que lee eventos, casi siempre de Kafka ([[queues-streams]]), mantiene **estado** y emite resultados de forma continua.\n\n**Event time vs processing time.** El event time es cuándo ocurrió algo en el dispositivo; el processing time, cuándo lo ve tu job. Los teléfonos se quedan sin conexión y las particiones se atrasan, así que los eventos llegan **desordenados**. Agrega por event time, o los resultados cambiarán con cada backlog y cada replay.\n\nLas **ventanas** cortan el stream infinito en grupos: **tumbling** (fijas, sin solaparse), **hopping** (fijas, solapadas) y **session** (se cierran tras un período sin actividad).\n\nLos **watermarks** deciden cuándo una ventana está completa: `Watermark(t)` declara que no llegarán más eventos con tiempo menor o igual a *t*. Uno habitual es el máximo event time visto menos una demora permitida; Kafka Streams llama a esa demora **grace period**. Los eventos que quedan detrás son **tardíos**: descártalos, envíalos a una salida lateral o actualiza el resultado.\n\n**Estado y exactly-once.** El estado por clave (conteos, joins) vive localmente, a menudo en RocksDB. Flink guarda el estado junto con los offsets de la fuente en **checkpoints** periódicos y, tras una caída, vuelve al último. El exactly-once cubre el estado y los sinks transaccionales como Kafka, no efectos externos como enviar correos."
   },
   "keyPoints": [
-    {
-      "en": "Aggregate by **event time**, not processing time: events arrive late and out of order.",
-      "es": "Agrega por **event time**, no por processing time: los eventos llegan tarde y desordenados."
-    },
-    {
-      "en": "**Windows** bound the infinite stream: tumbling (fixed), hopping (overlapping), session (ends after inactivity).",
-      "es": "Las **ventanas** acotan el stream infinito: tumbling (fijas), hopping (solapadas), session (terminan tras inactividad)."
-    },
-    {
-      "en": "A **watermark** says older events are no longer expected; its delay trades result latency against dropped late data.",
-      "es": "Un **watermark** indica que ya no se esperan eventos más viejos; su demora equilibra la latencia del resultado contra los datos tardíos perdidos."
-    },
-    {
-      "en": "**Checkpoints** snapshot state with source offsets, so a crashed job rewinds and replays without loss or double counts.",
-      "es": "Los **checkpoints** guardan el estado con los offsets de la fuente, así un job caído retrocede y reprocesa sin perder ni contar doble."
-    },
-    {
-      "en": "Exactly-once covers state and transactional sinks, not side effects like emails or API calls.",
-      "es": "El exactly-once cubre el estado y los sinks transaccionales, no efectos externos como correos o llamadas a APIs."
-    }
+    { "en": "**Count by the time it happened,** not by the time it arrived.", "es": "**Cuenta por la hora en que pasó,** no por la hora en que llegó." },
+    { "en": "**Boxes (windows):** one after another, overlapping, or until the person goes quiet.", "es": "**Cajas (ventanas):** una detrás de otra, encimadas, o hasta que la persona se queda quieta." },
+    { "en": "**When to close (watermark):** the latest time you've seen, minus a while. Waiting more is more exact, and slower.", "es": "**Cuándo cerrar (watermark):** la hora más tarde que viste, menos un rato. Esperar más es más exacto, y más lento." },
+    { "en": "**A photo every so often (checkpoint):** the totals, and how far you'd read. Nothing gets lost or repeated.", "es": "**Una foto cada tanto (checkpoint):** los totales, y hasta dónde leíste. Así vuelve sin perder ni repetir." },
+    { "en": "**What you've already sent can't go back:** emails and messages need a key.", "es": "**Lo que ya enviaste no retrocede:** los correos y mensajes necesitan una clave." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  K[(Kafka topic)] --> S[Source reads offsets]\n  S --> W[\"Assign event time<br/>and watermarks\"]\n  W --> KB[Key by user_id]\n  KB --> WIN[1-min tumbling windows]\n  WIN <--> ST[(\"Local state<br/>RocksDB\")]\n  WIN -->|watermark passes window end| OUT[Emit result]\n  WIN -->|late event| LATE[Side output]\n  OUT --> SINK[(Transactional sink)]\n  CP[Checkpoint coordinator] -.->|\"snapshot state + offsets\"| ST",
-    "caption": {
-      "en": "Events get event-time stamps at the source, are grouped per key and window, and are emitted when the watermark passes the window's end; checkpoints make the state recoverable.",
-      "es": "Los eventos reciben su event time en la fuente, se agrupan por clave y ventana, y se emiten cuando el watermark pasa el fin de la ventana; los checkpoints hacen recuperable el estado."
-    }
+    "code": "flowchart TD\n  E[\"Something arrives, with<br/>the time it happened\"] --> B{\"Is its box<br/>still open?\"}\n  B -->|yes| S[(\"It adds one<br/>in its box\")]\n  B -->|no| L[\"Put aside,<br/>to correct later\"]\n  S --> W{\"Have we waited<br/>long enough?\"}\n  W -->|yes| O[\"Close the box, and<br/>give the total\"]\n  W -->|\"not yet\"| E",
+    "caption": { "en": "Each thing goes to the box of the minute it happened. The box is closed after a wait, and then the total comes out. What arrives later is put aside.", "es": "Cada cosa va a la caja del minuto en que pasó. La caja se cierra después de una espera, y entonces sale el total. Lo que llega más tarde se aparta." }
   },
   "code": {
     "lang": "sql",
     "title": { "en": "Flink SQL: clicks per URL per minute, by event time", "es": "Flink SQL: clics por URL por minuto, por event time" },
     "source": "-- Event time = ts; tolerate up to 30 s of out-of-order arrival\nCREATE TABLE clicks (\n  user_id STRING,\n  url     STRING,\n  ts      TIMESTAMP(3),\n  WATERMARK FOR ts AS ts - INTERVAL '30' SECOND\n) WITH (\n  'connector' = 'kafka',\n  'topic' = 'clicks',\n  'properties.bootstrap.servers' = 'kafka:9092',\n  'properties.group.id' = 'click-counts',\n  'format' = 'json'\n);\n\n-- Each 1-minute window emits once the watermark passes its end,\n-- i.e. ~30 s after the minute closes. Later events are dropped.\nSELECT window_start, window_end, url, COUNT(*) AS clicks\nFROM TUMBLE(TABLE clicks, DESCRIPTOR(ts), INTERVAL '1' MINUTE)\nGROUP BY window_start, window_end, url;"
   },
-  "example": {
-    "en": "A ride app counts trip requests per city per minute for surge pricing. Phones buffer events in tunnels, so some arrive 10–60 s late (assumption). With processing time, a tunnel exit spikes the wrong minute. With event time and a 30 s watermark delay, each minute emits ~30 s after it ends, and only events later than that go to a side output for correction. When a task crashes, Flink restores the last checkpoint and replays Kafka from the saved offsets: counts are neither lost nor doubled.",
-    "es": "Una app de viajes cuenta solicitudes por ciudad por minuto para la tarifa dinámica. Los teléfonos acumulan eventos en los túneles, así que algunos llegan 10–60 s tarde (supuesto). Con processing time, la salida de un túnel infla el minuto equivocado. Con event time y un watermark de 30 s de demora, cada minuto se emite ~30 s después de terminar, y solo los eventos más tardíos van a una salida lateral para corregir. Cuando una tarea se cae, Flink restaura el último checkpoint y relee Kafka desde los offsets guardados: los conteos no se pierden ni se duplican."
-  },
+  "example": { "en": "An app raises the price of taxis when there are many people asking. It counts requests per city and per minute.\n\n**What goes wrong:** in tunnels, phones keep what was asked for and send it 10 to 60 seconds later. (Assumption.) Counting by the time it arrives, each train coming out of a tunnel looks like a rush, and the price goes up for no reason.\n\n**The fix:** count by the time it happened, and wait **30 seconds** before closing each minute. What comes even later is put aside, to correct.\n\n**And if a machine falls over?** It goes back to its last photo, reads again from there, and the count is exact.", "es": "Una app sube el precio de los taxis cuando hay mucha gente pidiendo. Cuenta pedidos por ciudad y por minuto.\n\n**Qué sale mal:** en los túneles, los teléfonos guardan lo que se pidió y lo envían 10 a 60 segundos después. (Supuesto.) Contando por la hora de llegada, cada tren que sale de un túnel parece una hora pico, y el precio sube sin motivo.\n\n**El arreglo:** contar por la hora en que pasó, y esperar **30 segundos** antes de cerrar cada minuto. Lo que llega más tarde todavía se aparta, para corregir.\n\n**¿Y si se cae una máquina?** Vuelve a su última foto, lee otra vez desde ahí, y la cuenta es exacta." },
   "pros": [
     { "en": "Results in seconds instead of at the next batch run.", "es": "Resultados en segundos en vez de esperar a la siguiente corrida batch." },
     { "en": "Event time plus watermarks give the same answer on live data and on replay.", "es": "Event time más watermarks dan la misma respuesta sobre datos en vivo y en un replay." },

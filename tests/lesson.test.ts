@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { DISGUISES, agree, arrive, arrived, asOf, atCut, balance, beaten, bestDraft, bestQuestion, bill, binder, blocked, bm25, boost, border, brew, chances, checkQuote, choose, connectors, cover, crew, curve, develop, disguise, door, doorway, downhill, drawers, duel, enters, errand, explore, fewest, flagged, flatten, fooled, gate, giveBack, goodSide, grade, guesses, guests, halves, heirs, hold, hop, imitate, inARow, jot, lasts, layout, ledger, legs, load, looks, lunches, majority, marked, meets, mergePair, mingle, minutesIn, misses, muddy, napkin, nearest, nextFeed, noticed, offBy, offices, onTable, outer, pairCounts, picks, pieces, powerCuts, psi, quota, rail, ranking, readPage, redial, refill, remembered, repeats, replan, rerank, resend, resync, reused, rewind, ride, route, rrf, rush, sample, schedule, scribble, seating, send, served, shade, share, shortest, shown, shrink, sift, sold, squeeze, stall, stamp, streak, tabs, tally, terms, thompson, topP, tray, triage, truly, twins, typical, umbrella, under, upkeep, wander, water, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
+import { DISGUISES, agree, around, arrive, arrived, asOf, atCut, balance, beaten, bestDraft, bestQuestion, bill, binder, blocked, bm25, boost, border, brew, chances, checkQuote, choose, cipher, complaints, connectors, cover, crew, curve, develop, disguise, door, doorway, downhill, drawers, duel, enters, errand, explore, fewest, filing, flagged, flatten, fooled, gate, giveBack, goodSide, grade, guesses, guests, halves, heirs, hold, hop, imitate, inARow, jot, lamps, lasts, layout, ledger, legs, lets, load, looks, lunches, mailbox, majority, marked, mayBe, meets, mergePair, mingle, minutesIn, misses, muddy, napkin, nearest, nextFeed, noticed, offBy, offices, onTable, outer, pairCounts, pen, picks, pieces, powerCuts, psi, quota, rail, ranking, readPage, redial, refill, remembered, repeats, replan, rerank, resend, resync, reused, rewind, ride, route, rrf, rumor, rush, sample, schedule, scribble, seating, send, served, shade, share, shortest, shown, shrink, sift, sold, squeeze, stall, stamp, stock, streak, tabs, tally, terms, thompson, topP, tray, triage, truly, tunnel, twins, typical, umbrella, under, upkeep, upload, wander, watches, water, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -1020,6 +1020,63 @@ describe("lessons about how models learn", () => {
   });
 });
 
+describe("lessons about the pieces a system is made of", () => {
+  const range = (n: number) => Array.from({ length: n }, (_, k) => k), sum = (v: number[]) => v.reduce((a, b) => a + b, 0), top = (v: number[]) => Math.max(...v);
+
+  it("the shops save the printer work, and the depot almost all of it", () => {
+    const [{ cities, days }] = shows("cdn", "stock"), orders = [0, 1, 0, 2, 0, 1, 3, 2, 0, 1], far = (how: "printer" | "shops" | "depot") => stock(orders, how).filter((x) => x === 2).length; expect([far("printer"), far("shops"), far("depot")]).toEqual([10, cities.length, 1]); expect(stock([0, 1, 1], "depot")).toEqual([2, 1, 0]); expect(days[0]).toBe(0);
+    expect((1000 * 0.05) * 20).toBe(1000); expect((1 - 0.95) / (1 - 0.99)).toBeCloseTo(5); expect((1 - 0.4) / (1 - 0.95)).toBeCloseTo(12);
+  });
+
+  it("in parts, a cut only loses the part that was on its way", () => {
+    const [{ size, part }] = shows("object-storage", "upload"), cut = [...range(7).map(() => true), false], rest = (n: number) => range(n).map(() => true); expect(upload(cut, size, size)).toEqual({ done: 0, sent: 7 }); expect(upload(cut, size, part)).toEqual({ done: 6, sent: 7 }); expect(upload([...cut, ...rest(6)], size, part)).toEqual({ done: size, sent: size + 1 }); expect(upload([...cut, ...rest(12)], size, size).sent).toBe(size + 7);
+    expect([0.023, 0.0125, 0.004].map((x) => Math.round(x * 100_000))).toEqual([2300, 1250, 400]);
+  });
+
+  it("the tray saves trips, and leaves more places to look", () => {
+    const [{ papers, tray: room }] = shows("storage-engines", "filing"), place = filing(papers, 0, false), packs = filing(papers, room, false), one = filing(papers, room, true); expect([place.trips, place.places]).toEqual([12, 1]); expect([packs.trips, packs.places]).toEqual([3, 3]); expect([one.trips, one.places, one.again]).toEqual([4, 1, 12]); expect(one.packs).toEqual(place.packs);
+    expect([50 * 2 / 500, 50 * 20 / 500]).toEqual([0.2, 2]);
+  });
+
+  it("the lamps never say no to a guest, and sometimes say maybe to a stranger", () => {
+    const [{ people, guests: n }] = shows("probabilistic-structures", "lamps"), lit = lamps(people.slice(0, n).map((x) => x.at)), says = people.map((x) => mayBe(lit, x.at)); expect(says.slice(0, n).every(Boolean)).toBe(true); expect(says.slice(n)).toEqual([true, false, false]);
+    for (const [bits, wrong] of [[5, 0.09], [10, 0.01], [15, 0.001]]) { const h = Math.round(bits * Math.LN2); const real = (1 - Math.exp(-h / bits)) ** h; expect(real / wrong).toBeGreaterThan(0.7); expect(real / wrong).toBeLessThan(1.1); } expect([2 ** 3, 2 ** 10, 2 ** 20]).toEqual([8, 1024, 1048576]);
+  });
+
+  it("a watch that runs fast turns the chat round, and the numbers don't care", () => {
+    const [{ messages, fast }] = shows("clocks-ordering", "watches"), wrong = watches(messages, [fast, 0]), fine = watches(messages, [0, 0]), order = range(messages.length); expect(fine.byTime).toEqual(order); expect(wrong.byTime).not.toEqual(order); expect(wrong.byCount).toEqual(order); expect(wrong.count).toEqual([1, 2, 3, 4]);
+    expect([30, 3600, 86_400].map((x) => +(x * 200e-6).toFixed(3))).toEqual([0.006, 0.72, 17.28]);
+  });
+
+  it("with ten times more people, the rumour takes hardly any longer", () => { const [{ sizes, tells }] = shows("gossip-membership", "rumor"), [a, b] = sizes.map((n) => top(rumor(n, tells))); expect([a, b]).toEqual([5, 7]); expect(rumor(sizes[1], tells)).not.toContain(-1); });
+
+  it("only a notebook that looks at the number is safe from a long nap", () => { const [{ lent, naps }] = shows("distributed-locks", "pen"); expect(naps.flatMap((n) => [pen(lent, n, false).lost, pen(lent, n, true).lost])).toEqual([false, false, true, false]); expect(pen(lent, naps[1], true).refused).toBe(true); });
+
+  it("counting by when it happened, and waiting enough, gives the real number", () => {
+    const [{ real, late, waits }] = shows("stream-processing", "tunnel"), at = (w: number) => tunnel(real, late, "happened", w); expect(tunnel(real, late, "arrived", 0).counted).toEqual([4, 2, 2, 2, 11, 4]); expect(waits.map((w) => at(w).missed)).toEqual([7, 5, 0]); expect(at(waits[2]).counted).toEqual(real);
+  });
+
+  it("the bell goes down once for each parcel", () => {
+    const [{ parcels, every, minutes }] = shows("realtime-delivery", "mailbox"); expect([...every, 0].map((e) => { const r = mailbox(parcels, e, minutes); return [r.trips.length, r.empty, r.longest]; })).toEqual([[3, 1, 18], [12, 9, 3], [3, 0, 0]]); expect(100_000 / 60).toBeCloseTo(1667, 0);
+  });
+
+  it("the closest pizzeria can be on the other side of the line", () => {
+    const [{ places, spots, cell }] = shows("geospatial-indexing", "nearby"), [park, station] = spots.map((x) => [-1, 0, 1].map((r) => around(x.at, places, cell, r))); expect(park[1].nearest).toBe(park[0].nearest); expect(station[1].nearest).not.toBe(station[0].nearest); for (const x of [park, station]) { expect(x[2].nearest).toBe(x[0].nearest); expect(x[2].looked.length).toBeLessThan(places.length / 2); }
+    expect((2 * Math.ceil(1000 / 50) + 1) ** 2).toBe(1681); expect(1 + 3 * 2 * 3).toBe(19); expect(((30 / 3) ** 2) * 300).toBe(30_000);
+  });
+
+  it("a door that only looks at the card lets in whoever left this morning", () => { const [{ people, doors }] = shows("authn-authz", "badges"), gets = (c: number) => sum(people.map((p) => doors.filter((_, d) => lets(p, d, c) && !lets(p, d, 2)).length)); expect([gets(0), gets(1), gets(2)]).toEqual([8, 1, 0]); });
+
+  it("25 keys can be tried by hand, and 256 bits can't", () => { const [{ text, most }] = shows("encryption-secrets", "cipher"); for (const l of ["en", "es"] as const) for (const k of [1, 3, most]) { expect(cipher(cipher(text[l], k), -k)).toBe(text[l]); expect(cipher(text[l], k)).not.toBe(text[l]); } expect(2 ** 56 / 1e12 / 3600).toBeCloseTo(20, 0); expect(2 ** 256 / 1e12 / 3.15e7).toBeGreaterThan(1e50); expect(1000 * 100_000 / 31_500_000).toBeCloseTo(3.2, 1); });
+
+  it("a few first, and far fewer people have a bad dinner", () => {
+    const [{ people, steps, usual, recipes }] = shows("deployment-strategies", "rollout"), at = (pct: number, r: number) => complaints((people * pct) / 100, recipes[r].complain); expect(at(100, 0)).toBe(200); expect(at(steps[0], 0)).toBe(10); expect(steps.map((x) => at(x, 1))).toEqual(steps.map((x) => complaints((people * x) / 100, usual)));
+    expect([0.05, 1].map((x) => Math.round((100_000 / 60) * x * 0.2 * 30))).toEqual([500, 10_000]);
+  });
+
+  it("the quests can be finished in one order", () => { for (const [id, order] of [["cdn", [1, 2, 0]], ["distributed-locks", [2, 1, 0, 3]], ["authn-authz", [1, 0, 2]], ["encryption-secrets", [1, 0, 2]], ["deployment-strategies", [1, 2, 3, 0]]] as const) { const [{ actions, end }] = shows(id, "quest"), done: number[] = []; for (const k of order) { expect(actions[k].needs.every((x) => done.includes(x))).toBe(true); done.push(k); } expect(done).toHaveLength(actions.length); expect(done.at(-1)).toBe(end); } });
+});
+
 describe("lessons about services that keep working", () => {
   const range = (n: number) => Array.from({ length: n }, (_, k) => k), sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
 
@@ -1280,6 +1337,15 @@ def model(question, effort, limit):
     "encoder-vs-decoder": 'small = lambda ad: ("ok", 0.97) if "bike" in ad else ("ok", 0.4)\nbig = lambda ad: "rule 7"\n',
     "model-selection": 'score = {"best": 94, "medium": 91, "small": 78}.get\n',
     distillation: 'turn = [0]\ndef big(m):\n    turn[0] += 1\n    return "billing" if m != "odd" else turn[0]\nsmall = lambda m: ("small says", 0.9 if m == "clear" else 0.5)\n',
+    "object-storage": 'LIMIT, used, rows = 100, {"ana": 20}, {}\nnew_id = lambda: 7\npass_for = lambda n, m: f"{n} {m}"\n',
+    "storage-engines": "tray, packs = {}, []\n",
+    "probabilistic-structures": "SIZE = 1000\nlamps = [False] * SIZE\n",
+    "gossip-membership": 'from random import sample\nsent, last_news = [], {}\nsend = lambda to, notes: sent.append(to)\nnow = lambda: 99\n',
+    "stream-processing": "from collections import Counter\nboxes, closed = Counter(), {}\n",
+    "geospatial-indexing": "from collections import defaultdict\nfrom math import dist\nSIDE = 10\nshops = defaultdict(list, {(0, 0): [(4, 5)], (1, 0): [(11, 5)], (5, 5): [(55, 55)]})\n",
+    "authn-authz": 'orders = {1: type("O", (), {"owner": "acme"})()}\n',
+    "encryption-secrets": "import os\nfrom hashlib import sha256\nfrom hmac import compare_digest as compare\nmince = lambda p, salt: sha256(salt + p.encode()).hexdigest()\ntable = {}\n",
+    "deployment-strategies": 'from zlib import crc32\nlevel = {"new": 5}\n',
     caching: 'reads = []\nslow_read = lambda k: reads.append(k) or k.upper()\ncache = type("C", (), {"d": {}, "get": lambda s, k: s.d.get(k), "set": lambda s, k, v, ttl: s.d.update({k: v})})()\n',
     "queues-streams": "made = []\nmake_report = lambda m: made.append(m.n)\n",
     idempotency: 'from contextlib import nullcontext\nclass DB:\n    keys, money = {}, []\n    all_or_nothing = lambda s: nullcontext()\n    insert = lambda s, k: k not in s.keys and (s.keys.update({k: None}) or True)\n    answer = lambda s, k: s.keys[k]\n    give_back = lambda s, o, a: s.money.append((o, a))\n    save = lambda s, k, v: s.keys.update({k: v})\ndb = DB()\n',
@@ -1422,6 +1488,18 @@ finish(review("x", [no, yes, no])) is True and finish(review("x", [no, no])) is 
     "model-routing": "answer('r1') == {'topic': 'refund', 'rule': 'r1'} and answer('r9') == 'large' and answer('x' * 9000) == 'large'",
     "semantic-caching": "[reply('ana', 'q'), reply('ana', 'q'), reply('leo', 'alike'), reply('leo', 'q')] == ['new: q', 'new: q', 'old', 'new: q'] and asked == ['q', 'q']",
     "llm-gateway": "call('a', 'hello') == 'backup: hello' and (down.add('backup') or call('a', 'you') == 'Nobody is answering') and call('a', 'one more') == 'Over your limit'",
+    cdn: "[how_long('/me', True), how_long('/files/app.js', False), how_long('/', False)] == ['no-store', 'max-age=31536000', 's-maxage=60']",
+    "object-storage": "[ask_to_upload('ana', 90), ask_to_upload('ana', 5), rows, arrived('ana/7.mp4'), rows] == ['no room left', 'ana/7.mp4 15', rows, None, {'ana/7.mp4': 'ready'}]",
+    "storage-engines": "[[put(k, v) for k, v in [('a', 1), ('b', 1), ('c', 1), ('d', 1), ('a', 2), ('e', 1), ('f', 1), ('g', 1), ('b', 9)]] and None, len(packs), get('a'), get('b'), get('c'), get('z')] == [None, 2, 2, 9, 1, None]",
+    "probabilistic-structures": "[[add(f'guest {i}') for i in range(100)] and None, all(maybe(f'guest {i}') for i in range(100)), sum(maybe(f'other {i}') for i in range(1000)) < 60, len(list(places('x')))] == [None, True, True, 7]",
+    "clocks-ordering": "(lambda a, b: [a.write(), a.write(), b.read(2), b.write(), a.read(1), a.write()] == [1, 2, None, 3, None, 3])(Node(), Node())",
+    "gossip-membership": "(lambda n, m: [one_round('a', n, ['b', 'c', 'd', 'e']), n, len(sent), hear(m, {'b': 5, 'c': 2}), m, last_news] == [None, {'a': 4}, 3, None, {'b': 5, 'c': 2}, {'b': 99}])({'a': 3}, {'b': 4, 'c': 2})",
+    "distributed-locks": "(lambda p: [p.write(33, 'a'), p.write(34, 'b'), p.write(33, 'c'), p.write(34, 'd'), p.text] == ['written', 'written', 'too old', 'written', 'd'])(Notebook())",
+    "stream-processing": "[take(5), take(70), take(20), take(91), closed, take(50), dict(boxes)] == [None, None, None, None, {0: 2}, 'too late', {1: 2}]",
+    "geospatial-indexing": "[closest(9, 5, 1), closest(9, 5, 5), square(9, 5)] == [[(11, 5)], [(11, 5), (4, 5)], (0, 0)]",
+    "authn-authz": "(lambda W: [get_order(1, None), get_order(1, W('acme')) is orders[1], get_order(1, W('other')), get_order(9, W('acme'))] == [401, True, 404, 404])(lambda c: type('W', (), {'company': c})())",
+    "encryption-secrets": "[save('ana', 'cat'), save('leo', 'cat'), is_right('ana', 'cat'), is_right('ana', 'dog'), table['ana'][1] != table['leo'][1]] == [None, None, True, False, True]",
+    "deployment-strategies": "[0 <= number('ana', 'new') < 100, sum(is_on('new', f'p{i}') for i in range(2000)) in range(60, 141), look('new', 3, 2), level['new'], look('new', 5, 2), level['new'], is_on('new', 'ana')] == [True, True, 'go on', 5, 'back', 0, False]",
     caching: "[get('a'), get('a'), reads, cache.d] == ['A', 'A', ['a'], {'a': 'A'}]",
     "queues-streams": "(lambda Q, M, aside: [work(Q([M(1, 1)]), aside), work(Q([M(2, 4)]), aside), made, len(aside.t)] == [None, None, [1], 1])(lambda ms: type('Q', (), {'take': lambda s, hide: ms.pop(0), 'done': lambda s, m: None})(), lambda n, t: type('M', (), {'n': n, 'tries': t})(), type('A', (), {'t': [], 'put': lambda s, m: s.t.append(m)})())",
     idempotency: "[refund('k1', 812, 40), refund('k1', 812, 40), db.money] == ['refunded', 'refunded', [(812, 40)]]",

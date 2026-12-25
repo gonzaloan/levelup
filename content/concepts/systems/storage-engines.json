@@ -4,52 +4,289 @@
   "level": "staff",
   "title": { "en": "Storage engines: LSM-tree vs B-tree", "es": "Motores de almacenamiento: LSM-tree vs B-tree" },
   "aliases": ["LSM tree", "B-tree", "RocksDB", "InnoDB", "write amplification", "read amplification", "space amplification", "leveled compaction", "size-tiered compaction", "memtable", "SSTable", "WAL"],
-  "tldr": {
-    "en": "B-trees update pages in place for cheap reads; LSM-trees append and compact later for cheap writes, so choose by the amplification your workload can afford: write, read or space.",
-    "es": "Los B-trees actualizan páginas en su lugar para lecturas baratas; los LSM-trees agregan al final y compactan después para escrituras baratas, así que elige según la amplificación que tu carga puede pagar: de escritura, de lectura o de espacio."
-  },
+  "tldr": { "en": "Inside a database there are two ways to save. One puts each thing in its place right away (B-tree): finding it is quick. The other piles things up and tidies them later (LSM-tree): saving is quick.", "es": "Dentro de una base de datos hay dos formas de guardar. Una pone cada cosa en su lugar enseguida (B-tree): encontrarla es rápido. La otra junta las cosas y ordena después (LSM-tree): guardar es rápido." },
+  "lesson": [
+    {
+      "title": { "en": "The cabinet down the corridor", "es": "El archivador del pasillo" },
+      "body": { "en": "You file papers by number. You can take each one to its place, or leave them in a tray and go when it's full. Try both ways, all the way to the end.", "es": "Archivas papeles por número. Puedes llevar cada uno a su lugar, o dejarlos en una bandeja e ir cuando se llena. Prueba las dos formas, hasta el final." },
+      "show": { "kind": "filing", "papers": [42, 7, 88, 15, 63, 29, 91, 50, 11, 76, 34, 68], "tray": 4 }
+    },
+    {
+      "title": { "en": "Their names", "es": "Cómo se llaman" },
+      "body": { "en": "Each one in its place is a B-tree: that's how Postgres and MySQL save. The tray and the packs are an LSM-tree: Cassandra and RocksDB. And joining packs is called compaction.", "es": "Cada uno en su lugar es un B-tree: así guardan Postgres y MySQL. La bandeja y los paquetes son un LSM-tree: Cassandra y RocksDB. Y juntar paquetes se llama compaction." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Who does this?", "es": "¿Quién hace esto?" },
+        "bins": [
+          { "en": "B-tree", "es": "B-tree" },
+          { "en": "LSM-tree", "es": "LSM-tree" }
+        ],
+        "items": [
+          {
+            "text": { "en": "To change one line, it writes the whole page again", "es": "Para cambiar una línea, escribe otra vez la página entera" },
+            "bin": 0,
+            "why": { "en": "Everything has a fixed place, and the page is the smallest thing it can save.", "es": "Todo tiene un lugar fijo, y la página es lo más pequeño que puede guardar." }
+          },
+          {
+            "text": { "en": "Saves in memory first, and writes a full pack", "es": "Guarda primero en memoria, y escribe un paquete lleno" },
+            "bin": 1,
+            "why": { "en": "It's the tray. Few trips, and each with a lot.", "es": "Es la bandeja. Pocos viajes, y cada uno con mucho." }
+          },
+          {
+            "text": { "en": "To find something there's a single place to look", "es": "Para encontrar algo hay un solo lugar donde mirar" },
+            "bin": 0,
+            "why": { "en": "That's what it paid for when it saved.", "es": "Para eso pagó al guardar." }
+          },
+          {
+            "text": { "en": "Every so often it joins what it has, and drops what's old", "es": "Cada tanto junta lo que tiene, y tira lo viejo" },
+            "bin": 1,
+            "why": { "en": "It's the debt it left for later.", "es": "Es la deuda que dejó para después." }
+          },
+          {
+            "text": { "en": "It may have to look in several packs, the newest first", "es": "Quizás tiene que mirar en varios paquetes, el más nuevo primero" },
+            "bin": 1,
+            "why": { "en": "The same thing can be in more than one.", "es": "Lo mismo puede estar en más de uno." }
+          },
+          {
+            "text": { "en": "It leaves gaps in the pages, in case something new comes", "es": "Deja huecos en las páginas, por si llega algo nuevo" },
+            "bin": 0,
+            "why": { "en": "It's convenient, and it takes up more space.", "es": "Es cómodo, y ocupa más espacio." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "And if the power goes out?", "es": "¿Y si se corta la luz?" },
+      "body": { "en": "The tray is in memory. When the power goes out, memory is wiped clean. How do you save something without losing it?", "es": "La bandeja está en la memoria. Cuando se corta la luz, la memoria queda en blanco. ¿Cómo guardas algo sin perderlo?" },
+      "show": {
+        "kind": "talk",
+        "people": [
+          { "en": "You", "es": "Tú" },
+          { "en": "The database", "es": "La base de datos" }
+        ],
+        "runs": [
+          {
+            "label": { "en": "Without a diary", "es": "Sin diario" },
+            "lines": [
+              { "who": 0, "text": { "en": "Ana has paid $20.", "es": "Ana pagó $20." } },
+              { "who": 1, "text": { "en": "Saved, in the tray.", "es": "Guardado, en la bandeja." } },
+              { "who": 1, "text": { "en": "(the power goes out, and comes back)", "es": "(se corta la luz, y vuelve)" } },
+              { "who": 0, "text": { "en": "Has Ana paid?", "es": "¿Pagó Ana?" } },
+              { "who": 1, "text": { "en": "Who's Ana?", "es": "¿Quién es Ana?" } }
+            ],
+            "note": { "en": "It said “saved”, and it wasn't true.", "es": "Dijo «guardado», y no era verdad." }
+          },
+          {
+            "label": { "en": "With a diary", "es": "Con diario" },
+            "lines": [
+              { "who": 0, "text": { "en": "Ana has paid $20.", "es": "Ana pagó $20." } },
+              {
+                "who": 1,
+                "text": { "en": "First a line in the diary. Now the tray. Saved.", "es": "Primero una línea en el diario. Ahora la bandeja. Guardado." }
+              },
+              { "who": 1, "text": { "en": "(the power goes out, and comes back)", "es": "(se corta la luz, y vuelve)" } },
+              {
+                "who": 1,
+                "text": { "en": "I read the diary again, and fill in the tray.", "es": "Leo otra vez el diario, y lleno la bandeja." }
+              },
+              { "who": 0, "text": { "en": "Has Ana paid?", "es": "¿Pagó Ana?" } },
+              { "who": 1, "text": { "en": "Yes, $20.", "es": "Sí, $20." } }
+            ],
+            "note": { "en": "It's called WAL. Both engines have one: writing one line at the end is the quickest thing a disk can do.", "es": "Se llama WAL. Los dos motores tienen uno: escribir una línea al final es lo más rápido que hace un disco." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "This is a tiny LSM-tree: a tray, and a list of packs. The new ones go in front.", "es": "Este es un LSM-tree diminuto: una bandeja, y una lista de paquetes. Los nuevos van adelante." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "Tray and packs", "es": "Bandeja y paquetes" },
+        "source": "def put(key, value):\n    tray[key] = value\n    if len(tray) == 4:\n        packs.insert(0, dict(tray))\n        tray.clear()\n\ndef get(key):\n    for place in [tray, *packs]:\n        if key in place:\n            return place[key]"
+      },
+      "ask": {
+        "q": { "en": "The price of the cup is in two packs: $10 in the old one, and $12 in the new one. Which one does `get` give?", "es": "El precio de la taza está en dos paquetes: $10 en el viejo, y $12 en el nuevo. ¿Cuál da `get`?" },
+        "options": [
+          { "en": "$12: it looks in the new one first", "es": "$12: mira primero en el nuevo" },
+          { "en": "$10: it was there before", "es": "$10: estaba antes" },
+          { "en": "Both", "es": "Los dos" }
+        ],
+        "answer": 0,
+        "why": { "en": "Nobody deleted the $10. It'll go when the packs are joined.", "es": "Nadie borró el $10. Se va cuando se junten los paquetes." }
+      }
+    },
+    {
+      "title": { "en": "You always pay somewhere", "es": "Siempre pagas en algún lado" },
+      "body": { "en": "No engine saves quickly, finds quickly and takes up little space, all at once. In an LSM-tree, you choose by how often you join the packs. (Approximate figures from RocksDB's guide.)", "es": "Ningún motor guarda rápido, encuentra rápido y ocupa poco, todo a la vez. En un LSM-tree eliges según cada cuánto juntas los paquetes. (Cifras aproximadas de la guía de RocksDB.)" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "How often do you join them?", "es": "¿Cada cuánto los juntas?" },
+        "options": [
+          {
+            "label": { "en": "Little and often", "es": "Poco y seguido" },
+            "rows": [
+              {
+                "label": { "en": "Times it writes each thing", "es": "Veces que escribe cada cosa" },
+                "value": "~33",
+                "size": 100,
+                "bad": true
+              },
+              { "label": { "en": "Extra space", "es": "Espacio de más" }, "value": "~14%", "size": 14 }
+            ],
+            "note": { "en": "It's called leveled. It finds things quickly, takes up little, and writes the same thing many times.", "es": "Se llama leveled. Encuentra rápido, ocupa poco, y escribe lo mismo muchas veces." }
+          },
+          {
+            "label": { "en": "Seldom, and a lot at once", "es": "Pocas veces, y mucho" },
+            "rows": [
+              {
+                "label": { "en": "Times it writes each thing", "es": "Veces que escribe cada cosa" },
+                "value": { "en": "fewer", "es": "menos" },
+                "size": 35
+              },
+              {
+                "label": { "en": "Extra space", "es": "Espacio de más" },
+                "value": { "en": "up to 100%", "es": "hasta 100%" },
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "It's called size-tiered. It writes much less, and while it's joining it may need twice the disk.", "es": "Se llama size-tiered. Escribe mucho menos, y mientras junta puede necesitar el doble de disco." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "When the packs pile up", "es": "Cuando se juntan paquetes" },
+      "body": { "en": "Joining is work left for later. If papers arrive faster than you can join them, the debt grows. Look at the number of packs waiting.", "es": "Juntar es trabajo que quedó para después. Si los papeles llegan más rápido de lo que juntas, la deuda crece. Mira cuántos paquetes están esperando." },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": [
+          { "en": "4 packs", "es": "4 paquetes" },
+          { "en": "reading: quick", "es": "leer: rápido" }
+        ],
+        "frames": [
+          {
+            "at": [0],
+            "note": { "en": "A normal day. It joins them as they come.", "es": "Un día normal. Los junta a medida que llegan." }
+          },
+          {
+            "values": [
+              { "en": "12 packs", "es": "12 paquetes" },
+              { "en": "reading: fine", "es": "leer: normal" }
+            ],
+            "at": [0],
+            "note": { "en": "A sale starts. A lot comes in, and it can't keep up.", "es": "Empieza una oferta. Entra mucho, y no da abasto." }
+          },
+          {
+            "values": [
+              { "en": "30 packs", "es": "30 paquetes" },
+              { "en": "reading: slow", "es": "leer: lento" }
+            ],
+            "mark": [1],
+            "note": { "en": "To find something it has to look in 30 places. Reading gets slow.", "es": "Para encontrar algo tiene que mirar en 30 lugares. Leer se vuelve lento." }
+          },
+          {
+            "values": [
+              { "en": "36 packs", "es": "36 paquetes" },
+              { "en": "stopped", "es": "detenido" }
+            ],
+            "mark": [0, 1],
+            "note": { "en": "Too many: the engine stops accepting anything new until it catches up. It's called a stall.", "es": "Son demasiados: el motor deja de aceptar cosas nuevas hasta ponerse al día. Se llama stall." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Which number would you put an alarm on?", "es": "¿A qué número le pondrías una alarma?" },
+        "options": [
+          { "en": "The packs that are waiting", "es": "Los paquetes que esperan" },
+          { "en": "How many papers there are in all", "es": "Cuántos papeles hay en total" },
+          { "en": "The size of the tray", "es": "El tamaño de la bandeja" }
+        ],
+        "answer": 0,
+        "why": { "en": "It goes up long before everything stops. The other two don't warn you of anything.", "es": "Sube mucho antes de que todo se detenga. Los otros dos no avisan nada." }
+      }
+    },
+    {
+      "title": { "en": "50 MB that turn into 1,000", "es": "50 MB que se vuelven 1,000" },
+      "body": { "en": "Your app saves 50 MB each second. The disk doesn't write 50: it writes the diary, the pack, and the pack again each time it's joined. (Example. Each disk can write 500 MB a second.)", "es": "Tu app guarda 50 MB por segundo. El disco no escribe 50: escribe el diario, el paquete, y otra vez el paquete cada vez que lo junta. (Ejemplo. Cada disco puede escribir 500 MB por segundo.)" },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "Your app saves, each second", "es": "Tu app guarda, por segundo" },
+            "options": [
+              { "n": 50, "text": { "en": "50 MB", "es": "50 MB" } }
+            ]
+          },
+          {
+            "label": { "en": "Times each thing is written", "es": "Veces que se escribe cada cosa" },
+            "op": "×",
+            "options": [
+              { "n": 2, "text": "2" },
+              { "n": 20, "text": "20" }
+            ],
+            "gives": { "en": "{} MB on disk", "es": "{} MB en el disco" }
+          },
+          {
+            "label": { "en": "What one disk can write", "es": "Lo que puede escribir un disco" },
+            "op": "÷",
+            "options": [
+              { "n": 500, "text": { "en": "500 MB", "es": "500 MB" } }
+            ],
+            "gives": { "en": "{} disks", "es": "{} discos" }
+          }
+        ],
+        "says": [
+          {
+            "from": 0,
+            "text": { "en": "One disk is enough, and it's half asleep.", "es": "Con un disco alcanza, y casi ni trabaja." }
+          },
+          {
+            "from": 1,
+            "text": { "en": "Two disks, going flat out all day, for an app that saves 50 MB.", "es": "Dos discos, a toda máquina todo el día, para una app que guarda 50 MB." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Which one do you choose?", "es": "¿Cuál eliges?" },
+      "body": { "en": "If you read much more than you save, or ask for ranges (“from $10 to $20”), a B-tree. If things never stop coming in, like logs or messages, an LSM-tree.\n\nAnd if everything fits in memory, don't lose sleep over it.", "es": "Si lees mucho más de lo que guardas, o pides rangos («de $10 a $20»), un B-tree. Si no paran de entrar cosas, como logs o mensajes, un LSM-tree.\n\nY si todo cabe en la memoria, no te quites el sueño." },
+      "ask": {
+        "q": { "en": "You try an LSM-tree for ten minutes with an empty database, and it flies. Is that enough to decide?", "es": "Pruebas un LSM-tree diez minutos con la base de datos vacía, y vuela. ¿Alcanza para decidir?" },
+        "options": [
+          { "en": "No: there are no packs to join yet", "es": "No: todavía no hay paquetes que juntar" },
+          { "en": "Yes: ten minutes is plenty", "es": "Sí: diez minutos es bastante" },
+          { "en": "Yes, if you repeat it three times", "es": "Sí, si lo repites tres veces" }
+        ],
+        "answer": 0,
+        "why": { "en": "The first few minutes are free. The debt comes later: try it with lots of data, for hours.", "es": "Los primeros minutos son gratis. La deuda llega después: pruébalo con muchos datos, durante horas." }
+      }
+    }
+  ],
   "explain": {
     "en": "Both engines first append each write to a **WAL** for durability; they differ in where the data goes next (indexing basics: [[indexes]]).\n\n- **B-tree** (InnoDB, WiredTiger, Postgres indexes): data lives in fixed-size pages updated **in place**. A point read walks ~3–4 levels, mostly cached. Changing a 100-byte row dirties a whole 8–16 KB page, and half-full pages waste space.\n- **LSM-tree** (RocksDB, Cassandra, ScyllaDB, Bigtable): writes land in an in-memory **memtable**, flushed as immutable sorted **SSTables**. **Compaction** later merges files, keeps the newest version and drops tombstones.\n\nJudge them by three **amplifications**: **write** (bytes written to disk ÷ bytes the app wrote), **read** (disk reads per query) and **space** (disk size ÷ live data).\n\n**Leveled** compaction (RocksDB's default) keeps one sorted run per level, each ~10× larger: low read and space amp (~1.1×), but write amp is often above 10. **Size-tiered** (universal) merges similar-size files: lower write amp, more runs to read, and up to 2× disk during a full compaction.\n\nCompaction is debt: when it falls behind, reads slow down and the engine **stalls writes**.",
     "es": "Ambos motores primero agregan cada escritura a un **WAL** para tener durabilidad; la diferencia está en adónde van los datos después (lo básico de índices: [[indexes]]).\n\n- **B-tree** (InnoDB, WiredTiger, índices de Postgres): los datos viven en páginas de tamaño fijo que se actualizan **en su lugar**. Una lectura puntual recorre ~3–4 niveles, casi siempre en caché. Cambiar una fila de 100 bytes ensucia una página entera de 8–16 KB, y las páginas medio vacías desperdician espacio.\n- **LSM-tree** (RocksDB, Cassandra, ScyllaDB, Bigtable): las escrituras caen en una **memtable** en memoria, que se vuelca como **SSTables** ordenados e inmutables. Después, la **compactación** fusiona archivos, conserva la versión más nueva y descarta los tombstones.\n\nSe comparan con tres **amplificaciones**: de **escritura** (bytes escritos a disco ÷ bytes que escribió la app), de **lectura** (lecturas a disco por consulta) y de **espacio** (tamaño en disco ÷ datos vivos).\n\nLa compactación **leveled** (la default de RocksDB) mantiene un solo run ordenado por nivel, cada uno ~10× más grande: poca amplificación de lectura y de espacio (~1.1×), pero la de escritura suele pasar de 10. La **size-tiered** (universal) fusiona archivos de tamaño parecido: menos amplificación de escritura, más runs que leer y hasta 2× de disco durante una compactación completa.\n\nLa compactación es una deuda: cuando se atrasa, las lecturas se vuelven lentas y el motor **frena las escrituras**."
   },
   "keyPoints": [
-    {
-      "en": "**B-trees** update fixed pages in place: cheap point and range reads, but small changes rewrite whole pages.",
-      "es": "Los **B-trees** actualizan páginas fijas en su lugar: lecturas puntuales y por rango baratas, pero un cambio pequeño reescribe páginas enteras."
-    },
-    {
-      "en": "**LSM-trees** buffer writes in a memtable, flush immutable SSTables and merge them later by compaction.",
-      "es": "Los **LSM-trees** acumulan escrituras en una memtable, vuelcan SSTables inmutables y luego los fusionan con la compactación."
-    },
-    {
-      "en": "Compare engines by **write, read and space amplification**; no design minimizes all three.",
-      "es": "Compara motores por **amplificación de escritura, lectura y espacio**; ningún diseño minimiza las tres."
-    },
-    {
-      "en": "**Leveled** compaction keeps reads and space low (~1.1×); **size-tiered** cuts write amp but can need 2× disk.",
-      "es": "La compactación **leveled** mantiene bajos lectura y espacio (~1.1×); la **size-tiered** baja la de escritura pero puede necesitar 2× de disco."
-    },
-    {
-      "en": "When compaction falls behind, reads slow and writes stall: alert on the compaction backlog.",
-      "es": "Cuando la compactación se atrasa, las lecturas se vuelven lentas y las escrituras se frenan: alerta sobre el backlog de compactación."
-    }
+    { "en": "**B-tree:** each thing in its place. Finding is quick; changing a line writes a whole page.", "es": "**B-tree:** cada cosa en su lugar. Encontrar es rápido; cambiar una línea escribe una página entera." },
+    { "en": "**LSM-tree:** a tray in memory, and packs on disk. Saving is quick; finding may mean looking in several.", "es": "**LSM-tree:** una bandeja en memoria, y paquetes en disco. Guardar es rápido; encontrar puede ser mirar en varios." },
+    { "en": "**Both keep a diary (WAL)** first, in case the power goes out.", "es": "**Los dos escriben antes un diario (WAL),** por si se corta la luz." },
+    { "en": "**You always pay somewhere:** writing more, reading more, or taking up more space.", "es": "**Siempre pagas en algún lado:** escribir más, leer más, u ocupar más espacio." },
+    { "en": "**Watch the packs that are waiting.** If they pile up, the engine stops.", "es": "**Vigila los paquetes que esperan.** Si se acumulan, el motor se detiene." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  W[Write] --> WAL[(WAL append)]\n  W --> M[\"Memtable<br/>sorted, in RAM\"]\n  M -->|flush when full| L0[L0 SSTables]\n  L0 -->|compaction| L1[L1 sorted run]\n  L1 -->|\"compaction, 10x per level\"| LN[\"Last level<br/>~90% of data\"]\n  R[Point read] --> M\n  M -->|miss| BF{\"Bloom filter<br/>per SSTable\"}\n  BF -->|maybe present| RD[\"Read block,<br/>newest first\"]\n  BF -->|definitely absent| SK[Skip file]",
-    "caption": {
-      "en": "Writes are cheap sequential appends; compaction rewrites data level by level, and Bloom filters keep point reads from touching every file.",
-      "es": "Escribir es un append secuencial barato; la compactación reescribe los datos nivel por nivel, y los Bloom filters evitan que una lectura puntual toque todos los archivos."
-    }
+    "code": "flowchart TD\n  W[\"Save something\"] --> D[(\"Diary: in case the<br/>power goes out\")]\n  D --> T[\"Tray, in memory\"]\n  T -->|\"it's full\"| P[(\"A new pack,<br/>on disk\")]\n  P -->|\"every so often\"| J[\"Join the packs, and<br/>drop what's old\"]\n  J --> G[(\"One big pack,<br/>in order\")]",
+    "caption": { "en": "What an LSM-tree does when you save. First a line in the diary, then the tray, and when it fills up, a pack. Later, it joins them.", "es": "Lo que hace un LSM-tree cuando guardas. Primero una línea en el diario, después la bandeja, y cuando se llena, un paquete. Más tarde, los junta." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "A toy LSM: memtable, flush, newest-first reads, compaction", "es": "Un LSM de juguete: memtable, flush, lecturas del más nuevo y compactación" },
     "source": "import bisect\n\nTOMBSTONE = object()  # a delete is a write of this marker\n\nclass TinyLSM:  # toy: no WAL, no Bloom filters, one flat list of runs\n    def __init__(self, memtable_limit: int = 4):\n        self.memtable, self.runs, self.limit = {}, [], memtable_limit  # runs: oldest first\n\n    def put(self, key, value):\n        self.memtable[key] = value  # real engines append to a WAL first\n        if len(self.memtable) >= self.limit:\n            self.runs.append(sorted(self.memtable.items()))  # flush: one sequential write\n            self.memtable = {}\n\n    def delete(self, key):\n        self.put(key, TOMBSTONE)\n\n    def get(self, key):\n        if key in self.memtable:\n            v = self.memtable[key]\n            return None if v is TOMBSTONE else v\n        for run in reversed(self.runs):  # newest first; each probe is read amplification\n            i = bisect.bisect_left(run, (key,))\n            if i < len(run) and run[i][0] == key:\n                v = run[i][1]\n                return None if v is TOMBSTONE else v\n        return None\n\n    def compact(self):\n        merged = {}\n        for run in self.runs:  # oldest first, so newer values overwrite older ones\n            merged.update(run)\n        # Dropping tombstones is safe only because every run is merged\n        self.runs = [sorted((k, v) for k, v in merged.items() if v is not TOMBSTONE)]"
   },
-  "example": {
-    "en": "Facebook moved its main MySQL user database (UDB) from compressed InnoDB to MyRocks, a RocksDB-based engine, and reported ~50% less storage. InnoDB's fixed compressed page sizes and half-full leaf pages wasted space; LSM files are dense and compress well. The flip side: assume a store taking 50 MB/s of user writes under leveled compaction with write amp ~20. The SSDs absorb ~1 GB/s of writes, and that, not the app's 50 MB/s, sets the disk budget and wear.",
-    "es": "Facebook migró su base de datos principal de usuarios en MySQL (UDB) de InnoDB comprimido a MyRocks, un motor basado en RocksDB, y reportó ~50% menos almacenamiento. Los tamaños fijos de página comprimida y las hojas medio vacías de InnoDB desperdiciaban espacio; los archivos LSM son densos y comprimen bien. La otra cara: supón un almacén que recibe 50 MB/s de escrituras con compactación leveled y amplificación de escritura ~20. Los SSD absorben ~1 GB/s de escrituras, y eso, no los 50 MB/s de la app, define el presupuesto de disco y el desgaste."
-  },
+  "example": { "en": "Facebook kept its main database in MySQL, with a B-tree. The pages had gaps, and that took up a lot of disk.\n\n**What it changed:** the engine, for one of the tray-and-packs kind (MyRocks). The rest of MySQL stayed the same.\n\n**What it got:** about **50% less** space (2016). The packs have no gaps, and squeeze well.\n\n**What it costs:** joining packs writes the same thing many times. If an app saves 50 MB a second and each thing is written 20 times, the disk writes about **1,000 MB a second**. That's the number you have to buy disks for.", "es": "Facebook tenía su base de datos principal en MySQL, con un B-tree. Las páginas tenían huecos, y eso ocupaba mucho disco.\n\n**Qué cambió:** el motor, por uno de bandeja y paquetes (MyRocks). El resto de MySQL siguió igual.\n\n**Qué logró:** cerca de **50% menos** de espacio (2016). Los paquetes no tienen huecos, y se comprimen bien.\n\n**Cuánto cuesta:** juntar paquetes escribe lo mismo muchas veces. Si una app guarda 50 MB por segundo y cada cosa se escribe 20 veces, el disco escribe unos **1,000 MB por segundo**. Ese es el número con el que se compran los discos." },
   "pros": [
     { "en": "LSM: sequential writes and dense, compressible files: high ingest, less storage.", "es": "LSM: escrituras secuenciales y archivos densos y comprimibles: mucha ingesta y menos almacenamiento." },
     { "en": "B-tree: one place per key, so point and range reads are predictable and cheap.", "es": "B-tree: un solo lugar por key, así que las lecturas puntuales y por rango son predecibles y baratas." },

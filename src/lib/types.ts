@@ -115,6 +115,19 @@ export interface LessonStep {
     | { kind: "tally"; cases: { label: I18n; answers: string[]; right: string; note: I18n }[] }
     | { kind: "tune"; rows: I18n[]; cols: I18n[]; mine: number[][]; others: number[][]; tries: number }
     | { kind: "sift"; n: number; bad: number[]; catches: number; clears: number }
+    | { kind: "stock"; cities: I18n[]; days: [number, number, number]; most: number }
+    | { kind: "upload"; size: number; part: number; mb: number }
+    | { kind: "filing"; papers: number[]; tray: number }
+    | { kind: "lamps"; size: number; guests: number; people: { name: string; at: number[] }[] }
+    | { kind: "watches"; people: string[]; messages: { who: number; at: number; after: number | null; text: I18n }[]; fast: number; hour: number }
+    | { kind: "rumor"; sizes: number[]; tells: number }
+    | { kind: "pen"; people: [string, string]; lent: number; naps: number[]; first: number; writes: [number, number] }
+    | { kind: "tunnel"; real: number[]; late: { at: number; arrives: number; n: number }[]; waits: number[]; hour: number }
+    | { kind: "mailbox"; parcels: number[]; every: number[]; minutes: number }
+    | { kind: "nearby"; places: [number, number][]; spots: { label: I18n; at: [number, number] }[]; size: number; cell: number; metres: number }
+    | { kind: "badges"; people: { label: I18n; card: boolean; opens: number[]; gone: boolean }[]; doors: I18n[] }
+    | { kind: "cipher"; text: I18n; most: number }
+    | { kind: "rollout"; people: number; steps: number[]; usual: number; recipes: { label: I18n; complain: number }[] }
     | { kind: "tray"; items: I18n[]; orders: number[]; room: number; near: number; far: number }
     | { kind: "rail"; orders: I18n[]; people: I18n[] }
     | { kind: "presses"; who: string; amount: number; lost: number }

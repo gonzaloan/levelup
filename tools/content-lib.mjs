@@ -378,6 +378,41 @@ function lessonStep(f, x, t, list, E) {
     if (!(s.tries >= 3 && s.tries <= 6)) E(`${f}.show.tries: want 3-6`);
   } else if (s?.kind === "sift") {
     if (!(s.n === 200 && s.bad?.length === 3 && s.bad[0] === 0 && s.bad[2] <= 100 && s.catches > 50 && s.clears > 50) || !rising(s.bad)) E(`${f}.show: want 200 people, three rising counts from 0, and how often it's right`);
+  } else if (s?.kind === "stock") {
+    list(`${f}.show.cities`, s.cities, 3, 4, (g, y) => t(g, y, { max: 2, es: false }));
+    if (!(s.days?.length === 3 && s.days[0] < s.days[1] && s.days[1] < s.days[2] && s.most >= 8 && s.most <= 12)) E(`${f}.show: want the days from the shop, the depot and the printer, each longer, and 8-12 orders`);
+  } else if (s?.kind === "upload") {
+    if (!(s.size >= 8 && s.size <= 16 && s.part > 1 && s.part < s.size / 2 && s.size % s.part === 0 && s.mb > 0)) E(`${f}.show: want 8-16 minutes, cut into three or more equal parts`);
+  } else if (s?.kind === "filing") {
+    if (!(s.papers?.length >= 8 && s.papers.length <= 12 && new Set(s.papers).size === s.papers.length && s.papers.length % s.tray === 0 && s.papers.length / s.tray >= 3)) E(`${f}.show: want 8-12 different papers that fill the tray three times or more`);
+  } else if (s?.kind === "lamps") {
+    const ok = (y) => y.name && y.at?.length === 2 && y.at.every((x) => x >= 0 && x < s.size), lit = new Set(s.people?.slice(0, s.guests).flatMap((y) => y.at)), out = s.people?.slice(s.guests).map((y) => y.at?.every((x) => lit.has(x)));
+    if (!(s.size >= 10 && s.size <= 16 && s.guests >= 3 && s.people?.every(ok)) || !out.includes(true) || !out.includes(false)) E(`${f}.show: want 10-16 lamps, two per person, and among the strangers one wrong "maybe" and one sure "no"`);
+  } else if (s?.kind === "watches") {
+    list(`${f}.show.messages`, s.messages, 3, 5, (g, y) => { t(`${g}.text`, y.text, { max: 10, es: false }); if (!s.people?.[y.who] || !(y.at >= 0 && y.at + s.fast < 60) || (y.after !== null && !s.messages?.[y.after])) E(`${g}: want who, a minute and the message it answers`); });
+    if (!s.messages?.some((m) => m.after !== null && s.messages[m.after].who === 0 && m.who === 1 && s.messages[m.after].at + s.fast > m.at)) E(`${f}.show.fast: not enough to put an answer before its question`);
+  } else if (s?.kind === "rumor") {
+    if (!(s.sizes?.length === 2 && s.sizes[1] === s.sizes[0] * 10 && s.sizes[1] <= 300 && s.tells >= 2 && s.tells <= 4)) E(`${f}.show: want two sizes, ten times apart, up to 300, and 2-4 people told each time`);
+  } else if (s?.kind === "pen") {
+    if (!(s.people?.length === 2 && s.naps?.length === 2 && s.naps[0] < s.lent && s.naps[1] > s.lent + 5 && s.first > 0 && s.writes?.length === 2 && s.writes[0] < s.writes[1])) E(`${f}.show: want two people, a short nap and a long one, and what each one writes`);
+  } else if (s?.kind === "tunnel") {
+    const need = Math.max(...(s.late ?? []).map((x) => x.arrives - x.at));
+    if (!(s.real?.length >= 5 && s.real.length <= 7 && s.late?.length && s.late.every((x) => x.n > 0 && x.n <= s.real[x.at] && x.arrives > x.at && s.real[x.arrives] !== undefined))) E(`${f}.show: want 5-7 minutes, and late ones that belong to one of them`);
+    else if (!(s.waits?.length === 3 && s.waits[0] === 0 && s.waits[1] < need && s.waits[2] === need)) E(`${f}.show.waits: want 0, one that isn't enough and the one that is (${need})`);
+  } else if (s?.kind === "mailbox") {
+    if (!(rising(s.parcels) && s.parcels.length >= 3 && s.parcels.at(-1) <= s.minutes && s.every?.length === 2 && s.every[0] > s.every[1] && s.every.every((x) => s.minutes % x === 0))) E(`${f}.show: want 3 or more parcels in order, and two ways of going down, the slow one first`);
+  } else if (s?.kind === "nearby") {
+    const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), box = (p) => p.map((v) => Math.floor(v / s.cell)), best = s.spots?.map((x) => [...s.places].sort((a, b) => far(a, x.at) - far(b, x.at))[0]), same = s.spots?.map((x, k) => `${box(x.at)}` === `${box(best[k])}`);
+    list(`${f}.show.spots`, s.spots, 2, 2, (g, y) => t(`${g}.label`, y.label, { max: 6, es: false }));
+    if (!(s.places?.length >= 20 && s.places.length <= 40 && s.size % s.cell === 0 && s.metres > 0) || same?.[0] !== true || same[1] !== false) E(`${f}.show: want 20-40 places; the closest one in my square from the first spot, and across the line from the second`);
+  } else if (s?.kind === "badges") {
+    list(`${f}.show.doors`, s.doors, 3, 3, (g, y) => t(g, y, { max: 2, es: false })); list(`${f}.show.people`, s.people, 4, 5, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); if (typeof y.card !== "boolean" || typeof y.gone !== "boolean" || !y.opens?.every((x) => s.doors?.[x])) E(`${g}: want card, opens and gone`); });
+    if (s.people?.filter((y) => y.gone).length !== 1 || s.people.filter((y) => y.gone)[0].opens.length !== 1 || !s.people.some((y) => !y.card)) E(`${f}.show: want somebody without a card, and one person who's gone and whose card opens one door`);
+  } else if (s?.kind === "cipher") {
+    if (["en", "es"].some((l) => !/^[A-Z ]{8,30}$/.test(s.text?.[l] ?? "")) || s.most !== 25) E(`${f}.show: want a short text in capitals without accents, and 25 keys`);
+  } else if (s?.kind === "rollout") {
+    list(`${f}.show.recipes`, s.recipes, 2, 2, (g, y) => t(`${g}.label`, y.label, { max: 4, es: false }));
+    if (!(rising(s.steps) && s.steps.length >= 3 && s.steps.at(-1) === 100 && s.people >= 500 && s.people % 100 === 0) || !(s.recipes?.[0].complain > s.usual * 4) || s.recipes?.[1].complain !== s.usual) E(`${f}.show: want rising steps up to 100, a bad recipe first and one that is as good as always`);
   } else if (s?.kind === "tray") {
     list(`${f}.show.items`, s.items, 5, 6, (g, y) => t(g, y, { max: 2, es: false }));
     if (!(s.orders?.length >= 10 && s.orders.length <= 14 && s.orders.every((x) => s.items?.[x])) || s.room !== 3 || !(s.near > 0 && s.far >= s.near * 5)) E(`${f}.show: want 10-14 orders of those things, room for 3, and a back room at least 5 times slower`);

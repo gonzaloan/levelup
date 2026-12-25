@@ -143,6 +143,13 @@ before its diagram.
   hours shut), `cross` (any two questions, and what happens for each pair), `panels` (the clock, one path, the notes), `tank` (one
   neighbour fills a pool), `hold` (wait on the line, call back, or leave your number), `checkup` (busy, line, broken: who's to
   blame?), `kiosk` (a sign that only sends people to stalls that say the right word and are open).
+- **About the pieces a system is made of:** `stock` (one book ordered from several cities: where are there copies?), `upload` (a long
+  video from a bus: cut the network), `filing` (papers into a cabinet one by one, or a tray first), `lamps` (a guest list with no
+  names: two lamps each), `watches` (a chat sorted by the time on each phone, or by a number), `rumor` (one person calls everyone, or
+  everyone tells a few), `pen` (a pen lent for a while to somebody who falls asleep), `tunnel` (count when it happened or when it
+  arrived, and how long to wait), `mailbox` (go down and look, or ring the bell), `nearby` (the closest pizzeria: which squares do you
+  open?), `badges` (who opens which door, and what the lock looks at), `cipher` (letters moved by a key, and somebody trying them all),
+  `rollout` (a new recipe for a few people first).
 - In a row of steps (`chips`), `at` is where you are now; `mark` is red, only for something that goes wrong.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.

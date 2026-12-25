@@ -909,3 +909,81 @@ export function hold(takes: number, cut: number, every: number, how: "stay" | "a
 export function guests(stalls: { flag: boolean; open: boolean }[], people: number): number[] {
   const n = stalls.filter((x) => x.flag && x.open).length; return stalls.map((x) => (x.flag && x.open ? people / n : 0));
 }
+
+/** Where each order of the same book comes from: the printer far away (2), the region's depot (1) or the city's own shop (0). */
+export type Stock = "printer" | "shops" | "depot";
+export function stock(orders: number[], how: Stock): number[] {
+  const here = new Set<number>(); let depot = false;
+  return orders.map((city) => { if (how === "printer") return 2; if (here.has(city)) return 0; here.add(city); if (how === "depot" && depot) return 1; depot = true; return 2; });
+}
+
+/** A file going up, minute by minute: the network works (true) or drops (false), and a drop loses the part that was on its way. */
+export function upload(minutes: boolean[], size: number, part: number): { done: number; sent: number } {
+  let done = 0, sent = 0;
+  for (const ok of minutes) { if (done >= size) break; if (ok) { done++; sent++; } else done -= done % part; }
+  return { done, sent };
+}
+
+/** Papers put away one by one: each straight into its place (tray 0), or into a tray that is sorted and stapled when it fills up. */
+export function filing(papers: number[], tray: number, merged: boolean): { tray: number[]; packs: number[][]; trips: number; places: number; again: number } {
+  const up = (v: number[]) => [...v].sort((a, b) => a - b);
+  if (!tray) return { tray: [], packs: papers.length ? [up(papers)] : [], trips: papers.length, places: Math.min(1, papers.length), again: 0 };
+  const full = Math.floor(papers.length / tray), packs = Array.from({ length: full }, (_, k) => up(papers.slice(k * tray, (k + 1) * tray))), left = papers.slice(full * tray), one = merged && full > 1;
+  return { tray: left, packs: one ? [up(packs.flat())] : packs, trips: full + (one ? 1 : 0), places: (left.length ? 1 : 0) + (one ? 1 : full), again: one ? full * tray : 0 };
+}
+
+/** A guest list made of lamps (a Bloom filter): each guest turns on a few. Somebody whose lamps are all on may be a guest. */
+export const lamps = (guests: number[][]): Set<number> => new Set(guests.flat());
+export const mayBe = (on: Set<number>, at: number[]): boolean => at.every((x) => on.has(x));
+
+/** Messages with the time on each sender's watch, and with a number that goes up by one from the last message they've seen (Lamport). */
+export function watches(messages: { who: number; at: number; after: number | null }[], fast: number[]): { time: number[]; count: number[]; byTime: number[]; byCount: number[] } {
+  const last: number[] = [], count: number[] = [];
+  messages.forEach((m, k) => { count[k] = Math.max(last[m.who] ?? 0, m.after === null ? 0 : count[m.after]) + 1; last[m.who] = count[k]; });
+  const time = messages.map((m) => m.at + fast[m.who]), sorted = (v: number[]) => messages.map((_, k) => k).sort((a, b) => v[a] - v[b] || a - b);
+  return { time, count, byTime: sorted(time), byCount: sorted(count) };
+}
+
+/** The minute in which each person hears a piece of news: everyone who knows it tells a few others, at random, every minute. */
+export function rumor(people: number, tells: number, seed = 4): number[] {
+  const rnd = mulberry32(seed), when: number[] = Array(people).fill(-1); when[0] = 0;
+  for (let m = 1; when.includes(-1) && m < 99; m++) when.filter((w) => w >= 0 && w < m).forEach(() => { for (let k = 0; k < tells; k++) { const x = Math.floor(rnd() * people); if (when[x] < 0) when[x] = m; } });
+  return when;
+}
+
+/** A pen that is lent for a while. If whoever has it falls asleep for longer, somebody else gets it, and the first one wakes up and writes. */
+export function pen(lent: number, nap: number, checks: boolean): { taken: boolean; refused: boolean; lost: boolean } {
+  const taken = nap > lent;
+  return { taken, refused: taken && checks, lost: taken && !checks };
+}
+
+/** Requests counted per minute. Some arrive minutes after they happened: count them when they arrive, or when they happened and wait a bit. */
+export function tunnel(real: number[], late: { at: number; arrives: number; n: number }[], by: "arrived" | "happened", wait: number): { counted: number[]; missed: number } {
+  const counted = real.map((n, m) => n - late.reduce((a, x) => a + (x.at === m ? x.n : 0), 0)); let missed = 0;
+  for (const x of late) { if (by === "arrived") counted[x.arrives] += x.n; else if (x.arrives - x.at <= wait) counted[x.at] += x.n; else missed += x.n; }
+  return { counted, missed };
+}
+
+/** Parcels that arrive during an hour, and trips down to look: every few minutes, or only when the bell rings (0). */
+export function mailbox(parcels: number[], every: number, minutes: number): { trips: number[]; empty: number; longest: number } {
+  if (!every) return { trips: parcels, empty: 0, longest: 0 };
+  const trips = Array.from({ length: Math.floor(minutes / every) }, (_, k) => (k + 1) * every), found = trips.map((t) => parcels.filter((p) => p <= t && p > t - every).length);
+  return { trips, empty: found.filter((n) => !n).length, longest: Math.max(...parcels.map((p) => Math.ceil(p / every) * every - p)) };
+}
+
+/** The closest place: measure them all (reach -1), only those in my square (0), or also those in the squares around it (1). */
+export function around(me: [number, number], places: [number, number][], cell: number, reach: number): { looked: number[]; nearest: number } {
+  const at = (v: number) => Math.floor(v / cell), far = (p: [number, number]) => Math.hypot(p[0] - me[0], p[1] - me[1]);
+  const looked = places.map((_, k) => k).filter((k) => reach < 0 || Math.max(Math.abs(at(places[k][0]) - at(me[0])), Math.abs(at(places[k][1]) - at(me[1]))) <= reach);
+  return { looked, nearest: looked.reduce((a, k) => (a < 0 || far(places[k]) < far(places[a]) ? k : a), -1) };
+}
+
+/** Who gets through a hotel door: anyone with a card (0), only if the card opens that door (1), or also asking the desk if it's still good (2). */
+export type Badge = { card: boolean; opens: number[]; gone: boolean };
+export const lets = (b: Badge, door: number, check: number): boolean => b.card && (check === 0 || b.opens.includes(door)) && (check < 2 || !b.gone);
+
+/** The oldest secret writing: every letter moves a few places along the alphabet. */
+export const cipher = (text: string, key: number): string => text.replace(/[A-Z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 65 + key + 26) % 26) + 65));
+
+/** Complaints among the people who have tried something new, and the ones there would have been anyway. */
+export const complaints = (people: number, percent: number): number => Math.round((people * percent) / 100);
