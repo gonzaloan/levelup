@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { DISGUISES, arrive, atCut, beaten, bestDraft, bill, blocked, bm25, border, brew, chances, checkQuote, choose, connectors, cover, crew, disguise, explore, fewest, flagged, gate, giveBack, grade, halves, hop, imitate, inARow, jot, lasts, layout, legs, marked, meets, mergePair, napkin, nearest, onTable, outer, pairCounts, picks, pieces, powerCuts, ranking, readPage, remembered, repeats, replan, rerank, resync, reused, route, rrf, sample, schedule, scribble, send, share, shrink, stall, terms, topP, truly, typical, under, wordByWord, written, zones, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
+import { DISGUISES, arrive, atCut, beaten, bestDraft, bill, binder, blocked, bm25, border, brew, chances, checkQuote, choose, connectors, cover, crew, disguise, explore, fewest, flagged, flatten, gate, giveBack, grade, guesses, halves, hop, imitate, inARow, jot, lasts, layout, ledger, legs, load, marked, meets, mergePair, napkin, nearest, onTable, outer, pairCounts, picks, pieces, powerCuts, quota, ranking, readPage, remembered, repeats, replan, rerank, resend, resync, reused, ride, route, rrf, rush, sample, schedule, scribble, seating, send, shade, share, shrink, squeeze, stall, terms, topP, triage, truly, typical, under, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -807,6 +807,87 @@ describe("lessons about bigger agents", () => {
   });
 });
 
+describe("lessons about serving a model", () => {
+  /** What a napkin says with these choices: the last number, and which comment goes with it. */
+  const sum = (n: Of<"napkin">, at: number[]) => { const out = napkin(n.lines.map((x, k) => ({ op: x.op, n: x.options[at[k]].n }))).at(-1)!; return [Math.round(out * 100) / 100, n.says.findLastIndex((y) => out >= y.from)]; };
+
+  it("forty people need two cards, and only one way of saving things gets there", () => {
+    const [{ card, aside, cards, models, each, want }] = shows("gpu-memory-math", "load");
+    const all = cards.flatMap((n) => models.flatMap((m, a) => each.map((e, b) => ({ n, a, b, ...load(n, card, aside, m.size, e.size) }))));
+    expect(all.filter((x) => x.people >= want && x.n <= 2).map((x) => [x.n, x.a, x.b])).toEqual([[2, 1, 1], [2, 2, 1]]);
+    expect([load(1, card, aside, 35, 2.68).people, load(2, card, aside, 70, 1.34).people, load(4, card, aside, 140, 2.68).people, load(1, card, aside, 140, 2.68).people]).toEqual([12, 49, 49, 0]);
+    // the notes: 2 × 80 layers × 8 heads × 128 × 2 bytes for each token
+    const gb = (tokens: number) => (tokens * 2 * 80 * 8 * 128 * 2) / 1e9; expect([gb(1000), gb(8192), gb(131_072)].map((x) => Math.round(x * 10) / 10)).toEqual([0.3, 2.7, 42.9]);
+    const [size, speed] = shows("gpu-memory-math", "napkin"); expect([[0, 0, 0], [1, 0, 0], [1, 0, 1], [1, 0, 2], [1, 1, 1]].map((x) => sum(size, x))).toEqual([[16, 0], [140, 1], [70, 1], [35, 0], [35, 0]]);
+    expect([[0, 0, 0], [0, 0, 1], [0, 1, 1]].map((x) => sum(speed, x))).toEqual([[47.86, 0], [95.71, 1], [191.43, 1]]);
+  });
+
+  it("the bus takes half as long again as the subway, with the same people", () => {
+    const [{ jobs, seats }] = shows("continuous-batching", "ride"), n = jobs.map((x) => x.steps);
+    expect([ride(n, seats, true).end, ride(n, seats, false).end]).toEqual([12, 8]);
+    for (const wait of [true, false]) { const { rides } = ride(n, seats, wait); for (const a of n.keys()) for (const b of n.keys()) if (a < b && rides[a].seat === rides[b].seat) expect(rides[a].from + n[a] <= rides[b].from || rides[b].from + n[b] <= rides[a].from).toBe(true); }
+    expect(1 - 50 / 1000).toBe(0.95);
+  });
+
+  it("small tables seat every group in the same room; big ones leave out more than half", () => {
+    const [{ room, big, small, groups }] = shows("paged-attention", "seating");
+    expect([seating(groups, room, big, false), seating(groups, room, small, true)]).toEqual([[8, 8, 8], [4, 2, 6, 4, 2, 4, 2]]); expect(groups.length).toBe(7);
+    const [n] = shows("paged-attention", "napkin"); expect([[0, 0, 0], [0, 0, 1]].map((x) => sum(n, x)).map(([a, b]) => [Math.round(a), b])).toEqual([[55, 0], [300, 1]]);
+  });
+
+  it("piece by piece, the totals come out the same, and each number is read once", () => {
+    const [{ rows, piece }] = shows("flash-attention", "ledger"), all = (rows.length / piece) ** 2, whole = rows.map((r) => r.reduce((a, b) => a + b, 0));
+    expect(ledger(rows, piece, all).totals).toEqual(whole); expect(ledger(rows, piece, 0)).toEqual({ totals: rows.map(() => 0), last: null }); expect(ledger(rows, piece, 2).last).toEqual([0, 3]);
+    const gb = (n: number) => (32 * n * n * 2) / 1e9; expect([1024, 4096, 16_384].map((n) => Math.round(gb(n) * 100) / 100)).toEqual([0.07, 1.07, 17.18]);
+  });
+
+  it("the letters on the sign survive in 4 bits and disappear in 3", () => {
+    const [{ bits }] = shows("quantization", "picture"), ink = shade(25, 15), paper = shade(24, 15); expect(ink).not.toBe(paper);
+    expect(bits.map((b) => flatten(ink, b) !== flatten(paper, b))).toEqual([true, true, false, false, false]);
+    for (let y = 0; y < 24; y++) for (let x = 0; x < 40; x++) { expect(shade(x, y)).toBeGreaterThanOrEqual(0); expect(shade(x, y)).toBeLessThanOrEqual(1); }
+  });
+
+  it("one big number erases its neighbours, unless each group has its own ruler", () => {
+    const [{ values, group, bits }] = shows("quantization", "rulers"), zeros = (b: number, g: number) => squeeze(values, b, g).back.filter((x) => x === 0).length;
+    expect(bits.map((b) => [zeros(b, values.length), zeros(b, group)])).toEqual([[0, 0], [4, 0], [5, 3]]);
+    for (const b of bits) for (const x of squeeze(values, b, group).saved) expect(Math.abs(x)).toBeLessThanOrEqual(2 ** (b - 1) - 1);
+  });
+
+  it("with a helper, the same text in fewer turns, and guessing further ahead throws more away", () => {
+    const [{ words, wrong, sizes }] = shows("speculative-decoding", "guess"), right = words.map((_, k) => !wrong.some((w) => w.at === k)), run = (k: number) => guesses(right, k);
+    for (const k of sizes) expect(run(k).reduce((a, x) => a + x.kept + (x.own ? 1 : 0), 0)).toBe(words.length);
+    expect(sizes.map((k) => [run(k).length, run(k).reduce((a, x) => a + x.thrown, 0)])).toEqual([[15, 0], [6, 1], [4, 4], [3, 7]]);
+    for (const l of LANGS) for (const w of wrong) expect(w.says[l]).not.toBe((words[w.at] as unknown as Record<string, string>)[l]);
+    const mean = (a: number) => (1 - a ** 5) / (1 - a); expect([0.5, 0.8, 0.95].map((a) => Math.round(mean(a) * 10) / 10)).toEqual([1.9, 3.4, 4.5]);
+  });
+
+  it("only the clock leaves nobody waiting, and a cold kitchen makes the line three times longer", () => {
+    const [{ morning, warms, watch }] = shows("serving-stack", "rush"), worst = watch.map((w) => warms.map((x) => Math.max(...rush(morning, w, x))));
+    expect(worst).toEqual([[288, 288], [104, 32], [0, 0]]); expect(rush(morning, "queue", 12).at(-1)).toBeGreaterThan(0); expect(rush(morning, "queue", 3).findLastIndex((x) => x > 0) + 1).toBe(15);
+  });
+
+  it("the same number leaves no row twice, and only sending the gaps pays nothing twice", () => {
+    const [{ items }] = shows("batch-inference", "resend"), got = items.map((x) => x === "ok"), run = (how: Again) => { const r = resend(got, how); return [r.rows.filter((x) => x === 2).length, r.twice]; };
+    expect((["new", "same", "gaps"] as Again[]).map(run)).toEqual([[6, 6], [0, 6], [0, 0]]);
+    const [n] = shows("batch-inference", "napkin"); expect([[0, 0, 0, 0], [0, 0, 0, 1], [1, 0, 0, 0], [1, 0, 0, 1]].map((x) => sum(n, x))).toEqual([[160, 0], [80, 0], [1280, 1], [640, 1]]);
+  });
+
+  it("the nurse who's sure misses one; checking the result misses none, for 30% of the price", () => {
+    const [{ cases, small }] = shows("model-routing", "triage"), run = (how: Door) => { const r = triage(cases, how, small); return [r.wrong.filter(Boolean).length, r.cost / cases.length]; };
+    expect((["large", "small", "sure", "check"] as Door[]).map(run)).toEqual([[0, 100], [2, 5], [1, 17.5], [0, 30]]);
+  });
+
+  it("no cut in the binder gets every rephrasing without a wrong answer", () => {
+    const [{ asks, cuts }] = shows("semantic-caching", "binder"), at = cuts.map((c) => ["right", "wrong"].map((x) => binder(asks, c).filter((y) => y === x).length));
+    expect(at).toEqual([[3, 2], [2, 1], [2, 0]]); expect(asks.filter((x) => x.same).length).toBe(3);
+  });
+
+  it("a limit on calls doesn't even touch the job that takes up everything; one on tokens does", () => {
+    const [{ teams, room, calls, tokens }] = shows("llm-gateway", "quota");
+    expect([quota(teams, room), quota(teams, room, { calls }), quota(teams, room, { tokens })]).toEqual([[7, 20, 0], [7, 20, 0], [2, 60, 20]]);
+  });
+});
+
 describe("the code in a lesson runs and does what the lesson says", () => {
   let py: { runPython: (code: string, o?: { globals: unknown }) => unknown; globals: { get: (k: string) => () => unknown } };
   beforeAll(async () => {
@@ -827,6 +908,10 @@ def at_once(do, orders):
     return [do(x) for x in orders]
 worker = str.upper
 `,
+    "speculative-decoding": 'say = "the big cat sat on the mat".split()\nboss = lambda text: say[len(text)]\nhelper = lambda text: ["the", "big", "dog", "sat"][len(text):]\n',
+    "model-routing": 'TOPICS, RULES = {"refund"}, {"r1"}\nlarge = lambda q: "large"\nsmall = lambda q: {"topic": "refund", "rule": q}\n',
+    "semantic-caching": 'exact, asked = {}, []\nask_model = lambda q: asked.append(q) or f"new: {q}"\nalike = lambda who, q: (0.95 if q == "alike" else 0.5, "old")\n',
+    "llm-gateway": 'Down = type("Down", (Exception,), {})\nused, cap, size, down = {"a": 0}, {"a": 10}, len, {"main"}\ndef send(model, text):\n    if model in down: raise Down()\n    return f"{model}: {text}"\n',
     "evaluator-optimizer": `notes_seen = []
 def writer(task, notes):
     notes_seen.append(notes)
@@ -1002,6 +1087,17 @@ def finish(co):
 finish(review("x", [no, yes, no])) is True and finish(review("x", [no, no])) is False`,
     mcp: 'server("tools/list") == ["find_ticket"] and server("tools/call", "find_ticket", "482") == "open" and server("tools/call", "find_ticket", "1") == "?"',
     "human-in-the-loop": 'q = []; do = lambda n, a: "did"\nrun("search", 1, q, do) == "did" and run("refund", 90, q, do) == "waiting" and run("new_tool", 1, q, do) == "waiting" and [r for r, _, _ in q] == ["confirm", "confirm"]',
+    "gpu-memory-math": "[people(1, 35, 2.68), people(2, 70, 1.34), people(1, 140, 2.68)] == [12, 49, 0]",
+    "continuous-batching": "steps([2, 8, 3, 2, 4, 3], seats=3) == 8 and steps([5], seats=3) == 5",
+    "paged-attention": "(lambda free: [block_for('ana', t, free) for t in range(17)] == [1] * 16 + [2] and block_for('leo', 0, free) == 3 and block_for('ana', 32, free) == 4 and lists == {'ana': [1, 2, 4], 'leo': [3]})([1, 2, 3, 4])",
+    "flash-attention": "(lambda a, b: a[0] == b[0] == 5 and abs(a[1] - b[1]) < 1e-9)(add_up([[1, 2], [5, 0], [3, 3]]), add_up([[1, 2, 5, 0, 3, 3]]))",
+    quantization: "(lambda r: r[1] == [2, -7, 6, 1] and [round(x, 2) for x in bring_back(*r)] == [.1, -.35, .3, .05])(save([.12, -.35, .28, .07], 4))",
+    "speculative-decoding": "turn([], helper, boss) == ['the', 'big', 'cat'] and turn(['the', 'big', 'cat'], helper, boss) == ['the', 'big', 'cat', 'sat', 'on'] and turn([], lambda t: [], boss) == ['the']",
+    "serving-stack": "[copies(2, 40, ''), copies(2, 0, 'Mon 08:30'), copies(0, 0, '')] == [4, 6, 2]",
+    "batch-inference": "missing(list('abc'), [{'custom_id': 'c', 'ok': True}, {'custom_id': 'a', 'ok': False}]) == ['a', 'b']",
+    "model-routing": "answer('r1') == {'topic': 'refund', 'rule': 'r1'} and answer('r9') == 'large' and answer('x' * 9000) == 'large'",
+    "semantic-caching": "[reply('ana', 'q'), reply('ana', 'q'), reply('leo', 'alike'), reply('leo', 'q')] == ['new: q', 'new: q', 'old', 'new: q'] and asked == ['q', 'q']",
+    "llm-gateway": "call('a', 'hello') == 'backup: hello' and (down.add('backup') or call('a', 'you') == 'Nobody is answering') and call('a', 'one more') == 'Over your limit'",
     "agent-reliability": 'guard(["a", "b", "a", "c", "a", "d"]) == "repeats itself" and guard(range(99)) == "out of steps" and guard(["a", "b", "a"]) == "finished"',
     "hash-maps": "two_sum([8, 3, 5, 11, 4], 15) == (3, 4) and two_sum([5, 1], 10) is None",
     "prefix-sums": "build([3, 6, 2, 9, 4]) == [0, 3, 9, 11, 20, 24] and stretch(build([3, 6, 2, 9, 4]), 2, 4) == 11",

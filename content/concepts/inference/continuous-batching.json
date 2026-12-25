@@ -4,56 +4,192 @@
   "level": "advanced",
   "title": { "en": "Continuous batching", "es": "Continuous batching" },
   "aliases": ["iteration-level batching", "iteration-level scheduling", "in-flight batching", "rolling batch", "Orca", "static batching", "max_num_seqs"],
-  "tldr": {
-    "en": "Re-form the batch at every decode step: finished sequences leave and queued requests take their slots at once, instead of everyone waiting for the longest member. It's the main reason engines get several-fold more throughput.",
-    "es": "Rearma el batch en cada paso de decode: las secuencias terminadas salen y los requests en cola toman su lugar al instante, en vez de que todos esperen al miembro más largo. Es la razón principal por la que los motores logran varias veces más throughput."
-  },
+  "tldr": { "en": "A GPU writes many answers at the same time. If it waits for the longest one, the seats of those who finished stay empty. If each one leaves when it's done and the next one gets on, the same GPU answers many more people.", "es": "Una GPU escribe muchas respuestas a la vez. Si espera a la más larga, los asientos de las que terminaron quedan vacíos. Si cada una sale al terminar y sube la siguiente, la misma GPU atiende a mucha más gente." },
   "analogy": {
     "en": "A static batch is a tour bus that leaves only when full and doesn't return until the last tourist is done; continuous batching is a subway, where people board and leave at every stop.",
     "es": "Un batch estático es un bus turístico que sale solo cuando se llena y no regresa hasta que el último turista termina; el continuous batching es un metro, donde la gente sube y baja en cada estación."
   },
+  "lesson": [
+    {
+      "title": { "en": "The bus and the subway", "es": "El bus y el metro" },
+      "body": { "en": "Three seats and six people. Each one wants to ride for a while: Ana 2 stops, Leo 8. Time goes to the right.\n\nTry the two ways, and look at the empty seats.", "es": "Tres asientos y seis personas. Cada una quiere viajar un rato: Ana 2 paradas, Leo 8. El tiempo va hacia la derecha.\n\nPrueba las dos formas, y mira los asientos vacíos." },
+      "show": {
+        "kind": "ride",
+        "seats": 3,
+        "jobs": [
+          { "label": { "en": "Ana", "es": "Ana" }, "steps": 2 },
+          { "label": { "en": "Leo", "es": "Leo" }, "steps": 8 },
+          { "label": { "en": "Eva", "es": "Eva" }, "steps": 3 },
+          { "label": { "en": "Juan", "es": "Juan" }, "steps": 2 },
+          { "label": { "en": "Sara", "es": "Sara" }, "steps": 4 },
+          { "label": { "en": "Tom", "es": "Tom" }, "steps": 3 }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Why does a GPU carry several at once?", "es": "¿Por qué una GPU lleva a varios?" },
+      "body": { "en": "To write one word, a GPU has to read the whole model from its memory. It's the slow part. And once it's read, it's good for everyone who's on board.\n\nThat's why the answers travel in a group: a *batch*.", "es": "Para escribir una palabra, una GPU tiene que leer el modelo entero de su memoria. Es la parte lenta. Y una vez leído, sirve para todos los que van a bordo.\n\nPor eso las respuestas viajan en grupo: un *batch* (lote)." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "One step of the GPU. Who does it write for?", "es": "Un paso de la GPU. ¿Para quién escribe?" },
+        "options": [
+          {
+            "label": { "en": "One person", "es": "Una persona" },
+            "rows": [
+              {
+                "label": { "en": "Times it reads the model", "es": "Veces que lee el modelo" },
+                "value": "1",
+                "size": 100,
+                "bad": true
+              },
+              { "label": { "en": "Words that come out", "es": "Palabras que salen" }, "value": "1", "size": 4 }
+            ],
+            "note": { "en": "All that reading for a single word.", "es": "Tanta lectura para una sola palabra." }
+          },
+          {
+            "label": { "en": "Thirty people", "es": "Treinta personas" },
+            "rows": [
+              {
+                "label": { "en": "Times it reads the model", "es": "Veces que lee el modelo" },
+                "value": "1",
+                "size": 100,
+                "bad": true
+              },
+              { "label": { "en": "Words that come out", "es": "Palabras que salen" }, "value": "30", "size": 100 }
+            ],
+            "note": { "en": "The same reading, and one word for each person.", "es": "La misma lectura, y una palabra para cada persona." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The answers aren't all the same length", "es": "Las respuestas no miden lo mismo" },
+      "body": { "en": "One says \"yes, we're open\". Another one writes a whole contract. If the group waits for the longest one, the short one's seat keeps riding empty.", "es": "Una dice «sí, estamos abiertos». Otra escribe un contrato entero. Si el grupo espera a la más larga, el asiento de la corta sigue viajando vacío." },
+      "ask": {
+        "q": { "en": "Two answers travel together: one of 50 words and another of 1,000. How much of the short one's seat is wasted?", "es": "Dos respuestas viajan juntas: una de 50 palabras y otra de 1,000. ¿Cuánto se desperdicia del asiento de la corta?" },
+        "options": [
+          { "en": "Almost all of it: 95%", "es": "Casi todo: el 95%" },
+          { "en": "Half", "es": "La mitad" },
+          { "en": "Nothing: it already finished", "es": "Nada: ya terminó" }
+        ],
+        "answer": 0,
+        "why": { "en": "It works for 50 steps out of 1,000. The other 950, the seat goes empty.", "es": "Trabaja 50 pasos de 1,000. En los otros 950, el asiento va vacío." }
+      }
+    },
+    {
+      "title": { "en": "The trick: decide at every step", "es": "El truco: decidir en cada paso" },
+      "body": { "en": "The group isn't fixed. After **each word**, the GPU looks at who's done and who's waiting. It's called *continuous batching*.", "es": "El grupo no es fijo. Después de **cada palabra**, la GPU mira quién terminó y quién espera. Se llama *continuous batching* (lotes continuos)." },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": [
+          { "en": "One word for each", "es": "Una palabra a cada una" },
+          { "en": "Those who are done get off", "es": "Bajan las que terminaron" },
+          { "en": "Those waiting get on", "es": "Suben las que esperan" }
+        ],
+        "frames": [
+          {
+            "at": [0],
+            "note": { "en": "Everyone on board moves forward by one word.", "es": "Todas las que van a bordo avanzan una palabra." }
+          },
+          {
+            "at": [1],
+            "note": { "en": "Ana's answer is done. It's sent, and her seat is free.", "es": "La respuesta de Ana terminó. Se envía, y su asiento queda libre." }
+          },
+          {
+            "at": [2],
+            "note": { "en": "Juan gets on right now. He doesn't wait for Leo to finish.", "es": "Juan sube ahora mismo. No espera a que Leo termine." }
+          },
+          {
+            "at": [0],
+            "note": { "en": "And again, for every word, many times a second.", "es": "Y otra vez, por cada palabra, muchas veces por segundo." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "It counts how many steps it takes to answer everyone. They're the same people as in the game: the bus needed 12.", "es": "Cuenta cuántos pasos hacen falta para responderles a todos. Son las mismas personas del juego: el bus necesitó 12." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "People get on and off", "es": "Suben y bajan" },
+        "source": "def steps(lengths, seats):\n    line, on, n = list(lengths), [], 0\n    while line or on:\n        while line and len(on) < seats:\n            on.append(line.pop(0))\n        on = [x-1 for x in on if x > 1]\n        n += 1\n    return n\n\nsteps([2, 8, 3, 2, 4, 3], seats=3)  # 8"
+      }
+    },
+    {
+      "title": { "en": "What it's worth in real life", "es": "Cuánto vale en la vida real" },
+      "body": { "en": "A real case: an internal chat with groups of 16, and answers from 20 to 1,500 tokens. Almost everyone waits for someone else.", "es": "Un caso real: un chat interno con grupos de 16, y respuestas de 20 a 1,500 tokens. Casi todos esperan a alguien." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "How does the group travel?", "es": "¿Cómo viaja el grupo?" },
+        "options": [
+          {
+            "label": { "en": "It waits for the longest", "es": "Espera a la más larga" },
+            "rows": [
+              {
+                "label": { "en": "Wait for the first word (the slow ones)", "es": "Espera de la primera palabra (las lentas)" },
+                "value": "~6 s",
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "The GPU says it's busy. But most of the seats do nothing useful.", "es": "La GPU dice que está ocupada. Pero casi todos los asientos no hacen nada útil." }
+          },
+          {
+            "label": { "en": "They get on and off", "es": "Suben y bajan" },
+            "rows": [
+              {
+                "label": { "en": "Wait for the first word (the slow ones)", "es": "Espera de la primera palabra (las lentas)" },
+                "value": "< 1 s",
+                "size": 15
+              }
+            ],
+            "note": { "en": "The same GPU, and several times more answers per hour.", "es": "La misma GPU, y varias veces más respuestas por hora." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "What's the limit?", "es": "¿Cuál es el límite?" },
+      "body": { "en": "The memory. Everyone who gets on brings notes ([[kv-cache]]), and they grow with each word. If they don't fit, some have to wait, or get off halfway and start over later.\n\nThat's why there's a cap on how many can travel at once.", "es": "La memoria. Cada persona que sube trae sus notas ([[kv-cache]]), y crecen con cada palabra. Si no caben, algunas tienen que esperar, o bajarse a mitad de camino y empezar de nuevo después.\n\nPor eso se pone un tope a cuántas viajan a la vez." },
+      "ask": {
+        "q": { "en": "You let many more people on, and now everyone's words come out slowly. What do you do?", "es": "Dejas subir a muchas más personas, y ahora las palabras de todas salen lentas. ¿Qué haces?" },
+        "options": [
+          { "en": "Lower the cap a bit", "es": "Bajar un poco el tope" },
+          { "en": "Go back to the bus", "es": "Volver al bus" },
+          { "en": "Let even more people on", "es": "Dejar subir a más todavía" }
+        ],
+        "answer": 0,
+        "why": { "en": "More people on board: more answers per hour, but each one is slower. You look for the point where both are fine.", "es": "Más personas a bordo: más respuestas por hora, pero cada una más lenta. Se busca el punto en que las dos cosas estén bien." }
+      }
+    },
+    {
+      "title": { "en": "When isn't it needed?", "es": "¿Cuándo no hace falta?" },
+      "body": { "en": "If only one person uses it, on their computer, there's no group. And you never have to write it: vLLM and SGLang already do it. What you do have to do is **use them**, instead of putting the model behind a homemade web server.", "es": "Si lo usa una sola persona, en su computadora, no hay grupo. Y nunca tienes que escribirlo: vLLM y SGLang ya lo hacen. Lo que sí te toca es **usarlos**, en vez de poner el modelo detrás de un servidor web casero." }
+    }
+  ],
   "explain": {
     "en": "**Continuous batching** (also *iteration-level* or *in-flight* batching) decides who is in the batch at every forward pass, not once per batch.\n\nWith **static batching**, 8 requests start together and the batch runs until its *longest* member finishes. LLM output lengths vary wildly: if one answer needs 1,000 tokens and the rest 50, seven slots idle for ~950 steps, and new arrivals wait for the whole batch to drain, so their TTFT includes someone else's generation.\n\n**Orca** (OSDI 2022) moved scheduling to the granularity of one iteration. Every step, the scheduler:\n\n1. removes sequences that hit EOS or `max_tokens` and frees their KV cache;\n2. admits waiting requests if there is KV memory for them (their prefill joins this step, often chunked: [[prefill-decode]]);\n3. runs one forward pass that emits one token for every running sequence.\n\nDecode is bandwidth-bound, so an extra sequence in a step costs little until compute or memory runs out: a full batch is where throughput comes from. **KV memory is the real limit.** [[paged-attention]] allocates it in small blocks so more sequences fit; when it fills, the scheduler preempts a sequence and recomputes or swaps it back later.\n\nIt's the default in vLLM, SGLang, TGI, TensorRT-LLM (\"in-flight batching\") and LMDeploy. You don't choose it; you tune its caps: max sequences and max tokens per step.",
     "es": "El **continuous batching** (también *iteration-level* o *in-flight batching*) decide quién está en el batch en cada pasada del modelo, no una vez por batch.\n\nCon **static batching**, 8 requests arrancan juntos y el batch corre hasta que termina su miembro *más largo*. La longitud de las salidas de un LLM varía muchísimo: si una respuesta necesita 1,000 tokens y las demás 50, siete lugares quedan ociosos durante ~950 pasos, y los requests que llegan esperan a que se vacíe todo el batch, así que su TTFT incluye la generación de otro.\n\n**Orca** (OSDI 2022) llevó la planificación a la granularidad de una iteración. En cada paso, el scheduler:\n\n1. saca las secuencias que llegaron a EOS o a `max_tokens` y libera su KV cache;\n2. admite requests en espera si hay memoria de KV para ellos (su prefill entra en este paso, a menudo en chunks: [[prefill-decode]]);\n3. ejecuta una pasada que emite un token para cada secuencia activa.\n\nEl decode está limitado por ancho de banda, así que sumar una secuencia a un paso cuesta poco hasta que se acaba el cómputo o la memoria: el throughput sale de mantener el batch lleno. **La memoria de KV es el límite real.** [[paged-attention]] la asigna en bloques chicos para que entren más secuencias; cuando se llena, el scheduler hace preemption de una secuencia y luego la recalcula o la trae de vuelta.\n\nEs el comportamiento por defecto en vLLM, SGLang, TGI, TensorRT-LLM (\"in-flight batching\") y LMDeploy. No eliges usarlo; ajustas sus límites: máximo de secuencias y máximo de tokens por paso."
   },
   "keyPoints": [
-    {
-      "en": "With **static batching**, the batch runs until its longest member finishes, so short answers leave slots idle.",
-      "es": "Con **static batching**, el batch corre hasta que termina su miembro más largo, así que las respuestas cortas dejan lugares ociosos."
-    },
-    {
-      "en": "New arrivals also wait for the batch to drain, so their TTFT includes someone else's generation.",
-      "es": "Los requests nuevos también esperan a que el batch se vacíe, así que su TTFT incluye la generación de otro."
-    },
-    {
-      "en": "Every step, the scheduler drops finished sequences, frees their **KV cache** and admits waiting requests that fit.",
-      "es": "En cada paso, el scheduler saca las secuencias terminadas, libera su **KV cache** y admite los requests en espera que quepan."
-    },
-    {
-      "en": "Decode is bandwidth-bound, so an extra sequence costs little; **KV memory** is the real limit.",
-      "es": "El decode está limitado por ancho de banda, así que una secuencia extra cuesta poco; el límite real es la **memoria de KV**."
-    },
-    {
-      "en": "vLLM, SGLang and TGI do it by default; you only tune **max sequences** and tokens per step.",
-      "es": "vLLM, SGLang y TGI lo traen por defecto; solo ajustas el **máximo de secuencias** y de tokens por paso."
-    }
+    { "en": "**The problem:** in a fixed group everyone waits for the longest answer, with empty seats.", "es": "**El problema:** en un grupo fijo todas esperan a la respuesta más larga, con asientos vacíos." },
+    { "en": "**The trick:** after each word, those who are done get off and those waiting get on.", "es": "**El truco:** después de cada palabra, bajan las que terminaron y suben las que esperan." },
+    { "en": "**What you gain:** many more answers per hour with the same GPU, and less waiting to start.", "es": "**Lo que ganas:** muchas más respuestas por hora con la misma GPU, y menos espera para empezar." },
+    { "en": "**The limit** is the memory for each one's notes (KV cache), so there's a cap.", "es": "**El límite** es la memoria para las notas de cada una (KV cache), así que hay un tope." },
+    { "en": "**Don't write it:** it already comes in vLLM and SGLang.", "es": "**No lo escribas:** ya viene en vLLM y SGLang." }
   ],
   "diagram": {
-    "code": "flowchart LR\n  Q[(Request queue)] --> S{\"Scheduler<br/>every iteration\"}\n  S -->|admit if KV fits| B[Running batch]\n  S -->|KV full| P[Preempt or wait]\n  B --> F[\"Forward pass<br/>+1 token each\"]\n  F --> D{Sequence done?}\n  D -->|EOS or max_tokens| R[Return and free KV]\n  D -->|no| B\n  R -.->|slot freed| S",
-    "caption": {
-      "en": "Membership is decided every iteration: a finished sequence frees its slot and KV at once, and the next request takes it on the following step.",
-      "es": "La membresía se decide en cada iteración: una secuencia terminada libera al instante su lugar y su KV, y el siguiente request lo ocupa en el paso siguiente."
-    }
+    "code": "flowchart LR\n  Q[(\"People<br/>waiting\")] --> S{\"Free seat?<br/>Enough memory?\"}\n  S -->|\"yes\"| B[\"On board<br/>+1 word each\"]\n  B --> D{\"Done?\"}\n  D -->|\"no\"| B\n  D -->|\"yes\"| R[\"Answer sent\"]\n  R -.->|\"seat is free\"| S",
+    "caption": { "en": "Follow the circle: each turn is a single word. Whoever finishes leaves right away, and the dotted arrow tells the next one that there's a seat. Nobody waits for the longest one.", "es": "Sigue el círculo: cada vuelta es una sola palabra. Quien termina sale enseguida, y la flecha punteada le avisa al siguiente que hay un asiento. Nadie espera a la más larga." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "Toy simulation: static vs continuous batching", "es": "Simulación de juguete: batching estático vs. continuo" },
     "source": "import random\nfrom collections import deque\n\ndef static_steps(lengths, batch):\n    # each batch runs until its LONGEST member finishes; the rest emit padding\n    return sum(max(lengths[i:i + batch]) for i in range(0, len(lengths), batch))\n\ndef continuous_steps(lengths, batch):\n    queue, running, steps = deque(lengths), [], 0\n    while queue or running:\n        while queue and len(running) < batch:        # refill free slots every step\n            running.append(queue.popleft())\n        running = [r - 1 for r in running if r > 1]  # one token each; drop finished\n        steps += 1\n    return steps\n\n# Toy model: decode steps only (no prefill, unlimited KV), 32 slots\nrng = random.Random(0)\nlengths = [rng.choice([30, 80, 150, 300, 600, 1500]) for _ in range(1024)]\ns, c, useful = static_steps(lengths, 32), continuous_steps(lengths, 32), sum(lengths)\nprint(f\"static:     {s} steps, slot utilization {useful / (s * 32):.0%}\")  # 48000, 29%\nprint(f\"continuous: {c} steps, slot utilization {useful / (c * 32):.0%}\")  # 14920, 94%\nprint(f\"speedup: {s / c:.1f}x\")                                            # 3.2x\n\n# In vLLM it's built in; you tune the caps, not the algorithm:\n#   vllm serve $MODEL --max-num-seqs 128 --max-num-batched-tokens 8192"
   },
-  "example": {
-    "en": "An internal chat API served Llama-3-8B with Hugging Face `generate()` behind FastAPI, in fixed batches of 16. Answers ranged from 20 to 1,500 tokens, so each batch ran as long as its longest answer while finished rows generated padding. `nvidia-smi` showed the GPU busy, yet most slots did no useful work, and p95 TTFT hit ~6 s because new requests waited for the batch to drain. Moving the same GPU to vLLM raised throughput several-fold and cut p95 TTFT below 1 s, with no client changes.",
-    "es": "Una API de chat interna servía Llama-3-8B con `generate()` de Hugging Face detrás de FastAPI, en batches fijos de 16. Las respuestas iban de 20 a 1,500 tokens, así que cada batch duraba lo que su respuesta más larga mientras las filas terminadas generaban padding. `nvidia-smi` mostraba la GPU ocupada, pero la mayoría de los lugares no hacía trabajo útil, y el TTFT p95 llegaba a ~6 s porque los requests nuevos esperaban a que se vaciara el batch. Pasar la misma GPU a vLLM multiplicó varias veces el throughput y bajó el TTFT p95 a menos de 1 s, sin cambios en los clientes."
-  },
+  "example": { "en": "**The case:** an internal chat used Llama 3 8B with groups of 16. The answers went from 20 to 1,500 tokens, so each group lasted as long as its longest one. New people waited ~6 seconds to see the first word.\n\n**What they do:** they put the same model on vLLM, on the same GPU.\n\n**Result:** several times more answers per hour, and less than 1 second to see the first word. The apps didn't change at all.\n\n**Watch out:** the GPU already said \"busy\" before. That number doesn't tell you if it's doing something useful.", "es": "**El caso:** un chat interno usaba Llama 3 8B con grupos de 16. Las respuestas iban de 20 a 1,500 tokens, así que cada grupo duraba lo que su respuesta más larga. Quien llegaba esperaba ~6 segundos para ver la primera palabra.\n\n**Qué hacen:** ponen el mismo modelo en vLLM, en la misma GPU.\n\n**Resultado:** varias veces más respuestas por hora, y menos de 1 segundo para ver la primera palabra. Las apps no cambiaron nada.\n\n**Ojo:** antes la GPU también decía «ocupada». Ese número no te dice si está haciendo algo útil." },
   "pros": [
     { "en": "Several-fold more throughput on the same GPUs: no slot idles waiting for the longest sequence.", "es": "Varias veces más throughput con las mismas GPUs: ningún lugar queda ocioso esperando a la secuencia más larga." },
     { "en": "Lower TTFT under load: new requests join at the next step instead of waiting for a batch to drain.", "es": "Menor TTFT bajo carga: los requests nuevos entran en el siguiente paso en vez de esperar a que se vacíe un batch." },

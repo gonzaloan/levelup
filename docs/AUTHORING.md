@@ -102,6 +102,14 @@ before its diagram.
   again, or change what's left), `notebook` (the same messages written down in three ways, and a question months later),
   `bridge` (half each, without seeing each other), `crash` (pull the plug whenever you like; one step pays), `screen` (press
   on a picture, on a grid of 5 × 6).
+- **About serving a model:** `load` (cards with room for the model and for each person's notes; find who fits), `ride` (a
+  bus against a subway: who waits for whom), `seating` (one big table each, or small ones as needed), `ledger` (add up a
+  table piece by piece on a small desk; the totals must match), `picture` (the same picture with fewer shades), `rulers`
+  (save numbers with one ruler for all or one per group, and see which become zero), `guess` (a helper guesses the next
+  words and the boss keeps the good ones), `rush` (when to open another kitchen: the oven, the line or the clock),
+  `resend` (what to send again when some come back and some don't), `triage` (who sees each case, what it costs and who is
+  wrong), `binder` (where to cut "alike enough"), `quota` (one limit on calls, another on tokens). All are worked out in
+  `src/lib/lesson-sims.ts`.
 - In a row of steps (`chips`), `at` is where you are now; `mark` is red, only for something that goes wrong.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.

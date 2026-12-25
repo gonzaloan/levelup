@@ -198,6 +198,59 @@ export const T = {
       size: "What do you connect?", of: (a: number, b: number): string => `${a} apps, ${b} systems`, how: "How?", pairs: "One per pair", shared: "With MCP",
       say: (n: number): string => `${n} connectors to build.`, times: (a: number, b: number): string => `${a} × ${b}: one for each pair.`, sum: (a: number, b: number): string => `${a} + ${b}: one for each app and each system.`,
     },
+    load: {
+      cards: "How many cards?", n: (n: number): string => `${n}`, model: "How is the model saved?", each: "And each person's memory?",
+      drawn: (n: number, m: number, a: number, f: number): string => `${n === 1 ? "1 card" : `${n} cards`}: ${m} GB of model, ${a} GB set aside, ${f} GB free`,
+      aside: (n: number): string => `Set aside: ${n} GB`, whole: (n: number): string => `The model: ${n} GB`, free: (n: number): string => `Free, for the people: ${n} GB`,
+      no: (n: number): string => `The model doesn't fit: ${n} GB short.`, people: (n: number): string => `Room for ${n} people at once.`, enough: (n: number): string => `You needed ${n}: it's enough.`, short: (n: number): string => `You needed ${n}: it isn't enough.`,
+    },
+    ride: {
+      q: "How do they get on?", bus: "Like a bus: all together", metro: "Like the subway: each at their own pace", drawn: (n: number): string => `${n} seats, with the time going to the right`, at: (seat: number, a: number, b: number): string => `seat ${seat}, from step ${a} to step ${b}`,
+      end: "Steps until the last one is done", used: "Seats doing something useful", slow: (x: string, n: number): string => `${x} waited ${n} steps to get on, because the bus doesn't leave until everyone has finished.`, quick: (x: string, n: number): string => `As soon as someone gets off, the next one gets on. ${x} waited ${n} steps.`,
+    },
+    seating: {
+      line: (x: string): string => `The groups that arrive: ${x}.`, q: "How do you seat them?", big: (n: number): string => `A table for ${n} for each group, just in case`, small: (n: number): string => `Tables for ${n}, added as needed`,
+      drawn: (g: number, u: number, i: number): string => `${g} groups sitting down, ${u} chairs with someone and ${i} reserved and empty`, used: "Chairs with someone", idle: "Reserved and empty", of: (a: number, b: number): string => `${a} of ${b}`,
+      out: (a: number, b: number): string => `${a} groups got in, and ${b} are outside. And there are empty chairs!`, all: (n: number): string => `All ${n} groups got in. The room is the same one.`,
+    },
+    ledger: {
+      q: "How do you add it up?", ways: ["All of it written on the desk", "Piece by piece"], drawn: (n: number, x: string): string => `${n} numbers on the desk; each row adds up to ${x} so far`, desk: "Numbers on the desk at once", next: "Next piece", again: "Again",
+      whole: (n: number): string => `The totals are on the right. But you needed room for ${n} numbers.`, start: "The desk is empty, and the totals are at zero.", gone: "You add this piece to the totals and erase it. You won't need it again.", same: "The totals came out the same, number by number. And the desk was never full.",
+    },
+    picture: {
+      q: "How much do you spend on each dot?", bits: (n: number): string => `${n} ${n === 1 ? "bit" : "bits"}`, drawn: (n: number): string => `A landscape with a sun, hills and a sign, in ${n} shades`, size: "The file", bytes: (n: number): string => `${n} bytes`, shades: (n: number): string => `${n} shades.`,
+      fine: "Look for the letters on the sign: 24h.", nearly: "Half the size. The sky has some bands, but the letters are still there.", lost: "You still know it's a landscape. But the sign no longer says anything.",
+    },
+    rulers: {
+      bits: "How many bits for each number?", n: (n: number): string => `${n} bits`, ruler: "How do you measure them?", rulers: ["One ruler for all", "One for each group of four"], was: "The number", saved: "What's saved", back: "What comes back",
+      dead: (n: number): string => `${n === 1 ? "1 number was" : `${n} numbers were`} left at zero: erased.`, good: "None was left at zero, and all of them come back close.", top: (n: number): string => `With this many bits you can only save whole numbers from −${n} to ${n}.`,
+    },
+    guess: {
+      q: "How many words does the helper guess?", n: (n: number): string => (n ? `${n}` : "None"), blank: "(blank page)", own: "Written by the big model", kept: "Guessed by the helper", turns: "Turns of the big model", thrown: "Guesses thrown away", next: "Next turn", again: "Start again", start: "Each turn of the big model takes the same, whether it checks a lot or a little.",
+      alone: "One turn, one word.", good: (n: number): string => `It got ${n === 1 ? "the only one" : `all ${n}`} right, and the big model added one more.`, miss: (a: string, b: string, n: number): string => `The helper said “${a}”. The big model writes “${b}”, and throws away ${n === 1 ? "that guess" : `that guess and what came after it (${n})`}.`,
+      end: (w: number, t: number): string => (w === t ? `Done: ${w} words, ${t} turns.` : `Done: ${w} words in ${t} turns. The text is the same as without the helper.`),
+    },
+    rush: {
+      q: "What makes you open another kitchen?", watch: { chef: "How hot the cook is", queue: "The people waiting", clock: "The clock: you open early" }, warm: "How long does a kitchen take to heat up?", min: (n: number): string => `${n} min`, chart: "People waiting, minute by minute", drawn: (n: number): string => `At the worst moment, ${n} people waiting`,
+      from: "minute 1", to: (n: number): string => `minute ${n}`, worst: (n: number): string => `Up to ${n} people waiting.`, nobody: "Nobody waits.", chef: "The cook looks calm, so nobody opens anything. And the line keeps growing.", late: "You reacted right away, but the kitchen took long to heat up. The line is still there at the end.", soon: (n: number): string => `You reacted right away, and the line is gone at minute ${n}.`, clock: "You know that this happens every Monday. When they arrive, it's already hot.",
+    },
+    resend: {
+      q: "What do you send again?", ways: { new: "Everything, with new numbers", same: "Everything, with the same numbers", gaps: "Only what's missing, with its number" }, back: { ok: "Came back fine", error: "Came back with an error", none: "Didn't come back" }, rows: (n: number): string => (n === 1 ? "1 row" : `${n} rows`), twice: "Items you pay for twice",
+      start: (n: number): string => `${n} are missing. What do you do?`, double: (n: number): string => `Nobody knew they were the same ones: now ${n} are repeated in the table.`, paid: (n: number): string => `The table came out right: the same number falls in the same row. But you paid for ${n} again for nothing.`, right: "The table came out right, and you only paid for what was missing.",
+    },
+    triage: {
+      q: "Who sees them?", doors: { large: "The specialist, all of them", small: "The nurse, all of them", sure: "The nurse, and passes it on if unsure", check: "The nurse, and someone checks the result" }, by: { small: "Seen by the nurse.", large: "Seen by the specialist.", both: "First the nurse, then the specialist." }, wrong: "And the answer was wrong.",
+      cost: "Cost", bad: "Badly answered", of: (a: number, b: number): string => `${a} of ${b}`,
+      say: { large: "All of them right, and it's the most expensive way.", small: "Almost free. But the hard ones come out wrong.", sure: "Cheaper, but there are people who are wrong and very sure of themselves.", check: "The hard ones pay twice, and even so it's far cheaper. Here the check catches everything; in real life, you have to measure it." },
+    },
+    binder: {
+      saved: "The question that's saved", answer: "Its answer", q: "How alike do they have to be?", cut: (n: number): string => `${n} or more`, right: "The same question: answered at once", wrong: "Another question! It gets an answer that isn't its own", new: "It's sent to the model",
+      say: (a: number, b: number, c: number): string => `${a} answered at once and well, ${b} badly, and ${c} sent to the model.`,
+    },
+    quota: {
+      q: "What limit does each team have?", none: "None", calls: (n: number): string => `${n} calls a minute`, tokens: (n: number): string => `${n}k tokens a minute`, room: (n: number): string => `What everyone shares: ${n}k tokens a minute`, drawn: (x: string): string => `Thousands of tokens used. ${x}`, of: (a: number, b: number): string => `${a} of ${b} calls`,
+      free: "First come, first served.", still: "The first team makes few calls, so the limit doesn't even touch it. But they're huge.", cut: (x: string[]): string => `Left without room: ${x.join(", ")}.`, right: "The one who sends huge things reaches its own limit. The others don't even notice.",
+    },
     verify: {
       sources: "The sources", answer: "The answer", keep: "Leave it", drop: "Remove it", quote: (x: string): string => `Quote: “${x}”`, look: "Look again.",
       fine: (id: string): string => `${id} exists, the sentence is there, and it says that.`, "no-source": (id: string): string => `${id} doesn't exist. A program catches this one.`, "no-quote": (id: string): string => `That sentence isn't in ${id}. A program catches this one.`,
@@ -399,6 +452,59 @@ export const T = {
     plugs: {
       size: "¿Qué conectas?", of: (a: number, b: number): string => `${a} apps, ${b} sistemas`, how: "¿Cómo?", pairs: "Uno por cada par", shared: "Con MCP",
       say: (n: number): string => `${n} conectores por hacer.`, times: (a: number, b: number): string => `${a} × ${b}: uno para cada par.`, sum: (a: number, b: number): string => `${a} + ${b}: uno por cada app y por cada sistema.`,
+    },
+    load: {
+      cards: "¿Cuántas tarjetas?", n: (n: number): string => `${n}`, model: "¿Cómo guardas el modelo?", each: "¿Y la memoria de cada persona?",
+      drawn: (n: number, m: number, a: number, f: number): string => `${n === 1 ? "1 tarjeta" : `${n} tarjetas`}: ${m} GB de modelo, ${a} GB apartados, ${f} GB libres`,
+      aside: (n: number): string => `Apartado: ${n} GB`, whole: (n: number): string => `El modelo: ${n} GB`, free: (n: number): string => `Libre, para las personas: ${n} GB`,
+      no: (n: number): string => `El modelo no cabe: faltan ${n} GB.`, people: (n: number): string => `Caben ${n} personas a la vez.`, enough: (n: number): string => `Necesitabas ${n}: alcanza.`, short: (n: number): string => `Necesitabas ${n}: no alcanza.`,
+    },
+    ride: {
+      q: "¿Cómo suben?", bus: "Como un bus: todos juntos", metro: "Como el metro: cada uno a su ritmo", drawn: (n: number): string => `${n} asientos, con el tiempo hacia la derecha`, at: (seat: number, a: number, b: number): string => `asiento ${seat}, del paso ${a} al paso ${b}`,
+      end: "Pasos hasta que termina el último", used: "Asientos haciendo algo útil", slow: (x: string, n: number): string => `${x} esperó ${n} pasos para subir, porque el bus no sale hasta que todos terminen.`, quick: (x: string, n: number): string => `Apenas alguien baja, sube el siguiente. ${x} esperó ${n} pasos.`,
+    },
+    seating: {
+      line: (x: string): string => `Los grupos que llegan: ${x}.`, q: "¿Cómo los sientas?", big: (n: number): string => `Una mesa de ${n} para cada grupo, por si acaso`, small: (n: number): string => `Mesas de ${n}, según hagan falta`,
+      drawn: (g: number, u: number, i: number): string => `${g} grupos sentados, ${u} sillas con alguien y ${i} reservadas y vacías`, used: "Sillas con alguien", idle: "Reservadas y vacías", of: (a: number, b: number): string => `${a} de ${b}`,
+      out: (a: number, b: number): string => `Entraron ${a} grupos, y ${b} están afuera. ¡Y hay sillas vacías!`, all: (n: number): string => `Entraron los ${n} grupos. La sala es la misma.`,
+    },
+    ledger: {
+      q: "¿Cómo lo sumas?", ways: ["Todo escrito en el escritorio", "Pedazo a pedazo"], drawn: (n: number, x: string): string => `${n} números en el escritorio; hasta ahora las filas suman ${x}`, desk: "Números en el escritorio a la vez", next: "Otro pedazo", again: "Otra vez",
+      whole: (n: number): string => `Los totales están a la derecha. Pero necesitaste lugar para ${n} números.`, start: "El escritorio está vacío, y los totales en cero.", gone: "Sumas este pedazo a los totales y lo borras. No lo vuelves a necesitar.", same: "Los totales salieron iguales, número por número. Y el escritorio nunca se llenó.",
+    },
+    picture: {
+      q: "¿Cuánto gastas en cada punto?", bits: (n: number): string => `${n} ${n === 1 ? "bit" : "bits"}`, drawn: (n: number): string => `Un paisaje con sol, cerros y un letrero, en ${n} tonos`, size: "El archivo", bytes: (n: number): string => `${n} bytes`, shades: (n: number): string => `${n} tonos.`,
+      fine: "Busca las letras del letrero: 24h.", nearly: "La mitad del tamaño. El cielo tiene algunas franjas, pero las letras siguen ahí.", lost: "Todavía se ve que es un paisaje. Pero el letrero ya no dice nada.",
+    },
+    rulers: {
+      bits: "¿Cuántos bits por número?", n: (n: number): string => `${n} bits`, ruler: "¿Con qué los mides?", rulers: ["Una regla para todos", "Una para cada grupo de cuatro"], was: "El número", saved: "Lo que se guarda", back: "Lo que vuelve",
+      dead: (n: number): string => `${n === 1 ? "1 número quedó" : `${n} números quedaron`} en cero: borrados.`, good: "Ninguno quedó en cero, y todos vuelven parecidos.", top: (n: number): string => `Con estos bits solo puedes guardar números enteros del −${n} al ${n}.`,
+    },
+    guess: {
+      q: "¿Cuántas palabras adivina el ayudante?", n: (n: number): string => (n ? `${n}` : "Ninguna"), blank: "(página en blanco)", own: "Escrita por el modelo grande", kept: "Adivinada por el ayudante", turns: "Turnos del modelo grande", thrown: "Palabras descartadas", next: "Otro turno", again: "Empezar de nuevo", start: "Cada turno del modelo grande tarda lo mismo, revise mucho o poco.",
+      alone: "Un turno, una palabra.", good: (n: number): string => `Acertó ${n === 1 ? "la única que dijo" : `las ${n}`}, y el modelo grande agregó una más.`, miss: (a: string, b: string, n: number): string => `El ayudante dijo «${a}». El modelo grande escribe «${b}», y descarta ${n === 1 ? "esa palabra" : `esa palabra y las que venían después (${n})`}.`,
+      end: (w: number, t: number): string => (w === t ? `Listo: ${w} palabras, ${t} turnos.` : `Listo: ${w} palabras en ${t} turnos. El texto es el mismo que sin ayudante.`),
+    },
+    rush: {
+      q: "¿Qué te hace abrir otra cocina?", watch: { chef: "Cuánto calor tiene el cocinero", queue: "La gente que espera", clock: "El reloj: abres antes" }, warm: "¿Cuánto tarda en calentarse una cocina?", min: (n: number): string => `${n} min`, chart: "Gente esperando, minuto a minuto", drawn: (n: number): string => `En el peor momento, ${n} personas esperando`,
+      from: "minuto 1", to: (n: number): string => `minuto ${n}`, worst: (n: number): string => `Hasta ${n} personas esperando.`, nobody: "Nadie espera.", chef: "El cocinero se ve tranquilo, así que nadie abre nada. Y la fila sigue creciendo.", late: "Reaccionaste enseguida, pero la cocina tardó en calentarse. Al final, la fila sigue ahí.", soon: (n: number): string => `Reaccionaste enseguida, y en el minuto ${n} ya no hay fila.`, clock: "Sabes que pasa todos los lunes. Cuando llegan, ya está caliente.",
+    },
+    resend: {
+      q: "¿Qué vuelves a mandar?", ways: { new: "Todo, con números nuevos", same: "Todo, con los mismos números", gaps: "Solo lo que falta, con su número" }, back: { ok: "Volvió bien", error: "Volvió con error", none: "No volvió" }, rows: (n: number): string => (n === 1 ? "1 fila" : `${n} filas`), twice: "Cosas que pagas dos veces",
+      start: (n: number): string => `Faltan ${n}. ¿Qué haces?`, double: (n: number): string => `Nadie supo que eran los mismos: ahora hay ${n} repetidos en la tabla.`, paid: (n: number): string => `La tabla quedó bien: el mismo número cae en la misma fila. Pero pagaste ${n} otra vez, para nada.`, right: "La tabla quedó bien, y solo pagaste lo que faltaba.",
+    },
+    triage: {
+      q: "¿Quién los atiende?", doors: { large: "Especialista, a todos", small: "Enfermería, a todos", sure: "Enfermería, y si tiene dudas lo pasa", check: "Enfermería, y alguien revisa el resultado" }, by: { small: "Lo vio enfermería.", large: "Lo vio el especialista.", both: "Primero enfermería, después el especialista." }, wrong: "Y la respuesta estaba mal.",
+      cost: "Costo", bad: "Mal respondidos", of: (a: number, b: number): string => `${a} de ${b}`,
+      say: { large: "Todos bien, y es la forma más cara.", small: "Casi gratis. Pero los difíciles salen mal.", sure: "Más barato, pero hay quien se equivoca y está muy seguro.", check: "Los difíciles pagan dos veces, y aun así es mucho más barato. Aquí la revisión lo atrapa todo; en la vida real, hay que medirla." },
+    },
+    binder: {
+      saved: "La pregunta guardada", answer: "Su respuesta", q: "¿Cuánto se tienen que parecer?", cut: (n: number): string => `${n} o más`, right: "La misma pregunta: respondida al instante", wrong: "¡Era otra pregunta! Recibe una respuesta ajena", new: "Pasa al modelo",
+      say: (a: number, b: number, c: number): string => `${a} bien y al instante, ${b} mal, y ${c} ${c === 1 ? "pasa" : "pasan"} al modelo.`,
+    },
+    quota: {
+      q: "¿Qué tope tiene cada equipo?", none: "Ninguno", calls: (n: number): string => `${n} llamadas por minuto`, tokens: (n: number): string => `${n} mil tokens por minuto`, room: (n: number): string => `Lo que comparten: ${n} mil tokens por minuto`, drawn: (x: string): string => `Miles de tokens usados. ${x}`, of: (a: number, b: number): string => `${a} de ${b} llamadas`,
+      free: "El que llega primero, pasa primero.", still: "El primer equipo hace pocas llamadas, así que el tope ni lo toca. Pero son enormes.", cut: (x: string[]): string => `Sin lugar: ${x.join(", ")}.`, right: "El que manda cosas enormes llega a su propio tope. Los demás ni se enteran.",
     },
     verify: {
       sources: "Las fuentes", answer: "La respuesta", keep: "Dejarla", drop: "Quitarla", quote: (x: string): string => `Cita: «${x}»`, look: "Mira de nuevo.",

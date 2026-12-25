@@ -471,3 +471,129 @@ export function under(items: { x: number; y: number; w: number; h?: number }[], 
   const k = items.findLastIndex((i) => x >= i.x && x < i.x + i.w && y >= i.y && y < i.y + (i.h ?? 1));
   return k < 0 ? null : k;
 }
+
+// ---------- Serving a model: memory, speed and money
+
+/** How the memory of some cards is shared out, in GB: the model once, something set aside on each card, and the rest in equal rooms. */
+export function load(cards: number, card: number, aside: number, model: number, each: number): { free: number; people: number } {
+  const free = cards * (card - aside) - model;
+  return { free, people: Math.max(0, Math.floor(free / each)) };
+}
+
+/** Answers of different lengths on a few seats. `wait`: nobody gets on until everyone has got off. The seat and the moment of each one. */
+export function ride(steps: number[], seats: number, wait: boolean): { rides: { seat: number; from: number }[]; end: number } {
+  const free = Array<number>(seats).fill(0);
+  const rides = steps.map((n, k) => {
+    if (wait && k % seats === 0) free.fill(Math.max(...free));
+    const seat = wait ? k % seats : free.indexOf(Math.min(...free)), from = free[seat];
+    free[seat] += n;
+    return { seat, from };
+  });
+  return { rides, end: Math.max(...free) };
+}
+
+/** Groups that come into a room: each one gets a whole table, or (`grow`) as many tables as it needs. The chairs of each group that fits. */
+export function seating(groups: number[], room: number, table: number, grow: boolean): number[] {
+  const given: number[] = [];
+  let left = room;
+  for (const g of groups) {
+    const n = grow ? Math.ceil(g / table) * table : table;
+    if (n > left) break;
+    given.push(n); left -= n;
+  }
+  return given;
+}
+
+/** A big square of numbers added up piece by piece, across and then down. After `done` pieces: each row's total so far, and the last piece. */
+export function ledger(rows: number[][], piece: number, done: number): { totals: number[]; last: [number, number] | null } {
+  const across = rows[0].length / piece, totals = rows.map(() => 0);
+  let last: [number, number] | null = null;
+  for (let k = 0; k < done; k++) {
+    const r = Math.floor(k / across) * piece, c = (k % across) * piece;
+    last = [r, c];
+    for (let i = r; i < r + piece; i++) for (let j = c; j < c + piece; j++) totals[i] += rows[i][j];
+  }
+  return { totals, last };
+}
+
+const DIGITS: Record<string, string[]> = { "2": ["###", "..#", "###", "#..", "###"], "4": ["#.#", "#.#", "###", "..#", "..#"], h: ["#..", "#..", "###", "#.#", "#.#"] };
+/** A small picture, 40 × 24, as light from 0 to 1: the sky, the sun, two hills, and a sign with faint letters. */
+export function shade(x: number, y: number): number {
+  if (x >= 23 && x < 38 && y >= 13 && y < 22) {
+    const at = [..."24h"].findIndex((_, k) => x >= 25 + 4 * k && x < 28 + 4 * k), d = at >= 0 && y >= 15 && y < 20 ? DIGITS["24h"[at]][y - 15][x - 25 - 4 * at] : ".";
+    return d === "#" ? 0.845 : 0.92;
+  }
+  if (Math.hypot(x - 9, y - 6) < 3.6) return 1;
+  const near = 17 - 4 * Math.sin((x + 4) / 9), far = 13 - 3 * Math.sin((x - 14) / 7);
+  if (y > near) return 0.12 + 0.01 * (y - near);
+  if (y > far) return 0.3 + 0.012 * (y - far);
+  return 0.5 + 0.02 * y - 0.004 * Math.hypot(x - 9, y - 6);
+}
+/** The same light, with only as many steps as fit in that many bits. */
+export const flatten = (v: number, bits: number): number => Math.round(v * (2 ** bits - 1)) / (2 ** bits - 1);
+
+/** Numbers saved in few bits: whole numbers, and one ruler (the size of a step) for each group. What is saved, and what comes back. */
+export function squeeze(values: number[], bits: number, group: number): { saved: number[]; back: number[] } {
+  const saved: number[] = [], back: number[] = [], top = 2 ** (bits - 1) - 1;
+  for (let k = 0; k < values.length; k += group) {
+    const part = values.slice(k, k + group), step = Math.max(...part.map(Math.abs)) / top;
+    for (const v of part) { const n = Math.round(v / step) || 0; saved.push(n); back.push(n * step); }
+  }
+  return { saved, back };
+}
+
+/** Writing with a helper that guesses `k` words: the big one keeps them up to the first wrong one, and writes the next word itself. One entry per turn. */
+export function guesses(right: boolean[], k: number): { kept: number; thrown: number; own: boolean }[] {
+  const turns: { kept: number; thrown: number; own: boolean }[] = [];
+  for (let at = 0; at < right.length;) {
+    const tried = Math.min(k, right.length - at);
+    let kept = 0;
+    while (kept < tried && right[at + kept]) kept++;
+    at += kept;
+    const own = at < right.length;
+    if (own) at++;
+    turns.push({ kept, thrown: tried - kept, own });
+  }
+  return turns;
+}
+
+export type Watch = "chef" | "queue" | "clock";
+export interface Morning { before: number; after: number; at: number; each: number; kitchens: number; minutes: number }
+/** Orders jump at minute `at`. How many are waiting at the end of each minute, by what makes you open more kitchens and how long one takes to warm up.
+ *  When they open, they open enough of them for the new orders and two more, to catch up. */
+export function rush({ before, after, at, each, kitchens, minutes }: Morning, watch: Watch, warm: number): number[] {
+  const out: number[] = [];
+  let queue = 0, ready = watch === "clock" ? at : Infinity;
+  for (let m = 0; m < minutes; m++) {
+    if (watch === "queue" && ready === Infinity && queue > 0) ready = m + warm;
+    queue = Math.max(0, queue + (m < at ? before : after) - each * (m >= ready ? Math.ceil(after / each) + 2 : kitchens));
+    out.push(queue);
+  }
+  return out;
+}
+
+export type Again = "new" | "same" | "gaps";
+/** A job sent again after some items failed: how many rows each one ends up with, and how many you pay for twice. */
+export const resend = (got: boolean[], how: Again): { rows: number[]; twice: number } =>
+  ({ rows: got.map((ok) => (ok && how === "new" ? 2 : 1)), twice: how === "gaps" ? 0 : got.filter(Boolean).length });
+
+export type Door = "large" | "small" | "sure" | "check";
+/** Who sees each case, which ones are left badly answered, and the cost, with the big one's price as 100. The small one gets the hard ones wrong. */
+export function triage(cases: { hard: boolean; sure: boolean }[], how: Door, small: number): { by: ("small" | "large" | "both")[]; wrong: boolean[]; cost: number } {
+  const by = cases.map((c) => (how === "large" ? "large" : how === "small" || (how === "sure" ? c.sure : !c.hard) ? "small" : "both") as "small" | "large" | "both");
+  return { by, wrong: cases.map((c, k) => c.hard && by[k] === "small"), cost: by.reduce((a, x) => a + (x === "large" ? 100 : x === "small" ? small : small + 100), 0) };
+}
+
+/** A saved answer and new questions: which ones get it, and whether they were asking the same thing. */
+export const binder = (asks: { close: number; same: boolean }[], cut: number): ("right" | "wrong" | "new")[] =>
+  asks.map((x) => (x.close < cut ? "new" : x.same ? "right" : "wrong"));
+
+/** Everyone shares so many tokens a minute, first come, first served. How many calls of each team get through. */
+export function quota(teams: { calls: number; size: number }[], room: number, cap: { calls?: number; tokens?: number } = {}): number[] {
+  let left = room;
+  return teams.map(({ calls, size }) => {
+    const n = Math.min(calls, cap.calls ?? calls, Math.floor((cap.tokens ?? Infinity) / size), Math.floor(left / size));
+    left -= n * size;
+    return n;
+  });
+}

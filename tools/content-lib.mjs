@@ -307,6 +307,44 @@ function lessonStep(f, x, t, list, E) {
       list(`${g}.items`, y.items, 2, 8, (h, x) => { t(`${h}.label`, x.label, { max: 6, es: false }); if (!(x.x >= 0 && x.y >= 0 && x.w >= 1 && x.x + x.w <= 5 && x.y + (x.h ?? 1) <= 6)) E(`${h}: outside the 5 x 6 screen`); });
       if (!y.items?.[y.want]) E(`${g}.want: no such thing on the screen`);
     });
+  } else if (s?.kind === "load") {
+    if (!(s.card > s.aside && s.aside > 0 && s.want > 0)) E(`${f}.show: want card > aside > 0, and how many people you want`);
+    if (!(s.cards?.length >= 2 && s.cards.length <= 4) || !rising(s.cards)) E(`${f}.show.cards: want 2-4 rising counts`);
+    list(`${f}.show.models`, s.models, 2, 4, (g, y) => { t(`${g}.label`, y.label, { max: 6, es: false }); if (!(y.size > 0)) E(`${g}.size: want GB`); });
+    list(`${f}.show.each`, s.each, 1, 3, (g, y) => { t(`${g}.label`, y.label, { max: 6, es: false }); if (!(y.size > 0)) E(`${g}.size: want GB`); });
+  } else if (s?.kind === "ride") {
+    if (!(s.seats >= 2 && s.seats <= 4)) E(`${f}.show.seats: want 2-4`);
+    list(`${f}.show.jobs`, s.jobs, 4, 9, (g, y) => { t(`${g}.label`, y.label, { max: 1, es: false }); if (!(Number.isInteger(y.steps) && y.steps >= 2 && y.steps <= 12)) E(`${g}.steps: want 2-12`); });
+  } else if (s?.kind === "seating") {
+    if (!(s.room % 8 === 0 && s.room <= 40 && s.big > s.small && s.small > 1 && s.groups?.length >= 4 && s.groups.length <= 9 && s.groups.every((x) => x > 0 && x <= s.big))) E(`${f}.show: want a room in rows of 8 (up to 40), big > small > 1, and 4-9 groups that fit at the big table`);
+  } else if (s?.kind === "ledger") {
+    if (!(s.rows?.length >= 4 && s.rows.length <= 6 && s.rows.length % s.piece === 0 && s.rows.every((r) => r.length === s.rows.length && r.every((x) => Number.isInteger(x) && x >= 0 && x < 10)))) E(`${f}.show.rows: want a square of 4-6 one-digit numbers that the piece divides`);
+  } else if (s?.kind === "picture") {
+    if (!(s.bits?.length >= 3 && s.bits.length <= 5 && s.bits[0] === 8 && s.bits.every((x, k) => x >= 1 && (!k || x < s.bits[k - 1])))) E(`${f}.show.bits: want 3-5, from 8 down`);
+  } else if (s?.kind === "rulers") {
+    if (!(s.values?.length === 2 * s.group && s.group >= 3 && s.group <= 4 && s.bits?.every((x) => x >= 2 && x <= 8))) E(`${f}.show: want two groups of 3-4 numbers, and bits from 2 to 8`);
+  } else if (s?.kind === "guess") {
+    list(`${f}.show.words`, s.words, 8, 16, (g, y) => t(g, y, { max: 2, es: false }));
+    list(`${f}.show.wrong`, s.wrong, 1, 4, (g, y) => { t(`${g}.says`, y.says, { max: 2, es: false }); if (!(y.at > 0 && y.at < s.words?.length)) E(`${g}.at: no such word`); });
+    if (!(s.sizes?.length >= 3 && s.sizes.length <= 4 && s.sizes[0] === 0) || !rising(s.sizes)) E(`${f}.show.sizes: want 3-4 rising from 0`);
+  } else if (s?.kind === "rush") {
+    const m = s.morning ?? {};
+    if (!(m.before <= m.each * m.kitchens && m.after > m.each * m.kitchens && m.at > 0 && m.at < m.minutes && m.minutes <= 40)) E(`${f}.show.morning: want kitchens that manage before the jump and don't after it, in up to 40 minutes`);
+    if (s.warms?.length !== 2 || s.watch?.length !== 3) E(`${f}.show: want two warm-up times and the three things to watch`);
+  } else if (s?.kind === "resend") {
+    if (!(s.items?.length >= 6 && s.items.length <= 10 && s.items.every((x) => ["ok", "error", "none"].includes(x)) && s.items.includes("ok") && s.items.includes("error") && s.items.includes("none"))) E(`${f}.show.items: want 6-10 of ok, error and none, with all three`);
+  } else if (s?.kind === "triage") {
+    list(`${f}.show.cases`, s.cases, 6, 10, (g, y) => t(`${g}.text`, y.text, { max: 12, es: false }));
+    if (!s.cases?.some((y) => y.hard && y.sure) || !s.cases.some((y) => y.hard && !y.sure) || !s.cases.some((y) => !y.hard)) E(`${f}.show.cases: want easy ones, and hard ones with and without doubts`);
+    if (!(s.small > 0 && s.small < 50) || !(s.doors?.length >= 3)) E(`${f}.show: want what the small one costs (out of 100), and 3-4 ways`);
+  } else if (s?.kind === "binder") {
+    t(`${f}.show.saved`, s.saved, { max: 14, es: false }); t(`${f}.show.answer`, s.answer, { max: 20, es: false });
+    list(`${f}.show.asks`, s.asks, 5, 8, (g, y) => t(`${g}.text`, y.text, { max: 14, es: false }));
+    if (!s.asks?.every((y, k) => !k || y.close < s.asks[k - 1].close)) E(`${f}.show.asks: want them from the most alike to the least`);
+    if (!(s.cuts?.length >= 3 && s.cuts.length <= 4) || !rising(s.cuts)) E(`${f}.show.cuts: want 3-4 rising`);
+  } else if (s?.kind === "quota") {
+    list(`${f}.show.teams`, s.teams, 2, 4, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); if (!(y.calls > 0 && y.size > 0)) E(`${g}: want its calls and their size`); });
+    if (!(s.room > 0 && s.calls >= s.teams?.[0]?.calls && s.tokens < s.teams[0].calls * s.teams[0].size)) E(`${f}.show: want a limit on calls that the first team doesn't reach, and one on tokens that it does`);
   } else if (s?.kind === "odds") {
     if (!(s.rates?.length >= 2 && s.rates.length <= 4) || !rising(s.rates) || !s.rates.every((x) => x > 0 && x < 100)) E(`${f}.show.rates: want 2-4 rising percentages`);
     if (!(s.steps?.length >= 2 && s.steps.length <= 4) || !rising(s.steps) || !s.steps.every((x) => Number.isInteger(x) && x > 0)) E(`${f}.show.steps: want 2-4 rising counts`);

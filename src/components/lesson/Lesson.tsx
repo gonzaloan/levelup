@@ -16,6 +16,7 @@ import { Factory, Folder, Gap, Photo, Strips, Think } from "./Adapt";
 import { Fit, Napkin } from "./Design";
 import { Hops, Match, Notes, Ranks, Replica, Web, Zones } from "./Find";
 import { Bridge, Crash, Crew, Notebook, Replan, Rounds, Screen, Table } from "./Team";
+import { Binder, Guess, Ledger, Load, Picture, Quota, Resend, Ride, Rulers, Rush, Seating, Triage } from "./Serve";
 import { Cut, Filter, Page, Rerank, Search, Verify } from "./Rag";
 import s from "./lesson.module.css";
 
@@ -101,6 +102,18 @@ function Show({ show, locale }: { show: NonNullable<LessonStep["show"]>; locale:
     case "bridge": return <Bridge locale={locale} />;
     case "crash": return <Crash steps={show.steps.map(named)} locale={locale} />;
     case "screen": return <Screen goal={t(show.goal, locale)} shots={show.shots.map((x) => ({ ...x, items: x.items.map(named) }))} done={t(show.done, locale)} locale={locale} />;
+    case "load": return <Load card={show.card} aside={show.aside} cards={show.cards} models={show.models.map(named)} each={show.each.map(named)} want={show.want} locale={locale} />;
+    case "ride": return <Ride seats={show.seats} jobs={show.jobs.map(named)} locale={locale} />;
+    case "seating": return <Seating room={show.room} big={show.big} small={show.small} groups={show.groups} locale={locale} />;
+    case "ledger": return <Ledger rows={show.rows} piece={show.piece} locale={locale} />;
+    case "picture": return <Picture bits={show.bits} locale={locale} />;
+    case "rulers": return <Rulers values={show.values} group={show.group} bits={show.bits} locale={locale} />;
+    case "guess": return <Guess words={show.words.map((x) => t(x, locale))} wrong={show.wrong.map((x) => ({ at: x.at, says: t(x.says, locale) }))} sizes={show.sizes} locale={locale} />;
+    case "rush": return <Rush morning={show.morning} warms={show.warms} watch={show.watch} locale={locale} />;
+    case "resend": return <Resend items={show.items} locale={locale} />;
+    case "triage": return <Triage cases={show.cases.map((x) => ({ ...x, text: t(x.text, locale) }))} small={show.small} doors={show.doors} locale={locale} />;
+    case "binder": return <Binder saved={t(show.saved, locale)} answer={t(show.answer, locale)} asks={show.asks.map((x) => ({ ...x, text: t(x.text, locale) }))} cuts={show.cuts} locale={locale} />;
+    case "quota": return <Quota room={show.room} teams={show.teams.map(named)} calls={show.calls} tokens={show.tokens} locale={locale} />;
     case "odds": return <Odds rates={show.rates} steps={show.steps} again={show.again} locale={locale} />;
     case "clock": return <Clock tasks={show.tasks.map(named)} unit={show.unit} limit={show.limit} locale={locale} />;
     case "vote": return <Vote voters={show.voters.map((v) => t(v, locale))} cases={show.cases.map((c) => ({ ...c, text: t(c.text, locale) }))} locale={locale} />;

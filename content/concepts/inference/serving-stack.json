@@ -4,56 +4,205 @@
   "level": "advanced",
   "title": { "en": "Self-hosted serving stack", "es": "Stack de serving self-hosted" },
   "aliases": ["vLLM", "SGLang", "TensorRT-LLM", "TGI", "KServe", "Ray Serve", "NVIDIA Dynamo", "LLM inference server"],
-  "tldr": {
-    "en": "An inference engine (vLLM, SGLang, TensorRT-LLM) does the batching and KV-cache work on the GPUs; a platform layer (Kubernetes, KServe, Ray Serve, Dynamo) routes, scales on queue depth and hides minutes-long cold starts.",
-    "es": "Un motor de inferencia (vLLM, SGLang, TensorRT-LLM) hace el batching y la gestión del KV cache en las GPUs; una capa de plataforma (Kubernetes, KServe, Ray Serve, Dynamo) enruta, escala según la cola y esconde arranques en frío de varios minutos."
-  },
+  "tldr": { "en": "To serve your own model you need two programs. One gets the most out of each GPU. The other one opens more copies when there's a line. The hard part: a new copy takes minutes to be ready.", "es": "Para servir tu propio modelo necesitas dos programas. Uno aprovecha al máximo cada GPU. El otro abre más copias cuando hay fila. Lo difícil: una copia nueva tarda minutos en estar lista." },
   "analogy": {
     "en": "A restaurant: the engine is the chef cooking many orders at once on one stove; the platform is the manager who watches the ticket queue and opens a second kitchen, which takes 20 minutes to heat up.",
     "es": "Un restaurante: el motor es el chef que cocina muchos pedidos a la vez en una estufa; la plataforma es el gerente que vigila la fila de comandas y abre una segunda cocina, que tarda 20 minutos en calentarse."
   },
+  "lesson": [
+    {
+      "title": { "en": "Monday at nine", "es": "El lunes a las nueve" },
+      "body": { "en": "A restaurant with two kitchens. They're enough… until Monday at nine, when three times as many orders arrive. You can open more, but a cold kitchen takes a while to heat up.\n\nGet the line as short as you can.", "es": "Un restaurante con dos cocinas. Alcanzan… hasta el lunes a las nueve, cuando llega el triple de pedidos. Puedes abrir más, pero una cocina fría tarda en calentarse.\n\nLogra que la fila sea lo más corta posible." },
+      "show": {
+        "kind": "rush",
+        "morning": { "before": 4, "after": 12, "at": 4, "each": 2, "kitchens": 2, "minutes": 40 },
+        "warms": [12, 3],
+        "watch": ["chef", "queue", "clock"]
+      }
+    },
+    {
+      "title": { "en": "Two jobs, two programs", "es": "Dos trabajos, dos programas" },
+      "body": { "en": "In the kitchen there's a **cook**, who makes many dishes at once on one stove. And there's a **manager**, who decides how many kitchens to open.\n\nWith your own model it's the same. The cook is the *engine*: vLLM, SGLang, TensorRT-LLM. The manager is the *platform*: Kubernetes, KServe, Ray Serve.", "es": "En la cocina hay quien **cocina**: hace muchos platos a la vez en un solo fuego. Y hay quien **administra**: decide cuántas cocinas abrir.\n\nCon tu propio modelo es igual. Cocina el *motor*: vLLM, SGLang, TensorRT-LLM. Administra la *plataforma*: Kubernetes, KServe, Ray Serve." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Whose job is it?", "es": "¿A quién le toca?" },
+        "bins": [
+          { "en": "The engine", "es": "Al motor" },
+          { "en": "The platform", "es": "A la plataforma" }
+        ],
+        "items": [
+          {
+            "text": { "en": "Write 30 answers at the same time", "es": "Escribir 30 respuestas a la vez" },
+            "bin": 0,
+            "why": { "en": "That's cooking: it happens inside one GPU.", "es": "Eso es cocinar: pasa dentro de una GPU." }
+          },
+          {
+            "text": { "en": "Open another copy when there's a line", "es": "Abrir otra copia cuando hay fila" },
+            "bin": 1,
+            "why": { "en": "The engine only sees its own kitchen.", "es": "El motor solo ve su propia cocina." }
+          },
+          {
+            "text": { "en": "Share the memory among the chats", "es": "Repartir la memoria entre los chats" },
+            "bin": 0,
+            "why": { "en": "It hands out the blocks for each chat's notes.", "es": "Entrega los bloques para las notas de cada chat." }
+          },
+          {
+            "text": { "en": "Replace a copy that died", "es": "Reemplazar una copia que se murió" },
+            "bin": 1,
+            "why": { "en": "Someone from outside has to notice.", "es": "Alguien de afuera tiene que darse cuenta." }
+          },
+          {
+            "text": { "en": "Send Ana to the copy that already knows her chat", "es": "Mandar a Ana a la copia que ya conoce su chat" },
+            "bin": 1,
+            "why": { "en": "To choose a copy, you have to see all of them.", "es": "Para elegir una copia, hay que verlas todas." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "What do you look at to open another one?", "es": "¿Qué miras para abrir otra?" },
+      "body": { "en": "With a normal web page, you look at how busy the processor is. Here that doesn't work. And the number for the GPU is worse: it fools you.", "es": "Con una página web normal, miras qué tan ocupado está el procesador. Aquí eso no sirve. Y el número de la GPU es peor: engaña." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "What do you look at?", "es": "¿Qué miras?" },
+        "options": [
+          {
+            "label": { "en": "The processor (CPU)", "es": "El procesador (CPU)" },
+            "rows": [
+              { "label": { "en": "With 1 person", "es": "Con 1 persona" }, "value": { "en": "low", "es": "bajo" }, "size": 10 },
+              { "label": { "en": "With a line of 40", "es": "Con una fila de 40" }, "value": "~15%", "size": 15, "bad": true }
+            ],
+            "note": { "en": "The work is done by the GPU. The processor hardly notices.", "es": "El trabajo lo hace la GPU. El procesador ni se entera." }
+          },
+          {
+            "label": { "en": "“GPU usage”", "es": "El «uso de la GPU»" },
+            "rows": [
+              { "label": { "en": "With 1 person", "es": "Con 1 persona" }, "value": "~100%", "size": 100, "bad": true },
+              { "label": { "en": "With a line of 40", "es": "Con una fila de 40" }, "value": "~100%", "size": 100, "bad": true }
+            ],
+            "note": { "en": "It says if it's doing something, not if there's room for more.", "es": "Dice si está haciendo algo, no si queda lugar." }
+          },
+          {
+            "label": { "en": "The line", "es": "La fila" },
+            "rows": [
+              { "label": { "en": "With 1 person", "es": "Con 1 persona" }, "value": "0", "size": 0 },
+              { "label": { "en": "With a line of 40", "es": "Con una fila de 40" }, "value": "40", "size": 100 }
+            ],
+            "note": { "en": "It tells you exactly what you want to know: is anyone waiting?", "es": "Dice justo lo que quieres saber: ¿alguien espera?" }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Why does it take so long to start?", "es": "¿Por qué tarda tanto en empezar?" },
+      "body": { "en": "A new copy has to get a machine, download the program, and load the whole model: ~140 GB for a 70B. A team measured it:", "es": "Una copia nueva tiene que conseguir una máquina, bajar el programa y cargar el modelo entero: ~140 GB en uno de 70B. Un equipo lo midió:" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "Where is the model?", "es": "¿Dónde está el modelo?" },
+        "options": [
+          {
+            "label": { "en": "Far away, in the cloud", "es": "Lejos, en la nube" },
+            "rows": [
+              {
+                "label": { "en": "Time until it answers", "es": "Tiempo hasta que responde" },
+                "value": "~12 min",
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "By the time it's ready, the people have already left.", "es": "Cuando está lista, la gente ya se fue." }
+          },
+          {
+            "label": { "en": "On the machine's own disk", "es": "En el disco de la máquina" },
+            "rows": [
+              { "label": { "en": "Time until it answers", "es": "Tiempo hasta que responde" }, "value": "~3 min", "size": 25 }
+            ],
+            "note": { "en": "You leave it there beforehand. It's the change that helps the most.", "es": "La dejas ahí de antemano. Es el cambio que más ayuda." }
+          },
+          {
+            "label": { "en": "Always on", "es": "Siempre encendida" },
+            "rows": [
+              { "label": { "en": "Time until it answers", "es": "Tiempo hasta que responde" }, "value": "0", "size": 0 }
+            ],
+            "note": { "en": "You pay for it even at night. But at least one has to be like this.", "es": "La pagas hasta de noche. Pero al menos una tiene que estar así." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The copy that never finishes starting", "es": "La copia que nunca termina de arrancar" },
+      "body": { "en": "The platform checks if each copy is alive. If it doesn't answer, it turns it off and starts another. It's a good idea… almost always.", "es": "La plataforma revisa si cada copia está viva. Si no responde, la apaga y arranca otra. Es una buena idea… casi siempre." },
+      "show": {
+        "kind": "trace",
+        "q": { "en": "The new copy turns off and on again and again. Which line is to blame?", "es": "La copia nueva se apaga y se enciende una y otra vez. ¿Qué línea tiene la culpa?" },
+        "spans": [
+          {
+            "label": { "en": "Get a machine", "es": "Conseguir la máquina" },
+            "saw": { "en": "Ready. It has the GPU that was asked for.", "es": "Lista. Tiene la GPU que se pidió." }
+          },
+          {
+            "label": { "en": "Load the model", "es": "Cargar el modelo" },
+            "saw": { "en": "It's going well: 60 of 140 GB. It will finish in 2 more minutes.", "es": "Va bien: 60 de 140 GB. Terminará en 2 minutos más." }
+          },
+          {
+            "label": { "en": "Is it alive?", "es": "¿Está viva?" },
+            "saw": { "en": "It hasn't answered in 60 seconds. I'm turning it off.", "es": "No responde hace 60 segundos. La apago." }
+          },
+          {
+            "label": { "en": "Start again", "es": "Arrancar de nuevo" },
+            "saw": { "en": "New copy. Loading the model from zero.", "es": "Copia nueva. Cargando el modelo desde cero." }
+          }
+        ],
+        "guilty": 2,
+        "why": { "en": "It was loading, not dead. While it's starting, you have to give it more time. In Kubernetes that's the startupProbe.", "es": "Estaba cargando, no muerta. Mientras arranca, hay que darle más tiempo. En Kubernetes eso es el startupProbe." }
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "Three rules, one on top of the other: the line, the clock, and never zero.", "es": "Tres reglas, una encima de la otra: la fila, el reloj, y nunca cero." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "How many copies?", "es": "¿Cuántas copias?" },
+        "source": "def copies(now, waiting, clock):\n    want = now\n    if waiting > 10:\n        want = now + 2\n    if clock == \"Mon 08:30\":\n        want = max(want, 6)\n    return max(want, 2)"
+      }
+    },
+    {
+      "title": { "en": "When isn't it needed?", "es": "¿Cuándo no hace falta?" },
+      "body": { "en": "Almost always, at first. If few people use it or they come in bursts, paying someone to serve it to you is cheaper than a GPU turned on day and night ([[api-vs-self-host|how to decide]]). It's worth it if your data can't leave, if the model is yours, or if there's a lot of work and it's steady.", "es": "Casi siempre, al principio. Si lo usa poca gente o llega de golpe, pagarle a alguien para que te lo sirva sale más barato que una GPU encendida día y noche ([[api-vs-self-host|cómo decidir]]). Vale la pena si tus datos no pueden salir, si el modelo es tuyo, o si hay mucho trabajo y es parejo." },
+      "ask": {
+        "q": { "en": "To save money, you turn off every copy at night. At 7:00 the first person writes. What happens?", "es": "Para ahorrar, apagas todas las copias de noche. A las 7:00 escribe la primera persona. ¿Qué pasa?" },
+        "options": [
+          { "en": "They wait several minutes", "es": "Espera varios minutos" },
+          { "en": "It answers a bit more slowly", "es": "Le responde un poco más lento" },
+          { "en": "Nothing: it turns on instantly", "es": "Nada: se enciende al instante" }
+        ],
+        "answer": 0,
+        "why": { "en": "It has to load the whole model. If someone is waiting, always leave at least one on.", "es": "Hay que cargar el modelo entero. Si hay alguien esperando, deja siempre al menos una encendida." }
+      }
+    }
+  ],
   "explain": {
     "en": "A self-hosted stack has two layers.\n\n**The engine** runs one model on one or more GPUs: [[continuous-batching]], [[paged-attention]] KV memory, prefix caching and an OpenAI-compatible API.\n\n- **vLLM**: the default; widest model and hardware support, multi-LoRA.\n- **SGLang**: RadixAttention keeps shared prefixes in a radix tree; strong for agents, few-shot and multi-turn traffic.\n- **TensorRT-LLM**: NVIDIA's optimized kernels and FP8/FP4 paths; often the fastest on NVIDIA hardware, more complex to operate.\n- **TGI**: Hugging Face's server, in maintenance mode since late 2025 (repo archived March 2026); HF itself now points to vLLM and SGLang.\n- **llama.cpp / Ollama**: quantized GGUF models on laptops and CPUs; for development, not fleets.\n\n**The platform** turns replicas into a service: Kubernetes GPU node pools, KServe or Ray Serve for deploys and autoscaling, and NVIDIA Dynamo or llm-d for KV-aware routing and disaggregated prefill/decode.\n\nThree rules that differ from web serving:\n\n1. **Scale on queue depth or KV-cache usage, not CPU.** CPU says nothing, and GPU util% reads ~100% even at batch 1.\n2. **Cold starts take minutes.** A GPU node, a ~10 GB image and 140 GB of weights: keep a warm floor and pre-stage weights.\n3. **Tensor parallelism stays inside one NVLink node**; across nodes, use pipeline parallelism.\n\n**Multi-LoRA** serves dozens of fine-tunes from one copy of the base model.",
     "es": "Un stack self-hosted tiene dos capas.\n\n**El motor** corre un modelo en una o varias GPUs: [[continuous-batching]], memoria KV con [[paged-attention]], prefix caching y una API compatible con OpenAI.\n\n- **vLLM**: la opción por defecto; el soporte más amplio de modelos y hardware, multi-LoRA.\n- **SGLang**: RadixAttention guarda los prefijos compartidos en un árbol radix; brilla con agentes, few-shot y conversaciones de varios turnos.\n- **TensorRT-LLM**: kernels optimizados de NVIDIA y rutas FP8/FP4; suele ser el más rápido en hardware NVIDIA, pero es más complejo de operar.\n- **TGI**: el servidor de Hugging Face, en modo mantenimiento desde fines de 2025 (repo archivado en marzo de 2026); HF mismo recomienda ahora vLLM y SGLang.\n- **llama.cpp / Ollama**: modelos GGUF cuantizados en laptops y CPU; para desarrollo, no para flotas.\n\n**La plataforma** convierte réplicas en un servicio: node pools de GPU en Kubernetes, KServe o Ray Serve para deploys y autoescalado, y NVIDIA Dynamo o llm-d para routing que conoce el KV cache y prefill/decode desagregados.\n\nTres reglas que cambian respecto al serving web:\n\n1. **Escala según la cola o el uso del KV cache, no por CPU.** La CPU no dice nada y el % de uso de la GPU marca ~100% incluso con batch 1.\n2. **Los arranques en frío tardan minutos.** Un nodo GPU, una imagen de ~10 GB y 140 GB de pesos: mantén un mínimo de réplicas encendidas y precarga los pesos.\n3. **El tensor parallelism se queda dentro de un nodo con NVLink**; entre nodos, usa pipeline parallelism.\n\nEl **multi-LoRA** sirve decenas de fine-tunes desde una sola copia del modelo base."
   },
   "keyPoints": [
-    {
-      "en": "**vLLM** is the default engine; SGLang shines on shared prefixes; TensorRT-LLM is often fastest but harder to run.",
-      "es": "**vLLM** es el motor por defecto; SGLang brilla con prefijos compartidos; TensorRT-LLM suele ser el más rápido, pero es más difícil de operar."
-    },
-    {
-      "en": "Don't autoscale on CPU or **GPU util%**: it reads ~100% even at batch 1.",
-      "es": "No escales por CPU ni por **% de uso de GPU**: marca ~100% incluso con batch 1."
-    },
-    {
-      "en": "Hide **cold starts** with a warm floor of replicas and weights pre-staged on the nodes.",
-      "es": "Oculta los **cold starts** con un piso de réplicas calientes y los pesos precargados en los nodos."
-    },
-    {
-      "en": "Keep **tensor parallelism** inside one NVLink node; across nodes, use pipeline parallelism.",
-      "es": "Mantén el **tensor parallelism** dentro de un nodo NVLink; entre nodos, usa pipeline parallelism."
-    },
-    {
-      "en": "**Multi-LoRA** serves dozens of fine-tunes from one copy of the base model.",
-      "es": "**Multi-LoRA** sirve decenas de fine-tunes con una sola copia del modelo base."
-    }
+    { "en": "**Two programs:** the engine (vLLM, SGLang) gets the most out of a GPU. The platform opens and closes copies.", "es": "**Dos programas:** el motor (vLLM, SGLang) aprovecha la GPU. La plataforma abre y cierra copias." },
+    { "en": "**Look at the line,** not at the processor or \"GPU usage\": that one says ~100% even with one person.", "es": "**Mira la fila,** no el procesador ni el «uso de la GPU»: ese dice ~100% hasta con una persona." },
+    { "en": "**Starting takes minutes.** Leave the model on the machine's disk, and always one copy on.", "es": "**Arrancar tarda minutos.** Deja el modelo en el disco de la máquina, y siempre una copia encendida." },
+    { "en": "**If you know when they'll come,** open beforehand.", "es": "**Si sabes cuándo van a llegar,** abre antes." },
+    { "en": "**A split model** has to stay inside one machine: between two, the network is too slow.", "es": "**Un modelo repartido** tiene que quedarse en una sola máquina: entre dos, la red es muy lenta." }
   ],
   "diagram": {
-    "code": "flowchart LR\n  C[Clients] --> G[\"Gateway<br/>auth, quotas\"]\n  G --> R[KV-aware router]\n  R --> P1[\"vLLM replica<br/>TP=4\"]\n  R --> P2[\"vLLM replica<br/>TP=4\"]\n  W[(\"Weights<br/>S3 / NVMe\")] -.->|load at start| P1\n  W -.-> P2\n  P1 -->|queue, KV usage| M[Prometheus]\n  P2 --> M\n  M --> A[\"KEDA / HPA\"]\n  A -->|add replica| K[GPU node pool]",
-    "caption": {
-      "en": "Engines batch on the GPUs; the platform routes by prefix, scales on queue depth and pre-stages weights to shorten cold starts.",
-      "es": "Los motores hacen batching en las GPUs; la plataforma enruta por prefijo, escala según la cola y precarga los pesos para acortar los arranques en frío."
-    }
+    "code": "flowchart TD\n  C[\"People\"] --> R[\"Router<br/>chooses a copy\"]\n  R --> P1[\"Copy 1<br/>vLLM\"]\n  R --> P2[\"Copy 2<br/>vLLM\"]\n  P1 -->|\"how many wait?\"| M[\"Platform\"]\n  P2 --> M\n  M -->|\"there's a line\"| N[\"Open copy 3\"]\n  D[(\"Model on the<br/>machine's disk\")] -.->|\"loads in minutes\"| N",
+    "caption": { "en": "At the top, the usual path of a question. At the bottom, what happens when there's a line: the platform sees it and opens another copy. The dotted arrow is the slow part, so have the model close by.", "es": "Arriba, el camino de siempre de una pregunta. Abajo, lo que pasa cuando hay fila: la plataforma la ve y abre otra copia. La flecha punteada es lo lento: por eso, ten el modelo cerca." }
   },
   "code": {
     "lang": "yaml",
     "title": { "en": "vLLM on Kubernetes, autoscaled on queue depth", "es": "vLLM en Kubernetes con autoescalado por cola" },
     "source": "# 70B in BF16 = ~140 GB of weights -> TP=4 on 80 GB GPUs leaves room for KV cache\napiVersion: apps/v1\nkind: Deployment\nmetadata: { name: llama-70b }\nspec:\n  selector: { matchLabels: { app: llama-70b } }\n  template:\n    metadata: { labels: { app: llama-70b } }\n    spec:\n      nodeSelector: { pool: h100 }            # dedicated GPU node pool\n      containers:\n        - name: vllm\n          image: vllm/vllm-openai:v0.10.1     # pin it; never :latest\n          args: [\"--model\", \"/models/llama-3.3-70b-instruct\",  # pre-staged on local NVMe\n                 \"--served-model-name\", \"llama-70b\", \"--tensor-parallel-size\", \"4\",\n                 \"--enable-prefix-caching\", \"--enable-lora\", \"--max-loras\", \"8\"]\n          resources: { limits: { nvidia.com/gpu: 4 } }\n          # Loading weights takes minutes: a short liveness probe would kill it mid-load\n          startupProbe: { httpGet: { path: /health, port: 8000 }, periodSeconds: 10, failureThreshold: 90 }\n---\n# Scale on queued requests: CPU stays flat while the GPUs saturate\napiVersion: keda.sh/v1alpha1\nkind: ScaledObject\nmetadata: { name: llama-70b }\nspec:\n  scaleTargetRef: { name: llama-70b }\n  minReplicaCount: 2          # warm floor: a cold replica needs minutes\n  maxReplicaCount: 8\n  triggers:\n    - type: prometheus\n      metadata:\n        serverAddress: http://prometheus.monitoring:9090\n        query: sum(vllm:num_requests_waiting{model_name=\"llama-70b\"})\n        threshold: \"8\"        # target ~8 waiting requests per replica"
   },
-  "example": {
-    "en": "A team serves Llama 3.3 70B for an internal assistant on 2 replicas of 4× H100. Every Monday at 9:00 traffic triples. Their HPA watched CPU, which sat at ~15% while requests queued for 40 s, so nothing scaled. They moved to KEDA on `vllm:num_requests_waiting`, but each new replica took ~12 minutes (node provisioning, image pull, 140 GB download from S3). The final fix: weights pre-staged on node NVMe (load drops to ~3 minutes), a scheduled scale-up at 8:30, and the queue-based scaler for the rest of the day.",
-    "es": "Un equipo sirve Llama 3.3 70B para un asistente interno con 2 réplicas de 4× H100. Cada lunes a las 9:00 el tráfico se triplica. Su HPA miraba la CPU, que se quedaba en ~15% mientras las peticiones esperaban 40 s en cola, así que nada escalaba. Pasaron a KEDA con `vllm:num_requests_waiting`, pero cada réplica nueva tardaba ~12 minutos (aprovisionar el nodo, bajar la imagen, descargar 140 GB desde S3). La solución final: pesos precargados en el NVMe del nodo (la carga baja a ~3 minutos), un escalado programado a las 8:30 y el escalador por cola el resto del día."
-  },
+  "example": { "en": "**The case:** a team serves Llama 3.3 70B with two copies. Every Monday at nine, traffic triples. They looked at the processor to open more: it said ~15%, while people waited 40 seconds.\n\n**What they do:** first, they look at the line. But each new copy took ~12 minutes. So they leave the model on each machine's disk (~3 minutes), and on Mondays they open at 8:30.\n\n**Result:** at nine, the copies are already ready. The rest of the week, the line decides.", "es": "**El caso:** un equipo sirve Llama 3.3 70B con dos copias. Cada lunes a las nueve, el tráfico se triplica. Miraban el procesador para abrir más: decía ~15%, mientras la gente esperaba 40 segundos.\n\n**Qué hacen:** primero, miran la fila. Pero cada copia nueva tardaba ~12 minutos. Entonces dejan el modelo en el disco de cada máquina (~3 minutos), y los lunes abren a las 8:30.\n\n**Resultado:** a las nueve, las copias ya están listas. El resto de la semana, decide la fila." },
   "pros": [
     { "en": "OpenAI-compatible engines make a self-hosted model a drop-in behind existing client code.", "es": "Los motores compatibles con OpenAI hacen que un modelo self-hosted se enchufe detrás del código cliente que ya tienes." },
     { "en": "Full control of latency, batching, quantization and which fine-tunes run.", "es": "Control total de la latencia, el batching, la cuantización y qué fine-tunes corren." },
@@ -74,7 +223,7 @@
   },
   "numbers": [
     { "en": "Weights ≈ params × bytes: 70B in BF16 ≈ 140 GB → at least 2× 80 GB GPUs, usually 4 for KV-cache headroom.", "es": "Pesos ≈ parámetros × bytes: 70B en BF16 ≈ 140 GB → al menos 2 GPUs de 80 GB, normalmente 4 para dejar espacio al KV cache." },
-    { "en": "vLLM pre-allocates 90% of GPU memory by default (`--gpu-memory-utilization 0.9`), mostly for KV cache.", "es": "vLLM reserva por defecto el 90% de la memoria de la GPU (`--gpu-memory-utilization 0.9`), casi todo para el KV cache." },
+    { "en": "vLLM takes over 90% of the GPU's memory at startup (`--gpu-memory-utilization`), and almost all of what the model doesn't use goes to the KV cache.", "es": "vLLM toma más del 90% de la memoria de la GPU al arrancar (`--gpu-memory-utilization`), y casi todo lo que no usa el modelo va al KV cache." },
     { "en": "SGLang paper (2023): up to 6.4× higher throughput than prior systems on structured, prefix-sharing workloads.", "es": "Paper de SGLang (2023): hasta 6.4× más throughput que los sistemas previos en cargas estructuradas que comparten prefijos." },
     { "en": "H100 NVLink ~900 GB/s vs ~50 GB/s for a 400 Gb/s NIC: why tensor parallelism stays inside a node.", "es": "NVLink en H100 ~900 GB/s vs ~50 GB/s de una NIC de 400 Gb/s: por eso el tensor parallelism se queda dentro de un nodo." },
     { "en": "Cold-start floor: 140 GB at ~1 GB/s is ~2.3 minutes for the bytes alone, before node provisioning and warm-up.", "es": "Piso del arranque en frío: 140 GB a ~1 GB/s son ~2.3 minutos solo de bytes, sin contar aprovisionar el nodo ni el warm-up." }

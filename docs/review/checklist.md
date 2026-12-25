@@ -977,7 +977,7 @@ Generado con `node tools/review-checklist.mjs`. Prioridad: nivel `core` primero.
 - KV por token en FP16: Llama-3-8B 128 KiB, Llama-3-70B 320 KiB.
 - H100 SXM: 80 GB de HBM3 a ~3.35 TB/s; H200: 141 GB a ~4.8 TB/s; A100 80 GB: ~2 TB/s.
 - Techo de decode con batch 1 = ancho de banda ÷ bytes de pesos: 7B en FP16 en una A100 ≈ 140 tokens/s.
-- vLLM usa por defecto gpu_memory_utilization = 0.9: el 90% de cada GPU para pesos, activaciones y KV.
+- Cuánto toma vLLM de cada tarjeta por defecto: 90% durante años, 92% en la v0.22. En la v0.35 (dic 2026), en NVIDIA y AMD mide lo que hay libre y toma casi todo.
 - Fuentes: [Kipply — Transformer Inference Arithmetic](https://kipp.ly/p/transformer-inference-arithmetic) · [Databricks — LLM Inference Performance Engineering: Best Practices](https://www.databricks.com/blog/llm-inference-performance-engineering-best-practices) · [NVIDIA — H100 Tensor Core GPU](https://www.nvidia.com/en-us/data-center/h100/) · [Meta — The Llama 3 Herd of Models](https://arxiv.org/abs/2407.21783)
 
 ### [ ] Cuantización (INT8, INT4, FP8) — `core`
@@ -1058,7 +1058,7 @@ Generado con `node tools/review-checklist.mjs`. Prioridad: nivel `core` primero.
 - Los servidores previos a vLLM usaban solo el 20–38% de la memoria de KV en tokens reales; vLLM desperdicia menos de 4%.
 - 2–4× de throughput frente a FasterTransformer/Orca con igual latencia (paper); hasta 24× frente a HF Transformers simple (blog de lanzamiento de vLLM).
 - Compartir bloques reduce hasta 55% la memoria del muestreo paralelo y beam search (blog de vLLM).
-- Valores por defecto: 16 tokens por bloque; `gpu_memory_utilization=0.9`.
+- En vLLM, cada bloque guarda 16 tokens por defecto.
 - Fuentes: [Kwon et al. — Efficient Memory Management for Large Language Model Serving with PagedAttention (SOSP 2023)](https://arxiv.org/abs/2309.06180) · [vLLM blog — Easy, Fast, and Cheap LLM Serving with PagedAttention](https://vllm.ai/blog/2023-06-20-vllm)
 
 ### [ ] FlashAttention — `advanced`
@@ -1086,7 +1086,7 @@ Generado con `node tools/review-checklist.mjs`. Prioridad: nivel `core` primero.
 
 - [ ] R  - [ ] C  - [ ] F  - [ ] E
 - Pesos ≈ parámetros × bytes: 70B en BF16 ≈ 140 GB → al menos 2 GPUs de 80 GB, normalmente 4 para dejar espacio al KV cache.
-- vLLM reserva por defecto el 90% de la memoria de la GPU (`--gpu-memory-utilization 0.9`), casi todo para el KV cache.
+- vLLM toma más del 90% de la memoria de la GPU al arrancar (`--gpu-memory-utilization`), y casi todo lo que no usa el modelo va al KV cache.
 - Paper de SGLang (2023): hasta 6.4× más throughput que los sistemas previos en cargas estructuradas que comparten prefijos.
 - NVLink en H100 ~900 GB/s vs ~50 GB/s de una NIC de 400 Gb/s: por eso el tensor parallelism se queda dentro de un nodo.
 - Piso del arranque en frío: 140 GB a ~1 GB/s son ~2.3 minutos solo de bytes, sin contar aprovisionar el nodo ni el warm-up.

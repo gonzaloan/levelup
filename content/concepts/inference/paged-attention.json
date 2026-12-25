@@ -4,56 +4,205 @@
   "level": "advanced",
   "title": { "en": "PagedAttention & vLLM", "es": "PagedAttention y vLLM" },
   "aliases": ["vLLM", "paged KV cache", "KV blocks", "block table", "copy-on-write KV", "automatic prefix caching", "APC"],
-  "tldr": {
-    "en": "Store the KV cache in small fixed-size blocks allocated on demand, like OS memory pages, so almost no GPU memory is wasted; the freed memory becomes bigger batches and 2–4× throughput.",
-    "es": "Guarda el KV cache en bloques pequeños de tamaño fijo que se asignan a demanda, como páginas de memoria del sistema operativo, para casi no desperdiciar memoria de GPU; la memoria liberada se convierte en batches más grandes y 2–4× de throughput."
-  },
+  "tldr": { "en": "Each conversation needs memory, and nobody knows how much in advance. If you reserve the maximum, most of it stays empty. If you hand it out in small blocks, as it's needed, many more people fit.", "es": "Cada conversación necesita memoria, y nadie sabe cuánta de antemano. Si reservas el máximo, casi toda queda vacía. Si la repartes en bloques chicos, según haga falta, cabe mucha más gente." },
   "analogy": {
     "en": "Instead of holding a 12-seat table for every party in case everyone shows up, seat guests at any free 2-seat table as they arrive and keep a list of which tables belong to whom.",
     "es": "En lugar de apartar una mesa de 12 para cada grupo por si llegan todos, sientas a la gente en cualquier mesa libre de 2 a medida que llega y llevas una lista de qué mesas son de quién."
   },
+  "lesson": [
+    {
+      "title": { "en": "The restaurant's tables", "es": "Las mesas del restaurante" },
+      "body": { "en": "A restaurant with 24 chairs. Groups arrive, and nobody knows if more friends will turn up later. How do you seat them?", "es": "Un restaurante con 24 sillas. Llegan grupos, y nadie sabe si después aparecerán más amigos. ¿Cómo los sientas?" },
+      "show": { "kind": "seating", "room": 24, "big": 8, "small": 2, "groups": [3, 2, 5, 4, 2, 3, 1] }
+    },
+    {
+      "title": { "en": "In a GPU, the chairs are memory", "es": "En una GPU, las sillas son memoria" },
+      "body": { "en": "While it writes, the model keeps notes of each conversation: the [[kv-cache]]. They grow with each word, and nobody knows when it will end.\n\nBefore, the maximum was reserved for everyone, just in case.", "es": "Mientras escribe, el modelo guarda notas de cada conversación: el [[kv-cache]]. Crecen con cada palabra, y nadie sabe cuándo va a terminar.\n\nAntes se reservaba el máximo para todos, por si acaso." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "How is it handed out?", "es": "¿Cómo se reparte?" },
+        "options": [
+          {
+            "label": { "en": "The maximum for everyone", "es": "El máximo para todos" },
+            "rows": [
+              {
+                "label": { "en": "Memory with something useful", "es": "Memoria con algo útil" },
+                "value": "20–38%",
+                "size": 38,
+                "bad": true
+              }
+            ],
+            "note": { "en": "The authors of vLLM measured it: between 20% and 38% of that memory held something useful.", "es": "Lo midieron los autores de vLLM: entre 20% y 38% de esa memoria tenía algo útil." }
+          },
+          {
+            "label": { "en": "In small blocks", "es": "En bloques chicos" },
+            "rows": [
+              { "label": { "en": "Memory with something useful", "es": "Memoria con algo útil" }, "value": "> 96%", "size": 96 }
+            ],
+            "note": { "en": "Only the last block of each conversation is left half empty.", "es": "Solo el último bloque de cada conversación queda a medio llenar." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "How many more people fit?", "es": "¿Cuántas personas más caben?" },
+      "body": { "en": "An 80 GB card with Llama 3 8B has ~59 GB left for notes. The longest conversation allowed is 8,192 tokens. But the usual one uses ~1,500.", "es": "Una tarjeta de 80 GB con Llama 3 8B deja ~59 GB para notas. La conversación más larga permitida es de 8,192 tokens. Pero la habitual usa ~1,500." },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "Memory for notes", "es": "Memoria para notas" },
+            "options": [
+              { "n": 59056, "text": "59 GB" }
+            ]
+          },
+          {
+            "label": { "en": "Each token takes up", "es": "Cada token ocupa" },
+            "op": "÷",
+            "options": [
+              { "n": 0.131072, "text": "0.13 MB" }
+            ],
+            "gives": { "en": "{} tokens fit", "es": "caben {} tokens" }
+          },
+          {
+            "label": { "en": "Tokens per conversation", "es": "Tokens por conversación" },
+            "op": "÷",
+            "options": [
+              { "n": 8192, "text": { "en": "8,192: the maximum", "es": "8,192: el máximo" } },
+              { "n": 1500, "text": { "en": "1,500: what it uses", "es": "1,500: lo que usa" } }
+            ],
+            "gives": { "en": "{} conversations", "es": "{} conversaciones" }
+          }
+        ],
+        "says": [
+          {
+            "from": 0,
+            "text": { "en": "The rest wait outside, with the memory almost empty.", "es": "Las demás esperan afuera, con la memoria casi vacía." }
+          },
+          {
+            "from": 200,
+            "text": { "en": "The same card, over five times more people.", "es": "La misma tarjeta, más de cinco veces más personas." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "But they end up all over the place", "es": "Pero quedan por todos lados" },
+      "body": { "en": "If you hand out blocks as they're needed, one conversation's aren't next to each other. It doesn't matter: a list says where each one is. It's called *PagedAttention*, and it's how computers have always shared out their memory.", "es": "Si repartes bloques según hacen falta, los de una conversación no quedan juntos. No importa: una lista dice dónde está cada uno. Se llama *PagedAttention*, y así reparten su memoria las computadoras desde siempre." },
+      "show": {
+        "kind": "frames",
+        "tray": { "en": "The lists", "es": "Las listas" },
+        "values": ["·", "·", "·", "·", "·", "·"],
+        "frames": [
+          {
+            "note": { "en": "Six free blocks. Each one has room for 16 tokens.", "es": "Seis bloques libres. En cada uno caben 16 tokens." }
+          },
+          {
+            "values": ["Ana", "·", "·", "·", "·", "·"],
+            "at": [0],
+            "items": ["Ana: 1"],
+            "note": { "en": "Ana starts to write. She gets one block, and it's written down in her list.", "es": "Ana empieza a escribir. Recibe un bloque, y se anota en su lista." }
+          },
+          {
+            "values": ["Ana", "Leo", "·", "·", "·", "·"],
+            "at": [1],
+            "items": ["Ana: 1", "Leo: 2"],
+            "note": { "en": "Leo arrives. He takes the next one.", "es": "Llega Leo. Toma el siguiente." }
+          },
+          {
+            "values": ["Ana", "Leo", "Ana", "·", "·", "·"],
+            "at": [2],
+            "items": ["Ana: 1, 3", "Leo: 2"],
+            "note": { "en": "Ana filled hers up. She gets another one, and it isn't next to the first. Her list knows.", "es": "Ana llenó el suyo. Recibe otro, que no está al lado del primero. Su lista lo sabe." }
+          },
+          {
+            "values": ["Ana", "·", "Ana", "·", "·", "·"],
+            "at": [1],
+            "items": ["Ana: 1, 3"],
+            "note": { "en": "Leo says goodbye. His block is free, and it's good for anyone.", "es": "Leo se despide. Su bloque queda libre, y le sirve a cualquiera." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "Every 16 tokens, the conversation asks for another block. It's all here:", "es": "Cada 16 tokens, la conversación pide otro bloque. Está todo aquí:" },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "One block at a time", "es": "Un bloque a la vez" },
+        "source": "lists = {}\n\ndef block_for(chat, token, free):\n    mine = lists.setdefault(chat, [])\n    if token % 16 == 0:\n        mine.append(free.pop(0))\n    return mine[token // 16]"
+      }
+    },
+    {
+      "title": { "en": "A gift: sharing the beginning", "es": "Un regalo: compartir el comienzo" },
+      "body": { "en": "Many conversations start with the same thing: the company's instructions. If the start is the same, their lists point to the **same** blocks. It's saved only once.\n\nAn example with 1,000 tokens of instructions:", "es": "Muchas conversaciones empiezan con lo mismo: las instrucciones de la empresa. Si el comienzo es igual, sus listas apuntan a los **mismos** bloques. Se guarda una sola vez.\n\nUn ejemplo con 1,000 tokens de instrucciones:" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "There are 300 conversations", "es": "Hay 300 conversaciones" },
+        "options": [
+          {
+            "label": { "en": "One copy each", "es": "Una copia cada una" },
+            "rows": [
+              {
+                "label": { "en": "Tokens of instructions saved", "es": "Tokens de instrucciones guardados" },
+                "value": "300,000",
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "The same page, saved 300 times.", "es": "La misma página, guardada 300 veces." }
+          },
+          {
+            "label": { "en": "They share it", "es": "La comparten" },
+            "rows": [
+              {
+                "label": { "en": "Tokens of instructions saved", "es": "Tokens de instrucciones guardados" },
+                "value": "1,000",
+                "size": 1
+              }
+            ],
+            "note": { "en": "And if one of them needs to change something, only then is that block copied.", "es": "Y si una necesita cambiar algo, solo entonces se copia ese bloque." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Each conversation starts with the person's name, and then the 3 pages of instructions. Nothing gets shared. What do you change?", "es": "Cada conversación empieza con el nombre de la persona, y después las 3 páginas de instrucciones. No se comparte nada. ¿Qué cambias?" },
+        "options": [
+          { "en": "The instructions first, the name after", "es": "Primero las instrucciones, después el nombre" },
+          { "en": "Shorter instructions", "es": "Instrucciones más cortas" },
+          { "en": "Bigger blocks", "es": "Bloques más grandes" }
+        ],
+        "answer": 0,
+        "why": { "en": "It only shares while the start is the same. A different name on the first line spoils everything that follows.", "es": "Solo se comparte mientras el comienzo sea igual. Un nombre distinto en la primera línea arruina todo lo que sigue." }
+      }
+    },
+    {
+      "title": { "en": "When isn't it needed?", "es": "¿Cuándo no hace falta?" },
+      "body": { "en": "You don't have to write it: vLLM brings it. What's left for you is to keep an eye on it. If the blocks run out, someone loses theirs and starts over, and everything slows down.\n\nIt doesn't make the math faster, either. What it does is fit more people in.", "es": "No hace falta escribirlo: vLLM lo trae. Lo que te toca es vigilarlo. Si se acaban los bloques, alguien pierde los suyos y empieza de nuevo, y todo se pone lento.\n\nTampoco hace más rápidas las cuentas. Lo que hace es que quepa más gente." }
+    }
+  ],
   "explain": {
     "en": "**PagedAttention** stores each request's [[kv-cache]] in small fixed-size **blocks** (16 tokens by default in vLLM) that can live anywhere in GPU memory, the way an OS maps virtual pages to physical frames. A per-request **block table** maps logical blocks to physical ones, and the attention kernel reads through it.\n\nBefore it, servers reserved one contiguous KV slab per request, sized for the *maximum* output length. Most of it was never filled, and the gaps between slabs could not be reused: Kwon et al. (SOSP 2023) measured only **20–38%** of KV memory holding real tokens, i.e. **~60–80% wasted**. With paging, memory grows one block at a time as tokens arrive, so the only waste is the half-empty last block: **under 4%**.\n\nTwo consequences:\n\n- **More sequences per GPU.** Freed memory becomes batch size, which [[continuous-batching]] turns into throughput: **2–4×** over FasterTransformer and Orca at the same latency.\n- **Sharing.** Blocks are reference-counted, so parallel samples, beam-search branches and requests with a common prefix point to the same physical blocks. A block is copied only when one sequence writes to it (**copy-on-write**). Automatic prefix caching reuses full blocks across requests the same way.\n\n**vLLM** is the server built around it; SGLang, TensorRT-LLM and TGI also use a paged KV cache.",
     "es": "**PagedAttention** guarda el [[kv-cache]] de cada request en **bloques** pequeños de tamaño fijo (16 tokens por defecto en vLLM) que pueden estar en cualquier parte de la memoria de la GPU, igual que un sistema operativo mapea páginas virtuales a marcos físicos. Una **tabla de bloques** por request traduce bloques lógicos a físicos, y el kernel de atención lee a través de ella.\n\nAntes, los servidores reservaban un bloque contiguo de KV por request, dimensionado para la longitud *máxima* de salida. La mayor parte nunca se llenaba y los huecos entre reservas no se podían reutilizar: Kwon et al. (SOSP 2023) midieron que solo el **20–38%** de la memoria de KV guardaba tokens reales, es decir, **~60–80% desperdiciado**. Con paginación, la memoria crece bloque a bloque a medida que llegan tokens, así que el único desperdicio es el último bloque a medio llenar: **menos de 4%**.\n\nDos consecuencias:\n\n- **Más secuencias por GPU.** La memoria liberada se convierte en tamaño de batch, y [[continuous-batching]] lo transforma en throughput: **2–4×** frente a FasterTransformer y Orca con la misma latencia.\n- **Compartir.** Los bloques llevan conteo de referencias, así que muestras paralelas, ramas de beam search y requests con un prefijo común apuntan a los mismos bloques físicos. Un bloque se copia solo cuando una secuencia escribe en él (**copy-on-write**). El prefix caching automático reutiliza bloques completos entre requests de la misma forma.\n\n**vLLM** es el servidor construido alrededor de esta idea; SGLang, TensorRT-LLM y TGI también usan un KV cache paginado."
   },
   "keyPoints": [
-    {
-      "en": "Older servers reserved one contiguous **KV slab** per request, sized for the maximum output length.",
-      "es": "Los servidores anteriores reservaban un **tramo contiguo** de KV por request, del tamaño de la salida máxima."
-    },
-    {
-      "en": "Most of each slab stayed empty: only 20–38% of KV memory held real tokens.",
-      "es": "Casi todo ese tramo quedaba vacío: solo el 20–38% de la memoria de KV tenía tokens reales."
-    },
-    {
-      "en": "A per-request **block table** maps logical blocks to physical ones; memory grows one 16-token block at a time.",
-      "es": "Una **block table** por request mapea bloques lógicos a físicos; la memoria crece un bloque de 16 tokens a la vez."
-    },
-    {
-      "en": "Waste drops to the half-empty last block, under 4%, and freed memory becomes bigger batches.",
-      "es": "El desperdicio se reduce al último bloque a medio llenar, menos de 4%, y la memoria liberada se vuelve batches más grandes."
-    },
-    {
-      "en": "Shared prefixes and parallel samples point to the same blocks, copied only when one sequence writes (**copy-on-write**).",
-      "es": "Los prefijos compartidos y las muestras paralelas apuntan a los mismos bloques, que se copian solo cuando una secuencia escribe (**copy-on-write**)."
-    }
+    { "en": "**The problem:** nobody knows how long a conversation will be, and reserving the maximum leaves the memory almost empty.", "es": "**El problema:** nadie sabe cuánto va a durar una conversación, y reservar el máximo deja la memoria casi vacía." },
+    { "en": "**The idea:** small blocks (16 tokens), handed out as they're needed.", "es": "**La idea:** bloques chicos (16 tokens), que se entregan según hacen falta." },
+    { "en": "**How:** each conversation has a list of where its blocks are.", "es": "**Cómo:** cada conversación tiene una lista de dónde están sus bloques." },
+    { "en": "**What you gain:** less than 4% wasted, and 2–4 times more answers per hour (vLLM's paper).", "es": "**Lo que ganas:** menos de 4% desperdiciado, y 2–4 veces más respuestas por hora (artículo de vLLM)." },
+    { "en": "**The extra gift:** the same beginning is saved once. Put first what never changes.", "es": "**El regalo:** un comienzo igual se guarda una vez. Pon primero lo que nunca cambia." }
   ],
   "diagram": {
-    "code": "flowchart LR\n  A[\"Request A<br/>3 logical blocks\"] --> T[Block table]\n  B[\"Request B<br/>same prefix\"] --> T\n  F[(Free block pool)] -.->|allocate on demand| T\n  T -->|A0 and B0| P7[\"Physical block 7<br/>shared prefix\"]\n  T -->|A1| P2[Physical block 2]\n  T -->|A2| P4[Physical block 4]\n  T -->|B1| P9[\"Physical block 9<br/>copy-on-write\"]\n  P7 --> K[\"Attention kernel<br/>gathers blocks\"]\n  P2 --> K\n  P4 --> K\n  P9 --> K",
-    "caption": {
-      "en": "Each request's block table points to scattered physical blocks; a shared prefix is stored once and copied only on write.",
-      "es": "La tabla de bloques de cada request apunta a bloques físicos dispersos; un prefijo compartido se guarda una vez y solo se copia al escribir."
-    }
+    "code": "flowchart TD\n  F[(\"Free blocks\")] -.->|\"when one is full\"| A[\"Ana's list<br/>1, 3\"]\n  A --> B3[\"Block 3<br/>Ana\"]\n  A --> B1[\"Block 1<br/>both\"]\n  L[\"Leo's list<br/>1, 2\"] --> B1\n  L --> B2[\"Block 2<br/>Leo\"]",
+    "caption": { "en": "Each conversation has a list, not a table of its own. Both lists point to block 1, because they start the same. When Ana fills hers up, she gets one more from the free ones.", "es": "Cada conversación tiene una lista, no una mesa propia. Las dos listas apuntan al bloque 1, porque empiezan igual. Cuando Ana llena el suyo, recibe uno más de los libres." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "Offline batch generation with vLLM", "es": "Generación por lotes con vLLM" },
     "source": "from vllm import LLM, SamplingParams\n\nMODEL = \"meta-llama/Llama-3.1-8B-Instruct\"  # any HF causal LM\n\nllm = LLM(\n    model=MODEL,\n    gpu_memory_utilization=0.90,  # VRAM vLLM claims; what's left after weights becomes KV blocks\n    max_model_len=8192,           # longest sequence allowed; blocks are still allocated lazily\n    block_size=16,                # tokens per KV block (the default)\n    enable_prefix_caching=True,   # identical prompt prefixes share physical blocks\n)\n# Startup log reports the KV cache size in tokens and the max concurrency it allows\n\nSYSTEM = \"You are ACME's support assistant. Policy: ...\"  # static part FIRST so it caches\nprompts = [f\"{SYSTEM}\\nUser: {q}\\nAssistant:\" for q in questions]\n\n# n=4 samples per prompt share the prompt's blocks (copy-on-write)\nparams = SamplingParams(n=4, temperature=0.8, max_tokens=256)\n\nfor out in llm.generate(prompts, params):  # continuous batching + paged KV inside\n    print([o.text for o in out.outputs])  # 4 candidates per prompt"
   },
-  "example": {
-    "en": "A team serves Llama-3-8B on one 80 GB H100. After ~16 GB of weights, ~55 GiB remains for KV; at **128 KiB per token** that is ~450k tokens. Reserving a full 8k-token slab per request caps them at **~55 concurrent sequences**, even though the average conversation uses ~1.5k tokens. With 16-token blocks allocated on demand, the same memory holds **~300 sequences** at their real length, so each decode step batches far more requests. Their shared system prompt is now stored once instead of 300 times.",
-    "es": "Un equipo sirve Llama-3-8B en una H100 de 80 GB. Tras ~16 GB de pesos, quedan ~55 GiB para KV; a **128 KiB por token** son ~450k tokens. Reservar un bloque completo de 8k tokens por request los limita a **~55 secuencias concurrentes**, aunque la conversación promedio usa ~1.5k tokens. Con bloques de 16 tokens asignados a demanda, la misma memoria aloja **~300 secuencias** con su longitud real, así que cada paso de decode agrupa muchas más requests. Su system prompt compartido ahora se guarda una vez en lugar de 300."
-  },
+  "example": { "en": "**The case:** Llama 3 8B on an 80 GB card. With the model loaded, ~59 GB are left for notes: ~450,000 tokens.\n\n**The problem:** they reserved 8,192 tokens for each conversation. Only ~55 fitted, and the usual one used ~1,500.\n\n**What they do:** they go over to vLLM, with blocks of 16 tokens.\n\n**Result:** ~300 conversations on the same card. And the instructions, which are the same for all of them, are saved once and not 300 times.", "es": "**El caso:** Llama 3 8B en una tarjeta de 80 GB. Con el modelo cargado, quedan ~59 GB para notas: ~450,000 tokens.\n\n**El problema:** reservaban 8,192 tokens para cada conversación. Cabían solo ~55, y la habitual usaba ~1,500.\n\n**Qué hacen:** pasan a vLLM, con bloques de 16 tokens.\n\n**Resultado:** ~300 conversaciones en la misma tarjeta. Y las instrucciones, que son iguales para todas, se guardan una vez y no 300." },
   "pros": [
     { "en": "KV waste drops from ~60–80% to under 4%: 2–4× throughput on the same GPUs.", "es": "El desperdicio de KV baja de ~60–80% a menos de 4%: 2–4× de throughput en las mismas GPUs." },
     { "en": "Cheap sharing for parallel sampling, beam search and common prefixes via copy-on-write.", "es": "Compartir sale barato en muestreo paralelo, beam search y prefijos comunes gracias a copy-on-write." },
@@ -77,10 +226,10 @@
     { "en": "Pre-vLLM servers used only 20–38% of KV memory for real tokens; vLLM wastes under 4%.", "es": "Los servidores previos a vLLM usaban solo el 20–38% de la memoria de KV en tokens reales; vLLM desperdicia menos de 4%." },
     { "en": "2–4× throughput vs FasterTransformer/Orca at equal latency (paper); up to 24× vs plain HF Transformers (vLLM launch blog).", "es": "2–4× de throughput frente a FasterTransformer/Orca con igual latencia (paper); hasta 24× frente a HF Transformers simple (blog de lanzamiento de vLLM)." },
     { "en": "Sharing cuts the memory of parallel sampling and beam search by up to 55% (vLLM blog).", "es": "Compartir bloques reduce hasta 55% la memoria del muestreo paralelo y beam search (blog de vLLM)." },
-    { "en": "Defaults: 16 tokens per block; `gpu_memory_utilization=0.9`.", "es": "Valores por defecto: 16 tokens por bloque; `gpu_memory_utilization=0.9`." }
+    { "en": "In vLLM, each block holds 16 tokens by default.", "es": "En vLLM, cada bloque guarda 16 tokens por defecto." }
   ],
   "pitfalls": [
-    { "en": "Running two vLLM instances on one GPU: each pre-claims 90% of VRAM at startup and the second one OOMs. Lower `gpu_memory_utilization`.", "es": "Correr dos instancias de vLLM en una GPU: cada una reserva el 90% de la VRAM al arrancar y la segunda se queda sin memoria. Baja `gpu_memory_utilization`." },
+    { "en": "Running two vLLM instances on one GPU: each one takes almost all of the memory at startup, and the second one doesn't fit. Give each its share with `gpu_memory_utilization`.", "es": "Correr dos instancias de vLLM en una GPU: cada una toma casi toda la memoria al arrancar, y la segunda no cabe. Dale a cada una su parte con `gpu_memory_utilization`." },
     { "en": "Ignoring preemption logs: when blocks run out, vLLM evicts and recomputes sequences, and latency spikes. Add KV memory, cap `max_num_seqs` or shorten contexts.", "es": "Ignorar los avisos de preemption: cuando se acaban los bloques, vLLM desaloja y recalcula secuencias y la latencia se dispara. Agrega memoria de KV, limita `max_num_seqs` o acorta contextos." },
     { "en": "Breaking prefix caching with a timestamp or user ID at the top of the prompt: every block after it misses.", "es": "Romper el prefix caching con un timestamp o un ID de usuario al inicio del prompt: todos los bloques posteriores fallan." }
   ],

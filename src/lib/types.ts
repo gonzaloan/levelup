@@ -93,6 +93,18 @@ export interface LessonStep {
     | { kind: "bridge" }
     | { kind: "crash"; steps: { label: I18n; pays?: boolean }[] }
     | { kind: "screen"; goal: I18n; shots: { items: { label: I18n; x: number; y: number; w: number; h?: number; soft?: boolean }[]; want: number }[]; done: I18n }
+    | { kind: "load"; card: number; aside: number; cards: number[]; models: { label: I18n; size: number }[]; each: { label: I18n; size: number }[]; want: number }
+    | { kind: "ride"; seats: number; jobs: { label: I18n; steps: number }[] }
+    | { kind: "seating"; room: number; big: number; small: number; groups: number[] }
+    | { kind: "ledger"; rows: number[][]; piece: number }
+    | { kind: "picture"; bits: number[] }
+    | { kind: "rulers"; values: number[]; group: number; bits: number[] }
+    | { kind: "guess"; words: I18n[]; wrong: { at: number; says: I18n }[]; sizes: number[] }
+    | { kind: "rush"; morning: { before: number; after: number; at: number; each: number; kitchens: number; minutes: number }; warms: number[]; watch: ("chef" | "queue" | "clock")[] }
+    | { kind: "resend"; items: ("ok" | "error" | "none")[] }
+    | { kind: "triage"; cases: { text: I18n; hard: boolean; sure: boolean }[]; small: number; doors: ("large" | "small" | "sure" | "check")[] }
+    | { kind: "binder"; saved: I18n; answer: I18n; asks: { text: I18n; close: number; same: boolean }[]; cuts: number[] }
+    | { kind: "quota"; room: number; teams: { label: I18n; calls: number; size: number }[]; calls: number; tokens: number }
     | { kind: "odds"; rates: number[]; steps: number[]; again?: boolean }
     | { kind: "clock"; tasks: { label: I18n; time: number }[]; unit: string; limit?: number }
     | { kind: "vote"; voters: I18n[]; cases: { text: I18n; bad: boolean; votes: boolean[] }[] }

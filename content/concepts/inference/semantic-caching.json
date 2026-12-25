@@ -4,56 +4,201 @@
   "level": "advanced",
   "title": { "en": "Semantic caching", "es": "Semantic caching (caché semántica)" },
   "aliases": ["semantic cache", "GPTCache", "embedding cache", "LLM response cache", "similarity cache", "RedisVL SemanticCache"],
-  "tldr": {
-    "en": "Reuse a stored answer when a new query's embedding is close enough to an earlier one: it skips a full generation, but every false hit serves a confident wrong answer.",
-    "es": "Reutiliza una respuesta guardada cuando el embedding de una consulta nueva está lo bastante cerca de uno anterior: te ahorras una generación completa, pero cada falso hit entrega una respuesta equivocada con total seguridad."
-  },
+  "tldr": { "en": "Save the answers, and when a very similar question arrives, give the one you saved. It's instant and almost free. The danger: two questions can look alike and be asking for different things.", "es": "Guarda las respuestas, y cuando llegue una pregunta muy parecida, entrega la guardada. Es instantáneo y casi gratis. El peligro: dos preguntas se pueden parecer mucho y pedir cosas distintas." },
   "analogy": {
     "en": "A help-desk agent who answers from a binder of past replies whenever a question sounds familiar: great for \"reset my password\", dangerous for \"cancel my order\" vs \"cancel my subscription\".",
     "es": "Un agente de soporte que responde desde una carpeta de respuestas viejas cada vez que una pregunta le suena conocida: genial para \"restablecer mi contraseña\", peligroso para \"cancelar mi pedido\" vs \"cancelar mi suscripción\"."
   },
+  "lesson": [
+    {
+      "title": { "en": "The binder at the front desk", "es": "La carpeta de la recepción" },
+      "body": { "en": "At the front desk there's a binder with answers. If a question looks like a saved one, you give that answer and that's it. The number says how alike they are, from 0 to 100 (they're made up).\n\nFind the best cut.", "es": "En la recepción hay una carpeta con respuestas. Si una pregunta se parece a una guardada, entregas esa respuesta y listo. El número dice cuánto se parecen, de 0 a 100 (son inventados).\n\nBusca el mejor corte." },
+      "show": {
+        "kind": "binder",
+        "saved": { "en": "How do I cancel my order?", "es": "¿Cómo cancelo mi pedido?" },
+        "answer": { "en": "Go to My orders and press Cancel. You get your money back.", "es": "Entra a Mis pedidos y presiona Cancelar. Te devolvemos el dinero." },
+        "cuts": [85, 92, 95],
+        "asks": [
+          { "text": { "en": "How can I cancel an order?", "es": "¿Cómo puedo cancelar un pedido?" }, "close": 98, "same": true },
+          { "text": { "en": "I want to cancel what I bought", "es": "Quiero cancelar lo que compré" }, "close": 96, "same": true },
+          {
+            "text": { "en": "How do I cancel my subscription?", "es": "¿Cómo cancelo mi suscripción?" },
+            "close": 94,
+            "same": false
+          },
+          {
+            "text": { "en": "I don't want the order anymore. What do I do?", "es": "Ya no quiero el pedido. ¿Qué hago?" },
+            "close": 90,
+            "same": true
+          },
+          { "text": { "en": "How do I change my order?", "es": "¿Cómo cambio mi pedido?" }, "close": 88, "same": false },
+          { "text": { "en": "What time do you open?", "es": "¿A qué hora abren?" }, "close": 31, "same": false }
+        ]
+      }
+    },
+    {
+      "title": { "en": "There's no perfect cut", "es": "No hay un corte perfecto" },
+      "body": { "en": "\"Cancel my order\" and \"cancel my subscription\" look more alike than two ways of asking the same thing. The computer compares what they're **about** ([[embeddings]]), and both are about cancelling.\n\nThe usual cut is between 0.90 and 0.95, but you have to find yours with real questions.", "es": "«Cancelar mi pedido» y «cancelar mi suscripción» se parecen más que dos formas de preguntar lo mismo. La computadora compara de qué **tratan** ([[embeddings]]), y las dos tratan de cancelar.\n\nEl corte habitual está entre 0.90 y 0.95, pero el tuyo se busca con preguntas reales." },
+      "ask": {
+        "q": { "en": "A wrong answer from the binder is worse than one from the model. Why?", "es": "Una respuesta equivocada de la carpeta es peor que una del modelo. ¿Por qué?" },
+        "options": [
+          { "en": "It sounds perfect, but it answers something else", "es": "Suena perfecta, pero responde otra cosa" },
+          { "en": "It takes longer", "es": "Tarda más" },
+          { "en": "It costs more", "es": "Cuesta más" }
+        ],
+        "answer": 0,
+        "why": { "en": "It's well written, and someone already approved it once. Nobody suspects it.", "es": "Está bien escrita, y alguien ya la aprobó una vez. Nadie sospecha de ella." }
+      }
+    },
+    {
+      "title": { "en": "What do you gain?", "es": "¿Qué ganas?" },
+      "body": { "en": "The person doesn't wait, and you don't pay for writing the answer. It's called a *semantic cache*.", "es": "La persona no espera, y tú no pagas por escribir la respuesta. Se llama *caché semántica*." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "Where does the answer come from?", "es": "¿De dónde sale la respuesta?" },
+        "options": [
+          {
+            "label": { "en": "The model writes it", "es": "La escribe el modelo" },
+            "rows": [
+              { "label": { "en": "Wait", "es": "Espera" }, "value": "~3 s", "size": 100, "bad": true }
+            ],
+            "note": { "en": "The normal thing.", "es": "Lo normal." }
+          },
+          {
+            "label": { "en": "It was in the binder", "es": "Estaba en la carpeta" },
+            "rows": [
+              { "label": { "en": "Wait", "es": "Espera" }, "value": "~0.04 s", "size": 2 }
+            ],
+            "note": { "en": "The time to look for it, and that's all.", "es": "Lo que tarda en buscarla, y nada más." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "First, the exact same one", "es": "Primero, la misma exacta" },
+      "body": { "en": "Before looking for something similar, look for something **identical**. It's never wrong, and it's free. Only then, the similar ones. And look at `who`: each person or company has its own binder.", "es": "Antes de buscar algo parecido, busca algo **idéntico**. Nunca se equivoca, y es gratis. Solo después, lo parecido. Y mira `who`: cada persona o empresa tiene su propia carpeta." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "From the safest to the most expensive", "es": "De lo más seguro a lo más caro" },
+        "source": "def reply(who, question):\n    if (who, question) in exact:\n        return exact[who, question]\n    close, old = alike(who, question)\n    if close >= 0.93:\n        return old\n    new = ask_model(question)\n    exact[who, question] = new\n    return new"
+      }
+    },
+    {
+      "title": { "en": "The leak", "es": "La filtración" },
+      "body": { "en": "Two people can ask **exactly** the same thing, and the right answer isn't the same.", "es": "Dos personas pueden preguntar **exactamente** lo mismo, y la respuesta correcta no es la misma." },
+      "show": {
+        "kind": "talk",
+        "people": [
+          { "en": "Ana", "es": "Ana" },
+          { "en": "The bot", "es": "El bot" },
+          { "en": "Leo", "es": "Leo" }
+        ],
+        "runs": [
+          {
+            "label": { "en": "A binder for everyone", "es": "Una carpeta para todos" },
+            "lines": [
+              { "who": 0, "text": { "en": "What's my balance?", "es": "¿Cuál es mi saldo?" } },
+              { "who": 1, "text": { "en": "You have $4,200.", "es": "Tienes $4,200." } },
+              { "who": 2, "text": { "en": "What's my balance?", "es": "¿Cuál es mi saldo?" } },
+              { "who": 1, "text": { "en": "You have $4,200.", "es": "Tienes $4,200." } }
+            ],
+            "note": { "en": "Leo has just read Ana's balance. It's the worst mistake with this tool.", "es": "Leo acaba de leer el saldo de Ana. Es el peor error con esta herramienta." }
+          },
+          {
+            "label": { "en": "What's personal isn't saved", "es": "Lo personal no se guarda" },
+            "lines": [
+              { "who": 0, "text": { "en": "What's my balance?", "es": "¿Cuál es mi saldo?" } },
+              { "who": 1, "text": { "en": "You have $4,200.", "es": "Tienes $4,200." } },
+              { "who": 2, "text": { "en": "What's my balance?", "es": "¿Cuál es mi saldo?" } },
+              { "who": 1, "text": { "en": "You have $310.", "es": "Tienes $310." } }
+            ],
+            "note": { "en": "The bot saw the word “my” and went to look it up. That one never goes in the binder.", "es": "El bot vio la palabra «mi» y fue a buscarlo. Eso nunca entra en la carpeta." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Answers expire", "es": "Las respuestas caducan" },
+      "body": { "en": "A saved answer is right… until things change. Each kind of question has its own expiry date (*TTL*). And if the rule changes, everything that came from it is erased.", "es": "Una respuesta guardada está bien… hasta que algo cambia. Cada tipo de pregunta tiene su propia fecha de vencimiento (*TTL*). Y si cambia la regla, se borra todo lo que salió de ella." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "How long do you save it for?", "es": "¿Por cuánto tiempo la guardas?" },
+        "bins": [
+          { "en": "Days", "es": "Días" },
+          { "en": "Minutes", "es": "Minutos" },
+          { "en": "Never", "es": "Nunca" }
+        ],
+        "items": [
+          {
+            "text": { "en": "What time do you open?", "es": "¿A qué hora abren?" },
+            "bin": 0,
+            "why": { "en": "It almost never changes. And if it does, you erase it.", "es": "Casi nunca cambia. Y si cambia, la borras." }
+          },
+          {
+            "text": { "en": "Are there tickets left for tonight?", "es": "¿Quedan entradas para esta noche?" },
+            "bin": 1,
+            "why": { "en": "In five minutes it may already be a lie.", "es": "En cinco minutos ya puede ser mentira." }
+          },
+          {
+            "text": { "en": "Where's my order?", "es": "¿Dónde está mi pedido?" },
+            "bin": 2,
+            "why": { "en": "It's only good for one person, and right now.", "es": "Le sirve a una sola persona, y solo ahora." }
+          },
+          {
+            "text": { "en": "Can I travel with my cat?", "es": "¿Puedo viajar con mi gato?" },
+            "bin": 0,
+            "why": { "en": "It's a rule of the airline. It rarely changes.", "es": "Es una regla de la aerolínea. Cambia pocas veces." }
+          },
+          {
+            "text": { "en": "How much is the dollar?", "es": "¿A cuánto está el dólar?" },
+            "bin": 1,
+            "why": { "en": "It moves all day long.", "es": "Se mueve todo el día." }
+          },
+          {
+            "text": { "en": "Cancel my trip", "es": "Cancela mi viaje" },
+            "bin": 2,
+            "why": { "en": "It isn't a question: it's something that has to be done.", "es": "No es una pregunta: es algo que hay que hacer." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "When isn't it needed?", "es": "¿Cuándo no hace falta?" },
+      "body": { "en": "If your questions hardly ever repeat, you'll save almost nothing: count them before building it. And don't use it where a mistake costs dearly.\n\nDon't confuse it with [[prompt-caching]]: that one reuses the **reading**, and writes a new answer each time.", "es": "Si tus preguntas casi no se repiten, no ahorras casi nada: cuéntalas antes de construirlo. Y no la uses donde un error sale caro.\n\nNo la confundas con [[prompt-caching]]: esa reutiliza la **lectura**, y escribe una respuesta nueva cada vez." },
+      "ask": {
+        "q": { "en": "A clinic wants to answer questions about medicine doses like this. What do you say?", "es": "Una clínica quiere responder así las preguntas sobre dosis de remedios. ¿Qué le dices?" },
+        "options": [
+          { "en": "No: an answer to another question can do harm", "es": "No: la respuesta de otra pregunta puede hacer daño" },
+          { "en": "Yes, with the cut at 0.95", "es": "Sí, con el corte en 0.95" },
+          { "en": "Yes, but it has to expire every day", "es": "Sí, pero que caduque cada día" }
+        ],
+        "answer": 0,
+        "why": { "en": "With any cut, some day a similar one slips through. “For adults” and “for children” look very much alike.", "es": "Con cualquier corte, algún día se cuela una parecida. «Para adultos» y «para niños» se parecen muchísimo." }
+      }
+    }
+  ],
   "explain": {
     "en": "A **semantic cache** sits in front of the LLM and stores (query embedding, response) pairs. A new query is embedded, matched to the nearest stored query, and gets the cached response if cosine similarity clears a threshold, typically **~0.90–0.95**, tuned on your data. A hit costs one embedding and one vector lookup, tens of milliseconds, instead of a multi-second generation.\n\nBuild it in layers:\n\n1. **Exact-match cache first**: hash the normalized prompt plus model and prompt version. Zero false hits, nearly free.\n2. **Semantic layer second**, only where traffic repeats with different wording.\n\nThe risks are why it's an advanced tool:\n\n- **False hits**: \"cancel my order\" vs \"cancel my subscription\", \"with\" vs \"without\", Spain vs Mexico all score as near-duplicates. The user gets a fluent answer to a different question.\n- **Staleness**: prices and policies change. Set TTLs per content type and invalidate when the source changes.\n- **Leakage**: a personalized or permissioned answer served to someone else. **Scope the cache key** by tenant, user or permission set, locale, model and prompt version.\n\nIt works for FAQ-like, non-personalized traffic with heavy repetition; measure the near-duplicate rate in your logs before building it. Unlike [[prompt-caching]], which reuses computation and always generates fresh, this reuses the *answer*.",
     "es": "Una **caché semántica** se pone delante del LLM y guarda pares (embedding de la consulta, respuesta). Una consulta nueva se convierte en embedding, se compara con la consulta guardada más cercana y recibe la respuesta en caché si la similitud coseno supera un umbral, normalmente **~0.90–0.95**, ajustado con tus datos. Un hit cuesta un embedding y una búsqueda vectorial, decenas de milisegundos, en vez de una generación de varios segundos.\n\nConstrúyela por capas:\n\n1. **Primero, caché de coincidencia exacta**: un hash del prompt normalizado más el modelo y la versión del prompt. Cero falsos hits, casi gratis.\n2. **Después, la capa semántica**, solo donde el tráfico se repite con otras palabras.\n\nLos riesgos son la razón por la que es una herramienta avanzada:\n\n- **Falsos hits**: \"cancelar mi pedido\" vs \"cancelar mi suscripción\", \"con\" vs \"sin\", España vs México puntúan como casi duplicados. El usuario recibe una respuesta fluida a otra pregunta.\n- **Datos viejos**: precios y políticas cambian. Define TTLs por tipo de contenido e invalida cuando cambia la fuente.\n- **Fugas**: una respuesta personalizada o con permisos servida a otra persona. **Acota la llave de caché** por tenant, usuario o conjunto de permisos, idioma, modelo y versión del prompt.\n\nFunciona con tráfico tipo FAQ, no personalizado y muy repetitivo; mide la tasa de casi duplicados en tus logs antes de construirla. A diferencia del [[prompt-caching]], que reutiliza cómputo y siempre genera de nuevo, esto reutiliza la *respuesta*."
   },
   "keyPoints": [
-    {
-      "en": "A hit needs cosine similarity above a tuned **threshold**, typically ~0.90–0.95, and costs tens of ms.",
-      "es": "Hay hit si la similitud coseno supera un **umbral** ajustado, normalmente ~0.90–0.95, y cuesta decenas de ms."
-    },
-    {
-      "en": "Layer it: an **exact-match cache** on the hashed prompt first, a semantic layer only where wording varies.",
-      "es": "Constrúyela por capas: primero una **caché exacta** sobre el hash del prompt, y la capa semántica solo donde cambia la redacción."
-    },
-    {
-      "en": "**False hits** come from near-duplicates like \"cancel my order\" vs \"cancel my subscription\", or \"with\" vs \"without\".",
-      "es": "Los **falsos hits** salen de casi duplicados como \"cancelar mi pedido\" vs \"cancelar mi suscripción\", o \"con\" vs \"sin\"."
-    },
-    {
-      "en": "**Scope the cache key** by tenant, user, locale, model and prompt version, so private answers never leak.",
-      "es": "**Acota la llave de caché** por tenant, usuario, idioma, modelo y versión del prompt, para que nada privado se filtre."
-    },
-    {
-      "en": "Set **TTLs** per content type and invalidate when the source changes: prices and policies go stale.",
-      "es": "Define **TTLs** por tipo de contenido e invalida cuando cambia la fuente: precios y políticas envejecen."
-    }
+    { "en": "**The idea:** if a question looks a lot like a saved one, give the saved answer.", "es": "**La idea:** si una pregunta se parece mucho a una guardada, entrega la respuesta guardada." },
+    { "en": "**What you gain:** tens of milliseconds instead of seconds, and almost free.", "es": "**Lo que ganas:** decenas de milisegundos en vez de segundos, y casi gratis." },
+    { "en": "**The danger:** \"cancel my order\" and \"cancel my subscription\" look alike. Review what it hands out.", "es": "**El peligro:** «cancelar mi pedido» y «cancelar mi suscripción» se parecen. Revisa lo que entrega." },
+    { "en": "**Each one with their own binder:** by company, person, language and version. Never save what's personal.", "es": "**Cada uno con su carpeta:** por empresa, persona, idioma y versión. Nunca guardes lo personal." },
+    { "en": "**In this order:** first the identical one, then the similar one, and all with an expiry date.", "es": "**En este orden:** primero la idéntica, después la parecida, y todas con vencimiento." }
   ],
   "diagram": {
-    "code": "flowchart LR\n  Q[Query] --> S[\"Scope key<br/>tenant, ACL, version\"]\n  S --> E{Exact hash hit?}\n  E -->|yes| R[Cached answer]\n  E -->|no| V[\"Embed + ANN search<br/>within scope\"]\n  V --> T{\"Cosine >= 0.93?\"}\n  T -->|yes| R\n  T -->|no| L[Call LLM]\n  L --> W[(\"Cache store<br/>with TTL\")]\n  L --> A[Fresh answer]",
-    "caption": {
-      "en": "Exact match first, then a similarity search that never leaves the caller's scope; misses generate and refill the cache.",
-      "es": "Primero coincidencia exacta, luego una búsqueda por similitud que nunca sale del alcance de quien pregunta; los misses generan y vuelven a llenar la caché."
-    }
+    "code": "flowchart TD\n  Q[\"Question<br/>+ who asks\"] --> E{\"Exactly<br/>the same?\"}\n  E -->|\"yes\"| R[\"Saved answer\"]\n  E -->|\"no\"| T{\"Very much<br/>alike?\"}\n  T -->|\"yes\"| R\n  T -->|\"no\"| L[\"Ask the model\"]\n  L --> W[(\"Save it with<br/>an expiry date\")]\n  W --> A[\"New answer\"]",
+    "caption": { "en": "Two doors before getting to the model. The first is never wrong: it asks for the identical one. The second is the risky one. And at the top, notice \"who asks\": without that, you give one person's answer to another.", "es": "Dos puertas antes de llegar al modelo. La primera nunca se equivoca: pide la idéntica. La segunda es la riesgosa. Y arriba, fíjate en «quién pregunta»: sin eso, le das a uno la respuesta de otro." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "Two-layer cache scoped by tenant and permissions", "es": "Caché de dos capas acotada por tenant y permisos" },
     "source": "import hashlib, time\nimport numpy as np\nfrom openai import OpenAI\n\nclient = OpenAI()\nEMBED = \"text-embedding-3-small\"  # any embedding model\nMODEL = \"gpt-4.1-mini\"            # any chat model\nTHRESHOLD = 0.93   # tune on labeled \"same answer\" / \"different answer\" query pairs\nTTL_S = 24 * 3600  # per content type: prices need far less\n\nexact: dict[str, tuple[str, float]] = {}\nsemantic: dict[str, list[tuple[np.ndarray, str, float]]] = {}  # a vector DB in prod\n\ndef embed(text: str) -> np.ndarray:\n    v = np.array(client.embeddings.create(model=EMBED, input=text).data[0].embedding)\n    return v / np.linalg.norm(v)  # unit vectors: dot product = cosine\n\ndef cached_answer(query: str, tenant: str, acl: str, prompt_ver: str) -> str:\n    scope = f\"{tenant}|{acl}|{MODEL}|{prompt_ver}\"  # never share across permission scopes\n    norm = \" \".join(query.lower().split())\n    key = hashlib.sha256(f\"{scope}|{norm}\".encode()).hexdigest()\n    now = time.time()\n    if key in exact and now - exact[key][1] < TTL_S:  # 1) exact match: zero false hits\n        return exact[key][0]\n    q = embed(norm)\n    live = [(float(q @ v), r) for v, r, ts in semantic.get(scope, []) if now - ts < TTL_S]\n    if live and (best := max(live, key=lambda x: x[0]))[0] >= THRESHOLD:  # 2) in scope only\n        return best[1]\n    resp = generate(MODEL, query)  # 3) miss: call the LLM, then store both layers\n    exact[key] = (resp, now)\n    semantic.setdefault(scope, []).append((q, resp, now))\n    return resp"
   },
-  "example": {
-    "en": "An airline's help bot gets 50k questions/day; logs show ~30% are rephrasings of ~200 baggage, check-in and pet-policy questions. A semantic cache at 0.93, scoped by locale and fare-rules version, answers those in ~40 ms instead of ~3 s. In week one, a reviewer finds *\"Can I bring my dog in the cabin?\"* answered with the cached reply to *\"Can my dog travel as checked baggage?\"* (similarity 0.94). The fix: a 0.96 threshold for the pets intent, and no caching at all for queries that mention a booking reference, since those are personal.",
-    "es": "El bot de ayuda de una aerolínea recibe 50k preguntas al día; los logs muestran que ~30% son reformulaciones de ~200 preguntas sobre equipaje, check-in y mascotas. Una caché semántica con umbral 0.93, acotada por idioma y versión de las reglas tarifarias, las responde en ~40 ms en vez de ~3 s. En la primera semana, un revisor encuentra que *\"¿Puedo llevar a mi perro en cabina?\"* recibió la respuesta guardada de *\"¿Mi perro puede viajar como equipaje documentado?\"* (similitud 0.94). La solución: umbral de 0.96 para la intención de mascotas y nada de caché para consultas que mencionan un código de reserva, porque son personales."
-  },
+  "example": { "en": "**The case:** an airline's bot gets 50,000 questions a day. ~30% are the same ~200 questions about baggage, asked in different ways.\n\n**What they do:** a cache with the cut at 0.93, with a binder for each language and each version of the rules.\n\n**Result:** those come out in ~40 ms, and not in ~3 s.\n\n**Watch out:** in the first week, \"Can I bring my dog in the cabin?\" got the answer for the hold. For pets they raised the cut to 0.96. And if the question mentions a booking, nothing is saved.", "es": "**El caso:** el bot de una aerolínea recibe 50,000 preguntas al día. ~30% son las mismas ~200 preguntas sobre equipaje, dichas de otra forma.\n\n**Qué hacen:** una caché con el corte en 0.93, con una carpeta por idioma y por versión de las reglas.\n\n**Resultado:** esas salen en ~40 ms, y no en ~3 s.\n\n**Ojo:** en la primera semana, «¿Puedo llevar a mi perro en cabina?» recibió la respuesta de la bodega. Para mascotas subieron el corte a 0.96. Y si la pregunta menciona una reserva, no se guarda nada." },
   "pros": [
     { "en": "A hit skips generation entirely: tens of milliseconds and near-zero token cost.", "es": "Un hit se salta la generación por completo: decenas de milisegundos y un costo de tokens casi nulo." },
     { "en": "Absorbs bursts of repeated questions during outages, launches or seasonal peaks.", "es": "Absorbe ráfagas de preguntas repetidas durante caídas, lanzamientos o picos de temporada." },

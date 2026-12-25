@@ -346,6 +346,38 @@ test("the lessons about bigger agents can be played: table, crew, drafts, plan, 
   await expect(step(0)).toContainText("would have been a single call");
 });
 
+test("the lessons about serving a model can be played: cards, bus, tables, ledger, picture, helper, rush, truck, triage, binder, gateway", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  await page.goto("/en/c/gpu-memory-math/");
+  for (const name of ["2", "1 byte: 70 GB", "Half: 1.3 GB"]) await press(4, name);
+  await expect(step(4)).toContainText("Room for 49 people at once.");
+  await page.goto("/en/c/continuous-batching/");
+  await press(0, "Like a bus: all together"); await expect(step(0)).toContainText("12");
+  await press(0, "Like the subway: each at their own pace"); await expect(step(0)).toContainText("Tom waited 4 steps.");
+  await page.goto("/en/c/paged-attention/");
+  await press(0, "Tables for 2, added as needed"); await expect(step(0)).toContainText("All 7 groups got in.");
+  await page.goto("/en/c/flash-attention/");
+  await press(0, "Piece by piece"); for (const go = step(0).getByRole("button", { name: "Next piece" }); await go.isEnabled(); ) await go.click();
+  await expect(step(0)).toContainText("The totals came out the same");
+  await page.goto("/en/c/quantization/");
+  await press(0, "4 bits"); await expect(step(0)).toContainText("16 shades.");
+  await press(2, "4 bits"); await press(2, "One for each group of four"); await expect(step(2)).toContainText("None was left at zero");
+  await page.goto("/en/c/speculative-decoding/");
+  await press(0, "4"); for (let k = 0; k < 4; k++) await press(0, "Next turn");
+  await expect(step(0)).toContainText("in 4 turns");
+  await page.goto("/en/c/serving-stack/");
+  await press(0, "The clock: you open early"); await expect(step(0)).toContainText("Nobody waits.");
+  await page.goto("/en/c/batch-inference/");
+  await press(3, "Only what's missing, with its number"); await expect(step(3)).toContainText("only paid for what was missing");
+  await page.goto("/en/c/model-routing/");
+  await press(0, "The nurse, and someone checks the result"); await expect(step(0)).toContainText("30%");
+  await page.goto("/en/c/semantic-caching/");
+  await press(0, "95 or more"); await expect(step(0)).toContainText("0 badly");
+  await page.goto("/en/c/llm-gateway/");
+  await press(2, "200k tokens a minute"); await expect(step(2)).toContainText("reaches its own limit");
+});
+
 test("the lessons about choosing and adapting a model can be played: paper, photo, gap, folder, strips, factory", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, name: string) => step(i).getByRole("button", { name, exact: true }).click();

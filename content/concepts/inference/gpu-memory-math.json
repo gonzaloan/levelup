@@ -4,56 +4,243 @@
   "level": "core",
   "title": { "en": "GPU memory math", "es": "Cálculo de memoria de GPU" },
   "aliases": ["VRAM sizing", "GPU sizing", "model memory footprint", "HBM", "memory-bandwidth-bound", "MBU", "capacity planning"],
-  "tldr": {
-    "en": "Weights take parameters × bytes (70B in FP16 ≈ 140 GB). The memory left holds the KV cache (each user's running memory), which sets how many users fit. One user's speed is capped at memory bandwidth ÷ weight size.",
-    "es": "Los pesos ocupan parámetros × bytes (70B en FP16 ≈ 140 GB). La memoria que sobra guarda el KV cache (la memoria de trabajo de cada usuario), que define cuántos usuarios entran. La velocidad de un usuario tiene un techo: ancho de banda de memoria ÷ tamaño de los pesos."
-  },
+  "tldr": { "en": "Before paying for GPUs, do the math: what the model takes up, plus a bit of memory for each person writing at the same time. What's left over tells you how many people fit.", "es": "Antes de pagar GPUs, haz la cuenta: lo que ocupa el modelo, más un poco de memoria por cada persona que escribe a la vez. Lo que sobra te dice cuántas personas caben." },
   "analogy": {
     "en": "A moving truck: the furniture (weights) takes fixed space, the boxes (KV cache) fill whatever is left, and how fast you unload depends on the width of the door, not on how strong the movers are.",
     "es": "Un camión de mudanza: los muebles (pesos) ocupan un espacio fijo, las cajas (KV cache) llenan lo que queda y la velocidad de descarga depende del ancho de la puerta, no de la fuerza de los cargadores."
   },
-  "explain": {
-    "en": "**The problem.** Teams often size GPUs by the weights alone, then run out of room for users. Three numbers decide whether a model fits, how many users it serves at once, and how fast it talks.\n\n1. **Weights** = parameters × bytes per parameter. FP16/BF16 = 2 bytes, FP8/INT8 = 1, INT4 = 0.5. A 70B model is ~140 GB in FP16, ~70 GB in FP8, ~35 GB in INT4 (plus scales).\n2. **KV cache** (what the model keeps for each token it has seen), per token = `2 × layers × kv_heads × head_dim × bytes`. Llama-3-70B in FP16: 2×80×8×128×2 = 320 KiB, so one 8k-token sequence holds ~2.7 GB ([[kv-cache]]).\n3. **Overhead**: CUDA context, CUDA graphs and activation buffers (working memory), a few GB per GPU. By default vLLM takes 90% of GPU memory (`gpu_memory_utilization=0.9`), loads the weights, measures activations and turns the rest into KV blocks.\n\nThen **max concurrent sequences ≈ (usable memory − weights) ÷ (KV per token × context)**. Weights are a fixed cost; the KV pool is what you sell.\n\n**Bandwidth sets the speed limit.** With one user (batch 1), each decode step (each new token) reads every weight once. So **tokens/s ≤ HBM bandwidth ÷ weight bytes** (HBM is the GPU's memory). A 7B FP16 model (14 GB) on an A100 (~2 TB/s) tops out near ~140 tokens/s, and real engines reach only part of that. Batching shares each read across sequences, so total throughput grows with concurrency. That's why the KV pool matters ([[prefill-decode]]).",
-    "es": "**El problema.** Muchos equipos dimensionan GPUs solo por los pesos y después se quedan sin lugar para usuarios. Tres números deciden si un modelo cabe, a cuántos usuarios atiende a la vez y qué tan rápido habla.\n\n1. **Pesos** = parámetros × bytes por parámetro. FP16/BF16 = 2 bytes, FP8/INT8 = 1, INT4 = 0.5. Un modelo de 70B ocupa ~140 GB en FP16, ~70 GB en FP8 y ~35 GB en INT4 (más las escalas).\n2. **KV cache** (lo que el modelo guarda por cada token que ya vio), por token = `2 × capas × kv_heads × head_dim × bytes`. Llama-3-70B en FP16: 2×80×8×128×2 = 320 KiB, así que una secuencia de 8k tokens ocupa ~2.7 GB ([[kv-cache]]).\n3. **Overhead**: contexto de CUDA, CUDA graphs y buffers de activaciones (memoria de trabajo), unos pocos GB por GPU. Por defecto vLLM toma el 90% de la memoria de la GPU (`gpu_memory_utilization=0.9`), carga los pesos, mide las activaciones y convierte el resto en bloques de KV.\n\nEntonces **secuencias concurrentes máximas ≈ (memoria usable − pesos) ÷ (KV por token × contexto)**. Los pesos son un costo fijo; el pool de KV es lo que vendes.\n\n**El ancho de banda pone el límite de velocidad.** Con un usuario (batch 1), cada paso de decode (cada token nuevo) lee todos los pesos una vez. Así que **tokens/s ≤ ancho de banda de HBM ÷ bytes de pesos** (HBM es la memoria de la GPU). Un modelo de 7B en FP16 (14 GB) en una A100 (~2 TB/s) llega como máximo a ~140 tokens/s, y los motores reales alcanzan solo una parte. El batching reparte cada lectura entre varias secuencias, así que el throughput total crece con la concurrencia. Por eso importa tanto el pool de KV ([[prefill-decode]])."
-  },
-  "keyPoints": [
+  "lesson": [
     {
-      "en": "**The problem:** size GPUs by the weights alone and you run out of room for users.",
-      "es": "**El problema:** si dimensionas las GPUs solo por los pesos, te quedas sin lugar para usuarios."
+      "title": { "en": "The moving truck", "es": "El camión de mudanza" },
+      "body": { "en": "You have a truck with room for 20 boxes. The piano takes up the room of 14. And each person who travels brings 2 boxes.", "es": "Tienes un camión con lugar para 20 cajas. El piano ocupa el lugar de 14. Y cada persona que viaja lleva 2 cajas." },
+      "ask": {
+        "q": { "en": "How many people can go?", "es": "¿Cuántas personas pueden ir?" },
+        "options": [
+          { "en": "3", "es": "3" },
+          { "en": "10", "es": "10" },
+          { "en": "7", "es": "7" }
+        ],
+        "answer": 0,
+        "why": { "en": "20 − 14 = 6, and 6 ÷ 2 = 3. The piano goes only once. The boxes, once for each person.", "es": "20 − 14 = 6, y 6 ÷ 2 = 3. El piano va una sola vez. Las cajas, una vez por persona." }
+      }
     },
     {
-      "en": "**Fixed cost:** weights = parameters × bytes each (**FP16** = 2, FP8/INT8 = 1, INT4 = 0.5, plus scales).",
-      "es": "**Costo fijo:** pesos = parámetros × bytes de cada uno (**FP16** = 2, FP8/INT8 = 1, INT4 = 0.5, más escalas)."
+      "title": { "en": "A GPU is the truck", "es": "Una GPU es el camión" },
+      "body": { "en": "A model runs on a **GPU**: a card with very fast memory, but not much of it. An H100 has 80 GB.\n\nThe model is the piano. The boxes are the notes that the model keeps of each conversation (the [[kv-cache]]).", "es": "Un modelo corre en una **GPU**: una tarjeta con memoria muy rápida, pero poca. Una H100 tiene 80 GB.\n\nEl modelo es el piano. Las cajas son las notas que el modelo guarda de cada conversación (el [[kv-cache]])." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "What takes up more if more people come?", "es": "¿Qué ocupa más si llega más gente?" },
+        "bins": [
+          { "en": "It's loaded only once", "es": "Se carga una sola vez" },
+          { "en": "Once for each person", "es": "Una vez por persona" }
+        ],
+        "items": [
+          {
+            "text": { "en": "The model's numbers", "es": "Los números del modelo" },
+            "bin": 0,
+            "why": { "en": "Everyone uses the same ones. It's the piano.", "es": "Todos usan los mismos. Es el piano." }
+          },
+          {
+            "text": { "en": "The notes of Ana's chat", "es": "Las notas del chat de Ana" },
+            "bin": 1,
+            "why": { "en": "They only serve Ana.", "es": "Solo le sirven a Ana." }
+          },
+          {
+            "text": { "en": "The notes of the contract that Leo pasted", "es": "Las notas del contrato que pegó Leo" },
+            "bin": 1,
+            "why": { "en": "And they're big: the longer the text, the more notes.", "es": "Y son grandes: cuanto más largo el texto, más notas." }
+          },
+          {
+            "text": { "en": "The program that runs the model", "es": "El programa que hace correr el modelo" },
+            "bin": 0,
+            "why": { "en": "It takes up a bit, but only once on each card.", "es": "Ocupa un poco, pero una sola vez en cada tarjeta." }
+          }
+        ]
+      }
     },
     {
-      "en": "**Per user:** KV cache per token = 2 × layers × `kv_heads` × `head_dim` × bytes: 320 KiB on Llama-3-70B FP16.",
-      "es": "**Por usuario:** KV cache por token = 2 × capas × `kv_heads` × `head_dim` × bytes: 320 KiB en Llama-3-70B con FP16."
+      "title": { "en": "How much does the model take up?", "es": "¿Cuánto ocupa el modelo?" },
+      "body": { "en": "Multiply how many numbers it has by the bytes that each one uses. A \"70B\" model has 70 billion numbers. They're called *weights* or *parameters*.", "es": "Multiplica cuántos números tiene por los bytes que usa cada uno. Un modelo «70B» tiene 70 mil millones de números. Se llaman *pesos* o *parámetros*." },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "Numbers in the model", "es": "Números del modelo" },
+            "options": [
+              { "n": 8, "text": { "en": "8 billion", "es": "8 mil millones" } },
+              { "n": 70, "text": { "en": "70 billion", "es": "70 mil millones" } }
+            ]
+          },
+          {
+            "label": { "en": "Bytes for each number", "es": "Bytes por número" },
+            "op": "×",
+            "options": [
+              { "n": 2, "text": "2 (FP16)" },
+              { "n": 1, "text": "1 (FP8)" },
+              { "n": 0.5, "text": "0.5 (INT4)" }
+            ],
+            "gives": { "en": "{} GB", "es": "{} GB" }
+          },
+          {
+            "label": { "en": "Cards to split it over", "es": "Tarjetas para repartirlo" },
+            "op": "÷",
+            "options": [
+              { "n": 1, "text": "1" },
+              { "n": 2, "text": "2" },
+              { "n": 4, "text": "4" }
+            ],
+            "gives": { "en": "{} GB on each card", "es": "{} GB en cada tarjeta" }
+          }
+        ],
+        "says": [
+          { "from": 0, "text": { "en": "It fits. There's room left for people.", "es": "Cabe. Queda lugar para personas." } },
+          {
+            "from": 69,
+            "text": { "en": "It doesn't fit: some of the 80 GB always has to be left free.", "es": "No cabe: siempre hay que dejar libre una parte de los 80 GB." }
+          }
+        ]
+      }
     },
     {
-      "en": "**How many users:** max **concurrent sequences** ≈ (usable memory − weights) ÷ (KV per token × context).",
-      "es": "**Cuántos usuarios:** máximo de **secuencias concurrentes** ≈ (memoria usable − pesos) ÷ (KV por token × contexto)."
+      "title": { "en": "And each person?", "es": "¿Y cada persona?" },
+      "body": { "en": "The notes grow with every word. In Llama 3 70B, each token takes up 320 KB (a token is a word or a piece of one). This is **one** conversation:", "es": "Las notas crecen con cada palabra. En Llama 3 70B, cada token ocupa 320 KB (un token es una palabra o un pedazo). Esto es **una** conversación:" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "How long is the conversation?", "es": "¿Qué tan larga es la conversación?" },
+        "options": [
+          {
+            "label": { "en": "1,000 tokens", "es": "1,000 tokens" },
+            "rows": [
+              { "label": { "en": "Its notes", "es": "Sus notas" }, "value": "~0.3 GB", "size": 1 }
+            ],
+            "note": { "en": "A page and a half. You hardly notice it.", "es": "Una página y media. Casi no se nota." }
+          },
+          {
+            "label": { "en": "8,000 tokens", "es": "8,000 tokens" },
+            "rows": [
+              { "label": { "en": "Its notes", "es": "Sus notas" }, "value": "~2.7 GB", "size": 4 }
+            ],
+            "note": { "en": "A long chat. With 40 people like this, you already need over 100 GB.", "es": "Un chat largo. Con 40 personas así, ya necesitas más de 100 GB." }
+          },
+          {
+            "label": { "en": "128,000 tokens", "es": "128,000 tokens" },
+            "rows": [
+              { "label": { "en": "Its notes", "es": "Sus notas" }, "value": "~43 GB", "size": 54, "bad": true }
+            ],
+            "note": { "en": "A whole book. A single person takes up half a card.", "es": "Un libro entero. Una sola persona ocupa media tarjeta." }
+          }
+        ]
+      }
     },
     {
-      "en": "**Speed cap:** one user gets at most bandwidth ÷ weight bytes: 7B FP16 on an A100 ≈ ~140 tokens/s.",
-      "es": "**Techo de velocidad:** un usuario recibe como máximo ancho de banda ÷ bytes de pesos: 7B FP16 en una A100 ≈ ~140 tokens/s."
+      "title": { "en": "Now put it all together", "es": "Ahora júntalo todo" },
+      "body": { "en": "The Llama 3 70B model, and 40 people at once with 8,000 tokens each. Each square is 2 GB. On each card we set aside 12 GB to work with (it's a guess: measure yours).\n\nFind how to do it **with the fewest cards**.", "es": "El modelo Llama 3 70B, y 40 personas a la vez con 8,000 tokens cada una. Cada cuadrito son 2 GB. En cada tarjeta apartamos 12 GB para trabajar (es un supuesto: mide el tuyo).\n\nBusca cómo hacerlo **con menos tarjetas**." },
+      "show": {
+        "kind": "load",
+        "card": 80,
+        "aside": 12,
+        "cards": [1, 2, 4],
+        "models": [
+          { "label": { "en": "2 bytes: 140 GB", "es": "2 bytes: 140 GB" }, "size": 140 },
+          { "label": { "en": "1 byte: 70 GB", "es": "1 byte: 70 GB" }, "size": 70 },
+          { "label": { "en": "Half a byte: 35 GB", "es": "Medio byte: 35 GB" }, "size": 35 }
+        ],
+        "each": [
+          { "label": { "en": "2.7 GB", "es": "2.7 GB" }, "size": 2.68 },
+          { "label": { "en": "Half: 1.3 GB", "es": "La mitad: 1.3 GB" }, "size": 1.34 }
+        ],
+        "want": 40
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "It's one subtraction and one division. Do it before asking for the budget.", "es": "Es una resta y una división. Hazla antes de pedir el presupuesto." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "How many people fit", "es": "Cuántas personas caben" },
+        "source": "def people(cards, model_gb, each_gb):\n    usable = cards * (80 - 12)\n    left = usable - model_gb\n    return max(0, int(left // each_gb))\n\npeople(1, 35, 2.68)   # 12\npeople(2, 70, 1.34)   # 49"
+      }
+    },
+    {
+      "title": { "en": "How fast does it write?", "es": "¿Qué tan rápido escribe?" },
+      "body": { "en": "To write each token, the GPU reads the **whole** model from its memory. So one person's speed can't go over this: what the memory reads in a second, divided by the size of the model.", "es": "Para escribir cada token, la GPU lee el modelo **entero** de su memoria. Así que la velocidad de una persona no puede pasar de esto: lo que la memoria lee en un segundo, dividido por el tamaño del modelo." },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "What an H100 reads", "es": "Lo que lee una H100" },
+            "options": [
+              { "n": 3350, "text": { "en": "3,350 GB per second", "es": "3,350 GB por segundo" } }
+            ]
+          },
+          {
+            "label": { "en": "Cards", "es": "Tarjetas" },
+            "op": "×",
+            "options": [
+              { "n": 2, "text": "2" },
+              { "n": 4, "text": "4" }
+            ],
+            "gives": { "en": "{} GB per second", "es": "{} GB por segundo" }
+          },
+          {
+            "label": { "en": "Size of the model", "es": "Tamaño del modelo" },
+            "op": "÷",
+            "options": [
+              { "n": 140, "text": "140 GB" },
+              { "n": 70, "text": "70 GB" }
+            ],
+            "gives": { "en": "{} tokens per second", "es": "{} tokens por segundo" }
+          }
+        ],
+        "says": [
+          {
+            "from": 0,
+            "text": { "en": "At most. And it's still faster than you read.", "es": "Como máximo. Y aun así es más rápido de lo que lees." }
+          },
+          {
+            "from": 90,
+            "text": { "en": "At most. A one-page answer comes out in a few seconds.", "es": "Como máximo. Una respuesta de una página sale en pocos segundos." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Where people go wrong", "es": "Dónde se equivoca la gente" },
+      "body": { "en": "They look only at the piano. And the math is an estimate: real conversations aren't all the same length. Use it to choose what to try, and then measure with your own.", "es": "Miran solo el piano. Y la cuenta es una estimación: las conversaciones reales no miden todas lo mismo. Úsala para elegir qué probar, y después mide con las tuyas." },
+      "ask": {
+        "q": { "en": "“A 70B in INT4 takes up 35 GB. One 80 GB card is enough for our 40 people.” What's missing?", "es": "«Un 70B en INT4 ocupa 35 GB. Con una tarjeta de 80 GB alcanza para nuestras 40 personas». ¿Qué falta?" },
+        "options": [
+          { "en": "The notes of each person", "es": "Las notas de cada persona" },
+          { "en": "The speed of the internet", "es": "La velocidad de internet" },
+          { "en": "Nothing: 35 is less than 80", "es": "Nada: 35 es menos que 80" }
+        ],
+        "answer": 0,
+        "why": { "en": "The model fits, but there's only room for ~12 people. You saw it in the game.", "es": "El modelo cabe, pero solo hay lugar para ~12 personas. Lo viste en el juego." }
+      }
     }
   ],
+  "explain": {
+    "en": "**The problem.** Teams often size GPUs by the weights alone, then run out of room for users. Three numbers decide whether a model fits, how many users it serves at once, and how fast it talks.\n\n1. **Weights** = parameters × bytes per parameter. FP16/BF16 = 2 bytes, FP8/INT8 = 1, INT4 = 0.5. A 70B model is ~140 GB in FP16, ~70 GB in FP8, ~35 GB in INT4 (plus scales).\n2. **KV cache** (what the model keeps for each token it has seen), per token = `2 × layers × kv_heads × head_dim × bytes`. Llama-3-70B in FP16: 2×80×8×128×2 = 320 KiB, so one 8k-token sequence holds ~2.7 GB ([[kv-cache]]).\n3. **Overhead**: CUDA context, CUDA graphs and activation buffers (working memory), a few GB per GPU. An engine such as vLLM takes almost the whole card, loads the weights, measures the activations and turns the rest into KV blocks. The `gpu_memory_utilization` setting says how much it can take.\n\nThen **max concurrent sequences ≈ (usable memory − weights) ÷ (KV per token × context)**. Weights are a fixed cost; the KV pool is what you sell.\n\n**Bandwidth sets the speed limit.** With one user (batch 1), each decode step (each new token) reads every weight once. So **tokens/s ≤ HBM bandwidth ÷ weight bytes** (HBM is the GPU's memory). A 7B FP16 model (14 GB) on an A100 (~2 TB/s) tops out near ~140 tokens/s, and real engines reach only part of that. Batching shares each read across sequences, so total throughput grows with concurrency. That's why the KV pool matters ([[prefill-decode]]).",
+    "es": "**El problema.** Muchos equipos dimensionan GPUs solo por los pesos y después se quedan sin lugar para usuarios. Tres números deciden si un modelo cabe, a cuántos usuarios atiende a la vez y qué tan rápido habla.\n\n1. **Pesos** = parámetros × bytes por parámetro. FP16/BF16 = 2 bytes, FP8/INT8 = 1, INT4 = 0.5. Un modelo de 70B ocupa ~140 GB en FP16, ~70 GB en FP8 y ~35 GB en INT4 (más las escalas).\n2. **KV cache** (lo que el modelo guarda por cada token que ya vio), por token = `2 × capas × kv_heads × head_dim × bytes`. Llama-3-70B en FP16: 2×80×8×128×2 = 320 KiB, así que una secuencia de 8k tokens ocupa ~2.7 GB ([[kv-cache]]).\n3. **Overhead**: contexto de CUDA, CUDA graphs y buffers de activaciones (memoria de trabajo), unos pocos GB por GPU. Un motor como vLLM toma casi toda la tarjeta, carga los pesos, mide las activaciones y convierte el resto en bloques de KV. El ajuste `gpu_memory_utilization` dice cuánto puede tomar.\n\nEntonces **secuencias concurrentes máximas ≈ (memoria usable − pesos) ÷ (KV por token × contexto)**. Los pesos son un costo fijo; el pool de KV es lo que vendes.\n\n**El ancho de banda pone el límite de velocidad.** Con un usuario (batch 1), cada paso de decode (cada token nuevo) lee todos los pesos una vez. Así que **tokens/s ≤ ancho de banda de HBM ÷ bytes de pesos** (HBM es la memoria de la GPU). Un modelo de 7B en FP16 (14 GB) en una A100 (~2 TB/s) llega como máximo a ~140 tokens/s, y los motores reales alcanzan solo una parte. El batching reparte cada lectura entre varias secuencias, así que el throughput total crece con la concurrencia. Por eso importa tanto el pool de KV ([[prefill-decode]])."
+  },
+  "keyPoints": [
+    { "en": "**The math:** what you can use of the cards, minus the model, is the room for people.", "es": "**La cuenta:** lo que puedes usar de las tarjetas, menos el modelo, es el lugar para personas." },
+    { "en": "**The model:** numbers × bytes. A 70B: 140 GB in FP16, 70 in FP8, 35 in INT4.", "es": "**El modelo:** números × bytes. Un 70B: 140 GB en FP16, 70 en FP8, 35 en INT4." },
+    { "en": "**Each person:** notes that grow with the chat. In a 70B, ~2.7 GB for 8,000 tokens.", "es": "**Cada persona:** notas que crecen con el chat. En un 70B, ~2.7 GB por 8,000 tokens." },
+    { "en": "**The top speed** for one person: what the memory reads per second ÷ the size of the model.", "es": "**La velocidad máxima** de una persona: lo que la memoria lee por segundo ÷ el tamaño del modelo." },
+    { "en": "**Watch out:** \"it fits\" isn't enough. Ask how many people fit.", "es": "**Ojo:** que «quepa» no basta. Pregunta cuántas personas caben." }
+  ],
   "diagram": {
-    "code": "flowchart TD\n  G[\"GPU HBM<br/>80 GB H100\"] --> U[\"Usable 90%<br/>72 GB\"]\n  U --> W[\"Weights<br/>params × bytes\"]\n  U --> A[\"Activations + CUDA graphs\"]\n  U --> K[\"KV pool<br/>whatever is left\"]\n  K -->|divide by KV per sequence| C[\"Max concurrent<br/>sequences\"]\n  W -->|read once per step| S[\"Decode ceiling<br/>bandwidth ÷ weights\"]\n  C --> T[Aggregate throughput]\n  S --> T",
-    "caption": {
-      "en": "Weights are a fixed cost; the memory left becomes KV cache and sets concurrency, while bandwidth caps how fast each step runs.",
-      "es": "Los pesos son un costo fijo; la memoria que sobra se vuelve KV cache y define la concurrencia, mientras que el ancho de banda limita la velocidad de cada paso."
-    }
+    "code": "flowchart TD\n  G[\"One H100<br/>80 GB\"] --> A[\"Set aside<br/>~12 GB\"]\n  G --> W[\"Model<br/>once\"]\n  G --> K[\"Notes<br/>the rest\"]\n  K -->|\"÷ 2.7 GB\"| P[\"People<br/>at once\"]",
+    "caption": { "en": "The memory of a card is split in three. The first two are fixed. Only the third one grows with the people: divide it by what each one takes up, and you know how many fit.", "es": "La memoria de una tarjeta se reparte en tres. Las dos primeras son fijas. Solo la tercera crece con la gente: divídela por lo que ocupa cada persona, y sabes cuántas caben." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "Size a 70B deployment: fit, concurrency, speed", "es": "Dimensionar un despliegue de 70B: cabe, concurrencia, velocidad" },
     "source": "GB = 1e9\n\ndef kv_bytes_per_token(layers, kv_heads, head_dim, kv_bytes=2):\n    return 2 * layers * kv_heads * head_dim * kv_bytes  # one K and one V per layer\n\ndef plan(n_gpus, params_b, w_bytes, layers, kv_heads, head_dim, ctx, kv_bytes=2,\n         gpu_gb=80, util=0.90, overhead_gb=4):  # overhead: assumed, measure yours\n    usable = n_gpus * (gpu_gb * util - overhead_gb)  # minus activations, CUDA graphs\n    weights = params_b * w_bytes                     # 1B params x 1 byte = 1 GB\n    kv_pool = usable - weights\n    if kv_pool <= 0:\n        return f\"{n_gpus} GPU: weights {weights:.0f} GB > usable {usable:.0f} GB\"\n    per_seq = kv_bytes_per_token(layers, kv_heads, head_dim, kv_bytes) * ctx / GB\n    return f\"{n_gpus} GPU: KV pool {kv_pool:.0f} GB, ~{kv_pool // per_seq:.0f} seqs\"\n\n# Llama-3-70B (config.json: 80 layers, 8 KV heads, head_dim 128), 8k context\nL70 = dict(params_b=70, layers=80, kv_heads=8, head_dim=128, ctx=8192)\nprint(plan(1, w_bytes=2, **L70))              # FP16: 140 GB > usable 68 GB\nprint(plan(4, w_bytes=2, **L70))              # FP16, 4xH100: KV 132 GB, ~49 seqs\nprint(plan(2, w_bytes=1, kv_bytes=1, **L70))  # FP8 + FP8 KV, 2xH100: ~49 seqs\nprint(plan(1, w_bytes=0.5, **L70))            # INT4, 1xH100: KV 33 GB, ~12 seqs\n\n# Batch-1 decode ceiling: each token streams all weights from HBM once\ndef max_tokens_per_s(weight_gb, bandwidth_tb_s):\n    return bandwidth_tb_s * 1000 / weight_gb\n\nprint(max_tokens_per_s(14, 2.0))       # 7B FP16 on A100: ~143 tok/s\nprint(max_tokens_per_s(70, 2 * 3.35))  # 70B FP8 on 2xH100 (TP=2): ~96 tok/s"
   },
-  "example": {
-    "en": "**Situation:** a team wants Llama-3-70B for an internal assistant, with 8k contexts and ~40 users at once. They ask for \"one H100\".\n\n**What they do:** they run the math. FP16 weights (140 GB) don't fit. INT4 (~35–40 GB) fits but leaves room for only ~10–12 sequences at 8k, and may cost quality. FP16 on 4×H100 holds ~49 sequences; FP8 weights plus FP8 KV on 2×H100 hold the same ~49 on half the GPUs.\n\n**Result:** they propose 2×H100 in FP8, once an eval confirms quality. Each user gets up to ~96 tokens/s (6.7 TB/s ÷ 70 GB), well above reading speed.\n\n**Watch out:** by weights alone, INT4 on one GPU looked like enough. It holds ~10–12 users, not 40.",
-    "es": "**Situación:** un equipo quiere Llama-3-70B para un asistente interno, con contextos de 8k y ~40 usuarios a la vez. Pide \"una H100\".\n\n**Qué hacen:** sacan las cuentas. Los pesos en FP16 (140 GB) no caben. En INT4 (~35–40 GB) sí caben, pero queda lugar para apenas ~10–12 secuencias de 8k, y puede costar calidad. En FP16 sobre 4×H100 entran ~49 secuencias; con pesos FP8 y KV en FP8 sobre 2×H100 entran las mismas ~49 con la mitad de GPUs.\n\n**Resultado:** proponen 2×H100 en FP8, una vez que un eval confirme la calidad. Cada usuario recibe hasta ~96 tokens/s (6.7 TB/s ÷ 70 GB), muy por encima de la velocidad de lectura.\n\n**Ojo:** mirando solo los pesos, INT4 en una GPU parecía suficiente. Entran ~10–12 usuarios, no 40."
-  },
+  "example": { "en": "**The case:** a team wants Llama 3 70B for an internal assistant: ~40 people at once, with 8,000 tokens each. They ask for \"one H100\".\n\n**What they do:** the math. In FP16 (140 GB) it doesn't fit. In INT4 (~35 GB) it fits, but with room for only ~12 people.\n\n**Result:** two H100s, with the model and the notes in FP8. There's room for ~49 people, at up to ~96 tokens per second each.\n\n**Watch out:** before buying, they check with their own questions that FP8 answers just as well.", "es": "**El caso:** un equipo quiere Llama 3 70B para un asistente interno: ~40 personas a la vez, con 8,000 tokens cada una. Piden «una H100».\n\n**Qué hacen:** la cuenta. En FP16 (140 GB) no cabe. En INT4 (~35 GB) cabe, pero con lugar para solo ~12 personas.\n\n**Resultado:** dos H100, con el modelo y las notas en FP8. Hay lugar para ~49 personas, a un máximo de ~96 tokens por segundo cada una.\n\n**Ojo:** antes de comprar, revisan con sus propias preguntas que FP8 responda igual de bien." },
   "pros": [
     { "en": "Answers \"does it fit, how many GPUs, how many users\" in minutes, before any benchmark.", "es": "Responde \"¿cabe?, ¿cuántas GPUs?, ¿cuántos usuarios?\" en minutos, antes de cualquier benchmark." },
     { "en": "Shows the real levers: quantization (fewer bytes per weight), GQA models, FP8 KV, context caps and tensor-parallel degree (GPUs per model copy).", "es": "Muestra las palancas reales: cuantización (menos bytes por peso), modelos con GQA, KV en FP8, límites de contexto y grado de tensor parallelism (GPUs por copia del modelo)." },
@@ -77,7 +264,7 @@
     { "en": "KV per token in FP16: Llama-3-8B 128 KiB, Llama-3-70B 320 KiB.", "es": "KV por token en FP16: Llama-3-8B 128 KiB, Llama-3-70B 320 KiB." },
     { "en": "H100 SXM: 80 GB HBM3 at ~3.35 TB/s; H200: 141 GB at ~4.8 TB/s; A100 80 GB: ~2 TB/s.", "es": "H100 SXM: 80 GB de HBM3 a ~3.35 TB/s; H200: 141 GB a ~4.8 TB/s; A100 80 GB: ~2 TB/s." },
     { "en": "Batch-1 decode ceiling = bandwidth ÷ weight bytes: 7B FP16 on A100 ≈ 140 tokens/s.", "es": "Techo de decode con batch 1 = ancho de banda ÷ bytes de pesos: 7B en FP16 en una A100 ≈ 140 tokens/s." },
-    { "en": "vLLM default gpu_memory_utilization = 0.9: 90% of each GPU for weights, activations and KV.", "es": "vLLM usa por defecto gpu_memory_utilization = 0.9: el 90% de cada GPU para pesos, activaciones y KV." }
+    { "en": "How much of each card vLLM takes by default: 90% for years, 92% in v0.22. In v0.35 (Dec 2026), on NVIDIA and AMD it measures what's free and takes almost all of it.", "es": "Cuánto toma vLLM de cada tarjeta por defecto: 90% durante años, 92% en la v0.22. En la v0.35 (dic 2026), en NVIDIA y AMD mide lo que hay libre y toma casi todo." }
   ],
   "pitfalls": [
     { "en": "Sizing by weights alone: \"70B in INT4 fits in 40 GB\" leaves room for only a handful of long sequences.", "es": "Dimensionar solo por los pesos: \"70B en INT4 cabe en 40 GB\" deja lugar para apenas un puñado de secuencias largas." },

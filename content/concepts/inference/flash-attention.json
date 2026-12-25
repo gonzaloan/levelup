@@ -4,56 +4,184 @@
   "level": "advanced",
   "title": { "en": "FlashAttention", "es": "FlashAttention" },
   "aliases": ["FlashAttention-2", "FlashAttention-3", "FA2", "flash_attention_2", "IO-aware attention", "fused attention", "SDPA", "Flash-Decoding"],
-  "tldr": {
-    "en": "A GPU kernel that computes exact attention block by block in fast on-chip memory, never writing the n×n score matrix out, so memory grows linearly with length and attention runs ~2–4× faster.",
-    "es": "Un kernel de GPU que calcula la atención exacta bloque a bloque en la memoria rápida del chip, sin escribir nunca la matriz de scores n×n, así la memoria crece linealmente con la longitud y la atención corre ~2–4× más rápido."
-  },
+  "tldr": { "en": "To understand a text, a model compares every word with all the others: a gigantic table. FlashAttention does the same math piece by piece, in the GPU's fastest memory, and never writes the whole table down. The result is the same.", "es": "Para entender un texto, un modelo compara cada palabra con todas las demás: una tabla gigante. FlashAttention hace la misma cuenta pedazo a pedazo, en la memoria más rápida de la GPU, y nunca escribe la tabla entera. El resultado es el mismo." },
   "analogy": {
     "en": "Totalling a huge ledger page by page in your head, keeping only a running sum, instead of photocopying every page onto your desk first and then adding them up.",
     "es": "Sumar un libro de cuentas enorme página por página de memoria, llevando solo un total acumulado, en vez de fotocopiar primero todas las páginas sobre tu escritorio y después sumarlas."
   },
+  "lesson": [
+    {
+      "title": { "en": "A ledger that doesn't fit", "es": "Un libro de cuentas que no cabe" },
+      "body": { "en": "You have to add up each row of a big table, but your desk is tiny. Try it both ways, and compare the totals.", "es": "Tienes que sumar cada fila de una tabla grande, pero tu escritorio es muy chico. Pruébalo de las dos formas, y compara los totales." },
+      "show": {
+        "kind": "ledger",
+        "piece": 3,
+        "rows": [[4, 1, 7, 2, 0, 5], [3, 8, 2, 6, 1, 1], [5, 5, 0, 9, 3, 2], [1, 6, 4, 0, 7, 8], [2, 0, 9, 3, 3, 4], [7, 2, 1, 5, 8, 6]]
+      }
+    },
+    {
+      "title": { "en": "The table that a model fills in", "es": "La tabla que llena un modelo" },
+      "body": { "en": "In [[attention|attention]], every word looks at all the others. For 1,000 words, that's a million numbers. And with twice the text, there are **four** times as many.\n\nThis is only one layer of a 7B model (it has 32):", "es": "En la [[attention|atención]], cada palabra mira a todas las demás. Con 1,000 palabras, es un millón de números. Y con el doble de texto son **cuatro** veces más.\n\nEsto es solo una capa de un modelo de 7B (tiene 32):" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "How long is the text?", "es": "¿Qué tan largo es el texto?" },
+        "options": [
+          {
+            "label": { "en": "1,000 tokens", "es": "1,000 tokens" },
+            "rows": [
+              { "label": { "en": "The table takes up", "es": "La tabla ocupa" }, "value": "~0.07 GB", "size": 1 }
+            ],
+            "note": { "en": "Nobody notices it.", "es": "Nadie lo nota." }
+          },
+          {
+            "label": { "en": "4,000 tokens", "es": "4,000 tokens" },
+            "rows": [
+              { "label": { "en": "The table takes up", "es": "La tabla ocupa" }, "value": "~1 GB", "size": 2 }
+            ],
+            "note": { "en": "Four times the text, sixteen times the table.", "es": "Cuatro veces el texto, dieciséis veces la tabla." }
+          },
+          {
+            "label": { "en": "16,000 tokens", "es": "16,000 tokens" },
+            "rows": [
+              { "label": { "en": "The table takes up", "es": "La tabla ocupa" }, "value": "~17 GB", "size": 21, "bad": true }
+            ],
+            "note": { "en": "And there are 32 layers. On an 80 GB card, training with this is impossible.", "es": "Y son 32 capas. En una tarjeta de 80 GB, entrenar con esto es imposible." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The desk and the warehouse", "es": "El escritorio y la bodega" },
+      "body": { "en": "A GPU has two memories. One is big and far away. The other is tiny, and right next to where the math is done.\n\nThe slow part isn't adding. It's walking to the warehouse and back.", "es": "Una GPU tiene dos memorias. Una es grande y queda lejos. La otra es diminuta, y está al lado de donde se hacen las cuentas.\n\nLo lento no es sumar. Es ir a la bodega y volver." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "An A100 card", "es": "Una tarjeta A100" },
+        "options": [
+          {
+            "label": { "en": "The desk (SRAM)", "es": "El escritorio (SRAM)" },
+            "rows": [
+              { "label": { "en": "Room", "es": "Lugar" }, "value": "~0.02 GB", "size": 1, "bad": true },
+              { "label": { "en": "Reads per second", "es": "Lee por segundo" }, "value": "~19,000 GB", "size": 100 }
+            ],
+            "note": { "en": "About ten times faster. But the table doesn't even come close to fitting.", "es": "Unas diez veces más rápida. Pero la tabla no cabe ni de lejos." }
+          },
+          {
+            "label": { "en": "The warehouse (HBM)", "es": "La bodega (HBM)" },
+            "rows": [
+              { "label": { "en": "Room", "es": "Lugar" }, "value": "80 GB", "size": 100 },
+              { "label": { "en": "Reads per second", "es": "Lee por segundo" }, "value": "~2,000 GB", "size": 11, "bad": true }
+            ],
+            "note": { "en": "The table fits here if it's small. But each trip costs you.", "es": "Aquí la tabla cabe si es chica. Pero cada viaje cuesta." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The trick: don't save the table", "es": "El truco: no guardar la tabla" },
+      "body": { "en": "Nobody needs the table. Only the **total** of each row is needed. So you bring a piece to the desk, add it to the totals and erase it.\n\nIt's what you did in the first game. It's called *FlashAttention*.", "es": "Nadie necesita la tabla. Solo hace falta el **total** de cada fila. Así que traes un pedazo al escritorio, lo sumas a los totales y lo borras.\n\nEs lo que hiciste en el primer juego. Se llama *FlashAttention*." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "What changes with FlashAttention?", "es": "¿Qué cambia con FlashAttention?" },
+        "bins": [
+          { "en": "It changes", "es": "Cambia" },
+          { "en": "It stays the same", "es": "Sigue igual" }
+        ],
+        "items": [
+          {
+            "text": { "en": "The result", "es": "El resultado" },
+            "bin": 1,
+            "why": { "en": "It's the same math in another order. It isn't an approximation.", "es": "Es la misma cuenta en otro orden. No es una aproximación." }
+          },
+          {
+            "text": { "en": "The memory that the table takes up", "es": "La memoria que ocupa la tabla" },
+            "bin": 0,
+            "why": { "en": "From gigabytes to almost nothing: only the totals.", "es": "De gigabytes a casi nada: solo los totales." }
+          },
+          {
+            "text": { "en": "The trips to the warehouse", "es": "Los viajes a la bodega" },
+            "bin": 0,
+            "why": { "en": "That's why it's faster.", "es": "Por eso es más rápido." }
+          },
+          {
+            "text": { "en": "How many numbers have to be calculated", "es": "Cuántos números hay que calcular" },
+            "bin": 1,
+            "why": { "en": "All of them. Twice the text is still four times the work.", "es": "Todos. El doble de texto sigue siendo cuatro veces más trabajo." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "There's one detail. In attention you don't add up plain numbers, but percentages (*softmax*). To do that you need the biggest number in the row, and you haven't seen all of it yet. So you keep two things: the biggest **so far** and the total **so far**.", "es": "Hay un detalle. En la atención no se suman números sueltos, sino porcentajes (*softmax*). Para eso necesitas el número más grande de la fila, y todavía no la viste entera. Así que guardas dos cosas: el mayor **hasta ahora** y el total **hasta ahora**." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "One row, piece by piece", "es": "Una fila, pedazo a pedazo" },
+        "source": "from math import exp, inf\n\ndef add_up(pieces):\n    top, total = -inf, 0.0\n    for p in pieces:\n        new = max(top, max(p))\n        total *= exp(top - new)\n        for x in p:\n            total += exp(x - new)\n        top = new\n    return top, total"
+      }
+    },
+    {
+      "title": { "en": "It turns itself off without telling you", "es": "Se apaga sin avisarte" },
+      "body": { "en": "It works with 16-bit numbers. With others, PyTorch does the math the old way and doesn't say a word. You find out when the memory runs out.", "es": "Funciona con números de 16 bits. Con otros, PyTorch hace la cuenta a la antigua y no dice nada. Te enteras cuando se acaba la memoria." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "How do you load the model?", "es": "¿Cómo cargas el modelo?" },
+        "out": { "en": "PyTorch, inside", "es": "PyTorch, por dentro" },
+        "options": [
+          {
+            "label": { "en": "In 32 bits", "es": "En 32 bits" },
+            "text": { "en": "FlashAttention: off. No warning.", "es": "FlashAttention: apagada. Sin aviso." },
+            "note": { "en": "It does it the slow way, silently. With 16,000 tokens, it runs out of memory.", "es": "Lo hace de la forma lenta, en silencio. Con 16,000 tokens, se queda sin memoria." }
+          },
+          {
+            "label": { "en": "In 16 bits", "es": "En 16 bits" },
+            "text": { "en": "FlashAttention: on.", "es": "FlashAttention: encendida." },
+            "note": { "en": "Now it does. But if someone changes it tomorrow, you won't find out.", "es": "Ahora sí. Pero si alguien lo cambia mañana, no te vas a enterar." }
+          },
+          {
+            "label": { "en": "16 bits, and a test", "es": "16 bits, y una prueba" },
+            "text": { "en": "FlashAttention: on, or an error.", "es": "FlashAttention: encendida, o un error." },
+            "note": { "en": "You ask for it by name. If it can't be used, it fails on the spot, and you see it.", "es": "La pides por su nombre. Si no se puede usar, falla en el momento, y lo ves." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "When isn't it needed?", "es": "¿Cuándo no hace falta?" },
+      "body": { "en": "You don't have to write it: it comes in PyTorch and in vLLM. But don't expect magic: a very long text is still expensive.\n\nAnd it helps when the model **reads** a text or trains. When it's **writing** word by word, the slow part is another one: reading its notes ([[kv-cache]]).", "es": "No hace falta escribirla: viene en PyTorch y en vLLM. Pero no esperes magia: un texto larguísimo sigue siendo caro.\n\nY ayuda cuando el modelo **lee** un texto o entrena. Cuando **escribe** palabra por palabra, lo lento es otra cosa: leer sus notas ([[kv-cache]])." },
+      "ask": {
+        "q": { "en": "“FlashAttention skips the numbers that matter least.” Is that right?", "es": "«FlashAttention se salta los números que menos importan». ¿Es cierto?" },
+        "options": [
+          { "en": "No: it calculates all of them, but doesn't save them", "es": "No: los calcula todos, pero no los guarda" },
+          { "en": "Yes, that's why it's faster", "es": "Sí, por eso es más rápida" },
+          { "en": "Only with long texts", "es": "Solo con textos largos" }
+        ],
+        "answer": 0,
+        "why": { "en": "It's exact. It's faster because it makes fewer trips to the big memory.", "es": "Es exacta. Es más rápida porque hace menos viajes a la memoria grande." }
+      }
+    }
+  ],
   "explain": {
     "en": "**FlashAttention** is a GPU kernel that computes *exact* standard [[attention]] (same result up to floating-point rounding) much faster and with memory linear in sequence length. It is not an approximation like sparse or linear attention.\n\nThe insight is **IO-awareness**: on modern GPUs attention is bottlenecked by memory traffic, not math. The naive version writes the full n×n score matrix to **HBM** (the GPU's large, slow memory), reads it back for the softmax, writes the result, and reads it again to multiply by V. At 8k tokens that is ~67M scores per head, per layer.\n\nFlashAttention **tiles** Q, K and V into blocks that fit in on-chip **SRAM** (~20 MB on an A100, roughly 10× HBM's bandwidth). For each tile it computes scores, softmax and the weighted sum, using an **online softmax**: a running max and sum rescale the partial results as new K/V tiles stream in. Only the final output is written back; the n×n matrix never exists in HBM. In training, the backward pass recomputes tiles instead of storing them.\n\nCompute is still O(n²); what drops is memory footprint and traffic, which is what made 32k–128k contexts practical. **FA-2** (2023) roughly doubled FA-1's speed with better parallelism; **FA-3** (2024) targets Hopper with asynchronous copies and FP8. You rarely call it directly: PyTorch SDPA, vLLM and most serving stacks use it by default.",
     "es": "**FlashAttention** es un kernel de GPU que calcula la [[attention]] estándar *exacta* (el mismo resultado salvo redondeo de punto flotante) mucho más rápido y con memoria lineal en la longitud de la secuencia. No es una aproximación como la atención dispersa o lineal.\n\nLa clave es ser **consciente del IO**: en las GPUs modernas la atención está limitada por el tráfico de memoria, no por las cuentas. La versión ingenua escribe la matriz completa de scores n×n en **HBM** (la memoria grande y lenta de la GPU), la vuelve a leer para el softmax, escribe el resultado y lo lee otra vez para multiplicar por V. Con 8k tokens son ~67M scores por cabeza, por capa.\n\nFlashAttention divide Q, K y V en **tiles** que caben en la **SRAM** del chip (~20 MB en una A100, con unas 10× el ancho de banda de la HBM). Para cada tile calcula scores, softmax y la suma ponderada con un **softmax online**: un máximo y una suma acumulados reescalan los resultados parciales a medida que llegan nuevos tiles de K/V. Solo se escribe la salida final; la matriz n×n nunca existe en HBM. En entrenamiento, el backward recalcula los tiles en vez de guardarlos.\n\nEl cómputo sigue siendo O(n²); lo que baja es la memoria ocupada y el tráfico, y eso hizo prácticos los contextos de 32k–128k. **FA-2** (2023) duplicó aproximadamente la velocidad de FA-1 con mejor paralelismo; **FA-3** (2024) apunta a Hopper con copias asíncronas y FP8. Casi nunca lo llamas directo: PyTorch SDPA, vLLM y la mayoría de los stacks de serving lo usan por defecto."
   },
   "keyPoints": [
-    {
-      "en": "It is **exact** attention, not an approximation: same result up to floating-point rounding.",
-      "es": "Es atención **exacta**, no una aproximación: el mismo resultado salvo el redondeo de punto flotante."
-    },
-    {
-      "en": "Attention is bottlenecked by memory traffic, not math: naive kernels write and reread the n×n scores in **HBM**.",
-      "es": "La atención está limitada por el tráfico de memoria, no por la matemática: el kernel ingenuo escribe y relee los scores n×n en **HBM**."
-    },
-    {
-      "en": "It splits Q, K and V into **tiles** that fit in on-chip SRAM and computes everything per tile there.",
-      "es": "Divide Q, K y V en **tiles** que caben en la SRAM del chip y hace todo el cálculo de cada tile ahí."
-    },
-    {
-      "en": "An **online softmax** keeps a running max and sum, rescaling partial results as new K/V tiles stream in.",
-      "es": "Un **softmax online** lleva un máximo y una suma acumulados, y reescala los resultados parciales a medida que llegan nuevos tiles de K/V."
-    },
-    {
-      "en": "Compute stays O(n²); memory and traffic drop, which made **32k–128k contexts** practical.",
-      "es": "El cómputo sigue siendo O(n²); bajan la memoria y el tráfico, y eso hizo prácticos los **contextos de 32k–128k**."
-    }
+    { "en": "**The problem:** the attention table grows with the text squared, and reading it from the big memory is slow.", "es": "**El problema:** la tabla de la atención crece con el cuadrado del texto, e ir a buscarla a la memoria grande es lento." },
+    { "en": "**The trick:** do it piece by piece in the fast memory, and keep only the totals.", "es": "**El truco:** hacerla pedazo a pedazo en la memoria rápida, y guardar solo los totales." },
+    { "en": "**It's exact:** the same math in another order, not an approximation.", "es": "**Es exacta:** la misma cuenta en otro orden, no una aproximación." },
+    { "en": "**What it doesn't fix:** the work still grows: twice the text, four times more.", "es": "**Lo que no arregla:** el trabajo sigue creciendo: el doble de texto, cuatro veces más." },
+    { "en": "**Watch out:** with 32-bit numbers it turns off without warning. Ask for it by name in a test.", "es": "**Ojo:** con números de 32 bits se apaga sin avisar. Pídela por su nombre en una prueba." }
   ],
   "diagram": {
-    "code": "flowchart LR\n  H[(\"HBM: Q, K, V\")] -->|load one tile| S[\"SRAM tile<br/>Q block, K/V block\"]\n  S --> C[\"Tile scores<br/>Q times K\"]\n  C --> O[\"Online softmax<br/>rescale running sums\"]\n  O --> A[\"Accumulate<br/>output block\"]\n  A -->|next K/V tile| S\n  A -->|write once| R[(\"HBM: output O\")]",
-    "caption": {
-      "en": "K/V tiles stream through on-chip SRAM, the softmax is rescaled on the fly, and only the final output goes back to HBM.",
-      "es": "Los tiles de K/V pasan por la SRAM del chip, el softmax se reescala sobre la marcha y solo la salida final vuelve a HBM."
-    }
+    "code": "flowchart TD\n  H[(\"Big memory<br/>slow\")] -->|\"one piece\"| S[\"Tiny memory<br/>fast\"]\n  S --> C[\"Do the math<br/>for this piece\"]\n  C --> T[\"Add to the totals\"]\n  T -->|\"erase, next piece\"| S\n  T -->|\"at the end, once\"| R[\"Only the totals<br/>are saved\"]",
+    "caption": { "en": "Look for the big table: it isn't there. A piece comes in, it's added to the totals and it's erased. Only the totals go back to the slow memory, and just once.", "es": "Busca la tabla grande: no está. Entra un pedazo, se suma a los totales y se borra. A la memoria lenta solo vuelven los totales, y una sola vez." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "Using FlashAttention in PyTorch and Transformers", "es": "Usar FlashAttention en PyTorch y Transformers" },
     "source": "import torch\nimport torch.nn.functional as F\nfrom torch.nn.attention import SDPBackend, sdpa_kernel\nfrom transformers import AutoModelForCausalLM\n\n# 1) Raw kernel: PyTorch SDPA dispatches to a FlashAttention-2 kernel on supported GPUs\nq = k = v = torch.randn(1, 32, 16_384, 128, device=\"cuda\", dtype=torch.bfloat16)  # (batch, heads, seq, dim)\nwith sdpa_kernel(SDPBackend.FLASH_ATTENTION):  # force it: errors instead of silently falling back\n    out = F.scaled_dot_product_attention(q, k, v, is_causal=True)\n# Naive attention would materialize 32 x 16k x 16k scores: ~17 GB in bf16. This never does.\n\n# 2) In a model: request the kernel explicitly\nMODEL = \"meta-llama/Llama-3.1-8B-Instruct\"  # any decoder model\nmodel = AutoModelForCausalLM.from_pretrained(\n    MODEL,\n    dtype=torch.bfloat16,                     # flash kernels need fp16/bf16, not fp32\n    attn_implementation=\"flash_attention_2\",  # needs `pip install flash-attn`; \"sdpa\" is the default\n    device_map=\"auto\",\n)\n\n# 3) Serving: vLLM, SGLang and TensorRT-LLM already pick a flash kernel. Nothing to do."
   },
-  "example": {
-    "en": "A team fine-tunes a 7B model (32 layers, 32 heads) on 16k-token contracts. With naive attention, one layer's score matrix is 32 × 16k × 16k × 2 bytes ≈ **17 GB** in bf16, and the backward pass needs it kept for every layer: impossible on an 80 GB H100. With FlashAttention the extra state per layer is one softmax statistic per row (~2 MB), so the run fits at batch 1 with gradient checkpointing. Their first attempt still OOMed: the training script loaded the model in fp32, so SDPA quietly fell back to the math path.",
-    "es": "Un equipo hace fine-tuning de un modelo de 7B (32 capas, 32 cabezas) con contratos de 16k tokens. Con atención ingenua, la matriz de scores de una capa ocupa 32 × 16k × 16k × 2 bytes ≈ **17 GB** en bf16, y el backward necesita guardarla para cada capa: imposible en una H100 de 80 GB. Con FlashAttention el estado extra por capa es una estadística de softmax por fila (~2 MB), así que el entrenamiento cabe con batch 1 y gradient checkpointing. Su primer intento igual se quedó sin memoria: el script cargaba el modelo en fp32 y SDPA cayó en silencio al camino matemático lento."
-  },
+  "example": { "en": "**The case:** a team trains a 7B model with contracts of 16,000 tokens. The table of a single layer takes up ~17 GB, and there are 32 layers. It doesn't fit on an 80 GB card.\n\n**What they do:** they turn on FlashAttention. Instead of the table, each layer keeps ~2 MB of totals.\n\n**Result:** the training fits.\n\n**Watch out:** the first attempt ran out of memory anyway. They had loaded the model with 32-bit numbers, and PyTorch went back to the slow way without saying so.", "es": "**El caso:** un equipo entrena un modelo de 7B con contratos de 16,000 tokens. La tabla de una sola capa ocupa ~17 GB, y son 32 capas. No cabe en una tarjeta de 80 GB.\n\n**Qué hacen:** encienden FlashAttention. En vez de la tabla, cada capa guarda ~2 MB de totales.\n\n**Resultado:** el entrenamiento cabe.\n\n**Ojo:** el primer intento se quedó sin memoria de todos modos. Habían cargado el modelo con números de 32 bits, y PyTorch volvió a la forma lenta sin decirlo." },
   "pros": [
     { "en": "Exact: no accuracy trade-off, a drop-in replacement for standard attention.", "es": "Exacta: sin trade-off de precisión, reemplaza directo a la atención estándar." },
     { "en": "Attention memory linear in length: ~10× less at 2k tokens and ~20× at 4k (FA-1).", "es": "Memoria de atención lineal en la longitud: ~10× menos con 2k tokens y ~20× con 4k (FA-1)." },
