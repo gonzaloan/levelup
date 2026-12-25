@@ -28,8 +28,9 @@ detail one tap away. The study path answers one question first: "what do I do ne
   `tests/e2e/a11y.spec.ts`: axe on the key screens in both themes (a concept page: dark on desktop, light
   on the phone, so CI stays under its 30 minutes), no serious/critical WCAG A/AA issue,
   and `tests/e2e/robust.spec.ts`: corrupt or blocked storage, 320 px, backup, install, error page.
-- CI: `.github/workflows/ci.yml` runs `verify`, then `build` + `e2e`, on every push and PR
-  (read-only token, actions pinned to SHAs); on `main` it then deploys (see Deploy).
+- CI: `.github/workflows/ci.yml` runs `verify`, then `build` + `e2e` (two halves side by side,
+  `--shard`), on every push and PR (read-only token, actions pinned to SHAs); on `main` it then
+  deploys (see Deploy).
 - `node tools/check-concept.mjs --mermaid <files>` — validate specific concept files.
 
 ## Where things live

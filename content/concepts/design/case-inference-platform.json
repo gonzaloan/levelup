@@ -4,52 +4,296 @@
   "level": "staff",
   "title": { "en": "Design: LLM inference platform", "es": "Diseño: plataforma de inferencia de LLMs" },
   "aliases": ["LLM serving platform", "model serving platform", "inference-as-a-service", "multi-tenant LLM serving", "KV-aware routing", "multi-LoRA serving", "GPU fleet autoscaling", "vLLM platform"],
-  "tldr": {
-    "en": "A gateway enforces per-tenant token quotas and tiers; a router sends each request to the replica holding its cached prefix and LoRA adapter; engine pools autoscale on queue depth and KV usage, from warm pools.",
-    "es": "Un gateway aplica cuotas de tokens y niveles de prioridad por tenant; un router manda cada solicitud a la réplica que ya tiene su prefijo en cache y su adaptador LoRA; los pools de engines escalan por cola y uso de KV, desde réplicas precalentadas."
-  },
+  "tldr": { "en": "Many machines with AI models, shared by many customers. Each letter is sent to the machine that has already read its beginning, unless there's a long queue there. Each customer has a limit of tokens, and machines are added when the queue grows.", "es": "Muchas máquinas con modelos de IA, compartidas por muchos clientes. Cada carta va a la máquina que ya leyó su principio, salvo que ahí haya mucha fila. Cada cliente tiene un tope de tokens, y se suman máquinas cuando crece la fila." },
+  "lesson": [
+    {
+      "title": { "en": "The hairdresser who knows you", "es": "Quien ya conoce tu corte" },
+      "body": { "en": "A football team, a band and Luis have their hair cut today. The first time, they have to explain the cut: 30 minutes. With whoever has already done it, 10. Who do you send each one to?", "es": "Un equipo de fútbol, una banda y Luis se cortan el pelo hoy. La primera vez hay que explicar el corte: 30 minutos. Con quien ya lo hizo, 10. ¿Con quién mandas a cada uno?" },
+      "show": {
+        "kind": "barbers",
+        "names": ["Rosa", "Nico", "Eva"],
+        "known": 10,
+        "fresh": 30,
+        "clients": [
+          { "who": { "en": "The team", "es": "El equipo" }, "at": 0, "cut": "team" },
+          { "who": { "en": "The band", "es": "La banda" }, "at": 35, "cut": "band" },
+          { "who": { "en": "The team", "es": "El equipo" }, "at": 35, "cut": "team" },
+          { "who": { "en": "The band", "es": "La banda" }, "at": 45, "cut": "band" },
+          { "who": { "en": "Luis", "es": "Luis" }, "at": 45, "cut": "luis" },
+          { "who": { "en": "The band", "es": "La banda" }, "at": 55, "cut": "band" },
+          { "who": { "en": "The team", "es": "El equipo" }, "at": 55, "cut": "team" },
+          { "who": { "en": "The team", "es": "El equipo" }, "at": 60, "cut": "team" }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The beginning is always the same", "es": "El principio es siempre igual" },
+      "body": { "en": "A company sends you letters all day. They all start with the same 2,400 tokens: its rules. The new part is only 600. A machine that has read the rules still remembers them.", "es": "Una empresa te manda cartas todo el día. Todas empiezan con los mismos 2,400 tokens: sus reglas. Lo nuevo son solo 600. Una máquina que ya leyó las reglas todavía las recuerda." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "You send the letter to…", "es": "Mandas la carta a…" },
+        "options": [
+          {
+            "label": { "en": "Any machine", "es": "Cualquier máquina" },
+            "rows": [
+              { "label": { "en": "Tokens it reads", "es": "Tokens que lee" }, "value": "3,000", "size": 100, "bad": true }
+            ],
+            "note": { "en": "It reads everything, rules and all. Thirty machines read the same thing.", "es": "Lee todo, con reglas incluidas. Treinta máquinas leen lo mismo." }
+          },
+          {
+            "label": { "en": "The one that's read the rules", "es": "La que ya leyó las reglas" },
+            "rows": [
+              { "label": { "en": "Tokens it reads", "es": "Tokens que lee" }, "value": "600", "size": 20 }
+            ],
+            "note": { "en": "It reads only what's new. The first word comes out in about 0.3 seconds.", "es": "Lee solo lo nuevo. La primera palabra sale en unos 0.3 segundos." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Two companies start with the same words. Do they share what's been read?", "es": "Dos empresas empiezan con las mismas palabras. ¿Comparten lo ya leído?" },
+        "options": [
+          { "en": "No: by how fast it answers, one would find out about the other", "es": "No: por la rapidez, una se enteraría de la otra" },
+          { "en": "Yes, it's cheaper", "es": "Sí, es más barato" },
+          { "en": "Yes, if they're friends", "es": "Sí, si se llevan bien" }
+        ],
+        "answer": 0,
+        "why": { "en": "“It answered at once: somebody has already asked this.” That's why each customer's memory is kept apart. See [[prompt-caching]].", "es": "«Contestó enseguida: alguien ya preguntó esto.» Por eso la memoria de cada cliente va aparte. Mira [[prompt-caching]]." }
+      }
+    },
+    {
+      "title": { "en": "Choose a machine, in code", "es": "Elegir máquina, en código" },
+      "body": { "en": "For each machine: what's left in its queue, plus what it'd have to read. The smallest wins. It's what the hairdressers did at the end.", "es": "Para cada máquina: lo que le queda en la fila, más lo que tendría que leer. Gana la menor. Es lo que hicieron en la peluquería al final." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "Which one finishes first?", "es": "¿Cuál termina primero?" },
+        "source": "from os.path import commonprefix\n\ndef choose(machines, new):\n    def wait(name):\n        queue, old = machines[name]\n        same = commonprefix([old, new])\n        left = len(new) - len(same)\n        return queue + left\n    return min(machines, key=wait)\n\nprint(choose({\"A\": (0, \"\"),\n              \"B\": (3, \"be kind. \"),\n              \"C\": (30, \"be kind. \")},\n             \"be kind. hi\"))"
+      },
+      "ask": {
+        "q": { "en": "A is free, and it says B. Why?", "es": "A está libre, y dice B. ¿Por qué?" },
+        "options": [
+          { "en": "B has already read “be kind.”: it finishes sooner", "es": "B ya leyó «be kind.»: termina antes" },
+          { "en": "B is better", "es": "B es mejor" },
+          { "en": "It's by turns", "es": "Es por turnos" }
+        ],
+        "answer": 0,
+        "why": { "en": "And C also knows it, but it has a queue of 30. Looking only at who knows it, everything piled up in one.", "es": "Y C también lo sabe, pero tiene una fila de 30. Mirando solo quién lo sabe, todo se amontonaría en una." }
+      }
+    },
+    {
+      "title": { "en": "Ask for what you'll need", "es": "Pide lo que vas a necesitar" },
+      "body": { "en": "Each customer has so many tokens a minute. But nobody knows how long the answer will be. How do you count something that hasn't been written yet?", "es": "Cada cliente tiene tantos tokens por minuto. Pero nadie sabe qué tan larga será la respuesta. ¿Cómo cuentas algo que todavía no se escribió?" },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": [
+          { "en": "Read", "es": "Leer" },
+          { "en": "Write", "es": "Escribir" },
+          { "en": "Give back", "es": "Devolver" }
+        ],
+        "frames": [
+          {
+            "at": [0],
+            "note": { "en": "The letter has 3,000 tokens. That's known.", "es": "La carta tiene 3,000 tokens. Eso se sabe." }
+          },
+          {
+            "on": [0],
+            "at": [1],
+            "note": { "en": "The answer, 500 at most. 3,500 are set aside before starting.", "es": "La respuesta, 500 como mucho. Se apartan 3,500 antes de empezar." }
+          },
+          {
+            "on": [0, 1],
+            "at": [2],
+            "note": { "en": "It wrote 320. The 180 left over go back to the customer.", "es": "Escribió 320. Los 180 que sobran vuelven al cliente." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "And if you counted letters, and not tokens?", "es": "¿Y si contaras cartas, y no tokens?" },
+        "options": [
+          { "en": "A letter with a whole book would be worth the same as “hello”", "es": "Una carta con un libro entero valdría lo mismo que «hola»" },
+          { "en": "It'd be the same", "es": "Sería lo mismo" },
+          { "en": "It'd be fairer", "es": "Sería más justo" }
+        ],
+        "answer": 0,
+        "why": { "en": "One customer with a few giant letters would leave the others waiting.", "es": "Un cliente con pocas cartas gigantes dejaría esperando a los demás." }
+      }
+    },
+    {
+      "title": { "en": "How many machines?", "es": "¿Cuántas máquinas?" },
+      "body": { "en": "A big model, at the busiest hour. A GPU is the chip that does the work. (Rounded figures, for the example.)", "es": "Un modelo grande, en la hora de más trabajo. Una GPU es el chip que hace el trabajo. (Cifras redondeadas, para el ejemplo.)" },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "Tokens written a second", "es": "Tokens escritos por segundo" },
+            "options": [
+              { "n": 6000, "text": "6,000" },
+              { "n": 60000, "text": "60,000" }
+            ]
+          },
+          {
+            "label": { "en": "Each GPU writes", "es": "Cada GPU escribe" },
+            "op": "÷",
+            "options": [
+              { "n": 1500, "text": { "en": "1,500 a second", "es": "1,500 por segundo" } }
+            ],
+            "gives": { "en": "{} GPUs to write", "es": "{} GPU para escribir" }
+          },
+          {
+            "label": { "en": "With reading and spares", "es": "Con leer y las de reserva" },
+            "op": "×",
+            "options": [
+              { "n": 3, "text": { "en": "the triple", "es": "el triple" } }
+            ],
+            "gives": { "en": "{} GPUs", "es": "{} GPU" }
+          }
+        ],
+        "says": [
+          {
+            "from": 0,
+            "text": { "en": "It's worth asking yourself whether to buy it by the token instead.", "es": "Vale la pena preguntarse si no conviene comprarlo por token." }
+          },
+          {
+            "from": 60,
+            "text": { "en": "At $2.50 an hour each, about $220,000 a month.", "es": "A $2.50 la hora cada una, unos $220,000 al mes." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "An idle machine costs the same", "es": "Una máquina quieta cuesta igual" },
+      "body": { "en": "You pay for the hour, whether it works or not. So what does each million tokens cost you? (Example prices.)", "es": "Pagas la hora, trabaje o no. Entonces, ¿cuánto te cuesta cada millón de tokens? (Precios de ejemplo.)" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "The machine is busy…", "es": "La máquina está ocupada…" },
+        "options": [
+          {
+            "label": { "en": "All the time", "es": "Todo el tiempo" },
+            "rows": [
+              { "label": { "en": "A million tokens", "es": "Un millón de tokens" }, "value": "$0.46", "size": 40 }
+            ],
+            "note": { "en": "Cheap. But there's nowhere to put anybody else who comes.", "es": "Barato. Pero si llega alguien más, no hay dónde ponerlo." }
+          },
+          {
+            "label": { "en": "4 of every 10 hours", "es": "4 de cada 10 horas" },
+            "rows": [
+              { "label": { "en": "A million tokens", "es": "Un millón de tokens" }, "value": "$1.16", "size": 100, "bad": true }
+            ],
+            "note": { "en": "Two and a half times more. That's why at night it does work that can wait.", "es": "Dos veces y media más. Por eso, de noche, hace trabajos que pueden esperar." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "How do you know that you need another machine?", "es": "¿Cómo sabes que necesitas otra máquina?" },
+        "options": [
+          { "en": "The queue's growing", "es": "La fila está creciendo" },
+          { "en": "The machine says it's 100% busy", "es": "La máquina dice que está ocupada al 100%" },
+          { "en": "It's Monday", "es": "Es lunes" }
+        ],
+        "answer": 0,
+        "why": { "en": "With a single letter it already says 100%. And a new one takes minutes to start, so you keep a few warm.", "es": "Con una sola carta ya dice 100%. Y una nueva tarda minutos en arrancar, así que guardas algunas ya encendidas." }
+      }
+    },
+    {
+      "title": { "en": "One falls, and then all of them", "es": "Se cae una, y después todas" },
+      "body": { "en": "It's the busiest hour, and one of the four machines breaks. The people who were waiting press the button again. (Example.)", "es": "Es la hora de más trabajo, y se rompe una de las cuatro máquinas. Quienes esperaban aprietan el botón otra vez. (Ejemplo.)" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "What do you do?", "es": "¿Qué haces?" },
+        "options": [
+          {
+            "label": { "en": "Let everybody try again", "es": "Que todos reintenten" },
+            "rows": [
+              {
+                "label": { "en": "Work for the three left", "es": "Trabajo para las tres que quedan" },
+                "value": { "en": "double what they can", "es": "el doble de lo que pueden" },
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "Each one asks two or three times. The three left fall too.", "es": "Cada uno pide dos o tres veces. Las tres que quedan también se caen." }
+          },
+          {
+            "label": { "en": "One spare, and few retries", "es": "Una de reserva, y pocos reintentos" },
+            "rows": [
+              {
+                "label": { "en": "Work for the ones left", "es": "Trabajo para las que quedan" },
+                "value": { "en": "what they can", "es": "lo que pueden" },
+                "size": 50
+              }
+            ],
+            "note": { "en": "What can wait is left for later, and the rest are told: “come back in 10 seconds”.", "es": "Lo que puede esperar queda para después, y al resto se le dice: «vuelve en 10 segundos»." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "When not to", "es": "Cuándo no" },
+      "body": { "en": "Having your own machines pays off when they've got work all day.", "es": "Tener máquinas propias conviene cuando tienen trabajo todo el día." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Do you build it?", "es": "¿La construyes?" },
+        "bins": [
+          { "en": "Yes", "es": "Sí" },
+          { "en": "No, buy it", "es": "No, cómprala hecha" }
+        ],
+        "items": [
+          {
+            "text": { "en": "200 customers, each with their own version of the model", "es": "200 clientes, cada uno con su versión del modelo" },
+            "bin": 0,
+            "why": { "en": "Many small versions share the same big model.", "es": "Muchas versiones pequeñas comparten el mismo modelo grande." }
+          },
+          {
+            "text": { "en": "An app with 50 questions a day", "es": "Una app con 50 preguntas al día" },
+            "bin": 1,
+            "why": { "en": "The machine would be idle nearly all day.", "es": "La máquina estaría quieta casi todo el día." }
+          },
+          {
+            "text": { "en": "Your letters can't leave your building", "es": "Tus cartas no pueden salir de tu edificio" },
+            "bin": 0,
+            "why": { "en": "And there are many of them. There's no other way.", "es": "Y son muchas. No hay otra forma." }
+          },
+          {
+            "text": { "en": "One team, one model", "es": "Un equipo, un modelo" },
+            "bin": 1,
+            "why": { "en": "One machine is enough, with no platform.", "es": "Alcanza con una máquina, sin plataforma." }
+          },
+          {
+            "text": { "en": "A billion tokens a day, at all hours", "es": "Mil millones de tokens por día, a toda hora" },
+            "bin": 0,
+            "why": { "en": "The machines are always full. Do the sum.", "es": "Las máquinas están siempre llenas. Haz la cuenta." }
+          },
+          {
+            "text": { "en": "A campaign that lasts a week", "es": "Una campaña que dura una semana" },
+            "bin": 1,
+            "why": { "en": "Afterwards you'd be left with the machines.", "es": "Después te quedarías con las máquinas." }
+          }
+        ]
+      }
+    }
+  ],
   "explain": {
     "en": "### Requirements\n\n**Functional**: an OpenAI-compatible API serving ~15 open-weight base models (8B to 400B+) plus hundreds of tenant LoRA fine-tunes, with streaming, an interactive and a batch tier, per-tenant token quotas and usage-based billing. **Non-functional**: interactive p95 TTFT under 1 s for prompts up to 8k tokens and p95 TPOT under 50 ms; 99.9% availability; a GPU bill that follows traffic, not peak.\n\nQuestions I'd ask:\n\n1. Which models and sizes, and how many fine-tunes are LoRA adapters versus full weights?\n2. Traffic shape: tokens per day, input:output ratio, prompt lengths, peak-to-average, batch share?\n3. Which SLOs per tier, promised per request or per tenant?\n4. Which GPUs: owned or cloud, reserved or elastic, in how many regions?\n5. May tenants share GPUs and KV cache, or do some need dedicated capacity?\n\nThe **highest-cost failure is a correlated collapse at peak**: a node dies or one tenant bursts, KV caches fill, preemptions and client retries amplify the load, and every tenant's TTFT blows up at once. The quiet runner-up is a fleet of reserved GPUs sitting idle.\n\n### High-level design\n\n**Admission**: an [[llm-gateway]] maps the API key to a tenant and tier, counts prompt tokens with the model's tokenizer and reserves `prompt + max_tokens` from the tenant's token bucket ([[rate-limiting]]). Requests wait in per-tier queues; batch work only fills spare capacity ([[batch-inference]]).\n\n**Router**: picks a replica of the right base model from a placement registry plus live signals each engine publishes: queue depth, KV-cache usage, cached prefix blocks and loaded LoRA adapters. Prefix locality turns a shared system prompt into skipped prefill ([[prompt-caching]]).\n\n**Engine pools**: one pool per base model and GPU type. vLLM by default, SGLang for prefix-heavy agent traffic, TensorRT-LLM where peak efficiency pays for the extra operations ([[serving-stack]]). Tensor parallelism inside one NVLink node, [[continuous-batching]], [[paged-attention]], prefix caching, multi-LoRA ([[lora]]) and FP8 weights. The largest models split into prefill and decode pools ([[prefill-decode]]).\n\n**Control plane**: an autoscaler on queue depth and KV usage, warm replicas with weights pre-staged, a model registry, and health checks with draining. **Metering**: each response's usage (input, cached and output tokens) goes to a durable stream, then to billing and quota reconciliation ([[token-economics]]).",
     "es": "### Requisitos\n\n**Funcionales**: una API compatible con OpenAI que sirve ~15 modelos base open-weight (de 8B a más de 400B) y cientos de fine-tunes LoRA de los tenants, con streaming, un nivel interactivo y uno batch, cuotas de tokens por tenant y facturación por uso. **No funcionales**: en el nivel interactivo, TTFT p95 por debajo de 1 s para prompts de hasta 8k tokens y TPOT p95 por debajo de 50 ms; 99.9% de disponibilidad; una factura de GPUs que siga al tráfico, no al pico.\n\nPreguntas que haría:\n\n1. ¿Qué modelos y tamaños, y cuántos fine-tunes son adaptadores LoRA y cuántos pesos completos?\n2. ¿Cómo es el tráfico: tokens por día, proporción entrada:salida, largo de los prompts, relación pico/promedio, porción batch?\n3. ¿Qué SLOs por nivel, y se prometen por solicitud o por tenant?\n4. ¿Qué GPUs: propias o en la nube, reservadas o elásticas, en cuántas regiones?\n5. ¿Los tenants pueden compartir GPUs y KV cache, o algunos necesitan capacidad dedicada?\n\nLa **falla más costosa es un colapso correlacionado en el pico**: se cae un nodo o un tenant dispara su carga, los KV caches se llenan, las preempciones y los reintentos de los clientes amplifican la carga, y el TTFT de todos los tenants explota a la vez. La segunda, silenciosa, es una flota de GPUs reservadas sin uso.\n\n### Diseño de alto nivel\n\n**Admisión**: un [[llm-gateway]] asocia la API key a un tenant y un nivel, cuenta los tokens del prompt con el tokenizador del modelo y reserva `prompt + max_tokens` del token bucket del tenant ([[rate-limiting]]). Las solicitudes esperan en colas por nivel; el trabajo batch solo ocupa capacidad sobrante ([[batch-inference]]).\n\n**Router**: elige una réplica del modelo base correcto con un registro de ubicación más las señales en vivo que publica cada engine: profundidad de cola, uso del KV cache, bloques de prefijo en cache y adaptadores LoRA cargados. La localidad de prefijo convierte un system prompt compartido en prefill que te ahorras ([[prompt-caching]]).\n\n**Pools de engines**: un pool por modelo base y tipo de GPU. vLLM por defecto, SGLang para tráfico de agentes con muchos prefijos compartidos y TensorRT-LLM donde la eficiencia máxima justifica la operación extra ([[serving-stack]]). Paralelismo tensorial dentro de un nodo NVLink, [[continuous-batching]], [[paged-attention]], prefix caching, multi-LoRA ([[lora]]) y pesos en FP8. Los modelos más grandes se dividen en pools de prefill y de decode ([[prefill-decode]]).\n\n**Plano de control**: un autoscaler basado en profundidad de cola y uso de KV, réplicas precalentadas con los pesos ya copiados, un registro de modelos y health checks con drenado. **Medición**: el uso de cada respuesta (tokens de entrada, en cache y de salida) va a un stream durable y de ahí a facturación y conciliación de cuotas ([[token-economics]])."
   },
   "keyPoints": [
-    {
-      "en": "Targets: ~15 base models, hundreds of LoRA fine-tunes, p95 TTFT under 1 s, p95 TPOT under 50 ms.",
-      "es": "Metas: ~15 modelos base, cientos de fine-tunes LoRA, TTFT p95 menor a 1 s y TPOT p95 menor a 50 ms."
-    },
-    {
-      "en": "Quota **tokens, not requests**: reserve prompt + max_tokens at admission and refund unused output at completion.",
-      "es": "Mide la cuota en **tokens, no en solicitudes**: reserva prompt + max_tokens al admitir y devuelve la salida no usada al terminar."
-    },
-    {
-      "en": "Prefix affinity must yield to load: in llm-d's benchmark, prefix-only routing completed ~55% of requests at high load.",
-      "es": "La afinidad de prefijo tiene que ceder ante la carga: en el benchmark de llm-d, rutear solo por prefijo completó ~55% de las solicitudes con carga alta."
-    },
-    {
-      "en": "The worst failure is a **correlated collapse** at peak: keep N+1 replicas and a ~10% retry budget.",
-      "es": "La peor falla es un **colapso correlacionado** en el pico: mantén N+1 réplicas y un presupuesto de reintentos de ~10%."
-    },
-    {
-      "en": "Utilization is the biggest cost lever: ~$0.46 per M output tokens at 100% busy, ~$1.16 at 40%.",
-      "es": "La utilización es la mayor palanca de costo: ~$0.46 por millón de tokens de salida al 100% de ocupación, ~$1.16 al 40%."
-    }
+    { "en": "**Send each letter to whoever's already read its beginning.** It only reads what's new.", "es": "**Manda cada carta a quien ya leyó su principio.** Solo lee lo nuevo." },
+    { "en": "**Unless there's a queue there.** What counts is who finishes first.", "es": "**Salvo que ahí haya fila.** Lo que cuenta es quién termina primero." },
+    { "en": "**The limit is in tokens, not in letters.** You set aside the most, and give back what's left.", "es": "**El tope es en tokens, no en cartas.** Apartas lo máximo, y devuelves lo que sobra." },
+    { "en": "**An idle machine costs the same.** Fill it with what can wait.", "es": "**Una máquina quieta cuesta igual.** Llénala con lo que puede esperar." },
+    { "en": "**If one falls, the rest have to cope.** Have a spare, and few retries.", "es": "**Si una se cae, el resto tiene que aguantar.** Ten una de reserva, y pocos reintentos." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  T[Tenant apps] --> G[\"API gateway<br/>auth, token quotas\"]\n  G --> Q[\"Tier queues<br/>interactive, batch\"]\n  Q --> R{\"Router<br/>prefix, LoRA, load\"}\n  R --> A[\"70B pool<br/>TP=4, multi-LoRA\"]\n  R --> B[\"8B pool<br/>TP=1, multi-LoRA\"]\n  R --> P[\"Prefill pool<br/>largest model\"]\n  P -->|KV transfer| D[\"Decode pool<br/>largest model\"]\n  A -.->|\"KV events, queue depth\"| R\n  A -.->|metrics| S[\"Autoscaler<br/>queue, KV usage\"]\n  S -->|scale up| W[\"Warm replicas<br/>weights pre-staged\"]\n  M[(\"Model registry<br/>weights, adapters\")] -.-> W\n  W -->|join pool| A\n  G -->|usage events| U[(\"Usage stream\")]\n  U --> L[\"Metering and billing\"]",
-    "caption": {
-      "en": "Quotas and tiers apply before any GPU work; the router uses live engine signals for cache and adapter locality; pools grow from warm replicas, not from zero.",
-      "es": "Las cuotas y los niveles se aplican antes de gastar GPU; el router usa señales en vivo de los engines para aprovechar cache y adaptadores; los pools crecen desde réplicas precalentadas, no desde cero."
-    }
+    "code": "flowchart TD\n  C[\"Customers\"] --> G{\"Has it any<br/>tokens left?\"}\n  G -->|no| T[\"“Come back<br/>in a minute”\"]\n  G -->|yes| R[\"Who would<br/>finish first?\"]\n  R --> B[\"The machine that's<br/>read the rules\"]\n  R -.->|long queues| W[\"Switch on<br/>one more\"]\n  B --> U[(\"What each one<br/>has used\")]",
+    "caption": { "en": "First it checks whether the customer has any tokens left. Then it looks for the machine that would finish first, and not the free one.", "es": "Primero mira si al cliente le quedan tokens. Después busca la máquina que terminaría primero, y no la que está libre." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "Router core: score replicas by cached prefix, adapter and load", "es": "Núcleo del router: puntuar réplicas por prefijo en cache, adaptador y carga" },
     "source": "import hashlib\nfrom dataclasses import dataclass, field\n\nBLOCK = 16  # tokens per KV block; must match the engine's block size\n\n@dataclass\nclass Replica:\n    model: str                                       # base model it serves\n    loras: set[str] = field(default_factory=set)     # adapters resident on GPU\n    cached: set[bytes] = field(default_factory=set)  # prefix-block hashes, from KV events\n    waiting: int = 0                                 # requests queued for a batch slot\n    kv_util: float = 0.0                             # share of KV blocks in use\n    draining: bool = False\n\ndef block_hashes(tokens: list[int], salt: str) -> list[bytes]:\n    # Chained like the engine's: block i's hash covers every token before it.\n    # The salt (tenant + adapter) keeps cache hits from crossing tenants.\n    h, out = salt.encode(), []\n    for i in range(0, len(tokens) - BLOCK + 1, BLOCK):\n        h = hashlib.sha256(h + str(tokens[i:i + BLOCK]).encode()).digest()\n        out.append(h)\n    return out\n\ndef pick(replicas, model, lora, tokens, tenant):\n    blocks = block_hashes(tokens, salt=f\"{tenant}:{lora}\")\n    pool = [r for r in replicas if r.model == model and not r.draining and r.kv_util < 0.9]\n    if not pool:\n        raise Saturated(model)  # gateway queues interactive, returns 429 to batch\n\n    def score(r: Replica) -> float:\n        hit = next((i for i, b in enumerate(blocks) if b not in r.cached), len(blocks))\n        return (2.0 * hit / max(len(blocks), 1)          # share of prefill skipped\n                + (0.5 if lora is None or lora in r.loras else 0.0)\n                - 1.0 * r.kv_util - 0.05 * r.waiting)    # weights: tune on replayed traffic\n    return max(pool, key=score)"
   },
-  "example": {
-    "en": "Acme's support bot (interactive tier) sends a 3,000-token prompt to `llama-70b:acme-support-v3`, a LoRA adapter, with `max_tokens` 500. The gateway resolves the key, counts tokens and reserves 3,500 from Acme's 2M tokens/minute bucket (~3 ms in Redis). The router scores the 30 replicas of the 70B pool: r7 has the adapter loaded and holds Acme's 2,400-token system prompt and tool schemas (150 blocks) at 60% KV usage, so it wins. r7 prefills only 600 new tokens instead of 3,000; the first token streams at ~300 ms against a 1 s p95 SLO. Decode emits 320 tokens at ~35 ms each, ~11 s of streaming. The usage event records 600 uncached and 2,400 cached input tokens plus 320 output; the unused 180 return to Acme's bucket.",
-    "es": "El bot de soporte de Acme (nivel interactivo) envía un prompt de 3,000 tokens a `llama-70b:acme-support-v3`, un adaptador LoRA, con `max_tokens` de 500. El gateway resuelve la key, cuenta los tokens y reserva 3,500 del bucket de Acme, de 2M de tokens por minuto (~3 ms en Redis). El router puntúa las 30 réplicas del pool de 70B: r7 tiene el adaptador cargado y conserva el system prompt y los esquemas de herramientas de Acme, 2,400 tokens (150 bloques), con 60% de KV en uso, así que gana. r7 hace prefill de solo 600 tokens nuevos en vez de 3,000; el primer token sale a ~300 ms frente a un SLO p95 de 1 s. El decode emite 320 tokens a ~35 ms cada uno, ~11 s de streaming. El evento de uso registra 600 tokens de entrada sin cache y 2,400 en cache, más 320 de salida; los 180 no usados vuelven al bucket de Acme."
-  },
+  "example": { "en": "**A shop's assistant sends a 3,000-token letter, and asks for up to 500 in return.**\n\nThe door sets aside 3,500 of the 2 million it can use that minute.\n\nThere are 30 machines. Number 7 has already read this shop's 2,400 tokens of rules, and is only half full: **it goes there**. It reads just the 600 new ones.\n\nThe first word comes out in 0.3 seconds. It writes 320, for 11 seconds. The 180 left over go back to the shop, and the bill says: 600 new, 2,400 remembered, 320 written.", "es": "**El asistente de una tienda manda una carta de 3,000 tokens, y pide hasta 500 de respuesta.**\n\nLa puerta aparta 3,500 de los 2 millones que puede usar ese minuto.\n\nHay 30 máquinas. La número 7 ya leyó los 2,400 tokens de reglas de esta tienda, y está a medio llenar: **va para ahí**. Lee solo los 600 nuevos.\n\nLa primera palabra sale en 0.3 segundos. Escribe 320, durante 11 segundos. Los 180 que sobran vuelven a la tienda, y la cuenta dice: 600 nuevos, 2,400 recordados, 320 escritos." },
   "deepDive": [
     {
       "title": { "en": "Routing: cache, adapters and load", "es": "Ruteo: cache, adaptadores y carga" },

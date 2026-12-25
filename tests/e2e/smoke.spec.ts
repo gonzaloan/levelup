@@ -346,6 +346,60 @@ test("the lessons about bigger agents can be played: table, crew, drafts, plan, 
   await expect(step(0)).toContainText("would have been a single call");
 });
 
+test("the lessons that design a platform or a ranking can be played: taxis, robots, hairdressers, boots, books, a feed, a wall, doubts, sieves, driving", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  const says = (i: number, text: string) => expect(step(i)).toContainText(text);
+  await page.goto("/en/c/case-ai-platform/");
+  await says(0, "Only one team stops."); await press(0, "Everybody, with the same card"); await says(0, "Nobody's got a taxi."); await press(0, "Reception, and each team has its card"); await press(0, "The bill's three times bigger"); await says(0, "It was Sales.");
+  await page.goto("/en/c/case-eval-platform/");
+  await says(0, "9 to 1. What a beating!"); await press(0, "You drop 10 crumbs again"); await says(0, "Would you buy it because of that?"); await press(0, "5 goes"); await says(0, "41 to 33: B is better.");
+  await page.goto("/en/c/case-inference-platform/");
+  await says(0, "The cut's explained 7 times."); await press(0, "Always whoever knows their cut"); await says(0, "somebody spends 55 minutes there."); await press(0, "Whoever would finish first"); await says(0, "Nobody takes more than 30 minutes.");
+  await page.goto("/en/c/case-semantic-search/");
+  await says(0, "you can't take any."); await press(0, "Before they go to the storeroom"); await says(0, "3 pairs, and 2 disappointments."); await press(0, "Straight away"); await says(0, "5 pairs, all in your size.");
+  await page.goto("/en/c/case-recommendations/");
+  await press(0, "100"); await says(0, "1000 hours. You need 125 people."); await press(0, "Once, when they arrive, and you write a card"); await says(0, "18 hours, with 100 customers.");
+  await page.goto("/en/c/case-feed-ranking/");
+  await says(0, "The joke that's everywhere is first."); await press(0, "How many people comment on it"); await says(0, "The quarrel is first."); await press(0, /^All of it/); await says(0, "The wedding, then the street, then the rest.");
+  await page.goto("/en/c/case-ads-ctr/");
+  await press(0, "Whoever interests most people"); await says(0, "each balloon leaves you 5 cents."); await press(0, "What it pays × how many"); await says(0, "$300, the most you can get."); await press(0, "24, too many"); await says(0, "You were expecting $480, and earned $160.");
+  await page.goto("/en/c/case-fraud-detection/");
+  await says(0, "$944."); await press(0, "Nobody who's doubted more than 10 in 100"); await says(0, "$158. Better, and very odd."); await press(0, "For each one, whatever costs least"); await says(0, "$36.");
+  await page.goto("/en/c/case-content-moderation/");
+  await press(0, "Somebody who knows the rules, at 1 cent a note"); await says(0, "$100 a day."); await press(0, "A quick look: it settles what's clear"); await says(0, "25 min for people, and $6."); await press(0, "A list of notes that were already banned"); await says(0, "25 min for people, and $3.");
+  await page.goto("/en/c/case-autonomy-data-engine/");
+  await says(0, "They pass, with 94."); await press(0, "If there's 85 or more on each road"); await says(0, "They don't pass"); await press(0, "What goes worst"); await says(0, "They pass, and you'd get in the car.");
+});
+
+test("the lessons that design an assistant can be played: keys, refunds, a buffet, a whisper, a till, invoices, opinions, the library, calls, silences, a target", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  const says = (i: number, text: string) => expect(step(i)).toContainText(text);
+  await page.goto("/en/c/case-enterprise-rag/");
+  await says(0, "can read what everybody earns."); await press(0, "Every minute"); await says(0, "Nearly."); await press(0, "It rings the archive to check"); await says(0, "That's it: the list each minute");
+  await page.goto("/en/c/case-support-agent/");
+  await says(0, "$530 given away."); await press(0, "The assistant, with a sign on the wall"); await says(0, "sign and all."); await press(0, "The till"); await says(0, "Nothing lost, and nobody left without an answer.");
+  await page.goto("/en/c/case-chat-assistant/");
+  await press(0, "3 trips each"); await says(0, "Nothing's changed."); await press(0, "1 kg each"); await says(0, "There's food for everybody");
+  await page.goto("/en/c/case-coding-assistant/");
+  await says(0, "7 times they thought for nothing."); await press(0, "When you stop for a moment"); await says(0, "all three are useful.");
+  await page.goto("/en/c/case-text-to-sql/");
+  await says(0, "$95. It looks like any other number"); await press(0, "The price"); await says(0, "But $40 and $35 are both right");
+  await page.goto("/en/c/case-document-extraction/");
+  await press(0, "That it adds up"); await press(0, "That the account's last digit fits"); await says(0, "One mistake still gets through."); await press(0, "That it's the usual account"); await says(0, "None gets through, and you look at 3 of 5.");
+  await page.goto("/en/c/case-review-summarization/");
+  await says(0, "The reader did as the note said."); await press(0, "A stroke on the list for each thing"); await says(0, "The prank only adds one stroke.");
+  await page.goto("/en/c/case-deep-research/");
+  await says(0, "250 pages on your desk."); await press(0, "Two pages: what matters, and where it says so"); await press(0, "5"); await says(0, "2 hours, and 10 pages.");
+  await page.goto("/en/c/case-answer-engine/");
+  await press(0, "All at once"); await says(0, "because of a single shop."); await press(0, "After 5 seconds"); await says(0, "5 prices in 5 seconds.");
+  await page.goto("/en/c/case-voice-agent/");
+  await says(0, "It interrupts 2 times."); await press(0, "The sentence sounds finished"); await says(0, "It answers at once, and doesn't interrupt.");
+  await page.goto("/en/c/case-eval-plan/");
+  await says(0, "Six out of six!"); await press(0, "Before shooting"); await says(0, "Ana is good."); await press(0, "Leo"); await says(0, "Leo needs to practise.");
+});
+
 test("the lessons that design something that counts can be played: letters, a fridge, flyers, a vote, a line of players", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();

@@ -4,52 +4,357 @@
   "level": "staff",
   "title": { "en": "Design: ChatGPT-style assistant at scale", "es": "Diseño: asistente tipo ChatGPT a escala" },
   "aliases": ["ChatGPT clone", "LLM chat app", "consumer AI assistant", "chatbot at scale", "conversational assistant", "chat system design"],
-  "tldr": {
-    "en": "Stateless chat servers build each turn's context under a token budget, route to a small or large model, stream tokens over SSE, and persist conversations in a sharded store behind per-user quotas.",
-    "es": "Servidores de chat sin estado arman el contexto de cada turno bajo un presupuesto de tokens, enrutan a un modelo chico o grande, transmiten tokens por SSE y guardan las conversaciones en un almacén particionado, detrás de cuotas por usuario."
-  },
+  "tldr": { "en": "A chat like ChatGPT, for millions of people. Each time you write, it puts together a letter with what matters, chooses a small or a large model, and lets you read while it writes. And it watches that nobody eats up everybody's budget.", "es": "Un chat como ChatGPT, para millones de personas. Cada vez que escribes, arma una carta con lo importante de la conversación, elige un modelo chico o uno grande, y te deja leer mientras escribe. Y cuida que nadie se coma el presupuesto de todos." },
+  "lesson": [
+    {
+      "title": { "en": "The free buffet", "es": "El bufé gratis" },
+      "body": { "en": "Six people come to your free buffet, and there are 5 kilos of food. Put in one rule, so that nobody goes hungry.", "es": "Seis personas llegan a tu bufé gratis, y hay 5 kilos de comida. Pon una regla, para que nadie se quede con hambre." },
+      "show": {
+        "kind": "buffet",
+        "food": 5000,
+        "trips": 3,
+        "grams": 1000,
+        "guests": [
+          { "who": "Ana", "trips": 3, "plate": 200 },
+          { "who": "Nico", "trips": 2, "plate": 3000 },
+          { "who": "Luis", "trips": 5, "plate": 200 },
+          { "who": "Mia", "trips": 2, "plate": 300 },
+          { "who": "Zoe", "trips": 3, "plate": 200 },
+          { "who": "Tom", "trips": 3, "plate": 200 }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The model has no memory", "es": "El modelo no tiene memoria" },
+      "body": { "en": "A free chat is that buffet: the food is what the model reads and writes. And it reads a lot, because it remembers nothing: for each message, you send it the story again.", "es": "Un chat gratis es ese bufé: la comida es lo que el modelo lee y escribe. Y lee mucho, porque no recuerda nada: con cada mensaje, le mandas otra vez la historia." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "In message 31, you send it…", "es": "En el mensaje 31, le mandas…" },
+        "options": [
+          {
+            "label": { "en": "Only the last one", "es": "Solo el último" },
+            "rows": [
+              { "label": { "en": "It reads", "es": "Lee" }, "value": "0.1", "size": 1 },
+              { "label": { "en": "It understands", "es": "Entiende" }, "value": "no", "size": 5, "bad": true }
+            ],
+            "note": { "en": "“And what about the second one?” The second what? It doesn't know what you're talking about.", "es": "«¿Y el segundo?» ¿El segundo qué? No sabe de qué hablas." }
+          },
+          {
+            "label": { "en": "The whole conversation", "es": "Toda la conversación" },
+            "rows": [
+              {
+                "label": { "en": "It reads", "es": "Lee" },
+                "value": { "en": "40 pages", "es": "40 páginas" },
+                "size": 100,
+                "bad": true
+              },
+              { "label": { "en": "It understands", "es": "Entiende" }, "value": { "en": "yes", "es": "sí" }, "size": 100 }
+            ],
+            "note": { "en": "It understands everything, and each message costs more than the last.", "es": "Entiende todo, y cada mensaje cuesta más que el anterior." }
+          },
+          {
+            "label": { "en": "A summary, and the last ten", "es": "Un resumen, y los últimos diez" },
+            "rows": [
+              { "label": { "en": "It reads", "es": "Lee" }, "value": { "en": "11 pages", "es": "11 páginas" }, "size": 28 },
+              { "label": { "en": "It understands", "es": "Entiende" }, "value": { "en": "yes", "es": "sí" }, "size": 95 }
+            ],
+            "note": { "en": "It's what's usually done. The old, summed up; the recent, word for word.", "es": "Es lo que se suele hacer. Lo viejo, resumido; lo reciente, palabra por palabra." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "In the letter, what do you put first?", "es": "En la carta, ¿qué pones primero?" },
+        "options": [
+          { "en": "What never changes: the rules", "es": "Lo que nunca cambia: las reglas" },
+          { "en": "Today's date and time", "es": "La fecha y la hora de hoy" },
+          { "en": "The last message", "es": "El último mensaje" }
+        ],
+        "answer": 0,
+        "why": { "en": "If the start is the same as before, it's already read and you pay much less. One clock at the beginning, and all of it is read again: [[prompt-caching]].", "es": "Si el principio es igual al de antes, ya está leído y pagas mucho menos. Un reloj al comienzo, y se lee todo de nuevo: [[prompt-caching]]." }
+      }
+    },
+    {
+      "title": { "en": "Two models, one door", "es": "Dos modelos, una puerta" },
+      "body": { "en": "Most messages are easy. Somebody at the door decides who answers each one. (Real shape, prices made up.)", "es": "La mayoría de los mensajes son fáciles. Alguien en la puerta decide quién contesta cada uno. (La forma es real; los precios, inventados.)" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "Who answers?", "es": "¿Quién contesta?" },
+        "options": [
+          {
+            "label": { "en": "Always the large one", "es": "Siempre el grande" },
+            "rows": [
+              {
+                "label": { "en": "A day costs", "es": "Un día cuesta" },
+                "value": { "en": "$1.7 million", "es": "$1.7 millones" },
+                "size": 100,
+                "bad": true
+              },
+              {
+                "label": { "en": "Hard ones done well", "es": "Difíciles bien hechas" },
+                "value": { "en": "nearly all", "es": "casi todas" },
+                "size": 95
+              }
+            ],
+            "note": { "en": "Asking a surgeon for the time.", "es": "Es preguntarle la hora a un cirujano." }
+          },
+          {
+            "label": { "en": "Always the small one", "es": "Siempre el chico" },
+            "rows": [
+              {
+                "label": { "en": "A day costs", "es": "Un día cuesta" },
+                "value": { "en": "$0.1 million", "es": "$0.1 millones" },
+                "size": 6
+              },
+              {
+                "label": { "en": "Hard ones done well", "es": "Difíciles bien hechas" },
+                "value": { "en": "few", "es": "pocas" },
+                "size": 30,
+                "bad": true
+              }
+            ],
+            "note": { "en": "Cheap, until somebody asks for something difficult.", "es": "Barato, hasta que alguien pide algo difícil." }
+          },
+          {
+            "label": { "en": "85 the small, 15 the large", "es": "85 el chico, 15 el grande" },
+            "rows": [
+              {
+                "label": { "en": "A day costs", "es": "Un día cuesta" },
+                "value": { "en": "$0.35 million", "es": "$0.35 millones" },
+                "size": 20
+              },
+              {
+                "label": { "en": "Hard ones done well", "es": "Difíciles bien hechas" },
+                "value": { "en": "nearly all", "es": "casi todas" },
+                "size": 93
+              }
+            ],
+            "note": { "en": "Look: those 15 cost three times more than the other 85 together.", "es": "Mira: esos 15 cuestan el triple que los otros 85 juntos." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "You want to spend less. Where do you look first?", "es": "Quieres gastar menos. ¿Dónde miras primero?" },
+        "options": [
+          { "en": "At the 15 the large one answers", "es": "En los 15 que contesta el grande" },
+          { "en": "At the 85 of the small one", "es": "En los 85 del chico" },
+          { "en": "At the disks", "es": "En los discos" }
+        ],
+        "answer": 0,
+        "why": { "en": "They're few, and they're three quarters of the bill. Choosing well at the door is worth more than anything else: [[model-routing]].", "es": "Son pocos, y son tres cuartos de la cuenta. Elegir bien en la puerta vale más que todo lo demás: [[model-routing]]." }
+      }
+    },
+    {
+      "title": { "en": "Read while it writes", "es": "Leer mientras escribe" },
+      "body": { "en": "A whole answer takes about 5 seconds. Nobody waits 5 seconds looking at a blank screen.", "es": "Una respuesta entera tarda unos 5 segundos. Nadie espera 5 segundos mirando una pantalla en blanco." },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": [
+          { "en": "Getting ready", "es": "Preparar" },
+          { "en": "1st word", "es": "1.ª palabra" },
+          { "en": "The rest", "es": "El resto" }
+        ],
+        "frames": [
+          {
+            "at": [0],
+            "note": { "en": "It looks at what you have left, and puts the letter together. 0.1 seconds.", "es": "Mira cuánto te queda, y arma la carta. 0.1 segundos." }
+          },
+          {
+            "on": [0],
+            "at": [1],
+            "note": { "en": "The model reads the letter, and out comes the first word. You've waited half a second.", "es": "El modelo lee la carta, y sale la primera palabra. Esperaste medio segundo." }
+          },
+          {
+            "on": [0, 1],
+            "at": [2],
+            "note": { "en": "The rest comes out word by word, faster than you read. It takes 4 seconds more, and you don't notice.", "es": "El resto sale palabra por palabra, más rápido de lo que lees. Tarda 4 segundos más, y no lo notas." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "In the middle of the answer, the train goes into a tunnel. What do you count it as?", "es": "En la mitad de la respuesta, el tren entra en un túnel. ¿Cómo la cuentas?" },
+        "options": [
+          { "en": "As a failure: half an answer isn't an answer", "es": "Como una falla: media respuesta no es una respuesta" },
+          { "en": "As fine: the server said “OK”", "es": "Como buena: el servidor dijo «OK»" },
+          { "en": "It isn't counted", "es": "No se cuenta" }
+        ],
+        "answer": 0,
+        "why": { "en": "The server said “OK” on starting. That's why you measure how many get to the end, and on coming out of the tunnel it carries on from there.", "es": "El servidor dijo «OK» al empezar. Por eso se mide cuántas llegan al final, y al salir del túnel sigue desde ahí." }
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "The buffet's rule. You count what's read and what's written, not messages.", "es": "La regla del bufé. Se cuenta lo que se lee y lo que se escribe, no los mensajes." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "How much do they have left?", "es": "¿Cuánto le queda?" },
+        "source": "LIMIT = 100_000   # pieces a day\nused = {}\n\ndef ask(who, letter, answer):\n    cost = letter + answer\n    left = LIMIT - used.get(who, 0)\n    if cost > left:\n        return \"come back tomorrow\"\n    used[who] = LIMIT - left + cost\n    return left - cost\n\nfor _ in range(30):\n    ask(\"ana\", 1000, 300)\nprint(ask(\"ana\", 1000, 300))"
+      },
+      "ask": {
+        "q": { "en": "Nico sends a single message, with a 300-page book. What happens?", "es": "Nico manda un solo mensaje, con un libro de 300 páginas. ¿Qué pasa?" },
+        "options": [
+          { "en": "It doesn't fit in what's left for today", "es": "No cabe en lo que le queda hoy" },
+          { "en": "It goes in: it's only one message", "es": "Pasa: es un solo mensaje" },
+          { "en": "The program breaks", "es": "El programa se rompe" }
+        ],
+        "answer": 0,
+        "why": { "en": "By messages it'd have got in, and it would have cost as much as a hundred of Ana's. Those pieces are called tokens: [[tokens]].", "es": "Por mensajes habría pasado, y habría costado como cien de Ana. Esos pedazos se llaman tokens: [[tokens]]." }
+      }
+    },
+    {
+      "title": { "en": "What must never happen", "es": "Lo que no puede pasar nunca" },
+      "body": { "en": "In March 2023, some people opened ChatGPT and saw the titles of other people's chats. It wasn't the model: it was a shared notebook.", "es": "En marzo de 2023, algunas personas abrieron ChatGPT y vieron los títulos de los chats de otra gente. No fue el modelo: fue un cuaderno compartido." },
+      "show": {
+        "kind": "talk",
+        "people": [
+          { "en": "Ana", "es": "Ana" },
+          { "en": "The recent notebook", "es": "El cuaderno reciente" },
+          { "en": "Luis", "es": "Luis" }
+        ],
+        "runs": [
+          {
+            "label": { "en": "What happened", "es": "Qué pasó" },
+            "lines": [
+              { "who": 0, "text": { "en": "Give me my chats… no, forget it.", "es": "Dame mis chats… no, olvídalo." } },
+              { "who": 1, "text": { "en": "(They're already on their way.)", "es": "(Ya van en camino.)" } },
+              { "who": 2, "text": { "en": "Give me my chats.", "es": "Dame mis chats." } },
+              { "who": 1, "text": { "en": "Here: “Letter to my doctor”.", "es": "Toma: «Carta a mi doctora»." } }
+            ],
+            "note": { "en": "Ana's answer was left in the tube, and Luis got it. A bug in a library that everybody uses.", "es": "La respuesta de Ana quedó en el tubo, y le llegó a Luis. Un error en una librería que usa todo el mundo." }
+          },
+          {
+            "label": { "en": "With the name on", "es": "Con el nombre puesto" },
+            "lines": [
+              { "who": 0, "text": { "en": "Give me my chats… no, forget it.", "es": "Dame mis chats… no, olvídalo." } },
+              { "who": 2, "text": { "en": "Give me my chats.", "es": "Dame mis chats." } },
+              {
+                "who": 1,
+                "text": { "en": "Here… no: this says “Ana”. I'll look for yours.", "es": "Toma… no: aquí dice «Ana». Busco los tuyos." }
+              }
+            ],
+            "note": { "en": "Each thing carries whose it is, and it's checked on opening it.", "es": "Cada cosa lleva de quién es, y se mira al abrirla." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "How big is it?", "es": "¿Qué tan grande es?" },
+      "body": { "en": "Ten million people a day sounds like madness. Do the sum piece by piece. (Example.)", "es": "Diez millones de personas por día suena a locura. Haz la cuenta por partes. (Ejemplo.)" },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "People a day", "es": "Personas por día" },
+            "options": [
+              { "n": 1, "text": { "en": "1 million", "es": "1 millón" } },
+              { "n": 10, "text": { "en": "10 million", "es": "10 millones" } }
+            ]
+          },
+          {
+            "label": { "en": "Messages from each one", "es": "Mensajes de cada una" },
+            "op": "×",
+            "options": [
+              { "n": 5, "text": { "en": "5", "es": "5" } },
+              { "n": 15, "text": { "en": "15", "es": "15" } }
+            ],
+            "gives": { "en": "{} million a day", "es": "{} millones por día" }
+          },
+          {
+            "label": { "en": "A day has", "es": "Un día tiene" },
+            "op": "÷",
+            "options": [
+              { "n": 0.0864, "text": { "en": "86,400 seconds", "es": "86,400 segundos" } }
+            ],
+            "gives": { "en": "{} a second", "es": "{} por segundo" }
+          },
+          {
+            "label": { "en": "At the busiest hour", "es": "En la hora pico" },
+            "op": "×",
+            "options": [
+              { "n": 3, "text": { "en": "three times more", "es": "el triple" } }
+            ],
+            "gives": { "en": "{} a second", "es": "{} por segundo" }
+          }
+        ],
+        "says": [
+          {
+            "from": 0,
+            "text": { "en": "One big machine could look after the door.", "es": "Una máquina grande podría atender la puerta." }
+          },
+          {
+            "from": 1000,
+            "text": { "en": "Several machines at the door. It isn't what's hard: what's hard is the models.", "es": "Varias máquinas en la puerta. No es lo difícil: lo difícil son los modelos." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "When not to", "es": "Cuándo no" },
+      "body": { "en": "All this is for a chat about anything, for a lot of people, and partly free.", "es": "Todo esto es para un chat sobre cualquier cosa, para muchísima gente, y en parte gratis." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Do you need all this?", "es": "¿Necesitas todo esto?" },
+        "bins": [
+          { "en": "Yes", "es": "Sí" },
+          { "en": "No, something simpler", "es": "No, algo más simple" }
+        ],
+        "items": [
+          {
+            "text": { "en": "A free assistant for 10 million people", "es": "Un asistente gratis para 10 millones de personas" },
+            "bin": 0,
+            "why": { "en": "Each cent is multiplied by 150 million messages.", "es": "Cada centavo se multiplica por 150 millones de mensajes." }
+          },
+          {
+            "text": { "en": "A chat for the 200 people in your company", "es": "Un chat para las 200 personas de tu empresa" },
+            "bin": 1,
+            "why": { "en": "One model, one table and a monthly limit.", "es": "Un modelo, una tabla y un tope mensual." }
+          },
+          {
+            "text": { "en": "A chat inside a game, with 3 million players", "es": "Un chat dentro de un juego, con 3 millones de jugadores" },
+            "bin": 0,
+            "why": { "en": "Many people, and nobody pays by the message.", "es": "Mucha gente, y nadie paga por mensaje." }
+          },
+          {
+            "text": { "en": "A form that sums up one text", "es": "Un formulario que resume un texto" },
+            "bin": 1,
+            "why": { "en": "There's no conversation: one question and one answer.", "es": "No hay conversación: una pregunta y una respuesta." }
+          },
+          {
+            "text": { "en": "A study helper for all the schools in the country", "es": "Una ayuda para estudiar, para todas las escuelas del país" },
+            "bin": 0,
+            "why": { "en": "Many at once, at the same hour, and with a fixed budget.", "es": "Muchos a la vez, a la misma hora, y con un presupuesto fijo." }
+          },
+          {
+            "text": { "en": "Trying an idea out this week", "es": "Probar una idea esta semana" },
+            "bin": 1,
+            "why": { "en": "Use a service that's already made. Build when it hurts.", "es": "Usa un servicio ya hecho. Construye cuando duela." }
+          }
+        ]
+      }
+    }
+  ],
   "explain": {
     "en": "### Requirements\n\n**Functional:** multi-turn chat with streamed answers; history (list, search, delete); file and image uploads; opt-in memory across sessions; free and paid tiers.\n\n**Non-functional:** ~10M DAU, TTFT p50 < 1 s, 99.9% availability, a hard cost ceiling per free user, zero cross-user data exposure, and a safety policy enforced on input and output.\n\nWhat I'd ask first:\n\n1. Free vs paid split, and which model and quota does free get?\n2. Our own GPUs, provider APIs, or both?\n3. Which modalities at launch: text, images, files, voice?\n4. Retention, regions and memory consent (GDPR)?\n5. Peak-to-average ratio and target TTFT?\n\n**Highest-cost failure:** one user seeing another user's conversations. It ends trust overnight, and it has happened in production (ChatGPT, March 2023).\n\n### High-level design\n\n**Online path.** The client opens an SSE stream ([[streaming]]) to a gateway that authenticates and enforces rate limits ([[rate-limiting]]) and the token quota. A stateless chat service loads the conversation: recent turns from Redis, the rest from a message store sharded by `user_id`. A context builder assembles the prompt under a token budget, always in the same order: system prompt, pinned memories, rolling summary, recent turns, retrieved file chunks ([[context-engineering]]). An input safety classifier runs in parallel with prefill. A router ([[model-routing]]) sends ~85% of messages to a small model and escalates hard prompts, or a user's *Think* request, to a large model or a reasoning model ([[reasoning-models]]). Tokens stream back through output moderation; on completion the service persists the message and its token counts.\n\n**Async path.** A queue drives everything that can wait: title generation, summary refresh, memory extraction ([[agent-memory]]), file parsing and embedding, usage metering for quotas and billing, and sampled evals.",
     "es": "### Requisitos\n\n**Funcionales:** chat de varios turnos con respuestas en streaming; historial (listar, buscar, borrar); carga de archivos e imágenes; memoria entre sesiones con opt-in; planes gratuito y de pago.\n\n**No funcionales:** ~10M de usuarios activos diarios (DAU), TTFT p50 < 1 s, 99.9% de disponibilidad, un tope duro de costo por usuario gratuito, cero exposición de datos entre usuarios y una política de seguridad aplicada a la entrada y a la salida.\n\nLo primero que preguntaría:\n\n1. ¿Qué proporción es gratuita y cuál de pago, y qué modelo y cuota recibe el plan gratuito?\n2. ¿GPUs propias, APIs de proveedores o ambas?\n3. ¿Qué modalidades al lanzar: texto, imágenes, archivos, voz?\n4. ¿Retención, regiones y consentimiento para la memoria (GDPR)?\n5. ¿Relación entre pico y promedio, y cuál es el TTFT objetivo?\n\n**La falla más cara:** que un usuario vea las conversaciones de otro. Destruye la confianza de la noche a la mañana, y ya pasó en producción (ChatGPT, marzo de 2023).\n\n### Diseño de alto nivel\n\n**Ruta online.** El cliente abre un stream SSE ([[streaming]]) hacia un gateway que autentica y aplica los rate limits ([[rate-limiting]]) y la cuota de tokens. Un servicio de chat sin estado carga la conversación: los turnos recientes desde Redis y el resto desde un almacén de mensajes particionado por `user_id`. Un constructor de contexto arma el prompt bajo un presupuesto de tokens, siempre en el mismo orden: system prompt, memorias fijadas, resumen acumulado, turnos recientes y chunks de archivos recuperados ([[context-engineering]]). Un clasificador de seguridad de entrada corre en paralelo con el prefill. Un router ([[model-routing]]) manda ~85% de los mensajes a un modelo chico y escala los prompts difíciles, o el *Think* que pide el usuario, a un modelo grande o a uno de razonamiento ([[reasoning-models]]). Los tokens vuelven en streaming a través de la moderación de salida; al terminar, el servicio guarda el mensaje y sus conteos de tokens.\n\n**Ruta asíncrona.** Una cola se encarga de todo lo que puede esperar: generar el título, refrescar el resumen, extraer memorias ([[agent-memory]]), parsear y generar embeddings de archivos, medir el uso para cuotas y facturación, y correr evals sobre una muestra."
   },
   "keyPoints": [
-    {
-      "en": "Scale: ~10M DAU, ~150M messages/day, ~5k msg/s at peak, TTFT p50 under 1 s.",
-      "es": "Escala: ~10M de DAU, ~150M de mensajes/día, ~5k msg/s en el pico y TTFT p50 menor a 1 s."
-    },
-    {
-      "en": "Order context most-stable-first, so **prompt caching** covers everything except the newest messages.",
-      "es": "Ordena el contexto de lo más estable a lo más nuevo, así el **prompt caching** cubre todo salvo los mensajes recientes."
-    },
-    {
-      "en": "The **router** sends ~85% to a small model; the large-model 15% still drives ~75% of cost.",
-      "es": "El **router** manda ~85% al modelo chico; el 15% que va al grande igual genera ~75% del costo."
-    },
-    {
-      "en": "The worst failure is cross-user exposure: scope every store by **user_id** in the key, never in the prompt.",
-      "es": "La peor falla es exponer chats de otro usuario: aísla cada almacén por **user_id** en la clave, nunca en el prompt."
-    },
-    {
-      "en": "Set SLOs on TTFT p95 and **stream completion rate**: a stream dying at token 50 still logs HTTP 200.",
-      "es": "Define SLOs de TTFT p95 y **tasa de streams completos**: un stream que muere en el token 50 igual registra HTTP 200."
-    }
+    { "en": "**The model remembers nothing:** you send it the story each time.", "es": "**El modelo no recuerda nada:** le mandas la historia cada vez." },
+    { "en": "**What doesn't change goes first,** so as not to pay for reading it again.", "es": "**Lo que no cambia va primero,** para no pagar por leerlo otra vez." },
+    { "en": "**A small model for most,** and a large one for what's hard.", "es": "**Un modelo chico para la mayoría,** y uno grande para lo difícil." },
+    { "en": "**Limit what's read and written,** not the number of messages.", "es": "**Limita lo que se lee y se escribe,** no la cantidad de mensajes." },
+    { "en": "**Nobody sees somebody else's chat:** each thing carries its owner's name.", "es": "**Nadie ve el chat de otra persona:** cada cosa lleva el nombre de su dueño." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  U[Client] -->|SSE| G[\"Gateway<br/>auth, rate, quota\"]\n  G --> C[Chat service]\n  S[(Conversation store)] --> C\n  C --> X[Context builder]\n  M[(Memory + file index)] --> X\n  X --> R{Model router}\n  X -.->|parallel| SF[Input safety classifier]\n  SF -.->|\"flagged: cancel\"| C\n  R -->|\"~85%\"| SM[Small model]\n  R -->|\"hard or Think\"| LG[Large or reasoning]\n  SM --> O[Output moderation]\n  LG --> O\n  O -->|token stream| C\n  C -.->|async| Q[\"Queue: summary,<br/>memory, metering\"]",
-    "caption": {
-      "en": "Solid lines are the online path: quota, context, route, stream. Safety runs beside prefill and can cancel; everything that can wait goes to the queue.",
-      "es": "Las líneas sólidas son la ruta online: cuota, contexto, ruteo, streaming. La seguridad corre junto al prefill y puede cancelar; todo lo que puede esperar va a la cola."
-    }
+    "code": "flowchart TD\n  U[\"You write\"] --> G{\"Any budget<br/>left today?\"}\n  G -->|no| T[\"“Tomorrow”\"]\n  G -->|yes| C[\"Puts the letter<br/>together, with<br/>your chat\"]\n  C --> R{\"Easy<br/>or hard?\"}\n  R -->|easy| A[\"Small model\"]\n  R -->|hard| B[\"Large model\"]\n  A --> O[\"You read while<br/>it writes\"]\n  B --> O",
+    "caption": { "en": "Your budget is looked at first. Then the letter is put together, somebody chooses the model, and the words start to come out.", "es": "Primero se mira tu presupuesto. Después se arma la carta, alguien elige el modelo, y las palabras empiezan a salir." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "Context builder: fixed budget, cache-friendly order", "es": "Constructor de contexto: presupuesto fijo y orden amigable con la caché" },
     "source": "# One turn's prompt under a fixed budget, ordered most-stable-first so the\n# provider's prefix cache covers everything except the newest messages.\nBUDGET = 16_000   # prompt tokens; the answer needs its own headroom\nBLOCK = 10        # the summary absorbs old turns 10 at a time, never one by one\n\ndef build_context(conv, question: str) -> list[dict]:\n    msgs = [system(SYSTEM_PROMPT)]                     # same for every user: always cached\n    msgs += [system(m) for m in conv.pinned_memories]  # chosen once per chat, not per turn\n    if conv.summary:                                   # covers turns [0, summarized_upto)\n        msgs.append(system(\"Earlier in this chat: \" + conv.summary))\n\n    live = conv.turns[conv.summarized_upto:]           # verbatim tail, append-only\n    msgs += [t.as_message() for t in live]\n\n    if conv.file_index:                                # per-question, so it goes last\n        chunks = conv.file_index.search(question, k=6)\n        msgs.append(system(\"From the user's files:\\n\" + \"\\n\".join(chunks)))\n    msgs.append(user(question))\n\n    used = count_tokens(msgs)\n    if len(live) >= BLOCK or used > 0.8 * BUDGET:      # async: never on the hot path\n        enqueue(\"summarize\", conv.id, upto=conv.summarized_upto + BLOCK)\n    if used > BUDGET:                                  # rare: the summary job fell behind\n        msgs = drop_oldest_live_turns(msgs, BUDGET)\n    return msgs"
   },
-  "example": {
-    "en": "A free user sends message #31 in a chat about a 40-page PDF. The gateway checks the quota in Redis (~2 ms): 61k of 100k daily tokens left. The context builder assembles ~11k tokens: 1.5k system prompt and 0.5k pinned memories (both cached), a 1.5k summary of turns 1–20, turns 21–30 verbatim (4.5k) and 6 PDF chunks (3k). The input classifier finishes in ~30 ms, beside prefill. The router scores the question as easy, so the small model answers: first token at ~450 ms, 350 tokens at ~80 tok/s, ~4.8 s in total. The service stores the message, debits 11.1k input and 350 output tokens, and enqueues a summary refresh because 10 turns have piled up since the last one.",
-    "es": "Un usuario gratuito envía el mensaje #31 de un chat sobre un PDF de 40 páginas. El gateway revisa la cuota en Redis (~2 ms): le quedan 61k de 100k tokens diarios. El constructor de contexto arma ~11k tokens: 1.5k de system prompt y 0.5k de memorias fijadas (ambos en caché), un resumen de 1.5k de los turnos 1–20, los turnos 21–30 textuales (4.5k) y 6 chunks del PDF (3k). El clasificador de entrada termina en ~30 ms, en paralelo con el prefill. El router evalúa la pregunta como fácil, así que responde el modelo chico: primer token a los ~450 ms, 350 tokens a ~80 tok/s, ~4.8 s en total. El servicio guarda el mensaje, descuenta 11.1k tokens de entrada y 350 de salida, y encola un refresco del resumen porque ya se acumularon 10 turnos desde el último."
-  },
+  "example": { "en": "**Somebody on the free plan writes message 31, about a 40-page PDF.**\n\nThey have 61,000 tokens left of today's 100,000. The letter is put together with about 11,000: the rules, two things it remembers about them, a summary of messages 1 to 20, the last ten word for word, and 6 pieces of the PDF.\n\n**The question is easy,** so the small model answers. The first word comes out in under half a second, and the whole answer in about 5.\n\nAt the end it's saved, the tokens are taken off, and as there are ten new messages, the summary is put on the list to be redone.", "es": "**Alguien con el plan gratis escribe el mensaje 31, sobre un PDF de 40 páginas.**\n\nLe quedan 61,000 tokens de los 100,000 de hoy. La carta se arma con unos 11,000: las reglas, dos cosas que recuerda de esa persona, un resumen de los mensajes 1 a 20, los últimos diez palabra por palabra, y 6 trozos del PDF.\n\n**La pregunta es fácil,** así que contesta el modelo chico. La primera palabra sale en menos de medio segundo, y la respuesta entera en unos 5.\n\nAl final se guarda, se descuentan los tokens, y como hay diez mensajes nuevos, se pone en la lista rehacer el resumen." },
   "deepDive": [
     {
       "title": { "en": "Conversations & context", "es": "Conversaciones y contexto" },

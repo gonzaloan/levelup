@@ -378,6 +378,49 @@ function lessonStep(f, x, t, list, E) {
     if (!(s.tries >= 3 && s.tries <= 6)) E(`${f}.show.tries: want 3-6`);
   } else if (s?.kind === "sift") {
     if (!(s.n === 200 && s.bad?.length === 3 && s.bad[0] === 0 && s.bad[2] <= 100 && s.catches > 50 && s.clears > 50) || !rising(s.bad)) E(`${f}.show: want 200 people, three rising counts from 0, and how often it's right`);
+  } else if (s?.kind === "reception") {
+    if (s.teams?.length !== 6) E(`${f}.show.teams: want six teams`); s.teams?.forEach((x, k) => t(`${f}.show.teams[${k}]`, x, { max: 2, es: false }));
+  } else if (s?.kind === "vacuums") {
+    const sum = (v) => v.reduce((a, b) => a + b, 0); if (s.a?.length !== 5 || s.b?.length !== 5 || [...s.a, ...s.b].some((x) => !(x > 0 && x <= s.crumbs)) || !(s.a[0] > s.b[0]) || !(sum(s.a) < sum(s.b))) E(`${f}.show: want five goes each; the first robot wins the first go and loses overall`);
+  } else if (s?.kind === "barbers") {
+    s.clients?.forEach((c, k) => t(`${f}.show.clients[${k}].who`, c.who, { max: 3, es: false })); if (s.clients?.length !== 8 || s.names?.length !== 3 || !(s.known < s.fresh)) E(`${f}.show: want eight clients and three hairdressers, who are quicker with a cut they know`);
+  } else if (s?.kind === "boots") {
+    const ok = (b, live) => b.size === s.size && b.sold !== "before" && !(live && b.sold === "today"); if (!(s.boxes?.length >= 12 && s.boxes.length <= 16) || s.boxes.filter((b) => ok(b, true)).length < s.bring || s.boxes.slice(0, s.bring).filter((b) => ok(b, true)).length > 1 || !s.boxes.slice(0, s.bring).some((b) => ok(b, false) && b.sold === "today")) E(`${f}.show: want 12-16 boxes, enough in your size, and among the first ones at most one good and one sold today`);
+  } else if (s?.kind === "bookshop") {
+    if (s.customers?.length !== 3 || s.customers[0] !== 1 || !(s.books * s.read <= s.day * 3)) E(`${f}.show: want one, some or many customers`);
+  } else if (s?.kind === "mixer") {
+    s.posts?.forEach((p, k) => t(`${f}.show.posts[${k}].text`, p.text, { max: 6, es: false })); const top = (g) => s.posts.reduce((m, p) => (g(p) > g(m) ? p : m)); if (s.posts?.length !== 4 || new Set([(p) => p.like, (p) => p.comment, (p) => p.like * s.weights.like + p.comment * s.weights.comment + p.hide * s.weights.hide].map(top)).size !== 3) E(`${f}.show: want four posts, and a different one first for each way of counting`);
+  } else if (s?.kind === "poster") {
+    s.offers?.forEach((o, k) => { t(`${f}.show.offers[${k}].who`, o.who, { max: 3, es: false }); t(`${f}.show.offers[${k}].deal`, o.deal, { max: 8, es: false }); }); const top = (g) => s.offers.reduce((m, o) => (g(o) > g(m) ? o : m)); if (s.offers?.length !== 4 || new Set([(o) => o.pays, (o) => o.of, (o) => o.pays * o.of, (o) => o.pays * o.guess].map(top)).size !== 4) E(`${f}.show.offers: want four shops, and a different one first by price, by interest, by both and with a wrong guess`);
+  } else if (s?.kind === "doubts") {
+    s.orders?.forEach((o, k) => t(`${f}.show.orders[${k}].what`, o.what, { max: 3, es: false })); if (s.orders?.length !== 5 || s.orders.some((o) => !(o.doubt > 0 && o.doubt < 100 && o.amount > 0)) || !s.orders.some((o) => o.doubt > s.line && o.amount < 20) || !s.orders.some((o) => o.doubt <= s.line && o.amount > 500)) E(`${f}.show.orders: want five, with something cheap over the line and something expensive under it`);
+  } else if (s?.kind === "sieves") {
+    if (!s.notes || !(s.notes.clear > s.notes.close && s.notes.close > s.notes.hard && s.notes.hard > 0)) E(`${f}.show.notes: want most of them clear, some close and a few hard`);
+  } else if (s?.kind === "learner") {
+    s.roads?.forEach((x, k) => t(`${f}.show.roads[${k}]`, x, { max: 4, es: false })); const mean = s.skills?.reduce((a, x, k) => a + (x * s.share[k]) / 100, 0); if (s.roads?.length !== 4 || s.share?.reduce((a, b) => a + b, 0) !== 100 || !(mean >= s.pass) || !(Math.min(...(s.skills ?? [])) < s.floor)) E(`${f}.show: want four roads whose average passes from the start, with one below the minimum`);
+  } else if (s?.kind === "keylist") {
+    if (!(s.at > 60 && s.at < 1440 && s.at % 60 > 1) || s.every?.join() !== "1440,60,1" || s.people?.length !== 2) E(`${f}.show: want a change during the day, two people, and copies each night, hour and minute`);
+  } else if (s?.kind === "refunds") {
+    s.claims?.forEach((c, k) => { t(`${f}.show.claims[${k}].who`, c.who, { max: 5, es: false }); t(`${f}.show.claims[${k}].says`, c.says, { max: 15, es: false }); });
+    const own = s.claims?.filter((c) => c.own) ?? []; if (s.claims?.length !== 4 || own.length !== 2 || !s.claims.some((c) => c.trick && !c.own) || s.limits?.length !== 3 || !(own.some((c) => c.amount <= s.limits[0]) && own.some((c) => c.amount > s.limits[1] && c.amount <= s.limits[2]))) E(`${f}.show: want four claims (two true, one small and one big; a trick) and three limits`);
+  } else if (s?.kind === "buffet") {
+    if (s.guests?.length !== 6 || s.guests.filter((g) => g.trips * g.plate > s.grams).length !== 1 || s.guests.reduce((a, g) => a + Math.min(g.trips * g.plate, s.grams), 0) > s.food) E(`${f}.show: want six guests, one with a pot, and food for everybody with the limit`);
+  } else if (s?.kind === "whisper") {
+    t(`${f}.show.text`, s.text, { max: 3, es: false }); if (["en", "es"].some((l) => s.text?.[l]?.split(" ").length !== 3) || !(s.wait > 120 && s.wait < 900) || s.think?.length !== 2) E(`${f}.show: want three words, a pause and two friends`);
+  } else if (s?.kind === "totals") {
+    s.lines?.forEach((l, k) => t(`${f}.show.lines[${k}].what`, l.what, { max: 2, es: false })); if (!(s.lines?.length >= 4 && s.lines.length <= 7) || s.lines.filter((l) => l.back).length !== 1 || new Set(s.lines.map((l) => l.ticket)).size === s.lines.length) E(`${f}.show.lines: want 4-7 lines, a ticket with several, and one thing given back`);
+  } else if (s?.kind === "smudges") {
+    if (s.papers?.length !== 5 || s.papers.filter((p) => p.wrong).length !== 3) E(`${f}.show.papers: want five invoices, three of them wrong`);
+  } else if (s?.kind === "poll") {
+    s.things?.forEach((x, k) => t(`${f}.show.things[${k}]`, x, { max: 3, es: false })); s.reviews?.forEach((r, k) => t(`${f}.show.reviews[${k}].text`, r.text, { max: 14, es: false })); if (s.things?.length !== 3 || s.reviews?.length !== 7 || s.reviews.filter((r) => r.trick).length !== 1) E(`${f}.show: want three things and seven opinions, one of them a prank`);
+  } else if (s?.kind === "library") {
+    if (s.friends?.length !== 3 || s.friends[0] !== 1 || s.friends[1] !== s.questions || !(s.friends[2] > s.questions) || !(s.questions * s.book > s.desk && s.questions * s.note < s.desk)) E(`${f}.show: want one friend, one for each question or too many; books that don't fit on the desk, and notes that do`);
+  } else if (s?.kind === "phones") {
+    if (s.times?.length !== 8 || s.limits?.length !== 3 || Math.max(...s.times) !== s.limits[2]) E(`${f}.show: want eight shops and three waits; with the last one, they all answer`);
+  } else if (s?.kind === "silence") {
+    s.says?.forEach((x, k) => t(`${f}.show.says[${k}].text`, x.text, { max: 10, es: false })); if (s.waits?.length !== 3 || !(s.says?.length >= 4) || s.waits.map((w) => s.says.filter((x) => !x.done && x.pause > w).length).join() !== "2,1,0") E(`${f}.show: want waits that interrupt twice, once and never`);
+  } else if (s?.kind === "target") {
+    if (s.archers?.length !== 2 || s.archers.some((a) => a.arrows?.length !== 6 || a.arrows.some((x) => !(x >= 0 && x < s.size))) || !(s.from < s.to)) E(`${f}.show: want two people with six arrows each, inside the wall`);
   } else if (s?.kind === "clerks") {
     if (s.lines !== 4 || s.people?.length !== 4 || s.workers?.join() !== "2,4,6" || s.mail?.length !== 8 || s.people.some((_, w) => s.mail.filter((m) => m.who === w).map((m) => m.n).join() !== "1,2")) E(`${f}.show: want four people with two letters each (1 before 2), four lines, and 2, 4 or 6 clerks`);
   } else if (s?.kind === "fridge") {

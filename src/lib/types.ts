@@ -115,6 +115,27 @@ export interface LessonStep {
     | { kind: "tally"; cases: { label: I18n; answers: string[]; right: string; note: I18n }[] }
     | { kind: "tune"; rows: I18n[]; cols: I18n[]; mine: number[][]; others: number[][]; tries: number }
     | { kind: "sift"; n: number; bad: number[]; catches: number; clears: number }
+    | { kind: "reception"; teams: I18n[] }
+    | { kind: "vacuums"; crumbs: number; a: number[]; b: number[] }
+    | { kind: "barbers"; clients: { who: I18n; at: number; cut: string }[]; names: string[]; known: number; fresh: number }
+    | { kind: "boots"; boxes: { size: number; sold: "no" | "before" | "today" }[]; size: number; bring: number }
+    | { kind: "bookshop"; books: number; read: number; card: number; customers: number[]; day: number }
+    | { kind: "mixer"; posts: { text: I18n; like: number; comment: number; hide: number }[]; weights: { like: number; comment: number; hide: number } }
+    | { kind: "poster"; offers: { who: I18n; deal: I18n; pays: number; of: number; guess: number }[] }
+    | { kind: "doubts"; orders: { what: I18n; amount: number; doubt: number }[]; line: number }
+    | { kind: "sieves"; notes: { known: number; clear: number; close: number; hard: number }; seconds: number; cents: number }
+    | { kind: "learner"; roads: I18n[]; skills: number[]; share: number[]; lessons: number; pass: number; floor: number }
+    | { kind: "keylist"; at: number; every: number[]; people: [string, string] }
+    | { kind: "refunds"; claims: { who: I18n; says: I18n; own: boolean; amount: number; trick: boolean }[]; limits: number[] }
+    | { kind: "buffet"; guests: { who: string; trips: number; plate: number }[]; food: number; trips: number; grams: number }
+    | { kind: "whisper"; text: I18n; wait: number; think: number[] }
+    | { kind: "totals"; lines: { ticket: number; what: I18n; price: number; back?: boolean }[]; who: string }
+    | { kind: "smudges"; papers: { shop: string; lines: number[]; total: number; account: string; known: string | null; wrong: boolean }[] }
+    | { kind: "poll"; things: I18n[]; reviews: { text: I18n; says: { what: number; good: boolean }[]; trick?: boolean }[] }
+    | { kind: "library"; questions: number; friends: number[]; hours: number; book: number; note: number; desk: number }
+    | { kind: "phones"; times: number[]; limits: number[] }
+    | { kind: "silence"; says: { text: I18n; pause: number; done: boolean }[]; waits: number[]; meaning: number }
+    | { kind: "target"; size: number; from: number; to: number; archers: { who: string; arrows: number[] }[] }
     | { kind: "clerks"; people: string[]; mail: { who: number; n: number }[]; lines: number; workers: number[] }
     | { kind: "fridge"; temps: number[]; breaks: number }
     | { kind: "flyers"; real: number[]; twice: number; late: number }

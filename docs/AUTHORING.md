@@ -178,6 +178,13 @@ before its diagram.
 - **That design something that counts:** `clerks` (letters in four lines: in order, and soon), `fridge` (write down little, and notice if the
   thermometer breaks), `flyers` (a dollar for each one, without paying too much), `ballots` (three classes vote and each sends a short
   list), `lineup` (what place are you in?).
+- **That design an assistant:** `keylist` (a list of keys, copied now and then: who still gets in?), `refunds` (who decides on the money?),
+  `buffet` (which rule leaves food for everybody?), `whisper` (when should the friend think?), `totals` (which number is right?),
+  `smudges` (which invoices do you look at?), `poll` (sum up seven opinions, one of them a prank), `library` (share out the homework),
+  `phones` (eight shops, and when to hang up), `silence` (when is it my turn to speak?), `target` (paint it before shooting).
+- **That design a platform or a ranking:** `reception` (who rings for the taxi?), `vacuums` (is it a fair test?), `barbers` (who knows your cut?),
+  `boots` (say the size before the storeroom), `bookshop` (read once, write a card), `mixer` (what goes first?), `poster` (what it pays × how likely),
+  `doubts` (sell, ask or say no), `sieves` (cheap first, people last), `learner` (practise what goes worst).
 - In a row of steps (`chips`), `at` is where you are now; `mark` is red, only for something that goes wrong.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.

@@ -4,56 +4,339 @@
   "level": "staff",
   "title": { "en": "Design: document extraction pipeline", "es": "Diseño: pipeline de extracción de documentos" },
   "aliases": ["IDP", "intelligent document processing", "invoice extraction", "OCR pipeline", "key-value extraction", "straight-through processing", "AP automation"],
-  "tldr": {
-    "en": "The PDF text layer or OCR feeds an LLM that fills a strict per-type schema; deterministic rules and calibrated per-field confidence decide what auto-posts and what a reviewer sees, and every correction feeds back.",
-    "es": "La capa de texto del PDF o un OCR alimentan a un LLM que llena un schema estricto por tipo; reglas deterministas y una confianza calibrada por campo deciden qué se contabiliza solo y qué ve un revisor, y cada corrección retroalimenta el sistema."
-  },
+  "tldr": { "en": "It reads invoices and fills in a form. Then some simple rules check whether what it read makes sense. What makes sense goes on its own; what doesn't is looked at by a person, who sees only the doubtful box.", "es": "Lee facturas y llena un formulario. Después, unas reglas simples revisan si lo que leyó tiene sentido. Lo que tiene sentido sigue solo; lo que no, lo mira una persona, que ve solo el casillero dudoso." },
   "analogy": {
     "en": "An experienced accounts-payable clerk who types what they read, checks that the totals add up, and only walks over to their manager with the two lines they are unsure about.",
     "es": "Un auxiliar contable con experiencia que transcribe lo que lee, revisa que los totales cuadren y solo va con su jefe por las dos líneas de las que no está seguro."
   },
+  "lesson": [
+    {
+      "title": { "en": "The smudged invoices", "es": "Las facturas manchadas" },
+      "body": { "en": "A machine has read five invoices, and in three something's wrong. You don't have time to look at them all. Choose what to check before paying.", "es": "Una máquina leyó cinco facturas, y en tres hay algo mal. No tienes tiempo de mirarlas todas. Elige qué revisar antes de pagar." },
+      "show": {
+        "kind": "smudges",
+        "papers": [
+          { "shop": "Casa Lila", "lines": [120, 80], "total": 200, "account": "1236", "known": "1236", "wrong": false },
+          { "shop": "Pan de Oro", "lines": [150, 60], "total": 270, "account": "2349", "known": "2349", "wrong": true },
+          { "shop": "Flores Sur", "lines": [90, 45], "total": 135, "account": "4570", "known": null, "wrong": true },
+          { "shop": "La Rueda", "lines": [300, 20], "total": 320, "account": "5117", "known": "5117", "wrong": false },
+          { "shop": "Don Pepe", "lines": [75, 25], "total": 100, "account": "7029", "known": "3317", "wrong": true }
+        ]
+      }
+    },
+    {
+      "title": { "en": "From paper to boxes", "es": "Del papel a los casilleros" },
+      "body": { "en": "An invoice arrives by email. In the end you want a line in your system: who, how much, and to which account.", "es": "Llega una factura por correo. Al final quieres una línea en tu sistema: quién, cuánto, y a qué cuenta." },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": [
+          { "en": "Letters", "es": "Letras" },
+          { "en": "Form", "es": "Formulario" },
+          { "en": "Rules", "es": "Reglas" },
+          { "en": "System", "es": "Sistema" }
+        ],
+        "frames": [
+          {
+            "at": [0],
+            "note": { "en": "If it's a photo, first you have to get the letters out (OCR). If it's a digital PDF, they're already inside: don't pay for that.", "es": "Si es una foto, primero hay que sacar las letras (OCR). Si es un PDF digital, ya están adentro: no pagues por eso." }
+          },
+          {
+            "on": [0],
+            "at": [1],
+            "note": { "en": "The model reads the letters and fills in a form with fixed boxes. It says where it read each thing.", "es": "El modelo lee las letras y llena un formulario con casilleros fijos. Dice dónde leyó cada cosa." }
+          },
+          {
+            "on": [0, 1],
+            "at": [2],
+            "note": { "en": "The rules: does it add up? Does the account exist? Is that number really on the sheet?", "es": "Las reglas: ¿da la suma? ¿existe la cuenta? ¿ese número está de verdad en la hoja?" }
+          },
+          {
+            "on": [0, 1, 2],
+            "at": [3],
+            "note": { "en": "Into the system, once only. If it comes in again, it's recognised by shop and number.", "es": "Al sistema, una sola vez. Si vuelve a llegar, se reconoce por tienda y número." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "The form is perfect: every box is full. Is what it says true?", "es": "El formulario está perfecto: todos los casilleros llenos. ¿Es cierto lo que dice?" },
+        "options": [
+          { "en": "Not necessarily: a box can be full of something invented", "es": "No necesariamente: un casillero puede estar lleno de algo inventado" },
+          { "en": "Yes, or it'd be empty", "es": "Sí, o estaría vacío" },
+          { "en": "Yes, if it's a good model", "es": "Sí, si el modelo es bueno" }
+        ],
+        "answer": 0,
+        "why": { "en": "Having the right shape and being true are two things. That's why you look for each number on the sheet.", "es": "Tener la forma correcta y ser cierto son dos cosas. Por eso se busca cada número en la hoja." }
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "The rules are three or four lines each. And they never get tired.", "es": "Las reglas son tres o cuatro líneas cada una. Y no se cansan nunca." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "What do I doubt?", "es": "¿De qué dudo?" },
+        "source": "def doubts(f, sheet, known):\n    out = set()\n    if sum(f[\"lines\"]) != f[\"total\"]:\n        out.add(\"total\")\n    for box in (\"total\", \"account\"):\n        if str(f[box]) not in sheet:\n            out.add(box)\n    if known and known not in sheet:\n        out.add(\"account\")\n    return sorted(out)\n\nform = {\"lines\": [75, 25],\n        \"total\": 100, \"account\": \"7029\"}\nprint(doubts(form, \"100 7029\", \"3317\"))"
+      },
+      "ask": {
+        "q": { "en": "It says “doubt: account”. What does the person see?", "es": "Dice «duda: cuenta». ¿Qué ve la persona?" },
+        "options": [
+          { "en": "Only that box, marked on the sheet", "es": "Solo ese casillero, marcado en la hoja" },
+          { "en": "The whole invoice, to type it in again", "es": "Toda la factura, para escribirla otra vez" },
+          { "en": "Nothing: it's thrown away", "es": "Nada: se tira" }
+        ],
+        "answer": 0,
+        "why": { "en": "40 seconds instead of five minutes. Then they ring the shop, on the number you already had and not the one on the sheet.", "es": "40 segundos en vez de cinco minutos. Y llama a la tienda al número que ya tenías, no al de la hoja." }
+      }
+    },
+    {
+      "title": { "en": "Not all boxes are worth the same", "es": "No todos los casilleros valen igual" },
+      "body": { "en": "The machine says how sure it is of each box. How sure does it have to be for you not to look?", "es": "La máquina dice qué tan segura está de cada casillero. ¿Qué tan segura tiene que estar para que no lo mires?" },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "If it's 97% sure…", "es": "Si está 97% segura…" },
+        "bins": [
+          { "en": "That's enough", "es": "Alcanza" },
+          { "en": "Look at it anyway", "es": "Mirarlo de todos modos" }
+        ],
+        "items": [
+          {
+            "text": { "en": "The colour of the logo", "es": "El color del logo" },
+            "bin": 0,
+            "why": { "en": "If it's wrong, nothing happens.", "es": "Si está mal, no pasa nada." }
+          },
+          {
+            "text": { "en": "The bank account", "es": "La cuenta del banco" },
+            "bin": 1,
+            "why": { "en": "3 of every 100 payments to a stranger. Here you ask for 99.9%.", "es": "3 de cada 100 pagos a un extraño. Aquí se pide 99.9%." }
+          },
+          {
+            "text": { "en": "The shop's phone number", "es": "El teléfono de la tienda" },
+            "bin": 0,
+            "why": { "en": "It's corrected on the day it's needed.", "es": "Se corrige el día que haga falta." }
+          },
+          {
+            "text": { "en": "The total to be paid", "es": "El total a pagar" },
+            "bin": 1,
+            "why": { "en": "It moves money. And there's a rule that can help it: the sum.", "es": "Mueve dinero. Y hay una regla que ayuda: la suma." }
+          },
+          {
+            "text": { "en": "The description of each thing", "es": "La descripción de cada cosa" },
+            "bin": 0,
+            "why": { "en": "It's for searching. A wrong letter doesn't matter.", "es": "Es para buscar. Una letra mal no importa." }
+          },
+          {
+            "text": { "en": "Until when a contract lasts", "es": "Hasta cuándo dura un contrato" },
+            "bin": 1,
+            "why": { "en": "Getting it wrong could tie you for another year.", "es": "Un error te puede atar un año más." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "What's expensive isn't the machine", "es": "Lo caro no es la máquina" },
+      "body": { "en": "A million invoices a month. (Prices and times made up for the example.) Look at what makes it go up.", "es": "Un millón de facturas al mes. (Precios y tiempos inventados para el ejemplo.) Mira qué lo hace subir." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "Of every 100, a person looks at…", "es": "De cada 100, una persona mira…" },
+        "options": [
+          {
+            "label": { "en": "All 100", "es": "Las 100" },
+            "rows": [
+              { "label": { "en": "Machine, a month", "es": "Máquina, al mes" }, "value": "$4,000", "size": 1 },
+              { "label": { "en": "People, a month", "es": "Personas, al mes" }, "value": "$417,000", "size": 100, "bad": true }
+            ],
+            "note": { "en": "You've bought a machine so that people do the same as before.", "es": "Compraste una máquina para que la gente haga lo mismo que antes." }
+          },
+          {
+            "label": { "en": "8", "es": "8" },
+            "rows": [
+              { "label": { "en": "Machine, a month", "es": "Máquina, al mes" }, "value": "$4,000", "size": 1 },
+              { "label": { "en": "People, a month", "es": "Personas, al mes" }, "value": "$33,000", "size": 8 }
+            ],
+            "note": { "en": "Look: the people are still 9 of every 10 dollars.", "es": "Mira: las personas siguen siendo 9 de cada 10 dólares." }
+          },
+          {
+            "label": { "en": "4", "es": "4" },
+            "rows": [
+              { "label": { "en": "Machine, a month", "es": "Máquina, al mes" }, "value": "$4,000", "size": 1 },
+              { "label": { "en": "People, a month", "es": "Personas, al mes" }, "value": "$17,000", "size": 4 }
+            ],
+            "note": { "en": "Going from 8 to 4 saves more than getting the machine for free.", "es": "Bajar de 8 a 4 ahorra más que tener la máquina gratis." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "How do you go from 8 to 4?", "es": "¿Cómo bajas de 8 a 4?" },
+        "options": [
+          { "en": "Each correction teaches it something", "es": "Cada corrección le enseña algo" },
+          { "en": "Looking away", "es": "Mirando para otro lado" },
+          { "en": "Asking people to hurry", "es": "Pidiéndole a la gente que se apure" }
+        ],
+        "answer": 0,
+        "why": { "en": "“This shop writes the date with the month first.” Next time, it goes on its own.", "es": "«Esta tienda escribe la fecha con el mes primero.» La próxima vez, sigue sola." }
+      }
+    },
+    {
+      "title": { "en": "The ones nobody looks at", "es": "Las que no mira nadie" },
+      "body": { "en": "92 of every 100 go through on their own. Are they all right? Nobody knows, just because nobody looks at them.", "es": "92 de cada 100 siguen solas. ¿Están bien? Nadie lo sabe, justamente porque nadie las mira." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "How do you find out?", "es": "¿Cómo te enteras?" },
+        "options": [
+          {
+            "label": { "en": "Waiting for somebody to complain", "es": "Esperar a que alguien se queje" },
+            "rows": [
+              {
+                "label": { "en": "Mistakes you know of", "es": "Errores que conoces" },
+                "value": { "en": "few", "es": "pocos" },
+                "size": 10,
+                "bad": true
+              },
+              { "label": { "en": "Work", "es": "Trabajo" }, "value": "0", "size": 0 }
+            ],
+            "note": { "en": "Whoever's been paid too much doesn't ring.", "es": "Quien cobró de más no llama." }
+          },
+          {
+            "label": { "en": "Checking 1 in 100, by luck", "es": "Revisar 1 de 100, al azar" },
+            "rows": [
+              {
+                "label": { "en": "Mistakes you know of", "es": "Errores que conoces" },
+                "value": { "en": "a good idea", "es": "buena idea" },
+                "size": 80
+              },
+              { "label": { "en": "Work", "es": "Trabajo" }, "value": { "en": "little", "es": "poco" }, "size": 6 }
+            ],
+            "note": { "en": "You open some that seemed fine. It tells you how many are getting through.", "es": "Abres algunas que parecían buenas. Te dice cuántas se cuelan." }
+          },
+          {
+            "label": { "en": "Checking them all", "es": "Revisarlas todas" },
+            "rows": [
+              {
+                "label": { "en": "Mistakes you know of", "es": "Errores que conoces" },
+                "value": { "en": "all", "es": "todos" },
+                "size": 100
+              },
+              {
+                "label": { "en": "Work", "es": "Trabajo" },
+                "value": { "en": "enormous", "es": "enorme" },
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "We're back where we started.", "es": "Volvimos al principio." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The date that has two answers", "es": "La fecha que tiene dos respuestas" },
+      "body": { "en": "The sheet says **03/04/2025**. The machine has read it perfectly. What day is it?", "es": "La hoja dice **03/04/2025**. La máquina la leyó perfecto. ¿Qué día es?" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "The shop is in…", "es": "La tienda es de…" },
+        "options": [
+          {
+            "label": { "en": "Mexico", "es": "México" },
+            "rows": [
+              {
+                "label": { "en": "It means", "es": "Quiere decir" },
+                "value": { "en": "3 April", "es": "3 de abril" },
+                "size": 60
+              }
+            ],
+            "note": { "en": "Day first. It's April.", "es": "Primero el día. Es abril." }
+          },
+          {
+            "label": { "en": "The United States", "es": "Estados Unidos" },
+            "rows": [
+              {
+                "label": { "en": "It means", "es": "Quiere decir" },
+                "value": { "en": "4 March", "es": "4 de marzo" },
+                "size": 60
+              }
+            ],
+            "note": { "en": "Month first. It's March, and the payment's a month late.", "es": "Primero el mes. Es marzo, y el pago lleva un mes de atraso." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Where does the answer come from?", "es": "¿De dónde sale la respuesta?" },
+        "options": [
+          { "en": "From the country of the shop, which you know", "es": "Del país de la tienda, que ya conoces" },
+          { "en": "From the letter's size", "es": "Del tamaño de la letra" },
+          { "en": "From a better model", "es": "De un modelo mejor" }
+        ],
+        "answer": 0,
+        "why": { "en": "It isn't on the sheet. The same goes for 1.000: a thousand in one country, and one in another.", "es": "No está en la hoja. Lo mismo pasa con 1.000: mil en un país, y uno en otro." }
+      }
+    },
+    {
+      "title": { "en": "When not to", "es": "Cuándo no" },
+      "body": { "en": "It pays off with many papers, all different, that somebody types in by hand today.", "es": "Conviene con muchos papeles, todos distintos, que hoy alguien escribe a mano." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Do you build it?", "es": "¿Lo construyes?" },
+        "bins": [
+          { "en": "Yes", "es": "Sí" },
+          { "en": "No, something simpler", "es": "No, algo más simple" }
+        ],
+        "items": [
+          {
+            "text": { "en": "A million invoices, from 9,000 shops", "es": "Un millón de facturas, de 9,000 tiendas" },
+            "bin": 0,
+            "why": { "en": "Each shop does it its own way.", "es": "Cada tienda la hace a su manera." }
+          },
+          {
+            "text": { "en": "30 invoices a month", "es": "30 facturas al mes" },
+            "bin": 1,
+            "why": { "en": "Half an hour of somebody's time.", "es": "Media hora de alguien." }
+          },
+          {
+            "text": { "en": "One form, always the same", "es": "Un formulario, siempre igual" },
+            "bin": 1,
+            "why": { "en": "You know where each box is: read just there.", "es": "Sabes dónde está cada casillero: lee justo ahí." }
+          },
+          {
+            "text": { "en": "Invoices that come as data (XML)", "es": "Facturas que llegan como datos (XML)" },
+            "bin": 1,
+            "why": { "en": "The boxes are already filled in. There's nothing to read.", "es": "Los casilleros ya vienen llenos. No hay nada que leer." }
+          },
+          {
+            "text": { "en": "40,000 contracts to know when each one ends", "es": "40,000 contratos, para saber cuándo termina cada uno" },
+            "bin": 0,
+            "why": { "en": "Nobody's going to read them all.", "es": "Nadie los va a leer todos." }
+          },
+          {
+            "text": { "en": "Photos of receipts, for expenses", "es": "Fotos de recibos, para gastos" },
+            "bin": 0,
+            "why": { "en": "Many, crumpled, and each one different.", "es": "Muchos, arrugados, y cada uno distinto." }
+          }
+        ]
+      }
+    }
+  ],
   "explain": {
     "en": "### Requirements\n**Functional:** turn ~1M invoices and contracts a month (born-digital PDFs, scans, email attachments) into typed records: vendor, dates, totals, tax, line items, bank details; for contracts, parties, term, renewal and liability cap. Every value carries the page location it came from.\n\n**Non-functional:** ≥ 99% precision on money fields that skip review, a full audit trail, PII kept in-region ([[pii-privacy]]), and cost per document tracked as a product metric.\n\nWhat I'd ask first:\n1. What is the mix: how many vendors and languages, and what share are scans, born-digital PDFs or structured e-invoices?\n2. Which fields move money or create legal obligations, and what does one wrong value cost?\n3. Is overnight fine, or do some documents need an answer in seconds?\n4. Does anything auto-post to payment, or does a human approve downstream anyway?\n5. May documents go to a third-party model API?\n\n**Highest-cost failure:** a confidently wrong amount or bank account posted straight to payment. It is silent and it moves money.\n\n### High-level design\nOne idempotent job per document, driven by a queue ([[queues-streams]]):\n\n1. **Ingest:** store the original, dedupe by content hash, classify the type and split multi-document PDFs.\n2. **Read:** use the PDF text layer when it exists; otherwise OCR/layout, keeping word boxes ([[document-parsing]]).\n3. **Extract:** an LLM fills a per-type JSON schema with [[structured-outputs]]; instructions and schema are a cached prefix ([[prompt-caching]]).\n4. **Validate:** deterministic rules (line items sum to subtotal, subtotal + tax = total, valid dates, IBAN checksum, vendor in master data) plus a grounding check: each value must appear in the source text.\n5. **Score and route:** a calibrated confidence per field; fields under their threshold go to a [[human-in-the-loop]] queue that shows only those fields, highlighted on the page.\n6. **Export:** write to the ERP keyed by vendor + invoice number, so retries never double-post ([[idempotency]]).\n\n**Offline vs online:** bulk work runs through provider [[batch-inference]] at ~50% off with results within 24 h; urgent uploads take the same pipeline on the synchronous API in ~10–20 s. Reviewer corrections flow back into the golden set, per-vendor few-shot examples and the confidence calibrator. That loop is what drives the review rate, and therefore the cost, down.",
     "es": "### Requisitos\n**Funcionales:** convertir ~1M de facturas y contratos al mes (PDFs nativos, escaneos, adjuntos de correo) en registros tipados: proveedor, fechas, totales, impuestos, partidas y datos bancarios; en contratos, partes, vigencia, renovación y tope de responsabilidad. Cada valor guarda la ubicación en la página de donde salió.\n\n**No funcionales:** ≥ 99% de precisión en los campos de dinero que no pasan por revisión, trazabilidad completa para auditoría, datos personales dentro de la región ([[pii-privacy]]) y el costo por documento medido como métrica de producto.\n\nLo primero que preguntaría:\n1. ¿Cuál es la mezcla: cuántos proveedores e idiomas, y qué parte son escaneos, PDFs nativos o facturas electrónicas estructuradas?\n2. ¿Qué campos mueven dinero o crean obligaciones legales, y cuánto cuesta un valor equivocado?\n3. ¿Basta con procesar durante la noche o algunos documentos necesitan respuesta en segundos?\n4. ¿Algo se contabiliza y se paga solo, o una persona aprueba después de todos modos?\n5. ¿Los documentos pueden salir hacia la API de un proveedor de modelos externo?\n\n**La falla más cara:** un monto o una cuenta bancaria equivocados, extraídos con total confianza y enviados directo a pago. Es silenciosa y mueve dinero.\n\n### Diseño de alto nivel\nUn job idempotente por documento, alimentado por una cola ([[queues-streams]]):\n\n1. **Ingesta:** guarda el original, deduplica por hash del contenido, clasifica el tipo y separa los PDFs que traen varios documentos.\n2. **Lectura:** usa la capa de texto del PDF si existe; si no, OCR o un modelo de layout, conservando la caja de cada palabra ([[document-parsing]]).\n3. **Extracción:** un LLM llena un JSON schema por tipo de documento con [[structured-outputs]]; las instrucciones y el schema van como prefijo en caché ([[prompt-caching]]).\n4. **Validación:** reglas deterministas (las partidas suman el subtotal, subtotal + impuesto = total, fechas válidas, checksum del IBAN, proveedor en el maestro) más una verificación de grounding: cada valor debe aparecer en el texto fuente.\n5. **Puntaje y ruteo:** una confianza calibrada por campo; los campos bajo su umbral van a una cola [[human-in-the-loop]] que muestra solo esos campos, resaltados sobre la página.\n6. **Exportación:** escribe en el ERP con la clave proveedor + número de factura, para que un reintento nunca contabilice dos veces ([[idempotency]]).\n\n**Offline vs. online:** el volumen masivo pasa por el [[batch-inference]] del proveedor, con ~50% de descuento y resultados en menos de 24 h; las cargas urgentes recorren el mismo pipeline con la API síncrona en ~10–20 s. Las correcciones de los revisores vuelven al golden set, a los ejemplos few-shot por proveedor y al calibrador de confianza. Ese ciclo es el que baja la tasa de revisión y, con ella, el costo."
   },
   "keyPoints": [
-    {
-      "en": "~1M documents/month at ~0.4/s is a cost problem, and human review is ~90% of the bill.",
-      "es": "~1M de documentos/mes a ~0.4/s es un problema de costo, y la revisión humana es ~90% de la cuenta."
-    },
-    {
-      "en": "Validate with **deterministic rules**: line items sum to subtotal, IBAN checksums pass, every value appears in the source.",
-      "es": "Valida con **reglas deterministas**: las partidas suman el subtotal, el IBAN pasa su checksum y cada valor aparece en la fuente."
-    },
-    {
-      "en": "Start with an **LLM over OCR text**, a vision LLM as fallback; distill once ~10k documents are labeled.",
-      "es": "Empieza con un **LLM sobre el texto del OCR** y un LLM de visión de respaldo; destila al llegar a ~10k documentos etiquetados."
-    },
-    {
-      "en": "The worst failure is a wrong amount or bank account paid silently, so thresholds follow error cost: IBAN at 99.9%.",
-      "es": "La peor falla es pagar en silencio un monto o una cuenta equivocados, así que el umbral sigue al costo del error: IBAN al 99.9%."
-    },
-    {
-      "en": "Score per field, not per document, and audit 1–2% of unreviewed documents for the **escape rate**.",
-      "es": "Evalúa por campo, no por documento, y audita un 1–2% de los documentos sin revisión para medir la **tasa de escape**."
-    }
+    { "en": "**Full isn't the same as true.** Look for each number on the sheet.", "es": "**Lleno no es lo mismo que cierto.** Busca cada número en la hoja." },
+    { "en": "**Simple rules catch a lot:** the sum, the account, what's usual.", "es": "**Las reglas simples atrapan mucho:** la suma, la cuenta, lo de siempre." },
+    { "en": "**The person sees only the doubtful box,** and corrects it in 40 seconds.", "es": "**La persona ve solo el casillero dudoso,** y lo corrige en 40 segundos." },
+    { "en": "**An account that changes is always checked,** even if it's perfectly read.", "es": "**Una cuenta que cambia siempre se confirma,** aunque se lea perfecto." },
+    { "en": "**Open some that went through on their own,** by luck, to know how many get through.", "es": "**Abre algunas de las que siguieron solas,** al azar, para saber cuántas se cuelan." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  A[\"Email / upload / SFTP\"] --> B[(\"Object store\")]\n  B --> C[\"Classify + split\"]\n  C --> D{\"Text layer?\"}\n  D -->|yes| E[\"PDF text + boxes\"]\n  D -->|no| F[\"OCR / layout model\"]\n  E --> G[\"LLM extract<br/>JSON schema\"]\n  F --> G\n  G --> H[\"Rules + grounding check\"]\n  H --> I{\"Every field<br/>above threshold?\"}\n  I -->|yes| J[\"ERP export\"]\n  I -->|no| K[\"Review flagged fields\"]\n  K --> J\n  K -.->|corrections| L[(\"Labels + golden set\")]\n  L -.-> G",
-    "caption": {
-      "en": "Each document is one idempotent job; only fields that fail a rule or fall under their threshold reach a human, and the corrections recalibrate the next run.",
-      "es": "Cada documento es un job idempotente; solo los campos que fallan una regla o quedan bajo su umbral llegan a una persona, y las correcciones recalibran la siguiente corrida."
-    }
+    "code": "flowchart TD\n  A[\"An invoice\"] --> D{\"Is it<br/>a photo?\"}\n  D -->|yes| F[\"Get the<br/>letters out\"]\n  D -->|no| G[\"Fill in the form\"]\n  F --> G\n  G --> H{\"Does it<br/>make sense?\"}\n  H -->|yes| J[\"Into the system,<br/>once only\"]\n  H -->|no| K[\"A person sees<br/>the doubtful box\"]\n  K --> J",
+    "caption": { "en": "Most go straight through. Only what doesn't make sense reaches a person, and their correction helps the next one.", "es": "La mayoría sigue derecho. Solo lo que no tiene sentido llega a una persona, y su corrección ayuda a la siguiente." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "Deterministic checks decide which fields a human sees", "es": "Las verificaciones deterministas deciden qué campos ve una persona" },
     "source": "from decimal import Decimal\nfrom pydantic import BaseModel\n\nclass Line(BaseModel):\n    description: str\n    amount: Decimal\n\nclass Invoice(BaseModel):            # schema for the LLM's structured output\n    vendor_name: str\n    invoice_number: str\n    invoice_date: str                 # normalized to ISO 8601 after extraction\n    currency: str                     # ISO 4217\n    subtotal: Decimal\n    tax: Decimal\n    total: Decimal\n    iban: str | None\n    lines: list[Line]\n\nCENT = Decimal(\"0.01\")\nTHRESHOLD = {\"iban\": 0.999, \"total\": 0.995, \"invoice_number\": 0.98}  # from error cost\n\ndef failed_rules(inv: Invoice, vendor: dict) -> set[str]:\n    bad = set()\n    if abs(sum(ln.amount for ln in inv.lines) - inv.subtotal) > CENT:\n        bad |= {\"lines\", \"subtotal\"}\n    if abs(inv.subtotal + inv.tax - inv.total) > CENT:\n        bad |= {\"tax\", \"total\"}\n    if inv.iban and (not iban_mod97_ok(inv.iban) or inv.iban != vendor[\"iban\"]):\n        bad.add(\"iban\")               # changed bank details = classic invoice fraud\n    return bad\n\ndef fields_to_review(inv, conf: dict, span: dict, vendor: dict) -> list[str]:\n    bad = failed_rules(inv, vendor)\n    return [f for f, c in conf.items()\n            if f in bad\n            or span.get(f) is None             # value not found in the page text\n            or c < THRESHOLD.get(f, 0.95)]     # calibrated confidence, per field"
   },
-  "example": {
-    "en": "A 2-page scanned invoice from a logistics vendor arrives by email. It has no text layer, so OCR runs (~2–4 s, ~$0.003 at $1.50 per 1,000 pages). The LLM reads ~1.5k cached tokens of schema and instructions plus ~1.4k tokens of page text and returns 28 fields in ~350 output tokens (under $0.002 at mini-model prices). Rules pass: lines sum to 4,180.00, 19% tax is 794.20, total 4,974.20, and every value maps to an OCR span. But the IBAN, although its checksum is valid, differs from the vendor master record, so that single field goes to review. The reviewer sees it highlighted, confirms by calling the vendor's number on file, and approves in ~40 s. The ERP posts once, keyed by vendor + invoice number.",
-    "es": "Llega por correo una factura escaneada de 2 páginas de un proveedor de logística. No tiene capa de texto, así que corre el OCR (~2–4 s, ~$0.003 a $1.50 por cada 1,000 páginas). El LLM lee ~1.5k tokens en caché de schema e instrucciones más ~1.4k tokens de texto de la página y devuelve 28 campos en ~350 tokens de salida (menos de $0.002 a precios de un modelo mini). Las reglas pasan: las partidas suman 4,180.00, el impuesto del 19% es 794.20, el total 4,974.20, y cada valor corresponde a un fragmento del OCR. Pero el IBAN, aunque su checksum es válido, no coincide con el maestro de proveedores, así que solo ese campo va a revisión. El revisor lo ve resaltado, lo confirma llamando al teléfono registrado del proveedor y aprueba en ~40 s. El ERP contabiliza una sola vez, con la clave proveedor + número de factura."
-  },
+  "example": { "en": "**An invoice arrives by email, two pages photographed.** Getting the letters out takes 2 to 4 seconds. The model fills in 28 boxes.\n\n**The rules:** the lines add up to 4,180.00; with 19% tax it's 4,974.20; and each number is on the sheet. All good.\n\nBut the account isn't the one this company has always had. It's well written, and it's a different one.\n\n**That single box goes to a person.** They ring the company, on the number that was already in the system. This time it's true: they've changed banks. They approve it in 40 seconds, and it's paid once.", "es": "**Llega una factura por correo, dos páginas en foto.** Sacar las letras toma de 2 a 4 segundos. El modelo llena 28 casilleros.\n\n**Las reglas:** las líneas suman 4,180.00; con 19% de impuesto son 4,974.20; y cada número está en la hoja. Todo bien.\n\nPero la cuenta no es la que esta empresa tuvo siempre. Está bien escrita, y es otra.\n\n**Ese único casillero va a una persona.** Llama a la empresa, al número que ya estaba en el sistema. Esta vez es verdad: cambiaron de banco. Lo aprueba en 40 segundos, y se paga una sola vez." },
   "deepDive": [
     {
       "title": { "en": "Data & ingestion", "es": "Datos e ingesta" },

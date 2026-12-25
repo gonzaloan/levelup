@@ -1392,3 +1392,149 @@ export function lineup(way: "count" | "shirt" | "signs", place: number, every: n
   if (way === "shirt") return { looks: 1, writes: from - to + 1 };
   return { looks: Math.floor((place - 1) / every) + ((place - 1) % every), writes: Math.floor((from - 1) / every) - Math.floor((to - 1) / every) };
 }
+
+/** At some minute of the day, one person loses a key and another is given one. The assistant looks at a list that's copied every so often. For how many minutes is each of them treated as before? */
+export function keylist(at: number, every: number, ring: boolean): { lost: number; given: number } {
+  const wait = Math.ceil(at / every) * every - at || every;
+  return { lost: ring ? 0 : wait, given: wait };
+}
+
+export type Claim = { own: boolean; amount: number; trick: boolean };
+/** Somebody asks for their money back. Who decides: a kind heart, a sign with a limit, or a till that looks at whose ticket it is? */
+export function refunds(claims: Claim[], way: "heart" | "sign" | "till", limit: number): ("paid" | "no" | "boss")[] {
+  return claims.map((c) => way === "heart" ? "paid" : way === "sign" ? (c.trick || c.amount <= limit ? "paid" : "no") : !c.own ? "no" : c.amount <= limit ? "paid" : "boss");
+}
+
+export type Guest = { trips: number; plate: number };
+/** A buffet, in rounds, with so many grams of food. What does each guest eat if there's no rule, a limit of trips, or a limit of grams? */
+export function buffet(guests: Guest[], food: number, rule: "none" | "trips" | "grams", limit: number): { eaten: number[]; left: number } {
+  const eaten = guests.map(() => 0); let left = food;
+  for (let trip = 0; trip < Math.max(...guests.map((g) => g.trips)); trip++) guests.forEach((g, k) => {
+    if (trip >= g.trips || (rule === "trips" && trip >= limit)) return;
+    const take = Math.min(g.plate, left, rule === "grams" ? limit - eaten[k] : Infinity); eaten[k] += take; left -= take;
+  });
+  return { eaten, left };
+}
+
+/** Somebody types, stops for a moment after each word, and a friend whispers what comes next. After which letters does the friend think, and after which do they get there in time? */
+export function whisper(text: string, wait: number, think: number, key = 120, pause = 900): { asked: number[]; shown: number[] } {
+  const letters = [...text].map((c, k) => ({ c, k })).filter((x) => x.c !== " "), gap = (k: number) => (k === text.length - 1 ? Infinity : text[k + 1] === " " ? pause : key);
+  const asked = letters.map((x) => x.k).filter((k) => gap(k) > wait);
+  return { asked, shown: asked.filter((k) => gap(k) > wait + think) };
+}
+
+export type Sold = { ticket: number; price: number; back?: boolean };
+/** What was sold, a line for each thing, and in each line also the ticket's total. Which column do you add up, and do you take off what was given back? */
+export function totals(lines: Sold[], byTicket: boolean, less: boolean): number {
+  const all = (n: number) => lines.filter((l) => l.ticket === n).reduce((a, l) => a + l.price, 0);
+  return lines.filter((l) => !(less && l.back)).reduce((a, l) => a + (byTicket ? all(l.ticket) : l.price), 0);
+}
+
+export type Paper = { lines: number[]; total: number; account: string; known: string | null };
+/** What was read off some invoices. Which ones does each check stop: the sum, the account's last digit (the sum of the others), and the account you already know? */
+export function smudges(papers: Paper[], checks: ("sum" | "digit" | "known")[]): boolean[] {
+  const fails = { sum: (p: Paper) => p.lines.reduce((a, b) => a + b, 0) !== p.total, digit: (p: Paper) => [...p.account.slice(0, -1)].reduce((a, d) => a + Number(d), 0) % 10 !== Number(p.account.at(-1)), known: (p: Paper) => p.known !== null && p.known !== p.account };
+  return papers.map((p) => checks.some((c) => fails[c](p)));
+}
+
+/** Some opinions, each with what it mentions and whether it liked it. A stroke for each one. */
+export function poll(says: { what: number; good: boolean }[][], things: number): { good: number; bad: number }[] {
+  return Array.from({ length: things }, (_, k) => ({ good: says.filter((r) => r.some((x) => x.what === k && x.good)).length, bad: says.filter((r) => r.some((x) => x.what === k && !x.good)).length }));
+}
+
+/** Some questions to look into at the library, and some friends. How long do they take, how many have nothing to do, and how many pages land on your desk? */
+export function library(questions: number, friends: number, hours: number, pages: number): { hours: number; idle: number; pages: number } {
+  return { hours: Math.ceil(questions / friends) * hours, idle: Math.max(0, friends - questions), pages: questions * pages };
+}
+
+/** You ring several shops, all at once or one after another, and hang up on whoever takes too long. How many answer, and how long do you wait? */
+export function phones(times: number[], limit: number, together: boolean): { answered: number; wait: number } {
+  const each = times.map((x) => Math.min(x, limit));
+  return { answered: times.filter((x) => x <= limit).length, wait: together ? Math.max(...each) : each.reduce((a, b) => a + b, 0) };
+}
+
+/** Somebody talks and stops now and then. If you speak after so many seconds of silence, after which sentences do you interrupt? And if you only do it when the sentence sounds finished? */
+export function silence(says: { pause: number; done: boolean }[], wait: number, meaning: boolean): number[] {
+  return says.map((_, k) => k).filter((k) => !says[k].done && !meaning && says[k].pause > wait);
+}
+
+/** Where some arrows landed. How many hit the target, if it's painted before throwing? And if it's painted afterwards, round each arrow? */
+export function target(arrows: number[], from: number, to: number, after: boolean): number {
+  return after ? arrows.length : arrows.filter((x) => x >= from && x <= to).length;
+}
+
+/** Some teams who take taxis. Something happens today: how many teams have a problem, if each has its own account, if they all share a card, or if reception does the ringing? */
+export function reception(teams: number, way: "each" | "shared" | "desk", event: "lost" | "bill" | "strike"): number {
+  return way === "desk" || (way === "each" && event === "lost") ? 1 : teams;
+}
+
+/** Two robots pick up crumbs, taking turns on the same floor. Are the crumbs put back before each go? */
+export function vacuums(a: number[], b: number[], crumbs: number, again: boolean): { a: number[]; b: number[] } {
+  let floor = crumbs; const go = (can: number) => { if (again) floor = crumbs; const got = Math.min(can, floor); floor -= got; return got; }, out = { a: [] as number[], b: [] as number[] };
+  a.forEach((x, k) => { out.a.push(go(x)); out.b.push(go(b[k])); });
+  return out;
+}
+
+export type Client = { at: number; cut: string };
+/** Some hairdressers who remember the cuts they've already done. Does each person go to whoever's free, to whoever knows their cut, or to whoever would finish first? */
+export function barbers(clients: Client[], chairs: number, way: "free" | "usual" | "wise", known: number, fresh: number): { who: number; told: boolean; minutes: number }[] {
+  const until = Array(chairs).fill(0) as number[], knows = until.map(() => new Set<string>());
+  return clients.map((c) => {
+    const start = (k: number) => Math.max(c.at, until[k]), takes = (k: number) => (knows[k].has(c.cut) ? known : fresh), least = (f: (k: number) => number) => until.map((_, k) => k).reduce((m, k) => (f(k) < f(m) ? k : m)), mine = knows.findIndex((x) => x.has(c.cut));
+    const who = way === "wise" ? least((k) => start(k) + takes(k)) : way === "usual" && mine >= 0 ? mine : least(start), told = !knows[who].has(c.cut), end = start(who) + takes(who);
+    until[who] = end; knows[who].add(c.cut); return { who, told, minutes: end - c.at };
+  });
+}
+
+export type Boot = { size: number; sold: "no" | "before" | "today" };
+/** Some boxes, the most similar to what you ask for first. Which ones do you get, if the size is asked for before or after going to the storeroom, and if today's sales are on the list or not? */
+export function boots(boxes: Boot[], size: number, bring: number, before: boolean, live: boolean): number[] {
+  const ok = (k: number) => boxes[k].size === size && boxes[k].sold !== "before" && !(live && boxes[k].sold === "today"), all = boxes.map((_, k) => k);
+  return before ? all.filter(ok).slice(0, bring) : all.slice(0, bring).filter(ok);
+}
+
+/** A bookshop that recommends. How many hours of reading a day, if the books are read for each customer, or once, writing a card? */
+export function bookshop(books: number, customers: number, read: number, card: number, once: boolean): number {
+  return once ? books * read + (customers * books * card) / 60 : customers * books * read;
+}
+
+export type Post = { like: number; comment: number; hide: number };
+/** Some posts, and what 100 people do on seeing each one. In what order do they go, depending on what you count? */
+export function mixer(posts: Post[], w: Post): { k: number; score: number }[] {
+  return posts.map((p, k) => ({ k, score: p.like * w.like + p.comment * w.comment + p.hide * w.hide })).sort((a, b) => b.score - a.score);
+}
+
+export type Offer = { pays: number; of: number; guess: number };
+/** Some shops want your wall. Each pays when something happens, and out of 10,000 people it happens to so many. Who gets it, and how much do you really earn? */
+export function poster(offers: Offer[], way: "pays" | "liked" | "both", wrong: boolean): { who: number; earns: number } {
+  const n = (o: Offer) => (wrong ? o.guess : o.of), worth = (o: Offer) => (way === "pays" ? o.pays : way === "liked" ? n(o) : o.pays * n(o));
+  const who = offers.reduce((m, o, k) => (worth(o) > worth(offers[m]) ? k : m), 0); return { who, earns: offers[who].pays * offers[who].of };
+}
+
+export type Order = { amount: number; doubt: number };
+export type Reply = "yes" | "ask" | "no";
+/** What it costs you, on average, to say yes, to ask for proof or to say no to an order that you doubt so much. You earn 3 of every 10 dollars, and somebody annoyed costs you 20. */
+export function doubtCost({ amount, doubt }: Order, reply: Reply): number {
+  const p = doubt / 100; return reply === "yes" ? p * amount : reply === "ask" ? 5 + p * amount * 0.1 : (1 - p) * (amount * 0.3 + 20);
+}
+/** What's answered to each order: yes to all of them, no to anybody who's doubted more than so much, or whatever's cheapest for each one. */
+export function doubts(orders: Order[], rule: "all" | "line" | "each", line: number): { reply: Reply; cost: number }[] {
+  return orders.map((o) => { const reply: Reply = rule === "all" ? "yes" : rule === "line" ? (o.doubt > line ? "no" : "yes") : (["yes", "ask", "no"] as const).reduce((m, x) => (doubtCost(o, x) < doubtCost(o, m) ? x : m)); return { reply, cost: doubtCost(o, reply) }; });
+}
+
+export type Notes = { known: number; clear: number; close: number; hard: number };
+/** Some notes to check, and three sieves you can put before the people. How many does the careful reader read, and how many reach a person? */
+export function sieves(n: Notes, on: ("list" | "quick" | "careful")[]): { read: number; people: number } {
+  const has = (x: "list" | "quick" | "careful") => on.includes(x), left = { ...n };
+  if (has("list")) left.known = 0;
+  if (has("quick")) left.clear = 0;
+  const read = has("careful") ? left.known + left.clear + left.close + left.hard : 0;
+  return { read, people: has("careful") ? left.hard : left.known + left.clear + left.close + left.hard };
+}
+
+/** Somebody learns to drive. What do they practise: what comes up most, a bit of everything, or what goes worst? Each lesson takes away a fifth of what's missing. */
+export function learner(skills: number[], share: number[], lessons: number, how: "most" | "even" | "worst"): number[] {
+  const miss = skills.map((x) => 100 - x), top = (v: number[]) => v.indexOf(Math.max(...v));
+  for (let k = 0; k < lessons; k++) miss[how === "most" ? top(share) : how === "even" ? k % miss.length : top(miss)] *= 0.8;
+  return miss.map((x) => 100 - x);
+}
