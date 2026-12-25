@@ -15,42 +15,338 @@
     "inventory contention",
     "flash sale"
   ],
-  "tldr": {
-    "en": "Hold seats with one atomic conditional write that expires after ~10 minutes, charge with an idempotency key, then confirm only if the hold is still yours; a virtual waiting room meters the spike.",
-    "es": "Reserva asientos con una sola escritura condicional atómica que expira a los ~10 minutos, cobra con una clave de idempotencia y confirma solo si el hold sigue siendo tuyo; una sala de espera virtual dosifica el pico."
-  },
+  "tldr": { "en": "It sells seats that can't be repeated to far more people than there are. When you choose one, it's yours for ten minutes while you pay. And at the door, a queue lets people in little by little.", "es": "Vende butacas que no se pueden repetir, a mucha más gente de la que cabe. Cuando eliges una, es tuya diez minutos mientras pagas. Y en la puerta, una fila deja entrar de a poco." },
+  "lesson": [
+    {
+      "title": { "en": "A jacket on the seat", "es": "Una chaqueta en la butaca" },
+      "body": { "en": "Three seats are left in the cinema, and four people want one. To save it, you leave your jacket on it and go to pay. Try what a jacket is worth.", "es": "En el cine quedan tres butacas, y las quieren cuatro personas. Para guardarla, dejas tu chaqueta encima y vas a pagar. Prueba cuánto vale una chaqueta." },
+      "show": {
+        "kind": "jackets",
+        "seats": 3,
+        "mins": 10,
+        "fans": [
+          { "who": "Maya", "seat": 0, "at": 0, "pays": 5 },
+          { "who": "Leo", "seat": 1, "at": 1, "pays": null },
+          { "who": "Sara", "seat": 0, "at": 2, "pays": 2 },
+          { "who": "Tom", "seat": 1, "at": 12, "pays": 2 }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Two people, the same second", "es": "Dos personas, el mismo segundo" },
+      "body": { "en": "Maya and Sara press seat F12 at the same time. If you look first and save later, both of them see it free. So you say it in a single sentence.", "es": "Maya y Sara tocan la butaca F12 al mismo tiempo. Si primero miras y después guardas, las dos la ven libre. Así que lo dices en una sola frase." },
+      "show": {
+        "kind": "code",
+        "lang": "sql",
+        "title": { "en": "Save it, only if it's free", "es": "Guárdala, solo si está libre" },
+        "source": "UPDATE seats\nSET status = 'HELD',\n    who = 'maya',\n    until = now() + interval '10 min'\nWHERE id = 'F12'\n  AND (status = 'FREE'\n    OR (status = 'HELD'\n        AND until < now()));\n-- 1 row:  it's yours\n-- 0 rows: somebody got there first"
+      },
+      "ask": {
+        "q": { "en": "Sara's sentence arrives a thousandth of a second later. What does the database answer?", "es": "La frase de Sara llega una milésima después. ¿Qué responde la base de datos?" },
+        "options": [
+          { "en": "0 rows: F12 is no longer free", "es": "0 filas: F12 ya no está libre" },
+          { "en": "1 row, and it takes it away from Maya", "es": "1 fila, y se la quita a Maya" },
+          { "en": "An error, and it stops", "es": "Un error, y se detiene" }
+        ],
+        "answer": 0,
+        "why": { "en": "You don't need to ask anything first. Zero rows means “choose another one”, and you show her what's nearby.", "es": "No hace falta preguntar nada antes. Cero filas quiere decir «elige otra», y le muestras las de al lado." }
+      }
+    },
+    {
+      "title": { "en": "Who takes away the old jackets?", "es": "¿Quién quita las chaquetas viejas?" },
+      "body": { "en": "Leo left his and went home. After ten minutes, the seat has to be free again. There are 50,000 seats.", "es": "Leo dejó la suya y se fue a su casa. A los diez minutos, la butaca tiene que quedar libre. Hay 50,000 butacas." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "It's taken away by…", "es": "La quita…" },
+        "options": [
+          {
+            "label": { "en": "An alarm for each jacket", "es": "Una alarma por chaqueta" },
+            "rows": [
+              {
+                "label": { "en": "If the machine restarts", "es": "Si la máquina se reinicia" },
+                "value": { "en": "jackets for ever", "es": "chaquetas para siempre" },
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "Thousands of alarms. And if the machine restarts, they're all lost.", "es": "Miles de alarmas. Y si la máquina se reinicia, se pierden todas." }
+          },
+          {
+            "label": { "en": "Somebody who comes by each minute", "es": "Alguien que pasa cada minuto" },
+            "rows": [
+              {
+                "label": { "en": "If they don't come by", "es": "Si no pasa" },
+                "value": { "en": "jackets for ever", "es": "chaquetas para siempre" },
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "It works. But for up to a minute there are free seats that nobody can buy.", "es": "Funciona. Pero hasta por un minuto hay butacas libres que nadie puede comprar." }
+          },
+          {
+            "label": { "en": "Nobody: an old one doesn't count", "es": "Nadie: una vieja no cuenta" },
+            "rows": [
+              {
+                "label": { "en": "What can fail", "es": "Lo que puede fallar" },
+                "value": { "en": "nothing", "es": "nada" },
+                "size": 0
+              }
+            ],
+            "note": { "en": "Read the end of the sentence again: if its time is up, it's the same as free.", "es": "Lee otra vez el final de la frase: si ya venció, es lo mismo que libre." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "In that case, is there any point in somebody coming by?", "es": "Entonces, ¿sirve de algo que alguien pase?" },
+        "options": [
+          { "en": "Yes: so that the map on the screen shows the truth", "es": "Sí: para que el mapa de la pantalla diga la verdad" },
+          { "en": "No, none", "es": "No, para nada" },
+          { "en": "Yes: without that, seats are sold twice", "es": "Sí: sin eso se vende dos veces" }
+        ],
+        "answer": 0,
+        "why": { "en": "It tidies up. But if it fails one day, nothing serious happens.", "es": "Ordena. Pero si un día falla, no pasa nada grave." }
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "Maya comes back having paid. But is the seat still hers? Before saying “sold”, you look again.", "es": "Maya vuelve con el pago hecho. Pero ¿la butaca sigue siendo suya? Antes de decir «vendida», miras otra vez." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "Sell", "es": "Vender" },
+        "source": "def sell(seat, who):\n    hers = (seat[\"status\"] == \"held\"\n            and seat[\"who\"] == who)\n    if not hers:\n        return \"give the money back\"\n    seat[\"status\"] = \"sold\"\n    return \"here's your ticket\"\n\n# Maya took 12 minutes, and in the\n# 11th it was saved for Tom\nf12 = {\"status\": \"held\", \"who\": \"tom\"}\nprint(sell(f12, \"maya\"))\nprint(sell(f12, \"tom\"))"
+      },
+      "ask": {
+        "q": { "en": "What would happen without that look?", "es": "¿Qué pasaría sin esa mirada?" },
+        "options": [
+          { "en": "Tom and Maya would both have a ticket for F12", "es": "Tom y Maya tendrían los dos un boleto para F12" },
+          { "en": "Nothing: Maya chose it first", "es": "Nada: Maya la eligió primero" },
+          { "en": "Tom would have to pay twice", "es": "Tom tendría que pagar dos veces" }
+        ],
+        "answer": 0,
+        "why": { "en": "The ten minutes protect Maya, but not for ever. After that, the seat belongs to whoever has it.", "es": "Los diez minutos protegen a Maya, pero no para siempre. Después, la butaca es de quien la tenga." }
+      }
+    },
+    {
+      "title": { "en": "And the money, when?", "es": "¿Y el dinero, cuándo?" },
+      "body": { "en": "There are two things that can go wrong: charging without a seat, or giving a seat without charging. The card lets you do it in two steps: set the money aside, and then collect it.", "es": "Hay dos cosas que pueden salir mal: cobrar sin butaca, o dar una butaca sin cobrar. La tarjeta te deja hacerlo en dos pasos: apartar el dinero, y después cobrarlo." },
+      "show": {
+        "kind": "quest",
+        "goal": { "en": "Maya ends up with her ticket, and without any risk of being charged for nothing.", "es": "Maya termina con su boleto, y sin riesgo de que le cobren por nada." },
+        "actions": [
+          {
+            "label": { "en": "Mark it as sold, if it's still hers", "es": "Marcarla vendida, si sigue siendo suya" },
+            "needs": [2],
+            "got": { "en": "It was. F12 is sold.", "es": "Lo era. F12 está vendida." },
+            "early": { "en": "Not yet: you don't know if she can pay.", "es": "Todavía no: no sabes si puede pagar." }
+          },
+          {
+            "label": { "en": "Save F12 for 10 minutes", "es": "Guardar F12 por 10 minutos" },
+            "needs": [],
+            "got": { "en": "1 row: it's hers until 10:17.", "es": "1 fila: es suya hasta las 10:17." }
+          },
+          {
+            "label": { "en": "Set the money aside on her card", "es": "Apartar el dinero en su tarjeta" },
+            "needs": [1],
+            "got": { "en": "The bank says yes. She still hasn't paid anything.", "es": "El banco dice que sí. Todavía no pagó nada." },
+            "early": { "en": "For which seat? First save it.", "es": "¿Por cuál butaca? Primero guárdala." }
+          },
+          {
+            "label": { "en": "Send the ticket", "es": "Mandar el boleto" },
+            "needs": [4],
+            "got": { "en": "“Row F, seat 12. Enjoy the show!”", "es": "«Fila F, butaca 12. ¡Que la disfrutes!»" },
+            "early": { "en": "Not before collecting the money.", "es": "No antes de cobrar." }
+          },
+          {
+            "label": { "en": "Collect the money", "es": "Cobrar el dinero" },
+            "needs": [0],
+            "got": { "en": "Now it is charged, once.", "es": "Ahora sí se cobra, una vez." },
+            "early": { "en": "If the seat were no longer hers, you'd have to give it back.", "es": "Si la butaca ya no fuera suya, habría que devolverlo." }
+          }
+        ],
+        "end": 3,
+        "done": { "en": "If on marking it the seat was no longer hers, you'd let go of the money that was set aside. Nobody's charged for nothing.", "es": "Si al marcarla ya no era suya, sueltas el dinero apartado. A nadie le cobran por nada." }
+      }
+    },
+    {
+      "title": { "en": "Two million at the door", "es": "Dos millones en la puerta" },
+      "body": { "en": "The tickets go on sale at ten. There are 50,000 seats, and 2 million people waiting. If they all came in at once, everything would fall. So they come in little by little. (Example.)", "es": "Los boletos salen a las diez. Hay 50,000 butacas, y 2 millones de personas esperando. Si entraran todas a la vez, se caería todo. Así que entran de a poco. (Ejemplo.)" },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "People waiting", "es": "Personas esperando" },
+            "options": [
+              { "n": 200000, "text": "200,000" },
+              { "n": 2000000, "text": { "en": "2 million", "es": "2 millones" } }
+            ]
+          },
+          {
+            "label": { "en": "You let in", "es": "Dejas entrar" },
+            "op": "÷",
+            "options": [
+              { "n": 2000, "text": { "en": "2,000 a minute", "es": "2,000 por minuto" } },
+              { "n": 5000, "text": { "en": "5,000 a minute", "es": "5,000 por minuto" } }
+            ],
+            "gives": { "en": "{} minutes", "es": "{} minutos" }
+          },
+          {
+            "label": { "en": "An hour has", "es": "Una hora tiene" },
+            "op": "÷",
+            "options": [
+              { "n": 60, "text": { "en": "60 minutes", "es": "60 minutos" } }
+            ],
+            "gives": { "en": "{} hours for the last one", "es": "{} horas para la última" }
+          }
+        ],
+        "says": [
+          { "from": 0, "text": { "en": "That's fine: it's what a film lasts.", "es": "Está bien: lo que dura una película." } },
+          {
+            "from": 3,
+            "text": { "en": "Too long. But the seats will run out well before then.", "es": "Demasiado. Pero las butacas se acaban mucho antes." }
+          },
+          {
+            "from": 12,
+            "text": { "en": "Nobody can wait that long. As soon as they're sold out, say so.", "es": "Nadie puede esperar tanto. En cuanto se agoten, avisa." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "What do you gain with the queue?", "es": "¿Qué ganas con la fila?" },
+        "options": [
+          { "en": "The database always has the same work, however many come", "es": "La base de datos tiene siempre el mismo trabajo, vengan cuantos vengan" },
+          { "en": "You sell more tickets", "es": "Vendes más boletos" },
+          { "en": "Nobody's left without one", "es": "Nadie se queda sin boleto" }
+        ],
+        "answer": 0,
+        "why": { "en": "99 out of 100 are going to leave without a ticket anyway. The queue makes it orderly, and lets you tell them soon.", "es": "De todos modos, 99 de cada 100 se van sin boleto. La fila lo vuelve ordenado, y te deja avisarles pronto." }
+      }
+    },
+    {
+      "title": { "en": "Looking isn't buying", "es": "Mirar no es comprar" },
+      "body": { "en": "For each person who buys, there are hundreds looking at the map of seats. Those can be shown something from a few seconds ago. What can be a little late?", "es": "Por cada persona que compra hay cientos mirando el mapa de butacas. A esas les puedes mostrar algo de hace unos segundos. ¿Qué puede ir un poco atrasado?" },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Can it be a few seconds late?", "es": "¿Puede ir unos segundos atrasado?" },
+        "bins": [
+          { "en": "Yes", "es": "Sí" },
+          { "en": "No", "es": "No" }
+        ],
+        "items": [
+          {
+            "text": { "en": "The map with the seats in colours", "es": "El mapa con las butacas de colores" },
+            "bin": 0,
+            "why": { "en": "At worst, you press one that's taken and they tell you.", "es": "Lo peor que pasa: tocas una ocupada, y te avisan." }
+          },
+          {
+            "text": { "en": "Saving seat F12", "es": "Guardar la butaca F12" },
+            "bin": 1,
+            "why": { "en": "Here there can only be one winner.", "es": "Aquí solo puede ganar una persona." }
+          },
+          {
+            "text": { "en": "The concert's photo and date", "es": "La foto y la fecha del concierto" },
+            "bin": 0,
+            "why": { "en": "They haven't changed for weeks.", "es": "No cambian desde hace semanas." }
+          },
+          {
+            "text": { "en": "Checking whether it's still yours, before selling it", "es": "Ver si sigue siendo tuya, antes de vender" },
+            "bin": 1,
+            "why": { "en": "With something old, you'd sell it twice.", "es": "Con un dato viejo, la venderías dos veces." }
+          },
+          {
+            "text": { "en": "“There are about 1,200 left”", "es": "«Quedan unas 1,200»" },
+            "bin": 0,
+            "why": { "en": "“About” is enough.", "es": "Con «unas» alcanza." }
+          },
+          {
+            "text": { "en": "Marking it as sold", "es": "Marcarla como vendida" },
+            "bin": 1,
+            "why": { "en": "It's the moment of truth.", "es": "Es el momento de la verdad." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Where do you put the map?", "es": "¿Dónde pones el mapa?" },
+        "options": [
+          { "en": "Close to people, copied, and away from the table of seats", "es": "Cerca de la gente, copiado, y lejos de la tabla de butacas" },
+          { "en": "In the table of seats", "es": "En la tabla de butacas" },
+          { "en": "In each person's phone, for ever", "es": "En el teléfono de cada persona, para siempre" }
+        ],
+        "answer": 0,
+        "why": { "en": "If everybody looked in the table, those looking would knock down those buying. See [[cdn]].", "es": "Si todos miraran en la tabla, quienes miran tumbarían a quienes compran. Mira [[cdn]]." }
+      }
+    },
+    {
+      "title": { "en": "When not to", "es": "Cuándo no" },
+      "body": { "en": "All of this is for things that can't be repeated and that everybody wants at once. Most shops don't have that problem.", "es": "Todo esto es para cosas que no se repiten y que todos quieren a la vez. La mayoría de las tiendas no tiene ese problema." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "You sell…", "es": "Vendes…" },
+        "options": [
+          {
+            "label": { "en": "T-shirts, with more on the way", "es": "Camisetas, y llegan más" },
+            "rows": [
+              { "label": { "en": "Save it while they pay", "es": "Guardar mientras pagan" }, "value": "no", "size": 0 },
+              { "label": { "en": "Queue at the door", "es": "Fila en la puerta" }, "value": "no", "size": 0 }
+            ],
+            "note": { "en": "You take one off the count when they pay. If one day you sell one too many, you say sorry and give the money back.", "es": "Restas una al pagar. Si un día vendes una de más, pides perdón y devuelves el dinero." }
+          },
+          {
+            "label": { "en": "Hotel rooms", "es": "Habitaciones de hotel" },
+            "rows": [
+              {
+                "label": { "en": "Save it while they pay", "es": "Guardar mientras pagan" },
+                "value": { "en": "yes", "es": "sí" },
+                "size": 100
+              },
+              { "label": { "en": "Queue at the door", "es": "Fila en la puerta" }, "value": "no", "size": 0 }
+            ],
+            "note": { "en": "They can't be repeated, but people don't all arrive at the same minute.", "es": "No se repiten, pero la gente no llega toda en el mismo minuto." }
+          },
+          {
+            "label": { "en": "The tour of the year", "es": "La gira del año" },
+            "rows": [
+              {
+                "label": { "en": "Save it while they pay", "es": "Guardar mientras pagan" },
+                "value": { "en": "yes", "es": "sí" },
+                "size": 100
+              },
+              {
+                "label": { "en": "Queue at the door", "es": "Fila en la puerta" },
+                "value": { "en": "yes", "es": "sí" },
+                "size": 100
+              }
+            ],
+            "note": { "en": "In November 2022, a single tour's sale brought Ticketmaster 3.5 billion requests: four times its record.", "es": "En noviembre de 2022, la venta de una sola gira le trajo a Ticketmaster 3,500 millones de pedidos: cuatro veces su récord." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Why not lock the seat in the database while Maya pays?", "es": "¿Por qué no bloquear la butaca en la base de datos mientras Maya paga?" },
+        "options": [
+          { "en": "She may take ten minutes, and everything else would be left waiting", "es": "Puede tardar diez minutos, y todo lo demás quedaría esperando" },
+          { "en": "It isn't possible", "es": "No se puede" },
+          { "en": "It costs more money", "es": "Cuesta más dinero" }
+        ],
+        "answer": 0,
+        "why": { "en": "A lock is for thousandths of a second. For ten minutes, a jacket: a line that says who has it and until when.", "es": "Un bloqueo es para milésimas de segundo. Para diez minutos, una chaqueta: una línea que dice quién la tiene y hasta cuándo." }
+      }
+    }
+  ],
   "explain": {
     "en": "### Requirements\n\n**Functional**: browse events and seat maps, hold seats while the buyer pays, confirm and issue tickets. **Non-functional**: never sell a seat twice; holds expire so abandoned carts free their seats; survive on-sales where demand dwarfs inventory (assume a 50k-seat stadium and 2M fans in the first hour). Seat maps may lag by seconds; writes to a seat must be strongly consistent.\n\n### API and data model\n\n- `POST /events/{id}/holds {seat_ids}` → `hold_id, expires_at`\n- `POST /holds/{id}/purchase {payment, idempotency_key}`\n- `seats(event_id, seat_id, status, hold_id, hold_expires_at, order_id)`, partitioned by `event_id`\n\n### Architecture\n\nA CDN and a seat-map cache absorb browsing. A **virtual waiting room** in front of checkout admits buyers at a fixed rate with a signed token. The booking service writes holds to a relational DB. Payment carries an [[idempotency]] key; once it is authorized, the seats flip from HELD to SOLD.\n\n### The hard parts\n\n**Contention.** Two buyers click the same seat. Never read-then-write in app code: run one **conditional write**, `UPDATE … SET status='HELD' WHERE status='AVAILABLE' OR (status='HELD' AND hold_expires_at < now())`, and check rows affected. The loser gets 0 rows and picks another seat. That is the optimistic style: detect the conflict at write time. Pessimistic `SELECT … FOR UPDATE` locks rows first; held across a buyer's checkout, it queues everyone behind hot seats.\n\n**Expiry.** Holds expire lazily: the predicate treats an expired hold as free, so there is no timer per hold, and a sweeper only tidies the seat map. The purchase confirms only if the hold is still yours; otherwise it voids the payment.",
     "es": "### Requisitos\n\n**Funcionales**: ver eventos y mapas de asientos, reservar asientos mientras la persona paga, confirmar y emitir boletos. **No funcionales**: nunca vender un asiento dos veces; los holds (reservas temporales) expiran para que los carritos abandonados liberen sus asientos; aguantar preventas donde la demanda supera por mucho al inventario (supón un estadio de 50k asientos y 2M de fans en la primera hora). El mapa de asientos puede atrasarse unos segundos; las escrituras sobre un asiento deben ser fuertemente consistentes.\n\n### API y modelo de datos\n\n- `POST /events/{id}/holds {seat_ids}` → `hold_id, expires_at`\n- `POST /holds/{id}/purchase {payment, idempotency_key}`\n- `seats(event_id, seat_id, status, hold_id, hold_expires_at, order_id)`, particionada por `event_id`\n\n### Arquitectura\n\nUna CDN y una cache del mapa de asientos absorben la navegación. Una **sala de espera virtual** frente al checkout deja pasar compradores a un ritmo fijo con un token firmado. El servicio de reservas escribe los holds en una base relacional. El pago lleva una clave de [[idempotency]]; cuando se autoriza, los asientos pasan de HELD a SOLD.\n\n### Las partes difíciles\n\n**Contención.** Dos compradores hacen clic en el mismo asiento. Nunca leas y luego escribas desde la app: ejecuta una sola **escritura condicional**, `UPDATE … SET status='HELD' WHERE status='AVAILABLE' OR (status='HELD' AND hold_expires_at < now())`, y revisa las filas afectadas. Quien pierde recibe 0 filas y elige otro asiento. Ese es el estilo optimista: detectas el conflicto al escribir. El pesimista, `SELECT … FOR UPDATE`, bloquea las filas antes; si lo mantienes durante el checkout, todos hacen fila detrás de los asientos más pedidos.\n\n**Expiración.** Los holds expiran de forma perezosa: el predicado trata un hold vencido como libre, así que no hay un timer por hold, y un sweeper solo limpia el mapa. La compra se confirma solo si el hold sigue siendo tuyo; si no, se anula el pago."
   },
   "keyPoints": [
-    {
-      "en": "Scope (assumed): a 50k-seat on-sale with 2M fans in the first hour; never sell a seat twice.",
-      "es": "Alcance (supuesto): una preventa de 50k asientos con 2M de fans en la primera hora; nunca vender un asiento dos veces."
-    },
-    {
-      "en": "Hold seats with one **conditional UPDATE**; zero rows affected means another buyer got there first.",
-      "es": "Reserva asientos con un solo **UPDATE condicional**; cero filas afectadas significa que otro comprador llegó primero."
-    },
-    {
-      "en": "Holds carry an expiry (~10 min): expired holds count as available, so no timers are needed.",
-      "es": "Los holds llevan vencimiento (~10 min): un hold vencido cuenta como disponible, así que no necesitas timers."
-    },
-    {
-      "en": "Pay with an **idempotency key**, then flip HELD to SOLD only if the hold is still yours.",
-      "es": "Paga con una **clave de idempotencia** y pasa de HELD a SOLD solo si el hold sigue siendo tuyo."
-    },
-    {
-      "en": "A **virtual waiting room** admits buyers at a fixed rate, so the database sees steady load, not the spike.",
-      "es": "Una **sala de espera virtual** deja pasar compradores a ritmo fijo, así la base ve carga estable y no el pico."
-    }
+    { "en": "**Saving it is one sentence:** “it's mine, only if it's free”.", "es": "**Guardarla es una sola frase:** «es mía, solo si está libre»." },
+    { "en": "**It lasts ten minutes,** and an old one counts as free. Nobody has to take it away.", "es": "**Dura diez minutos,** y una vencida cuenta como libre. Nadie tiene que quitarla." },
+    { "en": "**Before selling, look again:** is it still theirs?", "es": "**Antes de vender, mira otra vez:** ¿sigue siendo suya?" },
+    { "en": "**A queue at the door** gives the database the same work all the time.", "es": "**Una fila en la puerta** le da a la base de datos siempre el mismo trabajo." },
+    { "en": "**Those looking, apart from those buying.** The map may be seconds late.", "es": "**Quienes miran, aparte de quienes compran.** El mapa puede ir segundos atrasado." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  F[Fans] -->|browse| CDN[\"CDN + seat-map cache\"]\n  F -->|buy| W[\"Virtual waiting room\"]\n  W -->|\"admit N per min,<br/>signed token\"| B[Booking service]\n  B -->|\"conditional UPDATE<br/>AVAILABLE to HELD\"| DB[(\"Seats DB<br/>per-event partition\")]\n  DB -->|0 rows| T[\"Seat taken:<br/>pick another\"]\n  DB -->|\"1 row, expires ~10 min\"| P[\"Payment<br/>idempotency key\"]\n  P -->|authorized| C{\"Hold still mine?\"}\n  C -->|yes| S[\"Mark SOLD,<br/>issue ticket\"]\n  C -->|no| V[Void payment]\n  SW[Expiry sweeper] -.->|release expired| DB\n  DB -.->|seat changes| CDN",
-    "caption": {
-      "en": "The waiting room meters arrivals; one conditional write decides each seat, and the sale confirms only while the hold is live.",
-      "es": "La sala de espera dosifica las llegadas; una escritura condicional decide cada asiento y la venta se confirma solo mientras el hold está vigente."
-    }
+    "code": "flowchart TD\n  F[\"Two million people<br/>look at a copy\"] -->|buy| W[\"The queue\"]\n  W --> H[\"Save F12, only<br/>if it's free\"]\n  H -->|\"0 rows\"| X[\"Another<br/>one\"]\n  H -->|\"1 row\"| P[\"10 minutes to<br/>set money aside\"]\n  P --> Q{\"Still<br/>hers?\"}\n  Q -->|yes| S[\"Sold!\"]\n  Q -->|no| V[\"Money back\"]",
+    "caption": { "en": "The queue decides how many come in, and a single sentence decides who gets each seat. Before selling it, you check that it's still theirs.", "es": "La fila decide cuánta gente entra, y una sola frase decide de quién es cada butaca. Antes de venderla, miras que siga siendo suya." }
   },
   "code": {
     "lang": "sql",
@@ -60,10 +356,7 @@
     },
     "source": "-- Hold: one atomic conditional write. No read-then-write gap for a rival to slip into.\nBEGIN;\nUPDATE seats\nSET    status = 'HELD', hold_id = :hold_id,\n       hold_expires_at = now() + interval '10 minutes'\nWHERE  event_id = :event_id\n  AND  seat_id = ANY(:seat_ids)\n  AND  (status = 'AVAILABLE'\n        OR (status = 'HELD' AND hold_expires_at < now()));  -- expired hold = free\n-- App: rows affected < len(seat_ids) -> ROLLBACK (all or nothing), show \"seat taken\".\nCOMMIT;\n\n-- Confirm, after the payment is AUTHORIZED: only if the hold is still ours and live.\nBEGIN;\nUPDATE seats\nSET    status = 'SOLD', order_id = :order_id\nWHERE  event_id = :event_id\n  AND  hold_id = :hold_id\n  AND  status = 'HELD'\n  AND  hold_expires_at > now();\n-- rows affected < seat count -> ROLLBACK, void the authorization, apologize.\nCOMMIT;\n\n-- Pessimistic alternative: lock first, decide later. Fail fast instead of queueing.\nSELECT seat_id, status FROM seats\nWHERE  event_id = :event_id AND seat_id = ANY(:seat_ids)\nORDER  BY seat_id            -- same lock order for everyone: no deadlocks\nFOR UPDATE NOWAIT;"
   },
-  "example": {
-    "en": "A 50k-seat stadium opens sales at 10:00 with ~2M fans queued (assumed). The waiting room admits 2k users/min, in random order among everyone who arrived before 10:00. Maya gets in at 10:07 and picks F12–F13: her hold `UPDATE` affects 2 rows, expiring at 10:17. A rival's `UPDATE` on F12 a millisecond later affects 0 rows, and he sees nearby seats instead. Maya's card is authorized at 10:12; the confirm `UPDATE` matches her `hold_id` and the seats become SOLD. By ~10:40 the inventory is gone, and the room tells the ~1.9M still waiting.",
-    "es": "Un estadio de 50k asientos abre la venta a las 10:00 con ~2M de fans en la fila (supuesto). La sala de espera deja pasar 2k usuarios/min, en orden aleatorio entre todos los que llegaron antes de las 10:00. Maya entra a las 10:07 y elige F12–F13: su `UPDATE` de hold afecta 2 filas y vence a las 10:17. El `UPDATE` de otro comprador sobre F12, un milisegundo después, afecta 0 filas y él ve asientos cercanos. La tarjeta de Maya se autoriza a las 10:12; el `UPDATE` de confirmación coincide con su `hold_id` y los asientos quedan SOLD. Hacia las ~10:40 se agota el inventario y la sala se lo avisa a los ~1.9M que siguen esperando."
-  },
+  "example": { "en": "A stadium with **50,000 seats** opens at 10:00, with **2 million** people waiting. The queue lets in 2,000 a minute. (Assumptions.)\n\n**At 10:07** it's Maya's turn, and she chooses F12 and F13. The sentence changes 2 rows: they're hers until 10:17.\n\n**A thousandth of a second later** somebody else asks for F12: 0 rows. They're shown the seats nearby.\n\n**At 10:12** the bank sets the money aside. You check that they're still hers, and mark them as sold.\n\n**By about 10:40** there are none left, and you tell the 1.9 million who are still waiting.", "es": "Un estadio con **50,000 butacas** abre a las 10:00, con **2 millones** de personas esperando. La fila deja entrar 2,000 por minuto. (Supuestos.)\n\n**A las 10:07** le toca a Maya, y elige F12 y F13. La frase cambia 2 filas: son suyas hasta las 10:17.\n\n**Una milésima después** otra persona pide F12: 0 filas. Le muestras las de al lado.\n\n**A las 10:12** el banco aparta el dinero. Miras que sigan siendo suyas, y las marcas vendidas.\n\n**Cerca de las 10:40** ya no quedan, y les avisas a los 1.9 millones que siguen esperando." },
   "deepDive": [
     {
       "title": {

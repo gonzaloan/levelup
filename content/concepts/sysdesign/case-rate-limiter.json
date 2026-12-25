@@ -16,42 +16,368 @@
     "429 Retry-After",
     "RateLimit headers"
   ],
-  "tldr": {
-    "en": "Enforce limits at the gateway with rules cached in memory and counters in a regional Redis updated by one atomic script; answer excess with 429 and Retry-After, and fail open if the limiter breaks.",
-    "es": "Aplica los límites en el gateway, con reglas en memoria y contadores en un Redis regional que se actualizan con un solo script atómico; responde el exceso con 429 y Retry-After, y haz fail open si el limiter falla."
-  },
+  "tldr": { "en": "It lets each customer ask for so many things a minute, and says no to the rest. Counting is easy. What's hard is that many doors count at once, and that the counter itself mustn't bring everything down.", "es": "Deja que cada cliente pida tantas cosas por minuto, y al resto le dice que no. Contar es fácil. Lo difícil es que cuentan muchas puertas a la vez, y que el propio contador no puede tirar todo abajo." },
+  "lesson": [
+    {
+      "title": { "en": "Five ice creams for each family", "es": "Cinco helados por familia" },
+      "body": { "en": "A park gives away ice creams: five for each family, at four stands. There are four children in this one, and they run to all four at once. Try the three ways of counting.", "es": "Un parque regala helados: cinco por familia, en cuatro puestos. Una familia tiene cuatro hijos, y cada uno corre a un puesto distinto. Prueba las tres formas de contar." },
+      "show": { "kind": "scoops", "stands": 4, "limit": 5 }
+    },
+    {
+      "title": { "en": "Where do you say no?", "es": "¿Dónde dices que no?" },
+      "body": { "en": "The ice creams are requests, and the stands are your machines. You can count in three places. The sooner you say no, the less work you've done for nothing.", "es": "Los helados son pedidos, y los puestos son tus máquinas. Puedes contar en tres lugares. Cuanto antes digas que no, menos trabajo hiciste en vano." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "You count…", "es": "Cuentas…" },
+        "options": [
+          {
+            "label": { "en": "In the customer's app", "es": "En la app del cliente" },
+            "rows": [
+              {
+                "label": { "en": "Can be skipped", "es": "Se puede saltar" },
+                "value": { "en": "yes", "es": "sí" },
+                "size": 100,
+                "bad": true
+              },
+              {
+                "label": { "en": "Work done for nothing", "es": "Trabajo en vano" },
+                "value": { "en": "none", "es": "nada" },
+                "size": 0
+              }
+            ],
+            "note": { "en": "It's polite, and it helps. But anybody can skip it: never rely on it.", "es": "Es amable, y ayuda. Pero cualquiera se lo salta: nunca dependas de eso." }
+          },
+          {
+            "label": { "en": "At the front door", "es": "En la puerta de entrada" },
+            "rows": [
+              { "label": { "en": "Can be skipped", "es": "Se puede saltar" }, "value": "no", "size": 0 },
+              {
+                "label": { "en": "Work done for nothing", "es": "Trabajo en vano" },
+                "value": { "en": "hardly any", "es": "casi nada" },
+                "size": 4
+              }
+            ],
+            "note": { "en": "Everything comes in through there. It's a single place, and nobody has started working yet.", "es": "Todo entra por ahí. Es un solo lugar, y todavía nadie empezó a trabajar." }
+          },
+          {
+            "label": { "en": "Inside, in each service", "es": "Adentro, en cada servicio" },
+            "rows": [
+              { "label": { "en": "Can be skipped", "es": "Se puede saltar" }, "value": "no", "size": 0 },
+              {
+                "label": { "en": "Work done for nothing", "es": "Trabajo en vano" },
+                "value": { "en": "some", "es": "algo" },
+                "size": 45
+              }
+            ],
+            "note": { "en": "Only for what only that service understands: for instance, how much each question costs.", "es": "Solo para lo que solo ese servicio entiende: por ejemplo, cuánto cuesta cada pregunta." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Somebody's gone over the limit. What do you answer?", "es": "Alguien se pasó del límite. ¿Qué le respondes?" },
+        "options": [
+          { "en": "“Too many” (429), and in how many seconds to come back", "es": "«Demasiados» (429), y en cuántos segundos volver" },
+          { "en": "Nothing: let them wait", "es": "Nada: que espere" },
+          { "en": "“Error”, with no more details", "es": "«Error», sin más detalles" }
+        ],
+        "answer": 0,
+        "why": { "en": "If you don't say when, they'll try again straight away, and it'll be worse. The detail is called `Retry-After`.", "es": "Si no dices cuándo, va a insistir enseguida, y es peor. El dato se llama `Retry-After`." }
+      }
+    },
+    {
+      "title": { "en": "The blink in between", "es": "El parpadeo del medio" },
+      "body": { "en": "This is what happened with the shared board. The limit is 100, and there are 99. Two doors look at the counter at the same time.", "es": "Esto pasó con la pizarra compartida. El límite es 100, y van 99. Dos puertas miran el contador al mismo tiempo." },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": [
+          { "en": "Door 1", "es": "Puerta 1" },
+          { "en": "Counter: 99", "es": "Contador: 99" },
+          { "en": "Door 2", "es": "Puerta 2" }
+        ],
+        "frames": [
+          { "at": [0, 2], "note": { "en": "Both of them ask how many there are.", "es": "Las dos preguntan cuántos van." } },
+          {
+            "values": [
+              "99",
+              { "en": "Counter: 99", "es": "Contador: 99" },
+              "99"
+            ],
+            "at": [0, 2],
+            "note": { "en": "Both of them read 99. “There's one left”, each of them thinks.", "es": "Las dos leen 99. «Queda uno», piensa cada una." }
+          },
+          {
+            "values": [
+              { "en": "Come in!", "es": "¡Pasa!" },
+              { "en": "Counter: 101", "es": "Contador: 101" },
+              { "en": "Come in!", "es": "¡Pasa!" }
+            ],
+            "mark": [1],
+            "note": { "en": "Both of them let one through, and then add up. There are 101.", "es": "Las dos dejan pasar, y después suman. Van 101." }
+          },
+          {
+            "values": [
+              "100",
+              { "en": "Counter: 101", "es": "Contador: 101" },
+              "101"
+            ],
+            "on": [0],
+            "out": [2],
+            "note": { "en": "The way out: first you add, and the counter tells you which number you are. 100 comes in, and 101 doesn't.", "es": "La salida: primero sumas, y el contador te dice qué número eres. El 100 entra, y el 101 no." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "What's the rule?", "es": "¿Cuál es la regla?" },
+        "options": [
+          { "en": "Adding and deciding, in a single step", "es": "Sumar y decidir, en un solo paso" },
+          { "en": "Looking twice before deciding", "es": "Mirar dos veces antes de decidir" },
+          { "en": "Having fewer doors", "es": "Tener menos puertas" }
+        ],
+        "answer": 0,
+        "why": { "en": "However many times you look, somebody can squeeze in afterwards. In Redis, `INCR` or a small script does it in one step.", "es": "Por más veces que mires, alguien puede colarse después. En Redis, `INCR` o un pequeño script lo hacen en un paso." }
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "One counter for each customer and each minute. Notice the order: first it adds, and then it looks.", "es": "Un contador para cada cliente y cada minuto. Fíjate en el orden: primero suma, y después mira." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "Does it come in?", "es": "¿Entra?" },
+        "source": "counts = {}\n\ndef allow(who, minute, limit=100):\n    key = (who, minute)\n    # first add, and then look\n    n = counts.get(key, 0) + 1\n    counts[key] = n\n    return n <= limit\n\nfor n in range(101):\n    ok = allow(\"ana\", 7)\nprint(ok)  # False: number 101\nprint(allow(\"ana\", 8))  # new minute"
+      },
+      "ask": {
+        "q": { "en": "When minute 7 is over, what do you do with its counter?", "es": "Cuando termina el minuto 7, ¿qué haces con su contador?" },
+        "options": [
+          { "en": "It's created with an expiry time, and it goes away by itself", "es": "Se crea con fecha de vencimiento, y se va solo" },
+          { "en": "Keep it for ever", "es": "Guardarlo para siempre" },
+          { "en": "Set it back to zero by hand", "es": "Ponerlo en cero a mano" }
+        ],
+        "answer": 0,
+        "why": { "en": "The expiry is set in the same step as the first addition. If the light goes out between the two, you'd be left with a counter that never goes away.", "es": "El vencimiento se pone en el mismo paso que la primera suma. Si se corta la luz entre los dos, te queda un contador que no se va nunca." }
+      }
+    },
+    {
+      "title": { "en": "How much does it take up?", "es": "¿Cuánto ocupa?" },
+      "body": { "en": "A counter for each customer sounds like a lot. Work it out before being afraid of it. (Say each one takes up 100 bytes.)", "es": "Un contador por cliente suena a mucho. Haz la cuenta antes de tenerle miedo. (Digamos que cada uno ocupa 100 bytes.)" },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "Customers", "es": "Clientes" },
+            "options": [
+              { "n": 1000000, "text": { "en": "1 million", "es": "1 millón" } },
+              { "n": 10000000, "text": { "en": "10 million", "es": "10 millones" } },
+              { "n": 1000000000, "text": { "en": "1 billion", "es": "1,000 millones" } }
+            ]
+          },
+          {
+            "label": { "en": "Each counter takes up", "es": "Cada contador ocupa" },
+            "op": "×",
+            "options": [
+              { "n": 100, "text": "100 bytes" }
+            ],
+            "gives": { "en": "{} bytes", "es": "{} bytes" }
+          },
+          {
+            "label": { "en": "A GB is", "es": "Un GB son" },
+            "op": "÷",
+            "options": [
+              { "n": 1000000000, "text": { "en": "1 billion bytes", "es": "1,000 millones de bytes" } }
+            ],
+            "gives": { "en": "{} GB", "es": "{} GB" }
+          }
+        ],
+        "says": [
+          {
+            "from": 0,
+            "text": { "en": "It fits in any machine. Memory isn't the problem.", "es": "Cabe en cualquier máquina. La memoria no es el problema." }
+          },
+          { "from": 2, "text": { "en": "It still fits in one machine.", "es": "Todavía cabe en una máquina." } },
+          {
+            "from": 50,
+            "text": { "en": "Now you do need several. But that's a lot of customers.", "es": "Ahora sí necesitas varias. Pero son muchísimos clientes." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "And 400,000 questions a second? One Redis answers about 100,000.", "es": "¿Y 400,000 preguntas por segundo? Un Redis responde unas 100,000." },
+        "options": [
+          { "en": "Several, and each customer always on the same one", "es": "Varios, y cada cliente siempre en el mismo" },
+          { "en": "Several, and each question on any of them", "es": "Varios, y cada pregunta en cualquiera" },
+          { "en": "One that's four times bigger", "es": "Uno cuatro veces más grande" }
+        ],
+        "answer": 0,
+        "why": { "en": "If a customer were counted in two places, you'd be back at the stands that don't know about each other. It's shared out by customer: [[sharding]].", "es": "Si a un cliente lo contaran en dos lugares, volverías a los puestos que no saben unos de otros. Se reparte por cliente: [[sharding]]." }
+      }
+    },
+    {
+      "title": { "en": "One counter for the whole world?", "es": "¿Un contador para todo el mundo?" },
+      "body": { "en": "You have machines on three continents. A single counter is exact, but it's far away. Three are close by, but they don't know about each other.", "es": "Tienes máquinas en tres continentes. Un solo contador es exacto, pero queda lejos. Tres quedan cerca, pero no saben unos de otros." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "You count…", "es": "Cuentas…" },
+        "options": [
+          {
+            "label": { "en": "In one place for everybody", "es": "En un lugar para todos" },
+            "rows": [
+              { "label": { "en": "The most that gets through", "es": "Lo máximo que pasa" }, "value": "100", "size": 33 },
+              {
+                "label": { "en": "Wait", "es": "Espera" },
+                "value": { "en": "a long trip", "es": "un viaje largo" },
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "Exact. But each request crosses the ocean and back before starting.", "es": "Exacto. Pero cada pedido cruza el océano ida y vuelta antes de empezar." }
+          },
+          {
+            "label": { "en": "100 in each region", "es": "100 en cada región" },
+            "rows": [
+              {
+                "label": { "en": "The most that gets through", "es": "Lo máximo que pasa" },
+                "value": "300",
+                "size": 100,
+                "bad": true
+              },
+              { "label": { "en": "Wait", "es": "Espera" }, "value": { "en": "almost none", "es": "casi nada" }, "size": 4 }
+            ],
+            "note": { "en": "Fast. But whoever uses the three regions gets three times as much.", "es": "Rápido. Pero quien use las tres regiones recibe el triple." }
+          },
+          {
+            "label": { "en": "33 in each region", "es": "33 en cada región" },
+            "rows": [
+              { "label": { "en": "The most that gets through", "es": "Lo máximo que pasa" }, "value": "99", "size": 33 },
+              { "label": { "en": "Wait", "es": "Espera" }, "value": { "en": "almost none", "es": "casi nada" }, "size": 4 }
+            ],
+            "note": { "en": "Fast, and it never goes over. But whoever uses only one gets a third of what's theirs.", "es": "Rápido, y nunca se pasa. Pero quien usa una sola recibe un tercio de lo suyo." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Which one do you choose?", "es": "¿Cuál eliges?" },
+        "options": [
+          { "en": "It depends: exact if it's charged for, close by if it isn't", "es": "Depende: exacto si se cobra, cerca si no" },
+          { "en": "Always the exact one", "es": "Siempre el exacto" },
+          { "en": "Always the fast one", "es": "Siempre el rápido" }
+        ],
+        "answer": 0,
+        "why": { "en": "In most cases, letting a few too many through is fine. Say so in the interview, and say which rule it isn't fine for.", "es": "Casi siempre, que pasen unos de más está bien. Dilo en la entrevista, y di para qué regla no." }
+      }
+    },
+    {
+      "title": { "en": "The counter breaks down", "es": "El contador se rompe" },
+      "body": { "en": "It isn't answering. Do you let people through without counting, or do you say no to everybody? It depends on what's behind the door.", "es": "No responde. ¿Dejas pasar sin contar, o le dices que no a todo el mundo? Depende de qué haya detrás de la puerta." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "The counter isn't answering. What do you do?", "es": "El contador no responde. ¿Qué haces?" },
+        "bins": [
+          { "en": "Let through", "es": "Dejar pasar" },
+          { "en": "Don't let through", "es": "No dejar pasar" }
+        ],
+        "items": [
+          {
+            "text": { "en": "Searching for shoes in a shop", "es": "Buscar zapatos en una tienda" },
+            "bin": 0,
+            "why": { "en": "If you said no, the whole shop would be closed because of a counter.", "es": "Si dijeras que no, la tienda entera cerraría por culpa de un contador." }
+          },
+          {
+            "text": { "en": "Trying a password", "es": "Probar una contraseña" },
+            "bin": 1,
+            "why": { "en": "Without a limit, somebody could try thousands a second.", "es": "Sin límite, alguien podría probar miles por segundo." }
+          },
+          {
+            "text": { "en": "Seeing tomorrow's weather", "es": "Ver el clima de mañana" },
+            "bin": 0,
+            "why": { "en": "Nothing serious happens if there are a few too many.", "es": "No pasa nada grave si hay unos de más." }
+          },
+          {
+            "text": { "en": "Asking for a code to change your password", "es": "Pedir un código para cambiar la clave" },
+            "bin": 1,
+            "why": { "en": "It's the same door as passwords. Better closed.", "es": "Es la misma puerta que las contraseñas. Mejor cerrada." }
+          },
+          {
+            "text": { "en": "Reading the news", "es": "Leer las noticias" },
+            "bin": 0,
+            "why": { "en": "Meanwhile, each door counts by itself, with a low limit.", "es": "Mientras tanto, cada puerta cuenta por su lado, con un límite bajo." }
+          },
+          {
+            "text": { "en": "Typing the 4-digit code from the bank", "es": "Escribir el código de 4 dígitos del banco" },
+            "bin": 1,
+            "why": { "en": "There are only 10,000 to try. Without a counter, it's a matter of minutes.", "es": "Hay solo 10,000 para probar. Sin contador, es cosa de minutos." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "In the interview", "es": "En la entrevista" },
+      "body": { "en": "Say it in one sentence: at the front door, a counter that adds and decides in one step, and a plan for when it breaks down.", "es": "Dilo en una frase: en la puerta, un contador que suma y decide en un solo paso, y un plan para cuando se rompa." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "You ask…", "es": "Preguntas…" },
+        "options": [
+          {
+            "label": { "en": "Does it have to be exact?", "es": "¿Tiene que ser exacto?" },
+            "rows": [
+              {
+                "label": { "en": "How much it changes the design", "es": "Cuánto cambia el diseño" },
+                "value": { "en": "a lot", "es": "mucho" },
+                "size": 90
+              }
+            ],
+            "note": { "en": "If they charge for each request, yes. If it's so that nobody hogs it all, a few too many don't matter.", "es": "Si cobran por cada pedido, sí. Si es para que nadie acapare, unos de más no importan." }
+          },
+          {
+            "label": { "en": "One limit, or one per region?", "es": "¿Un límite, o uno por región?" },
+            "rows": [
+              {
+                "label": { "en": "How much it changes the design", "es": "Cuánto cambia el diseño" },
+                "value": { "en": "a lot", "es": "mucho" },
+                "size": 90
+              }
+            ],
+            "note": { "en": "It decides whether each request has to travel.", "es": "Decide si cada pedido tiene que viajar." }
+          },
+          {
+            "label": { "en": "Who changes the rules, and when?", "es": "¿Quién cambia las reglas, y cuándo?" },
+            "rows": [
+              {
+                "label": { "en": "How much it changes the design", "es": "Cuánto cambia el diseño" },
+                "value": { "en": "a bit", "es": "un poco" },
+                "size": 30
+              }
+            ],
+            "note": { "en": "They're kept in a list, and each door has a copy in memory. They're never looked up for each request.", "es": "Van en una lista, y cada puerta tiene una copia en memoria. Nunca se buscan en cada pedido." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "“With this, too many people can no longer bring us down.” Is it true?", "es": "«Con esto ya no nos puede tumbar el exceso de gente.» ¿Es cierto?" },
+        "options": [
+          { "en": "No: it limits each customer, not all of them together", "es": "No: limita a cada cliente, no a todos juntos" },
+          { "en": "Yes: that's what it's for", "es": "Sí: para eso es" },
+          { "en": "Yes, if the limit's low", "es": "Sí, si el límite es bajo" }
+        ],
+        "answer": 0,
+        "why": { "en": "A million well-behaved customers can also be too many. For that there's something else: [[backpressure-load-shedding]].", "es": "Un millón de clientes que se portan bien también puede ser demasiado. Para eso hay otra cosa: [[backpressure-load-shedding]]." }
+      }
+    }
+  ],
   "explain": {
     "en": "### Requirements\n\n**Functional**: cap requests per client (API key, user or IP) and per endpoint, from rules that change without a deploy; tell rejected clients when to retry. **Non-functional**: add ~1 ms at most to each request (assumed budget), count correctly across every gateway node, and never become the outage.\n\nScale (assumed): 100k requests/s at peak and 10M active keys.\n\nQuestions I'd ask:\n\n1. Is the limit a hard contract (billing, abuse) or a fairness guard where a small overshoot is fine?\n2. One global limit, or one per region?\n3. If the limiter is down, do we let traffic through?\n\n### Where it lives\n\n- **Client**: throttling and backoff in the SDK. Polite, but a client can skip it; never trust it.\n- **Gateway** (my default): one place, and it rejects before the backend does any work.\n- **Service**: a library or sidecar, for limits only the service understands (cost per query, caps per resource).\n\n### Architecture\n\n**Rules** (`key`, `limit`, `window`, `on_error`) live in a config store and reach each node by push or polling; nodes match them from memory, never on the request path. **Counters** live in a regional Redis Cluster, sharded by client key. Per request: identify the client → match the rule → one Redis call that counts and decides → forward, or reply `429`. The algorithm is a parameter of the rule; they are compared in [[rate-limiting]].\n\n### The hard parts\n\n1. **The race.** `GET`, compare, `SET` from two nodes at once: both read 99 and both allow. The fix is one atomic step: a Lua script, or an `INCR` whose returned value decides.\n2. **Accuracy vs latency.** One global counter is exact but puts a cross-region round trip on every request. Regional or local counters are fast and slightly wrong. Choose per rule.\n3. **Failure.** A limiter that blocks traffic when Redis is down has become the outage: fail open, except on security limits.",
     "es": "### Requisitos\n\n**Funcionales**: limitar los requests por cliente (API key, usuario o IP) y por endpoint, con reglas que cambian sin hacer deploy; avisar al cliente rechazado cuándo reintentar. **No funcionales**: sumar como máximo ~1 ms a cada request (presupuesto supuesto), contar bien entre todos los nodos del gateway y no convertirse nunca en la caída.\n\nEscala (supuesta): 100k requests/s en el pico y 10M de keys activas.\n\nPreguntas que haría:\n\n1. ¿El límite es un contrato estricto (facturación, abuso) o una protección de equidad donde un pequeño exceso es aceptable?\n2. ¿Un límite global o uno por región?\n3. Si el limiter se cae, ¿dejamos pasar el tráfico?\n\n### Dónde vive\n\n- **Cliente**: throttling y backoff en el SDK. Es cortesía: el cliente puede saltárselo, así que nunca confíes en él.\n- **Gateway** (mi opción por defecto): un solo lugar, y rechaza antes de que el backend trabaje.\n- **Servicio**: una librería o un sidecar, para límites que solo el servicio entiende (costo por consulta, topes por recurso).\n\n### Arquitectura\n\nLas **reglas** (`key`, `limit`, `window`, `on_error`) viven en un almacén de configuración y llegan a cada nodo por push o polling; el nodo las evalúa desde memoria, nunca en el camino del request. Los **contadores** viven en un Redis Cluster regional, particionado por la key del cliente. Por request: identificar al cliente → encontrar la regla → una llamada a Redis que cuenta y decide → reenviar, o responder `429`. El algoritmo es un parámetro de la regla; se comparan en [[rate-limiting]].\n\n### Las partes difíciles\n\n1. **La carrera.** `GET`, comparar y `SET` desde dos nodos a la vez: ambos leen 99 y ambos permiten. La solución es un solo paso atómico: un script Lua, o un `INCR` cuyo valor de retorno decide.\n2. **Exactitud vs latencia.** Un contador global único es exacto, pero mete un viaje entre regiones en cada request. Los contadores regionales o locales son rápidos y un poco inexactos. Elige por regla.\n3. **Fallas.** Un limiter que bloquea el tráfico cuando Redis se cae se convirtió en la caída: haz fail open, salvo en los límites de seguridad."
   },
   "keyPoints": [
-    {
-      "en": "Enforce at the **gateway**: one place, and excess traffic is rejected before the backend does any work.",
-      "es": "Aplícalo en el **gateway**: un solo lugar, y el exceso se rechaza antes de que el backend trabaje."
-    },
-    {
-      "en": "Check-then-set from two nodes races; one **atomic** Redis script that counts and decides closes it.",
-      "es": "Leer y luego escribir desde dos nodos genera una carrera; un script **atómico** de Redis que cuenta y decide la cierra."
-    },
-    {
-      "en": "Rules come from a config store and are matched **from memory**, never fetched per request.",
-      "es": "Las reglas vienen de un almacén de configuración y se evalúan **desde memoria**; nunca se consultan en cada request."
-    },
-    {
-      "en": "An exact global counter costs a cross-region round trip; **regional** counters trade a small overshoot for speed.",
-      "es": "Un contador global exacto cuesta un viaje entre regiones; los contadores **regionales** cambian un pequeño exceso por velocidad."
-    },
-    {
-      "en": "If Redis fails, **fail open** to a local limit; fail closed only for security limits like login.",
-      "es": "Si Redis falla, haz **fail open** con un límite local; fail closed solo en límites de seguridad, como el login."
-    }
+    { "en": "**At the front door:** you say no before anybody has done any work.", "es": "**En la puerta de entrada:** dices que no antes de que alguien haya trabajado." },
+    { "en": "**Adding and deciding, in one step.** If you look first, somebody squeezes in.", "es": "**Sumar y decidir, en un solo paso.** Si miras primero, alguien se cuela." },
+    { "en": "**The rules, in memory.** Never looked up for each request.", "es": "**Las reglas, en memoria.** Nunca se buscan en cada pedido." },
+    { "en": "**One counter per region:** fast, and it lets a few too many through.", "es": "**Un contador por región:** rápido, y deja pasar unos de más." },
+    { "en": "**If it breaks down, let through;** except passwords and codes.", "es": "**Si se rompe, deja pasar;** menos con contraseñas y códigos." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  C[Client] --> G[\"API gateway<br/>limiter middleware\"]\n  CFG[(Rules store)] -.->|push or poll| G\n  G --> M[\"Match rule<br/>build counter key\"]\n  M --> R[(\"Regional Redis<br/>atomic Lua script\")]\n  R -->|within limit| S[Backend service]\n  R -->|over limit| X[\"429 + Retry-After\"]\n  R -.->|timeout or error| F{\"Rule says<br/>fail open?\"}\n  F -->|yes| L[Local fallback limit]\n  L --> S\n  F -->|no| E[\"503 on sensitive routes\"]",
-    "caption": {
-      "en": "Rules are matched from memory; the only network hop is one atomic Redis call, and each rule decides what happens when that call fails.",
-      "es": "Las reglas se evalúan desde memoria; el único salto de red es una llamada atómica a Redis, y cada regla decide qué pasa cuando esa llamada falla."
-    }
+    "code": "flowchart TD\n  C[\"A customer<br/>asks for something\"] --> G[\"The front door,<br/>with the rules\"]\n  G --> R[(\"The counter:<br/>adds and decides\")]\n  G -.->|\"no answer\"| P[\"Each door<br/>counts alone\"]\n  R -->|\"101\"| X[\"Too many:<br/>back in 23 s\"]\n  R -->|\"up to 100\"| S[\"Your service\"]\n  P -.-> S",
+    "caption": { "en": "The door asks the counter, which adds and decides in a single step. If the counter doesn't answer, each door counts by itself for a while.", "es": "La puerta le pregunta al contador, que suma y decide en un solo paso. Si el contador no responde, cada puerta cuenta sola por un rato." }
   },
   "code": {
     "lang": "python",
@@ -61,10 +387,7 @@
     },
     "source": "import redis.asyncio as redis\nfrom redis.exceptions import RedisError\nfrom fastapi import FastAPI, Request\nfrom fastapi.responses import JSONResponse\n\napp = FastAPI()\nr = redis.Redis(socket_timeout=0.005)   # 5 ms budget: the limiter is never the slow hop\n\n# Count, set the TTL and read it back in ONE atomic step. Fixed window to keep it\n# short; a real rule would pick the token bucket from the rate-limiting concept.\nHIT = r.register_script(\"\"\"\nlocal n = redis.call('INCR', KEYS[1])\nif n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end\nreturn {n, redis.call('TTL', KEYS[1])}\n\"\"\")\n\n@app.middleware(\"http\")\nasync def rate_limit(request: Request, call_next):\n    rule = RULES.match(request)             # in-memory copy, refreshed in the background\n    client = request.headers.get(\"x-api-key\") or request.client.host\n    try:\n        n, ttl = await HIT(keys=[f\"rl:{rule.id}:{client}\"], args=[rule.window_s])\n    except RedisError:                      # timeout or Redis down\n        if rule.fail_closed:                # login, OTP: safety over availability\n            return JSONResponse({\"error\": \"limiter unavailable\"}, status_code=503)\n        n, ttl = LOCAL.hit(rule, client), rule.window_s   # fail open to a per-node limit\n    # IETF draft-12 syntax (Nov 2026): a = available quota, w = window in seconds\n    headers = {\"RateLimit\": f'\"{rule.id}\";a={max(0, rule.limit - n)};w={ttl}'}\n    if n > rule.limit:\n        return JSONResponse({\"error\": \"rate limit exceeded\"}, status_code=429,\n                            headers={**headers, \"Retry-After\": str(ttl)})\n    response = await call_next(request)\n    response.headers.update(headers)\n    return response"
   },
-  "example": {
-    "en": "An API allows **100 requests/min** per key behind 20 gateway pods.\n\n- **v1, in-memory counters**: each pod allows 100, so a client spread over the fleet gets up to 2,000/min.\n- **v2, Redis `GET` → compare → `SET`**: a burst of 300 concurrent requests reads the same count on several pods, and more than 100 pass.\n- **v3, one Lua script**: exactly 100 pass; the other 200 get `429` with `Retry-After: 23`.\n\nThen a Redis node fails over: for those seconds each pod applies a local limit and logs it, instead of rejecting every customer.",
-    "es": "Una API permite **100 requests/min** por key detrás de 20 pods del gateway.\n\n- **v1, contadores en memoria**: cada pod permite 100, así que un cliente repartido en la flota llega a 2,000/min.\n- **v2, Redis con `GET` → comparar → `SET`**: una ráfaga de 300 requests concurrentes lee el mismo valor en varios pods, y pasan más de 100.\n- **v3, un script Lua**: pasan exactamente 100; los otros 200 reciben `429` con `Retry-After: 23`.\n\nLuego un nodo de Redis hace failover: durante esos segundos cada pod aplica un límite local y lo registra, en vez de rechazar a todos los clientes."
-  },
+  "example": { "en": "Each customer may make **100 requests a minute**, and there are 20 doors. (Assumptions.)\n\n**First try:** each door keeps its own count. A customer who goes through all of them gets up to **2,000**.\n\n**Second try:** a shared counter, but first it's looked at and then it's written. In a burst of 300 at once, more than 100 get through.\n\n**Third try:** the counter adds and decides in one step. Exactly **100** get in, and the other 200 hear: “too many, come back in 23 seconds”.\n\nOne day the counter breaks down for a few seconds. Each door counts by itself and raises the alarm, and the shop stays open.", "es": "Cada cliente puede hacer **100 pedidos por minuto**, y hay 20 puertas. (Supuestos.)\n\n**Primer intento:** cada puerta lleva su cuenta. Un cliente que pasa por todas consigue hasta **2,000**.\n\n**Segundo intento:** un contador compartido, pero primero se mira y después se escribe. En un golpe de 300 a la vez, pasan más de 100.\n\n**Tercer intento:** el contador suma y decide en un solo paso. Entran exactamente **100**, y los otros 200 oyen: «demasiados, vuelve en 23 segundos».\n\nUn día el contador se rompe unos segundos. Cada puerta cuenta por su lado y avisa, y la tienda sigue abierta." },
   "deepDive": [
     {
       "title": {

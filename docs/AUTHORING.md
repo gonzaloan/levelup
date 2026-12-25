@@ -171,6 +171,10 @@ before its diagram.
   board), `replies` (a group chat on three phones), `doorbell` (which notices ring at night?), `begins` (finish somebody's sentence),
   `film` (choose each piece of a film on a train), `taxis` (three taxis and a river), `tourists` (a list for each spot, block or
   city), `sheet` (two people change one sentence).
+- **That design a service:** `scoops` (free ice creams at four stands), `doorsteps` (a street's recipes, without bothering anybody),
+  `keepers` (three neighbours keep your note), `menu` (ten waiters who know it by heart), `till` (three strange things while charging
+  for a cake), `courier` (money from one bank to another, and the light goes out), `jackets` (what's a jacket on a seat worth?),
+  `supper` (who feeds the dog?), `scissors` (a list cut into pieces: what has to be sent?).
 - In a row of steps (`chips`), `at` is where you are now; `mark` is red, only for something that goes wrong.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.

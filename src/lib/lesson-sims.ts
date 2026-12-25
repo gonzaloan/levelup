@@ -1284,3 +1284,75 @@ export function bothWrote(text: string, gone: string, more: string, spot: string
   if (how === "last") return [second, second];
   return [cut(first), put(second, how === "shift" && out < at ? at - gone.length : at)];
 }
+
+/** Free ice creams: so many for each family a day, at several stands, and four children who run to all of them at once. How many does each stand give in each round? */
+export function scoops(how: "alone" | "look" | "step", stands: number, limit: number, rounds: number): number[] {
+  const given = Array.from({ length: stands }, () => 0);
+  for (let r = 0; r < rounds; r++) {
+    const board = given.reduce((a, b) => a + b, 0);
+    for (let k = 0; k < stands; k++) if ((how === "alone" ? given[k] : how === "look" ? board : given.reduce((a, b) => a + b, 0)) < limit) given[k]++;
+  }
+  return given;
+}
+
+export type Recipe = { house: number; page: number };
+/** Copying a street's recipes with several helpers, a minute for each. Do they take them as they turn up, or is there a line for each door? What's copied each minute? */
+export function doorsteps(found: Recipe[], helpers: number, byHouse: boolean, once: boolean): Recipe[][] {
+  const same = (a: Recipe, b: Recipe) => a.house === b.house && a.page === b.page, list = once ? found.filter((x, k) => found.findIndex((y) => same(x, y)) === k) : found, minutes: Recipe[][] = [];
+  if (!byHouse) for (let k = 0; k < list.length; k += helpers) minutes.push(list.slice(k, k + helpers));
+  else for (const x of list) { let m = 0; while (minutes[m] && (minutes[m].length === helpers || minutes[m].some((y) => y.house === x.house) || minutes.slice(m + 1).some((v) => v.some((y) => y.house === x.house)))) m++; (minutes[m] ??= []).push(x); }
+  return minutes;
+}
+
+/** Neighbours who each keep your note. How many have to say "noted", how many do you ask, and is the last one out? The worst luck: you ask the ones who noted it last. */
+export function keepers(n: number, write: number, read: number, out: boolean): { wrote: number[]; asked: number[]; saw: boolean; sure: boolean } {
+  const home = Array.from({ length: n - (out ? 1 : 0) }, (_, k) => k), wrote = home.length < write ? [] : home.slice(0, write), asked = !wrote.length || home.length < read ? [] : home.slice(-read);
+  return { wrote, asked, saw: asked.some((k) => wrote.includes(k)), sure: write + read > n };
+}
+
+/** Ten waiters who each know a part of the menu by heart. Of a hundred questions, how many does each one answer, and how many end up in the kitchen? */
+export function byHeart(waiters: number, knows: number, missing: boolean, spare: boolean, soup: number): { each: number[]; kitchen: number } {
+  const each = Array.from({ length: waiters }, (_, k) => (100 - soup) / waiters + (k === 0 ? soup : 0)), gone = missing && !spare ? each.at(-1)! : 0;
+  return { each: each.map((x, k) => (gone && k === waiters - 1 ? 0 : x)), kitchen: Math.round(((100 - gone) * (100 - knows)) / 100 * 10 + gone * 10) / 10 };
+}
+
+/** A cake shop's till: Ana pressed twice, the bank went quiet, and then it said "paid" two times. How much is charged and how many cakes go out? */
+export function till(right: boolean[]): { charged: number; cakes: number } {
+  const again = (right[0] === false ? 1 : 0) + (right[1] === false ? 1 : 0);
+  return { charged: 1 + again, cakes: 1 + again + (right[2] === false ? 1 : 0) };
+}
+
+/** Money that goes from one bank to another. Which step is first, is it noted as being on the way, does the light go out halfway, and is it back? */
+export function courier(how: "give" | "take" | "note", from: number, to: number, n: number, cut: boolean, back: boolean): { from: number; way: number; to: number } {
+  if (!cut || (how === "note" && back)) return { from: from - n, way: 0, to: to + n };
+  return how === "give" ? { from, way: 0, to: to + n } : { from: from - n, way: how === "note" ? n : 0, to };
+}
+
+export type Fan = { who: string; seat: number; at: number; pays: number | null };
+export type Seated = { at: number; who: string; what: "sit" | "move" | "none" | "pay" | "clash"; seat: number };
+/** A cinema with few seats. You leave your jacket on one and go to pay. Is the jacket worth nothing, does it last for ever, or only some minutes? */
+export function jackets(fans: Fan[], seats: number, rule: "none" | "ever" | "timed", mins: number): Seated[] {
+  const sold: (string | null)[] = Array(seats).fill(null), held: { who: string; until: number }[] = [], out: Seated[] = [], due: { at: number; who: string; seat: number }[] = [];
+  const pay = (now: number) => { for (const d of due.splice(0).sort((a, b) => a.at - b.at)) if (d.at > now) due.push(d); else { const ok = sold[d.seat] === null; if (ok) sold[d.seat] = d.who; out.push({ at: d.at, who: d.who, what: ok ? "pay" : "clash", seat: d.seat }); } };
+  for (const f of fans) {
+    pay(f.at);
+    const free = (k: number) => sold[k] === null && (rule === "none" || !held[k] || held[k].until < f.at), seat = free(f.seat) ? f.seat : Array.from({ length: seats }, (_, k) => k).findIndex(free);
+    out.push({ at: f.at, who: f.who, what: seat < 0 ? "none" : seat === f.seat ? "sit" : "move", seat });
+    if (seat < 0) continue;
+    held[seat] = { who: f.who, until: rule === "ever" ? Infinity : f.at + mins };
+    if (f.pays !== null) due.push({ at: f.at + f.pays, who: f.who, seat });
+  }
+  pay(Infinity);
+  return out;
+}
+
+/** Feeding the dog in a house of three. How many suppers does it get, depending on the rule and on what happens to Leo? */
+export function supper(rule: "none" | "name" | "clock" | "bowl", leo: "well" | "before" | "after"): number {
+  const his = leo === "before" ? 0 : 1;
+  return rule === "none" ? his + 1 : rule === "name" ? his : rule === "clock" ? (leo === "well" ? 1 : his + 1) : 1;
+}
+
+/** Cut a text into pieces: every so many letters, or after each comma. */
+export const cutUp = (text: string, byComma: boolean, size: number) => (byComma ? text.match(/[^,]+,?\s*/g) ?? [] : text.match(new RegExp(`.{1,${size}}`, "g")) ?? []);
+/** Which pieces of the new version did the other side not have? */
+export const unseen = (before: string[], now: string[]) => now.map((x) => !before.includes(x));

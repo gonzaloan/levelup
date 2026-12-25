@@ -16,42 +16,360 @@
     "cache eviction",
     "LRU"
   ],
-  "tldr": {
-    "en": "Partition keys across memory-only nodes by hash slot or consistent hashing, evict by LRU or LFU at a memory limit, replicate asynchronously for failover, and protect the database from hot keys and cold nodes.",
-    "es": "Reparte las keys entre nodos en memoria por hash slot o consistent hashing, desaloja por LRU o LFU al llegar al límite de memoria, replica de forma asíncrona para el failover y protege la base de datos de las keys calientes y los nodos fríos."
-  },
+  "tldr": { "en": "Several machines keep in memory what's asked for the most, and share it out: each one, a part. When everything's fine nobody notices them. The design is about the day one's missing, or the day everybody asks for the same thing.", "es": "Varias máquinas tienen en memoria lo que más se pide, y se lo reparten: a cada una, una parte. Cuando todo va bien, nadie las nota. El diseño es para el día en que falta una, o en que todos piden lo mismo." },
+  "lesson": [
+    {
+      "title": { "en": "Ten waiters and a menu", "es": "Diez meseros y un menú" },
+      "body": { "en": "The menu is enormous, so each waiter learns a tenth of it by heart. If they don't know something, they ask in the kitchen. Take one away, and look at the kitchen.", "es": "El menú es enorme, así que cada mesero se aprende una décima parte. Lo que no sabe, lo pregunta en la cocina. Quita uno, y mira la cocina." },
+      "show": { "kind": "menu", "waiters": 10, "knows": 95, "soup": 40, "most": 10 }
+    },
+    {
+      "title": { "en": "Who knows what?", "es": "¿Quién sabe qué?" },
+      "body": { "en": "Somebody asks about the soup. How do you know which waiter to go to, without asking all ten? With a sum that always gives the same.", "es": "Alguien pregunta por la sopa. ¿Cómo sabes a qué mesero ir, sin preguntarles a los diez? Con una cuenta que siempre da lo mismo." },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": [
+          { "en": "soup", "es": "sopa" },
+          "·",
+          "·"
+        ],
+        "frames": [
+          {
+            "at": [0],
+            "note": { "en": "You turn the name into a number, from 0 to 16,383.", "es": "Conviertes el nombre en un número, del 0 al 16,383." }
+          },
+          {
+            "values": [
+              { "en": "soup", "es": "sopa" },
+              "7,214",
+              "·"
+            ],
+            "on": [0],
+            "at": [1],
+            "note": { "en": "The soup comes out at 7,214. (Example.)", "es": "A la sopa le sale el 7,214. (Ejemplo.)" }
+          },
+          {
+            "values": [
+              { "en": "soup", "es": "sopa" },
+              "7,214",
+              "Leo"
+            ],
+            "on": [0, 1],
+            "at": [2],
+            "note": { "en": "A little list says who has each stretch: from 5,461 to 10,922, Leo.", "es": "Una lista corta dice quién tiene cada tramo: del 5,461 al 10,922, Leo." }
+          },
+          {
+            "values": [
+              { "en": "soup", "es": "sopa" },
+              "7,214",
+              "Leo"
+            ],
+            "on": [0, 1, 2],
+            "note": { "en": "You go straight to Leo. A single trip.", "es": "Vas directo a Leo. Un solo viaje." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "An eleventh waiter comes in. What has to be learnt again?", "es": "Llega un mesero más. ¿Qué hay que volver a aprender?" },
+        "options": [
+          { "en": "Only the stretches that are given to the new one", "es": "Solo los tramos que se le pasan al nuevo" },
+          { "en": "The whole menu, again", "es": "Todo el menú, otra vez" },
+          { "en": "Nothing: they already know", "es": "Nada: ya se lo saben" }
+        ],
+        "answer": 0,
+        "why": { "en": "The numbers don't change: whole stretches change hands. It's how Redis Cluster does it. Another way is the circle in [[consistent-hashing]].", "es": "Los números no cambian: cambian de mano tramos enteros. Así lo hace Redis Cluster. Otra forma es el círculo de [[consistent-hashing]]." }
+      }
+    },
+    {
+      "title": { "en": "When there's no more room", "es": "Cuando no cabe más" },
+      "body": { "en": "A head has a limit, and so does memory. To learn something new, something has to be forgotten. What?", "es": "Una cabeza tiene un límite, y la memoria también. Para aprender algo nuevo, hay que olvidar algo. ¿Qué?" },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": [
+          { "en": "soup", "es": "sopa" },
+          { "en": "fish", "es": "pescado" },
+          { "en": "cake", "es": "pastel" },
+          "·"
+        ],
+        "frames": [
+          {
+            "on": [2],
+            "note": { "en": "There's room for three. The last one asked about is on the right.", "es": "Caben tres. Lo último que preguntaron está a la derecha." }
+          },
+          {
+            "values": [
+              { "en": "fish", "es": "pescado" },
+              { "en": "cake", "es": "pastel" },
+              { "en": "soup", "es": "sopa" },
+              "·"
+            ],
+            "on": [2],
+            "note": { "en": "Somebody asks about the soup: it goes to the right.", "es": "Preguntan por la sopa: pasa a la derecha." }
+          },
+          {
+            "values": [
+              { "en": "fish", "es": "pescado" },
+              { "en": "cake", "es": "pastel" },
+              { "en": "soup", "es": "sopa" },
+              { "en": "rice", "es": "arroz" }
+            ],
+            "mark": [3],
+            "note": { "en": "Now they ask about the rice, which isn't there. There's no room.", "es": "Ahora preguntan por el arroz, que no está. No cabe." }
+          },
+          {
+            "values": [
+              { "en": "cake", "es": "pastel" },
+              { "en": "soup", "es": "sopa" },
+              { "en": "rice", "es": "arroz" },
+              "·"
+            ],
+            "on": [2],
+            "note": { "en": "Out goes the one that's gone longest without being asked about: the fish.", "es": "Sale lo que lleva más tiempo sin que lo pregunten: el pescado." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "You install Redis and touch nothing. What happens when it fills up?", "es": "Instalas Redis y no tocas nada. ¿Qué pasa cuando se llena?" },
+        "options": [
+          { "en": "It doesn't forget anything: it grows until the computer shuts it down", "es": "No olvida nada: crece hasta que la computadora lo apaga" },
+          { "en": "It forgets the oldest", "es": "Olvida lo más viejo" },
+          { "en": "It forgets at random", "es": "Olvida al azar" }
+        ],
+        "answer": 0,
+        "why": { "en": "It comes with no limit and without forgetting. You have to give it both: how much, and what to throw away (`LRU`, or `LFU`).", "es": "Viene sin límite y sin olvidar. Tienes que darle las dos cosas: cuánto, y qué tirar (`LRU`, o `LFU`)." }
+      }
+    },
+    {
+      "title": { "en": "How many are needed?", "es": "¿Cuántas hacen falta?" },
+      "body": { "en": "Say that each machine has 32 GB, and that you use 24, so as to leave some room. (Assumptions.) Add the copies, and it's done.", "es": "Digamos que cada máquina tiene 32 GB, y que usas 24, para dejar algo de aire. (Supuestos.) Suma las copias, y listo." },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "What's asked for the most", "es": "Lo que más se pide" },
+            "options": [
+              { "n": 24, "text": "24 GB" },
+              { "n": 240, "text": "240 GB" },
+              { "n": 480, "text": "480 GB" }
+            ]
+          },
+          {
+            "label": { "en": "Fits in each machine", "es": "Cabe en cada máquina" },
+            "op": "÷",
+            "options": [
+              { "n": 24, "text": "24 GB" }
+            ],
+            "gives": { "en": "{} parts", "es": "{} partes" }
+          },
+          {
+            "label": { "en": "Copies of each part", "es": "Copias de cada parte" },
+            "op": "×",
+            "options": [
+              { "n": 1, "text": { "en": "1: if it breaks, it breaks", "es": "1: si se rompe, se rompe" } },
+              { "n": 2, "text": { "en": "2: with a stand-in", "es": "2: con reemplazo" } }
+            ],
+            "gives": { "en": "{} machines", "es": "{} máquinas" }
+          }
+        ],
+        "says": [
+          {
+            "from": 0,
+            "text": { "en": "With so little, do you really need several? One and its copy are enough.", "es": "Con tan poco, ¿de verdad necesitas varias? Con una y su copia alcanza." }
+          },
+          { "from": 5, "text": { "en": "A normal case.", "es": "Un caso normal." } },
+          {
+            "from": 25,
+            "text": { "en": "It's a lot of machines. Are you keeping things that nobody asks for?", "es": "Son muchas máquinas. ¿Guardas cosas que nadie pide?" }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "The sum from the game. Some questions go to the kitchen because nobody knows, and others because whoever knew isn't there.", "es": "La cuenta del juego. Unas preguntas van a la cocina porque nadie sabe, y otras porque quien sabía no está." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "What reaches the kitchen", "es": "Lo que llega a la cocina" },
+        "source": "def to_kitchen(waiters, knows,\n               gone=0):  # missing\n    here = (waiters - gone) / waiters\n    answered = here * knows\n    return round(1 - answered, 3)\n\nnormal = to_kitchen(10, 0.95)\nbad = to_kitchen(10, 0.95, gone=1)\nprint(normal)        # 0.05\nprint(bad)           # 0.145\nprint(bad / normal)  # 2.9 times"
+      },
+      "ask": {
+        "q": { "en": "With 100 waiters, and one missing?", "es": "¿Y con 100 meseros, si falta uno?" },
+        "options": [
+          { "en": "From 5% to 6%: it's hardly noticed", "es": "De 5% a 6%: casi no se nota" },
+          { "en": "Nearly three times as much, the same", "es": "Casi el triple, igual que antes" },
+          { "en": "Nothing changes", "es": "No cambia nada" }
+        ],
+        "answer": 0,
+        "why": { "en": "Each one is a smaller part. Many small machines take a blow better than a few big ones.", "es": "Cada uno es una parte más pequeña. Muchas máquinas chicas aguantan mejor un golpe que pocas grandes." }
+      }
+    },
+    {
+      "title": { "en": "Everybody wants the soup", "es": "Todos quieren la sopa" },
+      "body": { "en": "Sharing out the menu shares out the dishes, not the questions. If 40 in 100 ask about the soup, a single waiter gets them all. What do you do?", "es": "Repartir el menú reparte los platos, no las preguntas. Si 40 de cada 100 son por la sopa, le tocan todas a un mesero. ¿Qué haces?" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "With the soup…", "es": "Con la sopa…" },
+        "options": [
+          {
+            "label": { "en": "You hire ten more waiters", "es": "Contratas diez meseros más" },
+            "rows": [
+              {
+                "label": { "en": "For the one with the soup", "es": "Para el de la sopa" },
+                "value": { "en": "40 and more", "es": "40 y pico" },
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "The soup still belongs to one of them.", "es": "La sopa sigue siendo de uno solo." }
+          },
+          {
+            "label": { "en": "Three of them learn it", "es": "Se la aprenden tres" },
+            "rows": [
+              { "label": { "en": "For the one with the soup", "es": "Para el de la sopa" }, "value": "~13", "size": 33 }
+            ],
+            "note": { "en": "It's shared out. But when it changes, all three have to be told.", "es": "Se reparte. Pero cuando cambia, hay que avisarles a los tres." }
+          },
+          {
+            "label": { "en": "A sign at each table", "es": "Un cartel en cada mesa" },
+            "rows": [
+              {
+                "label": { "en": "For the one with the soup", "es": "Para el de la sopa" },
+                "value": { "en": "hardly any", "es": "casi ninguna" },
+                "size": 3
+              }
+            ],
+            "note": { "en": "Each app keeps it in its own memory for a few seconds. Almost nobody asks any more.", "es": "Cada app la guarda unos segundos en su propia memoria. Ya casi nadie pregunta." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "The one with the soup falls ill. Do you give their part to the waiter next to them?", "es": "El de la sopa se enferma. ¿Le pasas su parte al de al lado?" },
+        "options": [
+          { "en": "Careful: the 40 questions go too, and that one falls next", "es": "Cuidado: van también las 40 preguntas, y cae ese" },
+          { "en": "Yes, straight away", "es": "Sí, enseguida" },
+          { "en": "Yes, and also the kitchen", "es": "Sí, y también la cocina" }
+        ],
+        "answer": 0,
+        "why": { "en": "That's how one breaks after another. Facebook has a few spare machines, just for the parts of whoever has fallen.", "es": "Así se rompen una tras otra. Facebook tiene unas pocas máquinas de repuesto, solo para las partes de quien cae." }
+      }
+    },
+    {
+      "title": { "en": "The stand-in heard late", "es": "El reemplazo se enteró tarde" },
+      "body": { "en": "Each waiter has a stand-in who copies what they learn. But a moment later. Look at what gets lost.", "es": "Cada mesero tiene un reemplazo que copia lo que aprende. Pero un momento después. Mira qué se pierde." },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": [
+          { "en": "Leo: $8", "es": "Leo: $8" },
+          { "en": "Stand-in: $8", "es": "Reemplazo: $8" }
+        ],
+        "frames": [
+          {
+            "on": [0, 1],
+            "note": { "en": "The soup costs $8, and both of them know.", "es": "La sopa cuesta $8, y los dos lo saben." }
+          },
+          {
+            "values": [
+              "Leo: $9",
+              { "en": "Stand-in: $8", "es": "Reemplazo: $8" }
+            ],
+            "at": [0],
+            "note": { "en": "It goes up to $9. Leo says “noted”, and is about to tell the stand-in.", "es": "Sube a $9. Leo dice «anotado», y le va a avisar al reemplazo." }
+          },
+          {
+            "values": [
+              "—",
+              { "en": "Stand-in: $8", "es": "Reemplazo: $8" }
+            ],
+            "out": [0],
+            "mark": [1],
+            "note": { "en": "Leo falls ill just then. The stand-in takes over, and says $8.", "es": "Justo ahí Leo se enferma. Entra el reemplazo, y dice $8." }
+          },
+          {
+            "values": [
+              "—",
+              { "en": "Stand-in: $9", "es": "Reemplazo: $9" }
+            ],
+            "out": [0],
+            "on": [1],
+            "note": { "en": "What's in memory always has an expiry date. In a while it asks the kitchen, and it's $9.", "es": "Lo que está en memoria siempre vence. En un rato le pregunta a la cocina, y son $9." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Is it serious?", "es": "¿Es grave?" },
+        "options": [
+          { "en": "Not here: the truth is in the kitchen", "es": "Aquí no: la verdad está en la cocina" },
+          { "en": "Yes, always", "es": "Sí, siempre" },
+          { "en": "No, never", "es": "No, nunca" }
+        ],
+        "answer": 0,
+        "why": { "en": "If what was lost isn't anywhere else, it is serious. Then you don't want a cache: you want a [[case-kv-store]].", "es": "Si lo que se perdió no está en ninguna otra parte, sí es grave. Entonces no quieres una caché: quieres un [[case-kv-store]]." }
+      }
+    },
+    {
+      "title": { "en": "When not to", "es": "Cuándo no" },
+      "body": { "en": "Several machines bring new problems: whose part it is, who takes over, who's overloaded. With one and its copy, many shops have more than enough.", "es": "Varias máquinas traen problemas nuevos: de quién es cada parte, quién reemplaza, quién está sobrecargada. Con una y su copia, a muchas tiendas les sobra." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "What does it need?", "es": "¿Qué necesita?" },
+        "bins": [
+          { "en": "Several machines", "es": "Varias máquinas" },
+          { "en": "One and its copy", "es": "Una y su copia" },
+          { "en": "This isn't for it", "es": "Esto no es para eso" }
+        ],
+        "items": [
+          {
+            "text": { "en": "300 GB of products that everybody looks at", "es": "300 GB de productos que todos miran" },
+            "bin": 0,
+            "why": { "en": "It doesn't fit in one.", "es": "No cabe en una." }
+          },
+          {
+            "text": { "en": "The menu of a chain of 40 restaurants", "es": "El menú de una cadena de 40 restaurantes" },
+            "bin": 1,
+            "why": { "en": "It takes up a few MB.", "es": "Ocupa unos pocos MB." }
+          },
+          {
+            "text": { "en": "The money in each account", "es": "El dinero de cada cuenta" },
+            "bin": 2,
+            "why": { "en": "It can't be lost, or be a bit out of date.", "es": "No se puede perder, ni estar un poco atrasado." }
+          },
+          {
+            "text": { "en": "500,000 questions a second, for a million things", "es": "500,000 preguntas por segundo, por un millón de cosas" },
+            "bin": 0,
+            "why": { "en": "It might fit, but one can't answer them all.", "es": "Quizás quepa, pero una no da abasto." }
+          },
+          {
+            "text": { "en": "Who's logged in to a company with 200 people", "es": "Quién tiene la sesión abierta, en una empresa de 200" },
+            "bin": 1,
+            "why": { "en": "One's more than enough. The copy, in case it breaks.", "es": "Con una sobra. La copia, por si se rompe." }
+          },
+          {
+            "text": { "en": "The only list of who won a raffle", "es": "La única lista de quién ganó un sorteo" },
+            "bin": 2,
+            "why": { "en": "If it isn't anywhere else, it mustn't be here.", "es": "Si no está en ninguna otra parte, aquí no va." }
+          }
+        ]
+      }
+    }
+  ],
   "explain": {
     "en": "### Requirements\n\n**Functional**: `get`, `set` with a TTL, and `delete` on string keys, with values up to ~1 MB. **Non-functional**: sub-millisecond server time, capacity that grows by adding nodes, and no durability promise: it is a cache, so a lost entry is just a miss. What it must never do is fail in a way that sends all traffic to the database at once.\n\nScale (assumed): 240 GB of hot data and 500k operations/s at peak.\n\nQuestions I'd ask:\n\n1. Can every entry be rebuilt from a source of truth, or is this a store in disguise?\n2. What does a miss cost the backend?\n3. Do clients need multi-key operations?\n\n### Node design\n\nEach node is a hash table in RAM with a **memory limit**. When it is full, a write evicts another entry: usually **LRU**, or **LFU** when a few keys dominate and a scan would flush them. TTLs expire lazily on read, plus a background sweep. How applications *use* a cache is in [[caching]].\n\n### Architecture\n\n**Partitioning** maps a key to a node. Memcached servers know nothing about each other: the client hashes keys onto a ring ([[consistent-hashing]]). Redis Cluster hashes every key into one of **16,384 slots** and assigns slots to nodes. **Routing** is done by a smart client that holds the map, or by a proxy that hides it. **Replication** is asynchronous, primary to replica, and a replica is promoted when its primary dies.\n\n### The hard parts\n\n1. **Hot keys.** Hashing spreads keys, not load: one celebrity key still lands on one node.\n2. **A node dies or restarts cold.** Its share of the keys now misses, and the database receives that traffic in one burst.",
     "es": "### Requisitos\n\n**Funcionales**: `get`, `set` con TTL y `delete` sobre keys de texto, con valores de hasta ~1 MB. **No funcionales**: tiempo de servidor por debajo del milisegundo, capacidad que crece agregando nodos y ninguna promesa de durabilidad: es una cache, así que una entrada perdida es solo un miss. Lo que nunca debe hacer es fallar de un modo que mande todo el tráfico a la base de datos de golpe.\n\nEscala (supuesta): 240 GB de datos calientes y 500k operaciones/s en el pico.\n\nPreguntas que haría:\n\n1. ¿Cada entrada se puede reconstruir desde una fuente de verdad, o esto es un almacén disfrazado?\n2. ¿Cuánto le cuesta un miss al backend?\n3. ¿Los clientes necesitan operaciones sobre varias keys?\n\n### Diseño del nodo\n\nCada nodo es una tabla hash en RAM con un **límite de memoria**. Cuando se llena, una escritura desaloja otra entrada: lo usual es **LRU**, o **LFU** cuando unas pocas keys dominan y un escaneo las sacaría. Los TTL expiran de forma perezosa al leer, más un barrido en segundo plano. Cómo *usan* una cache las aplicaciones está en [[caching]].\n\n### Arquitectura\n\nEl **particionamiento** asigna cada key a un nodo. Los servidores de Memcached no saben nada unos de otros: el cliente ubica las keys en un anillo ([[consistent-hashing]]). Redis Cluster lleva cada key a uno de **16,384 slots** y asigna los slots a los nodos. El **enrutamiento** lo hace un cliente inteligente que tiene el mapa, o un proxy que lo esconde. La **replicación** es asíncrona, de primario a réplica, y una réplica se promueve cuando su primario muere.\n\n### Las partes difíciles\n\n1. **Keys calientes.** El hashing reparte keys, no carga: una key famosa igual cae en un solo nodo.\n2. **Un nodo muere o reinicia frío.** Su parte de las keys ahora da miss, y la base de datos recibe ese tráfico en una sola ráfaga."
   },
   "keyPoints": [
-    {
-      "en": "Each node is a hash table with a **memory limit**; when full, it evicts by LRU or LFU.",
-      "es": "Cada nodo es una tabla hash con un **límite de memoria**; cuando se llena, desaloja por LRU o LFU."
-    },
-    {
-      "en": "Redis Cluster maps keys to **16,384 slots** owned by nodes; Memcached clients hash keys onto a ring.",
-      "es": "Redis Cluster asigna las keys a **16,384 slots** repartidos entre los nodos; los clientes de Memcached las ubican en un anillo."
-    },
-    {
-      "en": "A **smart client** reaches the owner in one hop; a proxy keeps clients thin but adds a hop.",
-      "es": "Un **cliente inteligente** llega al dueño en un salto; un proxy deja los clientes simples, pero suma un salto."
-    },
-    {
-      "en": "Replication is **asynchronous**: a failover can lose acknowledged writes, which a cache tolerates.",
-      "es": "La replicación es **asíncrona**: un failover puede perder escrituras ya confirmadas, y una cache lo tolera."
-    },
-    {
-      "en": "Losing 1 of 10 nodes at a 95% hit rate nearly **triples** the database load.",
-      "es": "Perder 1 de 10 nodos con un hit rate de 95% casi **triplica** la carga de la base de datos."
-    }
+    { "en": "**Each machine, a part.** A sum with the name says which one.", "es": "**A cada máquina, una parte.** Una cuenta con el nombre dice cuál." },
+    { "en": "**It has a limit:** when it's full, it forgets what's gone longest unused.", "es": "**Tiene un límite:** cuando se llena, olvida lo que lleva más tiempo sin uso." },
+    { "en": "**One of ten missing** and three times as much reaches the database.", "es": "**Falta una de diez** y a la base de datos le llega el triple." },
+    { "en": "**A stand-in for each one,** that copies a moment later.", "es": "**Un reemplazo para cada una,** que copia un momento después." },
+    { "en": "**Something everybody asks for** goes in each app's own memory.", "es": "**Lo que todos piden** va en la memoria de cada app." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  A[App server] --> SC[\"Smart client<br/>cached slot map\"]\n  SC -->|\"CRC16(key) mod 16384\"| S{\"Slot owner?\"}\n  S --> P1[\"Primary A<br/>slots 0-5460\"]\n  S --> P2[\"Primary B<br/>slots 5461-10922\"]\n  S --> P3[\"Primary C<br/>slots 10923-16383\"]\n  P1 -.->|async replication| R1[Replica A]\n  P2 -.->|async replication| R2[Replica B]\n  P3 -.->|async replication| R3[Replica C]\n  P2 -->|\"MOVED: refresh map\"| SC\n  P3 -->|memory full| E[\"Evict by LRU or LFU\"]\n  R1 -.->|\"primary dies: promote\"| P1",
-    "caption": {
-      "en": "The client computes the slot and goes straight to its owner; a MOVED reply means its map is stale, and a replica takes over when a primary dies.",
-      "es": "El cliente calcula el slot y va directo a su dueño; una respuesta MOVED indica que su mapa está viejo, y una réplica toma el lugar cuando un primario muere."
-    }
+    "code": "flowchart TD\n  A[\"Your app:<br/>the soup?\"] --> S[\"A sum with the<br/>name: 7,214\"]\n  S --> P1[\"Ana<br/>from 0\"]\n  S ==> P2[\"Leo<br/>from 5,461\"]\n  P1 -.-> R1[\"Ana's<br/>stand-in\"]\n  P2 -.->|copies| R2[\"Leo's<br/>stand-in\"]\n  P2 -->|\"doesn't know\"| K[(\"The kitchen:<br/>the database\")]",
+    "caption": { "en": "The sum says whose it is, and you go straight there. What Leo doesn't know, he looks up in the database. If he's missing, his stand-in takes over.", "es": "La cuenta dice de quién es, y vas directo. Lo que Leo no sabe, lo busca en la base de datos. Si falta, entra su reemplazo." }
   },
   "code": {
     "lang": "python",
@@ -61,10 +379,7 @@
     },
     "source": "from binascii import crc_hqx\n\ndef key_slot(key: bytes) -> int:\n    # Hash tag: if the key contains {...}, only that part is hashed, so\n    # user:{42}:cart and user:{42}:profile share a slot and multi-key ops work.\n    start = key.find(b\"{\")\n    if start != -1:\n        end = key.find(b\"}\", start + 1)\n        if end > start + 1:\n            key = key[start + 1:end]\n    return crc_hqx(key, 0) % 16384          # CRC16-XMODEM; key_slot(b\"foo\") == 12182\n\nclass SmartClient:\n    def __init__(self, seed_node):\n        self.slots = fetch_slot_map(seed_node)      # CLUSTER SHARDS: slot -> primary\n\n    def call(self, cmd: str, key: bytes, *args, max_redirects: int = 5):\n        node = self.slots[key_slot(key)]            # one hop, no proxy\n        for _ in range(max_redirects):\n            reply = node.send(cmd, key, *args)\n            if reply.is_error(\"MOVED\"):             # slot has a new owner: my map is stale\n                self.slots = fetch_slot_map(node)\n                node = self.slots[key_slot(key)]\n            elif reply.is_error(\"ASK\"):             # slot is mid-migration: one-off hop,\n                node = connect(reply.address)       # and the map stays as it is\n                node.send(\"ASKING\")\n            else:\n                return reply\n        raise RuntimeError(\"too many redirects: the cluster is reconfiguring\")"
   },
-  "example": {
-    "en": "A cluster of 10 primaries serves reads at a **95% hit rate**, so the database sees 5% of them. One node dies with no replica. Its 10% of the keys now always miss: database load becomes 10% + 90% × 5% = **14.5%** of reads, **2.9×** normal, within seconds.\n\nWith a replica, promotion takes the node timeout plus a second or two, and only writes not yet replicated are lost. With a spare *gutter* pool, as Facebook runs, clients send the dead node's keys there instead: each key misses once, then hits.",
-    "es": "Un clúster de 10 primarios atiende las lecturas con un **hit rate de 95%**, así que la base de datos ve el 5%. Un nodo muere y no tiene réplica. Su 10% de las keys ahora siempre da miss: la carga de la base pasa a 10% + 90% × 5% = **14.5%** de las lecturas, **2.9×** lo normal, en segundos.\n\nCon una réplica, la promoción tarda el timeout del nodo más uno o dos segundos, y solo se pierden las escrituras que aún no se habían replicado. Con un pool *gutter* de reserva, como el de Facebook, los clientes mandan ahí las keys del nodo muerto: cada key da miss una vez y después hit."
-  },
+  "example": { "en": "Ten machines answer **95 out of 100** questions from memory. The database gets the other 5.\n\n**One breaks down, with no stand-in.** Its tenth of the questions now always goes to the database: 10, plus 5% of the other 90. That's **14.5 out of 100**: nearly three times as many, all of a sudden.\n\n**With a stand-in**, it takes over in a couple of seconds or so. Only the last few changes are lost.\n\n**With a few spare machines**, as at Facebook, whatever belonged to the fallen one is asked there. Each thing goes to the database once, and after that it's in memory again.", "es": "Diez máquinas responden de memoria **95 de cada 100** preguntas. A la base de datos le llegan las otras 5.\n\n**Se rompe una, sin reemplazo.** Su décima parte de las preguntas ahora va siempre a la base de datos: 10, más el 5% de las otras 90. Son **14.5 de cada 100**: casi el triple, de golpe.\n\n**Con un reemplazo**, entra en un par de segundos, más o menos. Solo se pierden los últimos cambios.\n\n**Con unas pocas máquinas de repuesto**, como en Facebook, lo que era de la caída se pregunta ahí. Cada cosa va una vez a la base de datos, y después ya está otra vez en memoria." },
   "deepDive": [
     {
       "title": {

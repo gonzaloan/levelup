@@ -378,6 +378,24 @@ function lessonStep(f, x, t, list, E) {
     if (!(s.tries >= 3 && s.tries <= 6)) E(`${f}.show.tries: want 3-6`);
   } else if (s?.kind === "sift") {
     if (!(s.n === 200 && s.bad?.length === 3 && s.bad[0] === 0 && s.bad[2] <= 100 && s.catches > 50 && s.clears > 50) || !rising(s.bad)) E(`${f}.show: want 200 people, three rising counts from 0, and how often it's right`);
+  } else if (s?.kind === "scoops") {
+    if (s.stands !== 4 || !(s.limit > s.stands && s.limit < 2 * s.stands)) E(`${f}.show: want four stands, and a limit that isn't reached in the first round but is in the second`);
+  } else if (s?.kind === "doorsteps") {
+    const key = (x) => `${x.house}.${x.page}`; if (s.helpers !== 3 || s.houses?.[0] !== "Ana" || new Set(s.found?.map(key)).size !== s.found?.length - 2 || s.found.slice(0, 3).some((x) => x.house !== 0) || s.found.some((x) => !s.houses[x.house])) E(`${f}.show: want three helpers, a list with two repeats, and Ana's three first recipes at the top`);
+  } else if (s?.kind === "keepers") {
+    if (s.people?.length !== 3) E(`${f}.show.people: want three (the texts say so)`); for (const k of ["before", "now"]) t(`${f}.show.${k}`, s[k], { max: 8, es: false });
+  } else if (s?.kind === "menu") {
+    if (s.waiters !== 10 || s.knows !== 95 || !(s.soup > 0 && s.soup < 100) || !(s.most > 5 && s.most < 14.5)) E(`${f}.show: want ten waiters who know 95%, and a kitchen that can take a normal day but not one with a waiter missing`);
+  } else if (s?.kind === "till") {
+    if (!(s.price > 0)) E(`${f}.show.price: want what a cake costs`);
+  } else if (s?.kind === "courier") {
+    if (!(s.from >= s.n && s.n > 0 && s.to > 0)) E(`${f}.show: want somebody with enough money`);
+  } else if (s?.kind === "jackets") {
+    if (s.seats !== 3 || s.mins !== 10 || s.fans?.map((x) => x.who).join() !== "Maya,Leo,Sara,Tom" || s.fans.filter((x) => x.pays === null).length !== 1) E(`${f}.show: want three seats, jackets for 10 minutes, and Maya, Leo (who doesn't come back), Sara and Tom`);
+  } else if (s?.kind === "supper") {
+    if (Object.keys(s).length !== 1) E(`${f}.show: takes nothing`);
+  } else if (s?.kind === "scissors") {
+    for (const k of ["text", "more", "first"]) { t(`${f}.show.${k}`, s[k], { max: 14, es: false }); for (const l of ["en", "es"]) if (!s[k]?.[l]?.endsWith(", ")) E(`${f}.show.${k}.${l}: want it to end with a comma and a space`); } for (const l of ["en", "es"]) if (!s.text?.[l]?.includes(s.swap?.[0]?.[l]) || s.swap[0][l].length !== s.swap[1]?.[l]?.length) E(`${f}.show.swap: want a ${l} word of the list and another of the same length`);
   } else if (s?.kind === "coats") {
     const twin = s.luck?.findIndex((x, k) => s.luck.indexOf(x) !== k); if (s.luck?.length !== 10 || s.luck.some((x) => !(x >= 1 && x <= 50)) || twin !== 8 || s.seconds?.length !== 3 || !(s.seconds[1] > s.seconds[0] && s.seconds[2] === s.seconds[0])) E(`${f}.show: want ten numbers from 1 to 50 whose ninth is the first repeat, and three times: the shared notebook is the slow one`);
   } else if (s?.kind === "postcards") {
