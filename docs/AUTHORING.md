@@ -124,6 +124,12 @@ before its diagram.
   the two, until all five are in order), `shelf` (sales against how many people saw it), `stalls` (20 lunches in three
   places), `stencil` (3 × 3 dots that slide over a drawing), `party` (photos and words that move closer), `develop` (a
   drawing out of pure noise, in one step or in ten).
+- **About looking after a model:** `upkeep` (a year with a green light: only you can look at whether it's still right), `asof`
+  (what the board said at minute 30), `twins` (two columns with the same average, and rows that don't match), `shift` (who
+  comes in each week, with the real PSI), `labels` (what to write on a box before you need it), `bake` (the best cake, and
+  then the same recipe that comes out worse), `dials` (five dials, room for three, days without knowing), `counter` (before
+  opening, when they ask, or half and half), `feed` (a page that ends up looking too much like you), `pipes` (one filter,
+  and how many houses get mud).
 - In a row of steps (`chips`), `at` is where you are now; `mark` is red, only for something that goes wrong.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.

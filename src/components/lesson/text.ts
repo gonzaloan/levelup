@@ -344,6 +344,44 @@ export const T = {
       q: "What do you ask for?", any: "Nothing", steps: "In how many steps?", n: (n: number): string => (n === 1 ? "1 step" : `${n} steps`), noise: (n: number): string => `Dots, after removing noise ${n} times`, start: "This is pure noise, like a TV with no signal. There's no drawing hidden in it.", going: "It removes a bit of noise, looks again, and corrects.", clean: "Remove noise", other: "Start from other noise",
       is: (x: string): string => `Out came: ${x.toLowerCase()}.`, free: "You didn't ask for anything: with other noise, another one may come out.", asked: "With the same noise, but asking for something, it goes that way.", blur: "It's a blur.", mix: "In a single step it can't decide, so it draws the average of all the ones it knows.",
     },
+    upkeep: {
+      lamp: "The light: green. It answers in a tenth of a second.", year: "How often it's right, month by month", month: (n: number, v: number | null): string => (v === null ? `Month ${n}: you don't know` : `Month ${n}: right ${v} times of 100`),
+      start: "It's just been put to work. The light is green. Now let the months go by.", quiet: "The light is still green. Nobody has complained. How is it doing? You don't know.", fine: (v: number): string => `It's right ${v} times of 100. All good, for now.`, worse: (v: number): string => `It's right ${v} times of 100! And the light is still green.`, taught: "It has just studied what happened lately. Like new.",
+      kept: (v: number, n: number): string => `It was right ${v} times of 100, on average, and you taught it again ${n === 1 ? "once" : `${n} times`}.`, left: (v: number, z: number): string => `It was right ${v} times of 100, on average, and ended the year at ${z}.`, how: "You looked now and then, and you didn't wait for someone to complain.", why: "The light was green all year: it only says that it answers, not that it's right.",
+      next: "Next month", look: "Look at how it's doing", teach: "Teach it again", at: (a: number, b: number): string => `Month ${a} of ${b}`,
+    },
+    asof: {
+      q: (n: number): string => `It's minute ${n}. What does the board say?`, drawn: (x: string, n: number): string => `The match, with its scores: ${x}. You're at minute ${n}`, start: "The grey part hasn't happened yet, even if you can see it here.", right: (n: number): string => `That's it: it was the last one written, at minute ${n}.`,
+      future: "You're reading the future!", later: (a: number, b: number): string => `That goal came at minute ${a}, and it's only minute ${b}.`, past: (n: number): string => `That one was already old: there was another goal at minute ${n}.`, over: "Three moments", done: (a: number, b: number): string => `${a} of ${b} right.`, why: "The rule is always the same: the last thing that was written before that moment.", n: (a: number, b: number): string => `${a} of ${b}`,
+    },
+    twins: {
+      q: "Which clue do you check?", how: "How do you compare?", mean: "The averages", rows: "Order by order", order: "Order", average: "Average", study: "It studied", live: "It gets now", alike: "The averages are the same. Is that enough?", differ: (a: number, b: number): string => `They don't match in ${a} of ${b} orders.`, same: "The same number in every order.",
+      blame: "It's this one", no: "This one matches in every order. Try another one.", found: (x: string): string => `It was “${x}”.`,
+    },
+    shift: {
+      week: (n: number): string => `Week ${n}`, was: "Last year", now: "This week", of: (a: number, b: number): string => `${a} → ${b}`, q: "Is it the same public as last year?", levels: ["The same", "It's changing", "It's another one"], start: "Of every 100 people who come in. Every week is a bit different: when is it too much?", is: (v: string): string => `The number is ${v}.`,
+      notes: ["Below 0.1 it's just the usual ups and downs.", "Between 0.1 and 0.25 something is moving. Take a look.", "Above 0.25 it's no longer the same public. The model studied another one."], next: "Next week", n: (a: number, b: number): string => `${a} of ${b}`,
+    },
+    labels: {
+      q: (n: number): string => `What do you write on each box? You have room for ${n} things.`, start: "You make soup every week and freeze it. In a month, all the boxes will look the same.", shut: "Close the freezer", done: (a: number, b: number): string => `You can answer ${a} of ${b}.`, all: "Everything you need to go back, to do it again and to know what broke.", some: "The rest isn't written anywhere, and nobody remembers it.", n: (a: number, b: number): string => `${a} of ${b}`,
+    },
+    bake: {
+      sugar: "Sugar", time: "In the oven", bake: "Bake it", cake: "Cake", recipe: "Recipe", flour: "Flour", mark: "Mark", bags: ["old bag", "new bag"], start: (n: number): string => `You have ${n} tries to find the best cake. You write everything down.`, got: (v: number): string => `It got ${v} out of 100. Change something, and try again.`, repeat: (v: number): string => `Your best cake got ${v}. Tomorrow you have guests: make the same one.`, twice: "Make the best one again",
+      odd: (a: number, b: number): string => `The same recipe, and it got ${b} instead of ${a}!`, why: "The bag of flour had run out, and you opened another one. That wasn't in your notes, because nobody had chosen it.", n: (a: number, b: number): string => `${a} of ${b}`,
+    },
+    dials: {
+      q: (n: number): string => `Which ${n} do you put in?`, start: "You can't look at everything. In a month, four things are going to go wrong.", run: "Start the month", day: (n: number, x: string): string => `Day ${n}, thanks to “${x}”`, never: (n: number): string => `Nobody noticed it in ${n} days`, blind: (n: number): string => `${n} days without knowing, adding up the four.`, best: "It can't be done better with three: one for the service, one for the data and one for the business.", more: "It can be done with fewer. Change one of them.", n: (a: number, b: number): string => `${a} of ${b}`,
+    },
+    counter: {
+      item: (x: string, n: number): string => `${x} (${n} people)`, ways: ["Before opening", "When they ask", "Half and half"], happy: "People who leave happy", thrown: "What you throw away", of: (a: number, b: number): string => `${a} of ${b}`, start: "Now you make everything before opening. Change one thing at a time, and look at the two bars.", best: "That's the best day you can have.", why: "What's the same for everyone, beforehand. What's different for each person, when they ask. And almost everything else, half and half.",
+    },
+    feed: {
+      q: "Which one do you watch?", end: "Your page, after six videos", start: "A new app, and it doesn't know you. Choose the one you like the most.", going: "The page has changed a bit, to look like you. Choose again.", again: "The same app, but the last place is always for something else.", left: (a: number, b: number): string => (a === 1 ? `There's only 1 topic left, of ${b}.` : `There are ${a} topics on the page, of ${b}.`),
+      never: (x: string): string => `And you never saw anything about ${x}. The app doesn't know whether you like it, because it never showed it to you.`, opened: "And you've seen all of them at some point. One place was enough for that.", with: "Leave one place for something else", without: "Without that place", n: (a: number, b: number): string => `${a} of ${b} videos`,
+    },
+    pipes: {
+      q: "Where do you put the only filter?", none: "Nowhere", filter: "filter", dirty: "with mud", clean: "clean", start: "One of the two rivers brings mud when it rains.", rain: "It rains", hit: (a: number, b: number): string => (a === 0 ? "No house gets mud." : a === b ? `Mud in all ${b} houses.` : `Mud in ${a} of ${b} houses.`), alone: "Whatever comes in at the top gets to everyone.",
+    },
     verify: {
       sources: "The sources", answer: "The answer", keep: "Leave it", drop: "Remove it", quote: (x: string): string => `Quote: “${x}”`, look: "Look again.",
       fine: (id: string): string => `${id} exists, the sentence is there, and it says that.`, "no-source": (id: string): string => `${id} doesn't exist. A program catches this one.`, "no-quote": (id: string): string => `That sentence isn't in ${id}. A program catches this one.`,
@@ -691,6 +729,44 @@ export const T = {
     develop: {
       q: "¿Qué le pides?", any: "Nada", steps: "¿En cuántos pasos?", n: (n: number): string => (n === 1 ? "1 paso" : `${n} pasos`), noise: (n: number): string => `Puntos, después de quitar ruido ${n} veces`, start: "Esto es puro ruido, como una tele sin señal. No hay ningún dibujo escondido.", going: "Quita un poco de ruido, vuelve a mirar y corrige.", clean: "Quitar ruido", other: "Empezar desde otro ruido",
       is: (x: string): string => `Salió: ${x.toLowerCase()}.`, free: "No pediste nada: con otro ruido, puede salir otro.", asked: "Con el mismo ruido, pero pidiendo algo, se va hacia ahí.", blur: "Es una mancha.", mix: "En un solo paso no puede decidirse, así que dibuja el promedio de todos los que conoce.",
+    },
+    upkeep: {
+      lamp: "La luz: verde. Responde en una décima de segundo.", year: "Cuánto acierta, mes a mes", month: (n: number, v: number | null): string => (v === null ? `Mes ${n}: no lo sabes` : `Mes ${n}: acierta ${v} de cada 100`),
+      start: "Acaba de empezar a trabajar. La luz está verde. Ahora deja pasar los meses.", quiet: "La luz sigue verde. Nadie se ha quejado. ¿Cómo le está yendo? No lo sabes.", fine: (v: number): string => `Acierta ${v} de cada 100. Todo bien, por ahora.`, worse: (v: number): string => `¡Acierta ${v} de cada 100! Y la luz sigue verde.`, taught: "Acaba de estudiar lo que pasó en este tiempo. Quedó como nuevo.",
+      kept: (v: number, n: number): string => `Acertó ${v} de cada 100, en promedio, y le volviste a enseñar ${n === 1 ? "una vez" : `${n} veces`}.`, left: (v: number, z: number): string => `Acertó ${v} de cada 100, en promedio, y terminó el año en ${z}.`, how: "Miraste cada cierto tiempo, y no esperaste a que alguien se quejara.", why: "La luz estuvo verde todo el año: solo dice que responde, no que acierta.",
+      next: "Pasar un mes", look: "Mirar cómo le va", teach: "Volver a enseñarle", at: (a: number, b: number): string => `Mes ${a} de ${b}`,
+    },
+    asof: {
+      q: (n: number): string => `Es el minuto ${n}. ¿Qué dice el marcador?`, drawn: (x: string, n: number): string => `El partido, con sus marcadores: ${x}. Vas en el minuto ${n}`, start: "La parte gris todavía no ha pasado, aunque aquí la veas.", right: (n: number): string => `Eso es: fue lo último que se escribió, en el minuto ${n}.`,
+      future: "¡Estás leyendo el futuro!", later: (a: number, b: number): string => `Ese gol fue en el minuto ${a}, y apenas vas en el ${b}.`, past: (n: number): string => `Ese ya era viejo: hubo otro gol en el minuto ${n}.`, over: "Tres momentos", done: (a: number, b: number): string => `${a} de ${b} bien.`, why: "La regla es siempre la misma: lo último que se escribió antes de ese momento.", n: (a: number, b: number): string => `${a} de ${b}`,
+    },
+    twins: {
+      q: "¿Qué pista revisas?", how: "¿Cómo comparas?", mean: "Los promedios", rows: "Pedido por pedido", order: "Pedido", average: "Promedio", study: "Estudió", live: "Recibe hoy", alike: "Los promedios son iguales. ¿Con eso basta?", differ: (a: number, b: number): string => `No coinciden en ${a} de ${b} pedidos.`, same: "El mismo número en todos los pedidos.",
+      blame: "Es esta", no: "Esta coincide en todos los pedidos. Prueba con otra.", found: (x: string): string => `Era «${x}».`,
+    },
+    shift: {
+      week: (n: number): string => `Semana ${n}`, was: "El año pasado", now: "Esta semana", of: (a: number, b: number): string => `${a} → ${b}`, q: "¿Es el mismo público del año pasado?", levels: ["El mismo", "Está cambiando", "Ya es otro"], start: "De cada 100 personas que entran. Cada semana es un poco distinta: ¿cuándo es demasiado?", is: (v: string): string => `El número es ${v}.`,
+      notes: ["Por debajo de 0.1 son los altibajos de siempre.", "Entre 0.1 y 0.25 algo se está moviendo. Échale una mirada.", "Por encima de 0.25 ya no es el mismo público. El modelo estudió otro."], next: "Otra semana", n: (a: number, b: number): string => `${a} de ${b}`,
+    },
+    labels: {
+      q: (n: number): string => `¿Qué escribes en cada caja? Caben ${n} cosas.`, start: "Haces sopa cada semana y la congelas. En un mes, todas las cajas se van a ver iguales.", shut: "Cerrar el congelador", done: (a: number, b: number): string => `Puedes responder ${a} de ${b}.`, all: "Todo lo que necesitas para volver atrás, para repetirla y para saber qué falló.", some: "Lo demás no está escrito en ninguna parte, y nadie se acuerda.", n: (a: number, b: number): string => `${a} de ${b}`,
+    },
+    bake: {
+      sugar: "Azúcar", time: "En el horno", bake: "Hornear", cake: "Pastel", recipe: "Receta", flour: "Harina", mark: "Nota", bags: ["bolsa vieja", "bolsa nueva"], start: (n: number): string => `Tienes ${n} intentos para encontrar el mejor pastel. Vas anotando todo.`, got: (v: number): string => `Sacó ${v} de 100. Cambia algo, y prueba otra vez.`, repeat: (v: number): string => `Tu mejor pastel sacó ${v}. Mañana vienen invitados: haz el mismo.`, twice: "Repetir el mejor",
+      odd: (a: number, b: number): string => `¡La misma receta, y sacó ${b} en vez de ${a}!`, why: "Se había acabado la bolsa de harina, y abriste otra. Eso no estaba en tus notas, porque nadie lo había elegido.", n: (a: number, b: number): string => `${a} de ${b}`,
+    },
+    dials: {
+      q: (n: number): string => `¿Cuáles ${n} instalas?`, start: "No puedes mirarlo todo. En un mes, cuatro cosas van a salir mal.", run: "Empezar el mes", day: (n: number, x: string): string => `Día ${n}, gracias a «${x}»`, never: (n: number): string => `Nadie lo notó en ${n} días`, blind: (n: number): string => `${n} días sin saberlo, sumando las cuatro.`, best: "Con tres no se puede mejor: uno para el servicio, uno para los datos y uno para el negocio.", more: "Se puede con menos. Cambia uno.", n: (a: number, b: number): string => `${a} de ${b}`,
+    },
+    counter: {
+      item: (x: string, n: number): string => `${x} (${n} personas)`, ways: ["Antes de abrir", "Cuando lo piden", "Mitad y mitad"], happy: "Personas que se van contentas", thrown: "Lo que tiras", of: (a: number, b: number): string => `${a} de ${b}`, start: "Ahora lo haces todo antes de abrir. Cambia una cosa a la vez, y mira las dos barras.", best: "Es el mejor día que puedes tener.", why: "Lo que es igual para todos, antes. Lo que es distinto para cada persona, cuando lo pide. Y casi todo lo demás, mitad y mitad.",
+    },
+    feed: {
+      q: "¿Cuál ves?", end: "Tu página, después de seis videos", start: "Una app nueva, que no te conoce. Elige el que más te guste.", going: "La página cambió un poco, para parecerse a ti. Elige otra vez.", again: "La misma app, pero el último lugar es siempre para otra cosa.", left: (a: number, b: number): string => (a === 1 ? `Queda solo 1 tema, de ${b}.` : `Hay ${a} temas en la página, de ${b}.`),
+      never: (x: string): string => `Y nunca viste nada de ${x}. La app no sabe si te gusta, porque nunca te lo mostró.`, opened: "Y en algún momento los viste todos. Bastó con un solo lugar.", with: "Dejar un lugar para otra cosa", without: "Sin ese lugar", n: (a: number, b: number): string => `${a} de ${b} videos`,
+    },
+    pipes: {
+      q: "¿Dónde pones el único filtro?", none: "En ninguna parte", filter: "filtro", dirty: "con barro", clean: "limpia", start: "Uno de los dos ríos trae barro cuando llueve.", rain: "Llueve", hit: (a: number, b: number): string => (a === 0 ? "A ninguna casa le llega barro." : a === b ? `Barro en las ${b} casas.` : `Barro en ${a} de ${b} casas.`), alone: "Lo que entra arriba les llega a todos.",
     },
     verify: {
       sources: "Las fuentes", answer: "La respuesta", keep: "Dejarla", drop: "Quitarla", quote: (x: string): string => `Cita: «${x}»`, look: "Mira de nuevo.",

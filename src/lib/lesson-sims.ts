@@ -743,3 +743,35 @@ export function develop(drawings: number[][], seed: number, steps: number): { no
   }
   return out;
 }
+
+/** How often a model is right in a given month, when it was last taught in month `taught`: the world moves a bit each month. */
+export const upkeep = (top: number, falls: number[], taught: number, month: number) => Math.max(40, top - falls.slice(taught, month).reduce((a, b) => a + b, 0));
+
+/** What was known at a given moment: the last thing written before it (or -1). */
+export const asOf = (writes: number[], at: number) => writes.reduce((a, w, k) => (w <= at && (a < 0 || w >= writes[a]) ? k : a), -1);
+
+/** How many rows of two columns disagree, and how far apart their averages are. */
+export const twins = (a: number[], b: number[]) => ({ differ: a.filter((v, k) => v !== b[k]).length, means: [a, b].map((x) => x.reduce((p, q) => p + q, 0) / x.length) });
+
+/** PSI: how much a mix has changed from a reference, both in percent. */
+export const psi = (before: number[], now: number[]) => before.reduce((a, b, k) => { const p = Math.max(b, 0.01) / 100, q = Math.max(now[k], 0.01) / 100; return a + (q - p) * Math.log(q / p); }, 0);
+
+/** The day somebody finds out: the first dial that moves, or the last day of the month. */
+export const noticed = (days: (number | null)[], dials: number[], end: number) => Math.min(end, ...dials.map((d) => days[d] ?? end));
+
+/** The next page of videos: the one you liked takes the place of a topic you've liked less. With `fresh`, the last place always goes to something that isn't there. */
+export function nextFeed(cards: number[], likes: number[], topics: number, fresh: boolean, round: number) {
+  const liked = likes.at(-1)!, count = (t: number) => likes.filter((x) => x === t).length, fixed = fresh ? cards.length - 1 : cards.length, out = [...cards];
+  let at = -1;
+  for (let k = fixed - 1; k >= 0; k--) if (out[k] !== liked && (at < 0 || count(out[k]) < count(out[at]))) at = k;
+  if (at >= 0) out[at] = liked;
+  if (fresh) { const shown = out.slice(0, fixed), rest = Array.from({ length: topics }, (_, k) => k).filter((k) => !shown.includes(k)); out[fixed] = rest[(topics - 1 - round + 10 * rest.length) % rest.length]; }
+  return out;
+}
+
+/** Which pipes carry mud, if it comes in at `mud` and there's a filter at `filter` (each node after the ones it drinks from). */
+export function muddy(nodes: { from: number[] }[], mud: number, filter: number) {
+  const dirty: boolean[] = [];
+  nodes.forEach((n, k) => { dirty.push(k !== filter && (k === mud || n.from.some((f) => dirty[f]))); });
+  return dirty;
+}

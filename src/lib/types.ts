@@ -115,6 +115,16 @@ export interface LessonStep {
     | { kind: "tally"; cases: { label: I18n; answers: string[]; right: string; note: I18n }[] }
     | { kind: "tune"; rows: I18n[]; cols: I18n[]; mine: number[][]; others: number[][]; tries: number }
     | { kind: "sift"; n: number; bad: number[]; catches: number; clears: number }
+    | { kind: "upkeep"; top: number; falls: number[] }
+    | { kind: "asof"; writes: { at: number; text: string }[]; asks: number[]; end: number }
+    | { kind: "twins"; rows: string[]; clues: { label: I18n; study: number[]; live: number[] }[]; why: I18n }
+    | { kind: "shift"; groups: I18n[]; before: number[]; weeks: number[][] }
+    | { kind: "labels"; labels: I18n[]; room: number; asks: { text: I18n; needs: number; yes: I18n; no: I18n }[] }
+    | { kind: "bake"; sugar: I18n[]; time: I18n[]; marks: number[][]; other: number[][]; tries: number }
+    | { kind: "dials"; dials: I18n[]; room: number; cases: { text: I18n; days: (number | null)[] }[]; end: number }
+    | { kind: "counter"; items: { label: I18n; people: number; ways: { happy: number; thrown: number; note: I18n }[] }[] }
+    | { kind: "feed"; topics: { face: string; label: I18n }[]; rounds: number }
+    | { kind: "pipes"; nodes: { label: I18n; from: number[] }[]; mud: number; filters: { at: number; label: I18n; note: I18n }[] }
     | { kind: "curve"; known: { x: number; y: number }[]; fresh: { x: number; y: number }[]; bends: number[] }
     | { kind: "downhill"; start: number; strides: number[] }
     | { kind: "nights"; practice: number[]; exam: number[] }

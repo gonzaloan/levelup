@@ -346,6 +346,33 @@ test("the lessons about bigger agents can be played: table, crew, drafts, plan, 
   await expect(step(0)).toContainText("would have been a single call");
 });
 
+test("the lessons about looking after a model can be played: a year, a match, twin columns, a café, a freezer, a cake, dials, a bakery, videos, pipes", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  await page.goto("/en/c/ml-lifecycle/");
+  for (let k = 0; k < 12; k++) await press(0, "Next month"); await expect(step(0)).toContainText("and ended the year at 46."); await press(0, "Again");
+  for (let k = 0; k < 12; k++) { if (k === 5 || k === 9) await press(0, "Teach it again"); await press(0, "Next month"); } await expect(step(0)).toContainText("you taught it again 2 times.");
+  await page.goto("/en/c/feature-store/");
+  await press(0, "1–2"); await expect(step(0)).toContainText("You're reading the future!"); await press(0, "Next"); await press(0, "1–1"); await expect(step(0)).toContainText("the last one written, at minute 41.");
+  await page.goto("/en/c/training-serving-skew/");
+  await press(0, "Orders in the queue"); await expect(step(0)).toContainText("The averages are the same."); await press(0, "Order by order"); await expect(step(0)).toContainText("They don't match in 4 of 5 orders."); await press(0, "It's this one"); await expect(step(0)).toContainText("It was “Orders in the queue”.");
+  await page.goto("/en/c/drift/");
+  for (const [k, v] of ["0.00", "0.01", "0.13", "0.31"].entries()) { await press(0, ["The same", "The same", "It's changing", "It's another one"][k]); await expect(step(0)).toContainText(`The number is ${v}.`); if (k < 3) await press(0, "Next week"); }
+  await page.goto("/en/c/model-registry/");
+  for (const x of ["The date", "The recipe", "What went into it", "That someone tasted it"]) await press(0, x); await press(0, "Close the freezer"); await expect(step(0)).toContainText("You can answer 4 of 4.");
+  await page.goto("/en/c/experiment-tracking/");
+  await press(0, "Medium"); await press(0, "30 min"); for (let k = 0; k < 4; k++) await press(0, "Bake it"); await press(0, "Make the best one again"); await expect(step(0)).toContainText("it got 61 instead of 86!");
+  await page.goto("/en/c/ml-monitoring/");
+  for (const x of ["Does it answer, and fast?", "Do the data arrive complete?", "How is the shop doing?"]) await press(0, x); await press(0, "Start the month"); await expect(step(0)).toContainText("It can't be done better with three");
+  await page.goto("/en/c/batch-vs-realtime/");
+  await step(0).getByRole("button", { name: "When they ask" }).nth(1).click(); await step(0).getByRole("button", { name: "Half and half" }).nth(2).click(); await expect(step(0)).toContainText("That's the best day you can have.");
+  await page.goto("/en/c/recsys/");
+  const video = step(0).locator("[class*=videos] button").first(); for (let k = 0; k < 6; k++) await video.click(); await expect(step(0)).toContainText("you never saw anything about space");
+  await press(0, "Leave one place for something else"); for (let k = 0; k < 6; k++) await video.click(); await expect(step(0)).toContainText("you've seen all of them at some point");
+  await page.goto("/en/c/data-platform/");
+  await press(0, "It rains"); await expect(step(0)).toContainText("Mud in all 3 houses."); await press(0, "At the river"); await press(0, "It rains"); await expect(step(0)).toContainText("No house gets mud.");
+});
+
 test("the lessons about how models learn can be played: pizza, fog, exam, sheep, rent, orders, umbrella, tastes, lunches, stencil, party, noise", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();

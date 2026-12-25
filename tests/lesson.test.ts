@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { DISGUISES, agree, arrive, atCut, beaten, bestDraft, bestQuestion, bill, binder, blocked, bm25, boost, border, brew, chances, checkQuote, choose, connectors, cover, crew, curve, develop, disguise, downhill, duel, enters, explore, fewest, flagged, flatten, fooled, gate, giveBack, goodSide, grade, guesses, halves, hop, imitate, inARow, jot, lasts, layout, ledger, legs, load, lunches, marked, meets, mergePair, mingle, misses, napkin, nearest, offBy, onTable, outer, pairCounts, picks, pieces, powerCuts, quota, ranking, readPage, remembered, repeats, replan, rerank, resend, resync, reused, ride, route, rrf, rush, sample, schedule, scribble, seating, send, shade, share, shrink, sift, sold, squeeze, stall, stamp, streak, tally, terms, thompson, topP, triage, truly, typical, umbrella, under, wander, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
+import { DISGUISES, agree, arrive, asOf, atCut, beaten, bestDraft, bestQuestion, bill, binder, blocked, bm25, boost, border, brew, chances, checkQuote, choose, connectors, cover, crew, curve, develop, disguise, downhill, duel, enters, explore, fewest, flagged, flatten, fooled, gate, giveBack, goodSide, grade, guesses, halves, hop, imitate, inARow, jot, lasts, layout, ledger, legs, load, lunches, marked, meets, mergePair, mingle, misses, muddy, napkin, nearest, nextFeed, noticed, offBy, onTable, outer, pairCounts, picks, pieces, powerCuts, psi, quota, ranking, readPage, remembered, repeats, replan, rerank, resend, resync, reused, ride, route, rrf, rush, sample, schedule, scribble, seating, send, shade, share, shrink, sift, sold, squeeze, stall, stamp, streak, tally, terms, thompson, topP, triage, truly, twins, typical, umbrella, under, upkeep, wander, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -1020,6 +1020,60 @@ describe("lessons about how models learn", () => {
   });
 });
 
+describe("lessons about looking after a model", () => {
+  const range = (n: number) => Array.from({ length: n }, (_, k) => k);
+
+  it("alone it ends the year at 46, and taught twice it stays near the top", () => {
+    const [{ top, falls }] = shows("ml-lifecycle", "upkeep"), year = (teach: number[]) => range(12).map((m) => upkeep(top, falls, Math.max(0, ...teach.filter((x) => x <= m)), m)), mean = (v: number[]) => v.reduce((a, b) => a + b) / v.length;
+    expect(year([])[11]).toBe(46); expect(mean(year([]))).toBeLessThan(75); expect(mean(year([5, 9]))).toBeGreaterThan(84.5); expect(Math.max(...falls)).toBe(falls[4]); // the school, in May
+  });
+
+  it("the board at each minute is the last thing written, never the next", () => {
+    const [{ writes, asks }] = shows("feature-store", "asof"), at = writes.map((w) => w.at); expect(asks.map((a) => writes[asOf(at, a)].text)).toEqual(["1–0", "1–1", "1–2"]); expect(asOf(at, -1)).toBe(-1);
+  });
+
+  it("the guilty clue has the same average, and almost every row is different", () => {
+    const [{ clues }] = shows("training-serving-skew", "twins"), r = clues.map((c) => twins(c.study, c.live)); expect(r.map((x) => x.differ)).toEqual([0, 0, 4]); for (const x of r) expect(x.means[0]).toBeCloseTo(x.means[1]); expect(r[2].means[0]).toBe(5);
+  });
+
+  it("the public changes a bit each week, until it's another one", () => {
+    const [{ before, weeks }] = shows("drift", "shift"); expect(weeks.map((w) => psi(before, w).toFixed(2))).toEqual(["0.00", "0.01", "0.13", "0.31"]); expect(psi(before, before)).toBe(0);
+  });
+
+  it("each question about the box needs a different thing on the label", () => {
+    const [{ labels, room, asks }] = shows("model-registry", "labels"); expect(new Set(asks.map((a) => a.needs)).size).toBe(room); expect(labels.length).toBeGreaterThan(room);
+    const [{ actions, end }] = shows("model-registry", "quest"), done: number[] = []; for (const k of [1, 0, 3, 2]) { expect(actions[k].needs.every((x) => done.includes(x))).toBe(true); done.push(k); } expect(done.at(-1)).toBe(end);
+  });
+
+  it("whichever cake is the best of your four, the other flour makes it worse", () => {
+    const [{ marks, other }] = shows("experiment-tracking", "bake"); marks.forEach((r, i) => r.forEach((v, j) => expect(v - other[i][j]).toBeGreaterThanOrEqual(10)));
+    const swing = (p: number, n: number) => Math.round(196 * Math.sqrt((p * (1 - p)) / n)); expect([swing(0.8, 100), swing(0.5, 100), swing(0.5, 400), swing(0.5, 10_000)]).toEqual([8, 10, 5, 1]);
+  });
+
+  it("there's only one best set of three dials: the service, the data and the business", () => {
+    const [{ dials, cases, end, room }] = shows("ml-monitoring", "dials"), sets = range(2 ** dials.length).map((b) => range(dials.length).filter((k) => b & (1 << k))).filter((d) => d.length === room);
+    const blind = sets.map((d) => cases.reduce((a, c) => a + noticed(c.days, d, end), 0)), best = Math.min(...blind); expect(sets.filter((_, k) => blind[k] === best)).toEqual([[0, 1, 4]]);
+  });
+
+  it("each way of preparing things wins with one product", () => {
+    const [{ items }] = shows("batch-vs-realtime", "counter"); expect(items.map((x) => x.ways.findIndex((w) => w.happy === Math.max(...x.ways.map((v) => v.happy))))).toEqual([0, 1, 2]);
+  });
+
+  it("without a place for new things the fifth topic never comes out, and with it everyone sees all five", () => {
+    const [{ topics, rounds }] = shows("recsys", "feed");
+    for (let game = 0; game < 4 ** rounds; game += 7) for (const fresh of [false, true]) {
+      let cards = [0, 1, 2, 3]; const likes: number[] = [], seen = new Set(cards);
+      for (let k = 0; k < rounds; k++) { likes.push(cards[Math.floor(game / 4 ** k) % 4]); cards = nextFeed(cards, likes, topics.length, fresh, k); cards.forEach((c) => seen.add(c)); }
+      expect(seen.size).toBe(fresh ? 5 : 4); if (!fresh) expect(new Set(cards).size).toBeLessThanOrEqual(4);
+    }
+    expect((10_000_000 * 0.1) / 1000).toBe(1000);
+  });
+
+  it("only a filter before the houses keeps all of them clean", () => {
+    const [{ nodes, mud, filters }] = shows("data-platform", "pipes"), dirty = (at: number) => muddy(nodes, mud, at).map(Number).join(""); expect(dirty(-1)).toBe("011111"); expect(filters.map((x) => dirty(x.at))).toEqual(["011011", "010000", "000000"]);
+  });
+});
+
 describe("the code in a lesson runs and does what the lesson says", () => {
   let py: { runPython: (code: string, o?: { globals: unknown }) => unknown; globals: { get: (k: string) => () => unknown } };
   beforeAll(async () => {
@@ -1230,6 +1284,17 @@ finish(review("x", [no, yes, no])) is True and finish(review("x", [no, no])) is 
     "model-routing": "answer('r1') == {'topic': 'refund', 'rule': 'r1'} and answer('r9') == 'large' and answer('x' * 9000) == 'large'",
     "semantic-caching": "[reply('ana', 'q'), reply('ana', 'q'), reply('leo', 'alike'), reply('leo', 'q')] == ['new: q', 'new: q', 'old', 'new: q'] and asked == ['q', 'q']",
     "llm-gateway": "call('a', 'hello') == 'backup: hello' and (down.add('backup') or call('a', 'you') == 'Nobody is answering') and call('a', 'one more') == 'Over your limit'",
+    "ml-lifecycle": "[ship(new, old), ship(old, old), ship({**new, 'new people': 83.5}, old)] == ['no: new people', 'yes', 'yes']",
+    llmops: "[changed(today, new), changed(today, today)] == [['prompt'], []]",
+    "feature-store": "[as_of(kitchen, now=t) for t in (690, 800, 700, 600, 500)] == [18, None, 25, 12, None]",
+    "training-serving-skew": "[differ(studied, in_app), differ(studied, studied), sum(studied) / 5, sum(in_app) / 5] == [0.8, 0, 5, 5]",
+    drift: "[round(psi(year, week), 2), psi(year, year), psi([0.5, 0.5], [1, 0]) > 0.25] == [0.13, 0, True]",
+    "model-registry": "[serving('production'), promote('production', 99), promote('production', 13, passed=False), serving('production'), promote('production', 13), serving('production')] == ['b.bin', None, None, 'b.bin', None, 'a.bin']",
+    "experiment-tracking": "[changed(*log), changed(log[0], log[0])] == [['data', 'mark'], []]",
+    "ml-monitoring": "[alarm(day, 'country', 0.01), len(day), empty(day, 'country'), alarm(day[:82], 'country', 0.01)] == [True, 100, 0.18, False]",
+    "batch-vs-realtime": "(lambda late: [page('ana', {'ana': ['tent', 'lamp']}, late), page('leo', {}, late), page('ana', {'ana': ['tent', 'lamp']}, lambda u, o, l: o[::-1])] == [['tent', 'lamp'], POPULAR, ['lamp', 'tent']])(lambda u, o, l: (_ for _ in ()).throw(TimeoutError()))",
+    recsys: "page({'a1': 9, 'a2': 8, 'a3': 7, 'a4': 6, 'a5': 5, 'b1': 4, 'c1': 3, 'd1': 2}, {v: v[0] for v in 'a1 a2 a3 a4 a5 b1 c1 d1'.split()}) == ['a1', 'a2', 'b1', 'c1']",
+    "data-platform": "[broken(page), broken({'title': 'x', 'price': 1.0, 'archived': False}), broken({**page, 'price': '9'})] == ['archived', None, 'price']",
     "ml-fundamentals": "[miss(by_heart, known), round(miss(by_heart, new), 1), round(miss(rule, new), 1), miss(rule, known) > 0] == [0, 4.3, 0.5, True]",
     "gradient-descent": "[round(train(0.01), 2), round(train(0.1), 6), round(train(0.25))] == [3.44, 4.0, -1257]",
     regularization: "[best_night(marks, k) for k in (1, 2, 5)] == [3, 6, 6]",

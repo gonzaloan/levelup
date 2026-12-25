@@ -164,7 +164,7 @@ function lessonStep(f, x, t, list, E) {
     if (new Set(s.items?.map((y) => y.score)).size !== s.items?.length) E(`${f}.show.items: two with the same score`);
     if (!nums(s.cuts, 5) || !rising(s.cuts) || s.cuts.length < 3 || !s.cuts.every((c) => s.items?.some((y) => y.score >= c))) E(`${f}.show.cuts: want 3-5 rising cuts that flag something`);
   } else if (s?.kind === "luck") {
-    if (!(s.rate > 0 && s.rate < 100) || !nums(s.sizes, 4) || !rising(s.sizes) || s.sizes.length < 2) E(`${f}.show: luck needs a rate and 2-4 rising sizes`);
+    if (!(s.rate >= 1 && s.rate < 100) || !nums(s.sizes, 4) || !rising(s.sizes) || s.sizes.length < 2) E(`${f}.show: luck needs a rate and 2-4 rising sizes`);
   } else if (s?.kind === "tries") {
     if (!nums(s.rates, 4) || !rising(s.rates) || !s.rates.every((x) => x > 0 && x < 100 && x % 10 === 0)) E(`${f}.show.rates: want 2-4 rising tens`);
     if (!nums(s.tries, 4) || !rising(s.tries) || s.tries[0] !== 1) E(`${f}.show.tries: want 2-4 rising counts from 1`);
@@ -378,6 +378,39 @@ function lessonStep(f, x, t, list, E) {
     if (!(s.tries >= 3 && s.tries <= 6)) E(`${f}.show.tries: want 3-6`);
   } else if (s?.kind === "sift") {
     if (!(s.n === 200 && s.bad?.length === 3 && s.bad[0] === 0 && s.bad[2] <= 100 && s.catches > 50 && s.clears > 50) || !rising(s.bad)) E(`${f}.show: want 200 people, three rising counts from 0, and how often it's right`);
+  } else if (s?.kind === "upkeep") {
+    if (!(s.top > 80 && s.top <= 100 && s.falls?.length === 12 && s.falls.every((n) => n >= 0 && n <= 15))) E(`${f}.show: want a mark from 80 to 100, and what is lost in each of 12 months`);
+  } else if (s?.kind === "asof") {
+    if (!(s.writes?.length >= 3 && s.writes.length <= 5 && s.writes[0].at === 0) || !rising(s.writes.map((w) => w.at)) || !(s.writes.at(-1).at < s.end)) E(`${f}.show.writes: want 3-5 of them, from 0 on, before the end`);
+    if (!(s.asks?.length >= 2 && s.asks.length <= 4) || s.asks?.some((a) => s.writes?.some((w) => w.at === a))) E(`${f}.show.asks: want 2-4 moments, none of them right at a change`);
+  } else if (s?.kind === "twins") {
+    list(`${f}.show.clues`, s.clues, 3, 4, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); if (y.study?.length !== s.rows?.length || y.live?.length !== s.rows?.length) E(`${g}: want one number per row, twice`); else if (Math.abs(y.study.reduce((a, b) => a + b, 0) - y.live.reduce((a, b) => a + b, 0)) > 0.05) E(`${g}: the averages have to be the same`); });
+    if (!(s.rows?.length >= 4 && s.rows.length <= 7) || s.clues?.filter((y) => String(y.study) !== String(y.live)).length !== 1) E(`${f}.show: want 4-7 rows, and exactly one clue that doesn't match`);
+    t(`${f}.show.why`, s.why, { max: 35 });
+  } else if (s?.kind === "shift") {
+    list(`${f}.show.groups`, s.groups, 3, 5, (g, y) => t(g, y, { max: 4, es: false }));
+    if (!(s.weeks?.length >= 3 && s.weeks.length <= 5) || [s.before, ...(s.weeks ?? [])].some((w) => w?.length !== s.groups?.length || w.reduce((a, b) => a + b, 0) !== 100)) E(`${f}.show: want 3-5 weeks, and every mix adding up to 100`);
+  } else if (s?.kind === "labels") {
+    list(`${f}.show.labels`, s.labels, 5, 7, (g, y) => t(g, y, { max: 7, es: false }));
+    list(`${f}.show.asks`, s.asks, 3, 5, (g, y) => { t(`${g}.text`, y.text, { max: 16 }); t(`${g}.yes`, y.yes, { max: 16 }); t(`${g}.no`, y.no, { max: 16 }); if (!s.labels?.[y.needs]) E(`${g}.needs: no such label`); });
+    if (new Set(s.asks?.map((y) => y.needs)).size !== s.room || !(s.room < s.labels?.length)) E(`${f}.show.room: want room for exactly what the questions need`);
+  } else if (s?.kind === "bake") {
+    list(`${f}.show.sugar`, s.sugar, 3, 3, (g, y) => t(g, y, { max: 3, es: false })); list(`${f}.show.time`, s.time, 3, 3, (g, y) => t(g, y, { max: 3, es: false }));
+    if (![s.marks, s.other].every((m) => m?.length === 3 && m.every((r) => r.length === 3 && r.every((v) => v > 0 && v <= 100))) || s.marks.some((r, i) => r.some((v, j) => v - s.other[i][j] < 10)) || !(s.tries >= 3 && s.tries <= 6)) E(`${f}.show: want 3 × 3 marks, twice, the second always at least 10 lower, and 3-6 tries`);
+  } else if (s?.kind === "dials") {
+    list(`${f}.show.dials`, s.dials, 4, 6, (g, y) => t(g, y, { max: 8, es: false }));
+    list(`${f}.show.cases`, s.cases, 3, 5, (g, y) => { t(`${g}.text`, y.text, { max: 14 }); if (y.days?.length !== s.dials?.length || !y.days.some((d) => d !== null) || y.days.some((d) => d !== null && !(d > 0 && d <= s.end))) E(`${g}.days: want a day or null for each dial`); });
+    if (!(s.room >= 2 && s.room < s.dials?.length)) E(`${f}.show.room: want at least 2, and fewer than the dials`);
+  } else if (s?.kind === "counter") {
+    list(`${f}.show.items`, s.items, 3, 4, (g, y) => { t(`${g}.label`, y.label, { max: 6, es: false }); list(`${g}.ways`, y.ways, 3, 3, (h, z) => { t(`${h}.note`, z.note, { max: 22 }); if (!(z.happy >= 0 && z.happy <= y.people && z.thrown >= 0)) E(`${h}: want no more happy people than people`); }); if (new Set(y.ways?.map((z) => z.happy)).size !== 3) E(`${g}.ways: want one clear winner`); });
+    if (new Set(s.items?.map((y) => y.ways.findIndex((z) => z.happy === Math.max(...y.ways.map((v) => v.happy))))).size !== 3) E(`${f}.show.items: want each of the three ways to win somewhere`);
+  } else if (s?.kind === "feed") {
+    list(`${f}.show.topics`, s.topics, 5, 5, (g, y) => { t(`${g}.label`, y.label, { max: 2, es: false }); if (!y.face) E(`${g}.face: missing`); });
+    if (!(s.rounds >= 5 && s.rounds <= 8)) E(`${f}.show.rounds: want 5-8`);
+  } else if (s?.kind === "pipes") {
+    list(`${f}.show.nodes`, s.nodes, 5, 8, (g, y) => { t(`${g}.label`, y.label, { max: 4, es: false }); if (!Array.isArray(y.from) || y.from.some((k) => !(k >= 0 && k < s.nodes.indexOf(y)))) E(`${g}.from: only nodes that come before it`); });
+    list(`${f}.show.filters`, s.filters, 2, 4, (g, y) => { t(`${g}.label`, y.label, { max: 6, es: false }); t(`${g}.note`, y.note, { max: 28 }); if (!s.nodes?.[y.at]) E(`${g}.at: no such node`); });
+    if (s.nodes?.[s.mud]?.from.length !== 0) E(`${f}.show.mud: it comes in where nothing else does`);
   } else if (s?.kind === "curve") {
     if (!(s.known?.length >= 6 && s.known.length <= 10 && s.fresh?.length >= 5 && s.fresh.length <= 10) || String(s.bends?.slice(0, 2)) !== "0,1" || s.bends.length !== 3 || s.bends[2] !== s.known.length - 1) E(`${f}.show: want 6-10 known dots, 5-10 new ones, and three bends: 0, 1 and one that touches every dot`);
   } else if (s?.kind === "downhill") {
