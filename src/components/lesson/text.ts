@@ -112,6 +112,29 @@ export const T = {
       low: "It gets too much wrong.", slow: "Too slow.", ok: "It passes, and costs more.", best: "The cheapest that passes.", beaten: (x: string): string => `“${x}” is as good or better in all three.`,
       pass: (n: number, all: number): string => `${n} of ${all} ${n === 1 ? "passes" : "pass"}.`, none: "Accept less in one of the two, or try another idea.", then: (x: string): string => `You'd choose “${x}”.`,
     },
+    think: {
+      task: "What do you ask it?", room: "How much paper do you give it?", none: "None", lines: (n: number): string => `${n} lines`, notes: "Its notes", answer: "Its answer", empty: "(nothing: it ran out of paper)", pay: "Notes you pay for", tokens: (n: number): string => `~${n} tokens`,
+      say: { wrong: "It said the first thing that seemed right.", cut: "It was on the right track. But the notes used up the space, and there was none left to answer. And you pay for them too.", worth: "One step at a time, and it got there. Here the paper was worth it.", waste: "Right, but it already knew. You paid and waited for nothing.", enough: "Right the first time. It didn't need any paper." },
+    },
+    photo: {
+      q: "How do you send it?", ways: ["At full size", "Half the size", "A quarter", "A quarter, and the small print apart"], whole: "The receipt, as the model gets it", piece: "The small print, cut out at full size", pay: "You pay for", squares: (n: number): string => `${n} squares`, reads: "What can be read", lost: "A smudge. The model may make it up.",
+      say: ["Everything can be read, and it's the most expensive way.", "Four times cheaper. The big letters hold up, the small print doesn't.", "Almost free, and only the biggest is left.", "It costs the same as half the size. And this way the small print can be read."],
+    },
+    gap: {
+      one: "You can only see what comes before. What's the missing word?", both: "Now you see both sides. What was it?", start: "Say what seems most likely.", any: "It could be. With only that, all three fit.", show: "See the rest", again: "Choose again.", no: "It doesn't fit with what comes after.",
+    },
+    folder: {
+      q: "What do you put in the folder it studies?", asks: "Someone writes", says: (n: number): string => (n ? "It answers, after studying" : "It answers, before studying"), start: "It isn't wrong. But it isn't how your team answers.", some: "It's already copying what most of the examples do. Something is still missing.",
+      mixed: "Each example says it in its own way, and it doesn't know which one to copy.", good: "It answers like your team. Nobody explained the rules to it: it took them from the examples.", bad: "It also copied the bad part. Nobody told it that was wrong: it was in the folder.",
+    },
+    strips: {
+      q: "Tap the squares on the edges: the strip above and the one on the left.", top: (n: number): string => `Above, ${n}`, side: (n: number): string => `Left, ${n}`, train: "Numbers you move", changed: "Numbers that change in the table", of: (n: number, all: number): string => `${n} of ${all}`,
+      start: "A cell changes when both its strips are on.", some: "Each one you tap changes a whole row or column.", all: (a: number, b: number): string => `With ${a} numbers you changed ${b}. And in a big table the difference is enormous.`,
+    },
+    factory: {
+      q: "Ask a model for questions to test your assistant.", who: "Vary who writes", how: "Vary how they write", last: "The last three", written: "Written", different: "Really different", go: (n: number): string => `Write ${n} more`,
+      say: (made: number, different: number, all: number): string => (different === all ? `It has run out of ideas: it only knows ${all}, and the rest are copies.` : different > made * 0.7 ? "Most of them are different. This does cover more cases." : `${made - different} are copies. With this recipe there are ${all} possible.`),
+    },
     odds: {
       rate: "How often does one step work?", steps: "How many steps?", check: "A check after each step?", no: "No check", yes: "Check and one more try",
       say: (n: number): string => `${n} of 100 reach the end.`,
@@ -244,6 +267,29 @@ export const T = {
       quality: "¿Cuántas veces tiene que acertar, como mínimo?", wait: "¿Cuánto puede tardar, como máximo?", row: (q: number, w: number, c: number): string => `${q}% · ${w} s · $${c.toFixed(c % 1 ? 2 : 0)}`, key: "Respuestas que acierta · lo que esperan, como máximo, 95 de cada 100 personas · precio de 1,000 preguntas.",
       low: "Se equivoca demasiado.", slow: "Muy lenta.", ok: "Pasa, y cuesta más.", best: "La más barata de las que pasan.", beaten: (x: string): string => `«${x}» es igual o mejor en las tres cosas.`,
       pass: (n: number, all: number): string => `${n === 1 ? "Pasa" : "Pasan"} ${n} de ${all}.`, none: "Acepta menos en una de las dos, o prueba otra idea.", then: (x: string): string => `Elegirías «${x}».`,
+    },
+    think: {
+      task: "¿Qué le pides?", room: "¿Cuánto papel le das?", none: "Nada", lines: (n: number): string => `${n} líneas`, notes: "Sus notas", answer: "Su respuesta", empty: "(nada: se quedó sin papel)", pay: "Notas que pagas", tokens: (n: number): string => `~${n} tokens`,
+      say: { wrong: "Dijo lo primero que le pareció bien.", cut: "Iba por buen camino. Pero las notas gastaron el espacio, y no quedó para responder. Y también las pagas.", worth: "Un paso a la vez, y llegó. Aquí el papel valió la pena.", waste: "Bien, pero ya lo sabía. Pagaste y esperaste por nada.", enough: "Bien a la primera. No necesitaba papel." },
+    },
+    photo: {
+      q: "¿Cómo la envías?", ways: ["En su tamaño", "A la mitad", "A un cuarto", "A un cuarto, y la letra chica aparte"], whole: "El recibo, como le llega al modelo", piece: "La letra chica, recortada en su tamaño", pay: "Pagas", squares: (n: number): string => `${n} cuadros`, reads: "Lo que se puede leer", lost: "Una mancha. El modelo puede inventarlo.",
+      say: ["Se lee todo, y es la forma más cara.", "Cuatro veces más barato. Las letras grandes aguantan, la letra chica no.", "Casi gratis, y solo queda lo más grande.", "Cuesta lo mismo que a la mitad. Y así sí se lee la letra chica."],
+    },
+    gap: {
+      one: "Solo ves lo que viene antes. ¿Qué palabra falta?", both: "Ahora ves los dos lados. ¿Cuál era?", start: "Di la que te parezca más probable.", any: "Podría ser. Con solo eso, las tres sirven.", show: "Ver el resto", again: "Elige otra vez.", no: "No va con lo que viene después.",
+    },
+    folder: {
+      q: "¿Qué pones en la carpeta que va a estudiar?", asks: "Alguien escribe", says: (n: number): string => (n ? "Responde, después de estudiar" : "Responde, antes de estudiar"), start: "No está mal. Pero no es como responde tu equipo.", some: "Ya copia lo que hace la mayoría de los ejemplos. Todavía falta algo.",
+      mixed: "Cada ejemplo lo dice a su manera, y no sabe cuál copiar.", good: "Responde como tu equipo. Nadie le explicó las reglas: las sacó de los ejemplos.", bad: "También copió lo malo. Nadie le dijo que estaba mal: estaba en la carpeta.",
+    },
+    strips: {
+      q: "Toca los cuadros del borde: la tira de arriba y la de la izquierda.", top: (n: number): string => `Arriba, ${n}`, side: (n: number): string => `Izquierda, ${n}`, train: "Números que mueves", changed: "Números que cambian en la tabla", of: (n: number, all: number): string => `${n} de ${all}`,
+      start: "Una casilla cambia cuando sus dos tiras están encendidas.", some: "Cada uno que tocas cambia una fila o una columna entera.", all: (a: number, b: number): string => `Con ${a} números cambiaste ${b}. Y en una tabla grande, la diferencia es enorme.`,
+    },
+    factory: {
+      q: "Pídele a un modelo preguntas para probar tu asistente.", who: "Variar quién escribe", how: "Variar cómo escribe", last: "Las últimas tres", written: "Escritas", different: "Distintas de verdad", go: (n: number): string => `Escribir ${n} más`,
+      say: (made: number, different: number, all: number): string => (different === all ? `Se quedó sin ideas: solo conoce ${all}, y el resto son copias.` : different > made * 0.7 ? "La mayoría son distintas. Esto sí cubre más casos." : `${made - different} son copias. Con esta receta hay ${all} posibles.`),
     },
     odds: {
       rate: "¿Cuántas veces sale bien un paso?", steps: "¿Cuántos pasos?", check: "¿Una revisión después de cada paso?", no: "Sin revisión", yes: "Revisión y otro intento",

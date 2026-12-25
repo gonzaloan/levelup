@@ -291,3 +291,54 @@ export const beaten = (options: Setup[]): (number | null)[] =>
     const by = options.flatMap((y, k) => (y.quality >= x.quality && y.wait <= x.wait && y.cost <= x.cost && (y.quality > x.quality || y.wait < x.wait || y.cost < x.cost) ? [k] : []));
     return by.length ? by.reduce((a, b) => (options[b].cost < options[a].cost ? b : a)) : null;
   });
+
+// ---- Choosing a model and making it yours ----
+
+/** Notes before the answer, with room for `room` lines: none at all, cut half-way (no answer), or finished. */
+export const scribble = (notes: number, room: number): { lines: number; state: "quick" | "cut" | "done" } =>
+  ({ lines: Math.min(notes, room), state: !room ? "quick" : room < notes ? "cut" : "done" });
+
+/** 3 × 5 letters: each digit is a row, its three bits the dots. */
+const FONT: Record<string, string> = {
+  A: "25755", B: "65656", C: "34443", D: "65556", E: "74647", F: "74644", G: "34553", H: "55755", I: "72227", J: "11152", K: "55655", L: "44447", M: "57755",
+  N: "65555", O: "25552", P: "65644", Q: "25563", R: "65655", S: "34216", T: "72222", U: "55557", V: "55552", W: "55775", X: "55255", Y: "55222", Z: "71247",
+  0: "75557", 1: "26227", 2: "61247", 3: "61216", 4: "55711", 5: "74616", 6: "34652", 7: "71122", 8: "75757", 9: "25316", " ": "00000",
+};
+/** A line on the receipt: its strokes are `scale` dots thick. */
+export interface Printed { text: string; scale: number }
+export interface Printout { w: number; dots: number[][]; at: { y: number; h: number; scale: number }[] }
+
+/** The receipt, dot by dot (1 is ink): 64 × 48, one line under the other, each starting where it can be shrunk cleanly. */
+export function layout(prints: Printed[]): Printout {
+  const w = 64, dots = Array.from({ length: 48 }, () => Array<number>(w).fill(0)), at: Printout["at"] = [];
+  let y = 0;
+  for (const { text, scale } of prints) {
+    y = Math.ceil((y + 2) / scale) * scale; at.push({ y, h: 5 * scale, scale });
+    [...text].forEach((c, k) => { for (let r = 0; r < 5 * scale; r++) for (let q = 0; q < 3 * scale; q++) { const x = 4 * k * scale + q; if (x < w && Number(FONT[c][Math.floor(r / scale)]) & (4 >> Math.floor(q / scale))) dots[y + r][x] = 1; } });
+    y += 5 * scale;
+  }
+  return { w, dots, at };
+}
+
+/** Every `by` × `by` dots become one, with their average ink. */
+export const shrink = ({ dots, w }: Printout, by: number): number[][] =>
+  Array.from({ length: Math.ceil(dots.length / by) }, (_, y) => Array.from({ length: Math.ceil(w / by) }, (_, x) => { let ink = 0; for (let r = 0; r < by; r++) for (let q = 0; q < by; q++) ink += dots[y * by + r]?.[x * by + q] ?? 0; return ink / by ** 2; }));
+
+/** What it costs to send (squares of 8 × 8 dots) and which lines survive: those with strokes at least as thick as a new dot. */
+export function send(img: Printout, by: number, crop?: number): { squares: number; reads: boolean[] } {
+  const count = (w: number, h: number) => Math.ceil(w / 8) * Math.ceil(h / 8);
+  return { squares: count(img.w / by, img.dots.length / by) + (crop === undefined ? 0 : count(img.w, img.at[crop].h)), reads: img.at.map((x, k) => x.scale >= by || k === crop) };
+}
+
+/** The habits that more than half of the examples have. */
+export const imitate = (examples: number[][], habits: number): number[] =>
+  Array.from({ length: habits }, (_, h) => h).filter((h) => examples.filter((x) => x.includes(h)).length * 2 > examples.length);
+
+/** The table that comes out of a column and a row: each cell, one times the other. */
+export const outer = (side: number[], top: number[]): number[][] => side.map((a) => top.map((b) => a * b));
+
+/** `n` messages, each with one option of every ingredient at random: which ones, and how many are different. */
+export function brew(sizes: number[], n: number): { made: number[][]; different: number } {
+  const rnd = mulberry32(11), made = Array.from({ length: n }, () => sizes.map((k) => { const r = rnd(); return Math.floor(r * k); }));
+  return { made, different: new Set(made.map((x) => x.join("-"))).size };
+}

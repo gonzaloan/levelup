@@ -85,6 +85,11 @@ before its diagram.
 - **About the whole picture:** `napkin` (rough math line by line: the first line is a number, the others multiply or
   divide it; `says` comments on where it ends), `fit` (set the least you accept in quality and wait; the cheapest that
   passes wins). `parts` takes `names` when it isn't about a prompt.
+- **About choosing and adapting a model:** `think` (how many lines of notes it may write before answering: none, too few,
+  enough), `photo` (a receipt drawn dot by dot: shrink it and see what can still be read), `gap` (guess a word with only
+  what comes before, then with both sides), `folder` (choose the examples it studies; it copies what most of them do),
+  `strips` (two strips of switches that change a whole table), `factory` (ask for more and more examples: how many are
+  really different).
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.
 - A new kind of `show` goes in `src/components/lesson/`, `types.ts` and the validator. The numbers a

@@ -279,6 +279,42 @@ test("the lessons about running a model for real can be played: the wait, the bi
   await expect(step(1)).toContainText("It was “Search the documents”.");
 });
 
+test("the lessons about choosing and adapting a model can be played: paper, photo, gap, folder, strips, factory", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string) => step(i).getByRole("button", { name, exact: true }).click();
+  await page.goto("/en/c/reasoning-models/");
+  await expect(step(0)).toContainText("67 marbles");
+  await press(0, "2 lines");
+  await expect(step(0)).toContainText("it ran out of paper");
+  await press(0, "5 lines");
+  await expect(step(0)).toContainText("42 marbles"); await expect(step(0)).toContainText("Here the paper was worth it.");
+  await press(0, "An email");
+  await expect(step(0)).toContainText("Right, but it already knew.");
+  await page.goto("/en/c/multimodal/");
+  await expect(step(0)).toContainText("48 squares");
+  await press(0, "Half the size");
+  await expect(step(0)).toContainText("12 squares"); await expect(step(0)).toContainText("A smudge.");
+  await press(0, "A quarter, and the small print apart");
+  await expect(step(0)).toContainText("12 squares"); await expect(step(0)).toContainText("TIP NOT INCLUDED");
+  await page.goto("/en/c/encoder-vs-decoder/");
+  await press(0, "key"); await expect(step(0)).toContainText("all three fit"); await expect(step(0)).not.toContainText("the cat had drunk it");
+  await press(0, "See the rest"); await press(0, "key"); await expect(step(0)).toContainText("It doesn't fit");
+  await press(0, "milk"); await expect(step(0)).toContainText("Nobody drinks a key.");
+  await page.goto("/en/c/sft/");
+  const folder = step(0).locator("ul button");
+  await folder.nth(0).click(); await folder.nth(1).click();
+  await expect(step(0)).toContainText("It answers like your team.");
+  await folder.nth(0).click(); await folder.nth(1).click(); await folder.nth(3).click();
+  await expect(step(0)).toContainText("It also copied the bad part.");
+  await page.goto("/en/c/lora/");
+  for (let k = 1; k <= 5; k++) { await press(1, `Above, ${k}`); await press(1, `Left, ${k}`); }
+  await expect(step(1)).toContainText("With 10 numbers you changed 25.");
+  await page.goto("/en/c/synthetic-data/");
+  await expect(step(0)).toContainText("it only knows 4");
+  await press(0, "Vary who writes"); await press(0, "Vary how they write"); await press(0, "Write 12 more");
+  await expect(step(0)).toContainText("Most of them are different.");
+});
+
 test("the lessons about the whole picture can be played: a napkin, and good, fast or cheap", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, line: string, name: string) => step(i).getByRole("group", { name: line }).getByRole("button", { name, exact: true }).click();

@@ -220,6 +220,35 @@ function lessonStep(f, x, t, list, E) {
   } else if (s?.kind === "fit") {
     list(`${f}.show.options`, s.options, 4, 7, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); if (!(y.quality > 0 && y.quality <= 100 && y.wait > 0 && y.cost > 0)) E(`${g}: want quality (%), wait (s) and cost ($)`); });
     for (const k of ["quality", "wait"]) if (!nums(s[k], 4) || !rising(s[k]) || s[k].length < 2) E(`${f}.show.${k}: want 2-4 rising numbers`);
+  } else if (s?.kind === "think") {
+    list(`${f}.show.tasks`, s.tasks, 2, 3, (g, y) => {
+      t(`${g}.label`, y.label, { max: 4, es: false }); t(`${g}.q`, y.q, { max: 35 });
+      for (const k of ["quick", "end", "right"]) t(`${g}.${k}`, y[k], { max: 8, es: false });
+      list(`${g}.notes`, y.notes, 3, 6, (h, x) => t(h, x, { max: 14, es: false }));
+      for (const l of ["en", "es"]) if (y.end?.[l] !== y.right?.[l]) E(`${g}: with room for every note it must end up right (${l})`);
+    });
+    if (!nums(s.room, 4) || s.room[0] !== 0 || !rising(s.room) || !(s.room.at(-1) >= Math.max(...(s.tasks ?? []).map((y) => y.notes?.length ?? 0)))) E(`${f}.show.room: want rising lines from 0, with room for every note at the end`);
+    if (!(s.each > 0)) E(`${f}.show.each: want the tokens of a line`);
+  } else if (s?.kind === "photo") {
+    list(`${f}.show.prints`, s.prints, 2, 4, (g, y) => {
+      if (![1, 2, 4].includes(y.scale)) E(`${g}.scale: want 1, 2 or 4`);
+      for (const l of ["en", "es"]) if (!/^[A-Z0-9 ]+$/.test(y.text?.[l] ?? "") || y.text[l].length * 4 * y.scale > 65) E(`${g}.text: want capitals and digits that fit in 64 dots (${l})`);
+    });
+    if (s.prints?.at(-1)?.scale !== 1) E(`${f}.show.prints: the last line is the small print (scale 1)`);
+  } else if (s?.kind === "gap") {
+    t(`${f}.show.before`, s.before, { max: 10, es: false }); t(`${f}.show.after`, s.after, { max: 18, es: false }); t(`${f}.show.why`, s.why, { max: 35 });
+    list(`${f}.show.options`, s.options, 3, 3, (g, y) => t(g, y, { max: 3, es: false }));
+    if (!(s.answer >= 0 && s.answer < 3)) E(`${f}.show.answer: no such option`);
+  } else if (s?.kind === "folder") {
+    t(`${f}.show.ask`, s.ask, { max: 15, es: false }); t(`${f}.show.before`, s.before, { max: 35 });
+    list(`${f}.show.habits`, s.habits, 3, 5, (g, y) => t(`${g}.line`, y.line, { max: 12, es: false }));
+    list(`${f}.show.examples`, s.examples, 4, 7, (g, y) => { t(`${g}.text`, y.text, { max: 25, es: false }); if (!Array.isArray(y.has) || !y.has.every((h) => s.habits?.[h])) E(`${g}.has: no such habit`); });
+    if (!s.habits?.some((y) => y.bad) || s.habits.every((y) => y.bad)) E(`${f}.show.habits: want good and bad ones`);
+  } else if (s?.kind === "strips") {
+    if (!(s.size >= 4 && s.size <= 6)) E(`${f}.show.size: want 4 to 6`);
+  } else if (s?.kind === "factory") {
+    for (const [k, max] of [["ideas", 12], ["who", 5], ["how", 5]]) list(`${f}.show.${k}`, s[k], 3, 6, (g, y) => t(g, y, { max, es: false }));
+    if (!(s.batch >= 6 && s.batch <= 20)) E(`${f}.show.batch: want 6 to 20`);
   } else if (s?.kind === "odds") {
     if (!(s.rates?.length >= 2 && s.rates.length <= 4) || !rising(s.rates) || !s.rates.every((x) => x > 0 && x < 100)) E(`${f}.show.rates: want 2-4 rising percentages`);
     if (!(s.steps?.length >= 2 && s.steps.length <= 4) || !rising(s.steps) || !s.steps.every((x) => Number.isInteger(x) && x > 0)) E(`${f}.show.steps: want 2-4 rising counts`);

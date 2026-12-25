@@ -72,6 +72,12 @@ export interface LessonStep {
     | { kind: "copies"; places: { label: I18n; found: I18n }[] }
     | { kind: "napkin"; lines: { label: I18n; op?: "×" | "÷"; options: { n: number; text: string | I18n }[]; gives?: I18n }[]; up?: boolean; says: { from: number; text: I18n }[] }
     | { kind: "fit"; options: { label: I18n; quality: number; wait: number; cost: number }[]; quality: number[]; wait: number[] }
+    | { kind: "think"; tasks: { label: I18n; q: I18n; quick: I18n; notes: I18n[]; end: I18n; right: I18n }[]; room: number[]; each: number }
+    | { kind: "photo"; prints: { text: I18n; scale: number }[] }
+    | { kind: "gap"; before: I18n; after: I18n; options: I18n[]; answer: number; why: I18n }
+    | { kind: "folder"; ask: I18n; before: I18n; habits: { line: I18n; bad?: boolean }[]; examples: { text: I18n; has: number[] }[] }
+    | { kind: "strips"; size: number }
+    | { kind: "factory"; ideas: I18n[]; who: I18n[]; how: I18n[]; batch: number }
     | { kind: "odds"; rates: number[]; steps: number[]; again?: boolean }
     | { kind: "clock"; tasks: { label: I18n; time: number }[]; unit: string; limit?: number }
     | { kind: "vote"; voters: I18n[]; cases: { text: I18n; bad: boolean; votes: boolean[] }[] }

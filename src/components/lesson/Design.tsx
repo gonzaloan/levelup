@@ -18,6 +18,9 @@ export function rough(x: number, locale: Locale): string {
   return x >= 10 ? Math.round(x).toLocaleString("en-US") : String(Number(x.toFixed(x >= 1 ? 1 : 2)));
 }
 
+/** "${} a day" with 0.5 → "$0.50 a day": money keeps its cents while it's small. */
+const fill = (gives: string, x: number, locale: Locale) => gives.replace("{}", gives.startsWith("$") && x < 10 && x % 1 ? x.toFixed(2) : rough(x, locale));
+
 /** A sum you can follow line by line. Change one number and see where it ends. */
 export function Napkin({ lines, up, says, locale }: { lines: Line[]; up?: boolean; says: { from: number; text: string }[]; locale: Locale }) {
   const t = T[locale].napkin;
@@ -31,11 +34,11 @@ export function Napkin({ lines, up, says, locale }: { lines: Line[]; up?: boolea
           <li key={x.label}>
             <span>{x.op && <i>{x.op}</i>}{x.label}</span>
             {x.options.length > 1 ? <Choice name={x.label} options={x.options.map((o, i) => ({ value: i, label: o.text }))} value={at[k]} set={(i) => setAt(at.map((y, j) => (j === k ? i : y)))} /> : <b>{x.options[0].text}</b>}
-            {x.gives && k < lines.length - 1 && <em>= {x.gives.replace("{}", rough(totals[k], locale))}</em>}
+            {x.gives && k < lines.length - 1 && <em>= {fill(x.gives, totals[k], locale)}</em>}
           </li>
         ))}
       </ol>
-      <p className={s.total} aria-live="polite"><b>{lines.at(-1)!.gives!.replace("{}", rough(end, locale))}</b></p>
+      <p className={s.total} aria-live="polite"><b>{fill(lines.at(-1)!.gives!, end, locale)}</b></p>
       <p className={s.say}>{says.filter((x) => end >= x.from).at(-1)!.text}</p>
     </div>
   );

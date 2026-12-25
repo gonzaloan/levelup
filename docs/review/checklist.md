@@ -97,7 +97,7 @@ Generado con `node tools/review-checklist.mjs`. Prioridad: nivel `core` primero.
 - LIMA: 1,000 ejemplos curados de SFT convirtieron un modelo base de 65B en un asistente sólido.
 - Fuentes: [Ouyang et al. — Training language models to follow instructions with human feedback (InstructGPT)](https://arxiv.org/abs/2203.02155) · [Rafailov et al. — Direct Preference Optimization](https://arxiv.org/abs/2305.18290) · [DeepSeek-AI — DeepSeek-V3 Technical Report](https://arxiv.org/abs/2412.19437) · [DeepSeek-AI — DeepSeek-R1: Incentivizing Reasoning Capability via RL](https://arxiv.org/abs/2501.12948)
 
-### [ ] Modelos de razonamiento y test-time compute — `core`
+### [ ] Modelos de razonamiento — `core`
 [Ver página](https://levelup.skillrealm.dev/es/c/reasoning-models/) · `content/concepts/foundations/reasoning-models.json`
 
 - [ ] R  - [ ] C  - [ ] F  - [ ] E

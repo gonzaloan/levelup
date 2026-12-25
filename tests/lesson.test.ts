@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { DISGUISES, arrive, atCut, beaten, bill, blocked, bm25, chances, checkQuote, choose, connectors, cover, disguise, explore, fewest, flagged, gate, giveBack, inARow, lasts, legs, marked, mergePair, napkin, nearest, pairCounts, picks, pieces, ranking, readPage, remembered, repeats, rerank, reused, rrf, sample, schedule, share, stall, terms, topP, typical, written } from "@/lib/lesson-sims";
+import { DISGUISES, arrive, atCut, beaten, bill, blocked, bm25, brew, chances, checkQuote, choose, connectors, cover, disguise, explore, fewest, flagged, gate, giveBack, imitate, inARow, lasts, layout, legs, marked, mergePair, napkin, nearest, outer, pairCounts, picks, pieces, ranking, readPage, remembered, repeats, rerank, reused, rrf, sample, schedule, scribble, send, share, shrink, stall, terms, topP, typical, written } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -628,6 +628,56 @@ describe("lessons about the whole picture", () => {
   });
 });
 
+describe("lessons about choosing a model and making it yours", () => {
+  const LANGS = ["en", "es"] as const;
+
+  it("the notes add up, and only finished notes help: too little paper is worse than none", () => {
+    const [{ tasks, room }] = shows("reasoning-models", "think"), [marbles, email] = tasks;
+    expect(room.map((r) => scribble(5, r))).toEqual([{ lines: 0, state: "quick" }, { lines: 2, state: "cut" }, { lines: 5, state: "done" }]);
+    for (const l of LANGS) { expect(parseInt(marbles.right[l])).toBe((3 * 4 - 5) * 6); expect(parseInt(marbles.quick[l])).not.toBe(42); expect(email.quick[l]).toBe(email.right[l]); expect(marbles.notes.at(-1)![l]).toContain(`${12 * 6} − ${5 * 6} = 42`); }
+  });
+
+  it("shrinking the receipt loses the small print first, and cutting it out costs the same as half", () => {
+    const [{ prints }] = shows("multimodal", "photo");
+    for (const l of LANGS) {
+      const img = layout(prints.map((x) => ({ text: x.text[l], scale: x.scale }))), last = img.at.length - 1;
+      expect(img.at.map((x) => x.y + x.h).every((y) => y <= img.dots.length)).toBe(true); expect(img.at.every((x, k) => !k || x.y > img.at[k - 1].y + img.at[k - 1].h)).toBe(true);
+      expect([send(img, 1), send(img, 2), send(img, 4), send(img, 4, last)]).toEqual([{ squares: 48, reads: [true, true, true] }, { squares: 12, reads: [true, true, false] }, { squares: 4, reads: [false, true, false] }, { squares: 12, reads: [false, true, true] }]);
+      // what "can be read" means: every dot of that line is still all ink or none, only bigger
+      for (const by of [2, 4]) img.at.forEach((x, k) => { const rows = shrink(img, by).slice(Math.floor(x.y / by), Math.ceil((x.y + x.h) / by)); expect(rows.flat().every((v) => v === 0 || v === 1), `${prints[k].text[l]} at ${by}`).toBe(x.scale >= by); });
+    }
+  });
+
+  it("a photo costs what the lesson says", () => {
+    expect(36 * 36 * 10_000 * 3e-6).toBeCloseTo(38.9, 1); expect((336 / 14) ** 2).toBe(576);
+  });
+
+  it("it copies what most of the folder does: the good and the bad", () => {
+    const [{ habits, examples }] = shows("sft", "folder"), study = (...on: number[]) => imitate(on.map((k) => examples[k].has), habits.length), bad = habits.findIndex((h) => h.bad);
+    expect(study()).toEqual([]); expect(study(0, 1)).toEqual([0, 1, 2]); expect(study(0, 1, 2)).toEqual([0, 1, 2]); expect(study(2, 3)).toEqual([bad]); expect(study(4)).toEqual([]); expect(study(0, 1, 2, 3, 4)).toEqual([0]);
+    for (const l of LANGS) examples.forEach((x) => habits.forEach((h, k) => { if (k < 3) expect(x.text[l].includes(h.line[l].split(":")[0] + ":"), `${x.text[l]} / ${h.line[l]}`).toBe(x.has.includes(k)); }));
+  });
+
+  it("two strips change a whole table, and a few pairs are under 1% of a real one", () => {
+    expect(outer([1, 0, 1], [0, 1, 1])).toEqual([[0, 1, 1], [0, 0, 0], [0, 1, 1]]);
+    const [{ lines, says }] = shows("lora", "napkin"), out = lines[2].options.map((o) => napkin([{ n: 4096 }, { op: "×", n: 2 }, { op: "×", n: o.n }]).at(-1)!);
+    expect(out).toEqual([65_536, 131_072, 524_288]); expect(out.map((x) => Number((100 * x / 4096 ** 2).toFixed(1)))).toEqual([0.4, 0.8, 3.1]); expect(out.map((x) => says.findLastIndex((y) => x >= y.from))).toEqual([0, 0, 1]);
+    expect([Math.round(8 * 16), Math.round(16 + 0.042 * 16), Math.round(4 + 0.042 * 16), 40 * 16, Math.round(16 + 40 * 0.17)]).toEqual([128, 17, 5, 640, 23]);
+  });
+
+  it("the same recipe runs out of ideas, and varying who and how doesn't", () => {
+    const [{ ideas, who, how, batch }] = shows("synthetic-data", "factory"), all = [ideas.length, who.length, how.length];
+    expect([brew([4, 1, 1], batch).different, brew([4, 1, 1], 4 * batch).different]).toEqual([4, 4]); expect(brew(all, 2 * batch).different).toBeGreaterThan(0.7 * 2 * batch); expect(brew(all, batch)).toEqual(brew(all, batch));
+  });
+
+  it("the cheap model that writes a lot and needs two tries costs more than the expensive one", () => {
+    const [{ lines, says }] = shows("model-selection", "napkin"), cost = (...at: number[]) => Number(napkin(lines.map((x, k) => ({ op: x.op, n: x.options[at[k]].n }))).at(-1)!.toFixed(2));
+    expect([cost(0, 0, 0, 0), cost(0, 0, 0, 1), cost(0, 1, 0, 1), cost(0, 0, 1, 1), cost(0, 1, 1, 1)]).toEqual([1.5, 0.5, 1, 2, 4]);
+    expect([1.5, 0.5, 1, 2, 4, 3, 6, 12].map((x) => says.findLastIndex((y) => x >= y.from))).toEqual([1, 0, 0, 2, 2, 2, 2, 2]);
+    expect(Math.round(100 * (1 - (0.3 * 12 + 0.7 * 2.4) / 12))).toBe(56);
+  });
+});
+
 describe("the code in a lesson runs and does what the lesson says", () => {
   let py: { runPython: (code: string, o?: { globals: unknown }) => unknown; globals: { get: (k: string) => () => unknown } };
   beforeAll(async () => {
@@ -639,6 +689,16 @@ describe("the code in a lesson runs and does what the lesson says", () => {
   const NODE = "class N:\n    def __init__(self, val=0, next=None, left=None, right=None):\n        self.val, self.next, self.left, self.right = val, next, left, right\n";
   /** What a lesson's code takes for granted. */
   const BEFORE: Record<string, string> = {
+    "reasoning-models": `from types import SimpleNamespace as Reply
+got = []
+def model(question, effort, limit):
+    got.append((effort, limit))
+    return Reply(text=question.upper(), paid=4300, visible=300)
+`,
+    "encoder-vs-decoder": 'small = lambda ad: ("ok", 0.97) if "bike" in ad else ("ok", 0.4)\nbig = lambda ad: "rule 7"\n',
+    "model-selection": 'score = {"best": 94, "medium": 91, "small": 78}.get\n',
+    distillation: 'turn = [0]\ndef big(m):\n    turn[0] += 1\n    return "billing" if m != "odd" else turn[0]\nsmall = lambda m: ("small says", 0.9 if m == "clear" else 0.5)\n',
+    "synthetic-data": 'todo = [("a", 1), ("b", 2), ("a", 1), ("c", 3)]\nwrite = lambda: todo.pop(0)\nother_ai = {"a": 1, "b": 9, "c": 3}.get\n',
     "back-of-envelope": "from math import ceil\n",
     "llm-reference-architecture": `class Down(Exception): pass
 log, up = [], True
@@ -672,6 +732,15 @@ def run(c):
     "llm-observability": 'q = "hi"\nsearch = lambda q: f"page of {q}"\nwrite = lambda q, page: f"{q} / {page}"\n',
   };
   const CHECKS: Record<string, string> = {
+    "reasoning-models": "ask('plan', 'hi') == 'HI' and ask('classify', 'x') == 'X' and got == [('high', 25000), ('low', 25000)]",
+    multimodal: "tokens(1000, 1000) == 1296 and tokens(300, 100) == 44 and tokens(3000, 3000) == 1568",
+    "encoder-vs-decoder": "check('a bike') == 'ok' and check('something odd') == 'rule 7'",
+    "model-selection": "choose(prices, 90) == 'medium' and choose(prices, 93) == 'best' and choose(prices, 70) == 'small' and choose(prices, 99) is None",
+    "adaptation-ladder": "[next_step(90, 88, ''), next_step(70, 88, \"didn't understand\"), next_step(70, 88, \"doesn't know\"), next_step(70, 88, 'format')] == ['launch it', 'explain it better', 'let it look it up', 'retrain it']",
+    sft: "words == ['where', 'is', 'it', 'on', 'its', 'way', 'END'] and counts == [False] * 3 + [True] * 4",
+    lora: "layer([1, 2], [[1, 0], [0, 1]], [[1, 1]], [[0], [0]]) == [1, 2] and layer([1, 2], [[1, 0], [0, 1]], [[1, 1]], [[1], [2]]) == [4, 8]",
+    distillation: "to_study(['x', 'odd', 'y']) == [('x', 'billing'), ('y', 'billing')] and answer('clear') == 'small says' and answer('hm') == 'billing'",
+    "synthetic-data": "build(4) == [('a', 1), ('c', 3)]",
     "back-of-envelope": "round(rate) == 347 and gpus(rate, 500, 2500, 0.7) == 100 and per_second(86_400, 1, 1) == 1",
     "ai-tradeoff-triangle": "best(85, 2.5)[0] == 'medium' and best(90, 2.5) is None and best(75, 10)[0] == 'small' and best(90, 10)[0] == 'large'",
     "llm-reference-architecture": `answer("q", "ana") == "A: ANA's page" and answer("q", "busy") == "That's all for today" and [globals().update(up=False), answer("q", "ana")][1] == "B: ANA's page" and len(log) == 2`,

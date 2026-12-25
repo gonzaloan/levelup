@@ -91,7 +91,7 @@ export function Desk({ size, fixed, turn, summary, locale }: { size: number; fix
   );
 }
 
-function Bars({ rows }: { rows: { label: string; value: string; size: number; bad?: boolean; off?: boolean }[] }) {
+export function Bars({ rows }: { rows: { label: string; value: string; size: number; bad?: boolean; off?: boolean }[] }) {
   return <ul className={s.bars}>{rows.map((r, k) => <li key={k} data-off={r.off ? "" : undefined}><span>{r.label}</span><b>{r.value}</b><i aria-hidden><i data-bad={r.bad ? "" : undefined} style={{ width: `${Math.min(100, Math.max(0, r.size))}%` }} /></i></li>)}</ul>;
 }
 

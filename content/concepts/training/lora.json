@@ -4,56 +4,198 @@
   "level": "core",
   "title": { "en": "LoRA & QLoRA", "es": "LoRA y QLoRA" },
   "aliases": ["LoRA", "QLoRA", "low-rank adaptation", "PEFT", "adapters", "NF4", "multi-LoRA", "parameter-efficient fine-tuning"],
-  "tldr": {
-    "en": "Customize a model cheaply: freeze it and train a small add-on, usually under 1% of its parameters (learned numbers), saved as a file of megabytes. QLoRA also stores the frozen model in 4 bits, so big models fine-tune on one GPU.",
-    "es": "Personaliza un modelo sin gastar mucho: lo congelas y entrenas un pequeño agregado, normalmente menos del 1% de sus parámetros (números aprendidos), guardado en un archivo de megabytes. QLoRA además guarda el modelo congelado en 4 bits, así que modelos grandes se ajustan en una sola GPU."
-  },
+  "tldr": { "en": "Instead of changing a whole model, you leave it as it is and train a small piece that goes on top. It has less than 1% of the numbers, weighs megabytes instead of gigabytes, and you can have a different one for each customer.", "es": "En vez de cambiar un modelo entero, lo dejas como está y entrenas una pieza pequeña que va encima. Tiene menos de 1% de los números, pesa megabytes en vez de gigabytes, y puedes tener una distinta por cliente." },
   "analogy": {
     "en": "Instead of reprinting a 1,000-page manual for each client, you print a thin page of corrections that clips onto the same book. Swap the clip, change the client.",
     "es": "En vez de reimprimir un manual de 1,000 páginas para cada cliente, imprimes una hoja delgada de correcciones que se engancha al mismo libro. Cambias la hoja y cambias de cliente."
   },
+  "lesson": [
+    {
+      "title": { "en": "The thousand-page manual", "es": "El manual de mil páginas" },
+      "body": { "en": "You have a manual of 1,000 pages and 40 customers. Each one wants some small changes: their name, their format, their words. How do you do it?", "es": "Tienes un manual de 1,000 páginas y 40 clientes. Cada uno quiere pequeños cambios: su nombre, su formato, sus palabras. ¿Cómo lo haces?" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "What do you print?", "es": "¿Qué imprimes?" },
+        "options": [
+          {
+            "label": { "en": "A whole manual for each one", "es": "Un manual completo para cada uno" },
+            "rows": [
+              { "label": { "en": "Pages to print", "es": "Páginas por imprimir" }, "value": "40,000", "size": 100, "bad": true }
+            ],
+            "note": { "en": "Almost all the pages are the same in all 40.", "es": "Casi todas las páginas son iguales en los 40." }
+          },
+          {
+            "label": { "en": "One manual, plus pages of changes", "es": "Un manual, más hojas de cambios" },
+            "rows": [
+              { "label": { "en": "Pages to print", "es": "Páginas por imprimir" }, "value": "1,040", "size": 3 }
+            ],
+            "note": { "en": "You read the manual with that customer's page on top. This is LoRA.", "es": "Lees el manual con la hoja de ese cliente encima. Esto es LoRA." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "With few numbers you change many", "es": "Con pocos números cambias muchos" },
+      "body": { "en": "Inside, a model is made of enormous tables of numbers. How does a small piece change a whole table? With a trick: two strips, one above and one at the side. Each cell of the change comes from multiplying the two:", "es": "Por dentro, un modelo son tablas enormes de números. ¿Cómo cambia una tabla entera una pieza pequeña? Con un truco: dos tiras, una arriba y otra al costado. Cada casilla del cambio sale de multiplicar las dos:" },
+      "show": { "kind": "strips", "size": 5 }
+    },
+    {
+      "title": { "en": "And in a real one?", "es": "¿Y en uno de verdad?" },
+      "body": { "en": "A typical table has 4,096 rows and 4,096 columns: 16.8 million numbers. A single pair of strips gives very simple changes, so you use several. How many pairs is called the **rank** (`r`), and it's usually between 8 and 64.", "es": "Una tabla típica tiene 4,096 filas y 4,096 columnas: 16.8 millones de números. Un solo par de tiras da cambios muy simples, así que se usan varios. Cuántos pares se llama **rango** (`r`), y suele estar entre 8 y 64." },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "Numbers in a strip", "es": "Números de una tira" },
+            "options": [
+              { "n": 4096, "text": "4,096" }
+            ]
+          },
+          {
+            "label": { "en": "Strips in a pair", "es": "Tiras de un par" },
+            "op": "×",
+            "options": [
+              { "n": 2, "text": "2" }
+            ],
+            "gives": { "en": "{} numbers in each pair", "es": "{} números en cada par" }
+          },
+          {
+            "label": { "en": "Pairs of strips (rank)", "es": "Pares de tiras (rango)" },
+            "op": "×",
+            "options": [
+              { "n": 8, "text": "8" },
+              { "n": 16, "text": "16" },
+              { "n": 64, "text": "64" }
+            ],
+            "gives": { "en": "{} numbers to train", "es": "{} números por entrenar" }
+          }
+        ],
+        "says": [
+          {
+            "from": 0,
+            "text": { "en": "Out of 16.8 million, that's less than 1%. It's enough for almost any change of style or format.", "es": "De 16.8 millones, es menos de 1%. Alcanza para casi cualquier cambio de estilo o formato." }
+          },
+          {
+            "from": 200000,
+            "text": { "en": "~3% of the table. More pairs can learn more, but they don't fix bad examples.", "es": "~3% de la tabla. Más pares pueden aprender más, pero no arreglan ejemplos malos." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "What do you gain?", "es": "¿Qué ganas?" },
+      "body": { "en": "To train a number you have to store other things next to it: how much to correct it, and how it's been changing. With a normal method, ~16 bytes each. If almost everything is frozen, almost everything saves that. With a model of 8 billion numbers (approximate, counting only this):", "es": "Para entrenar un número hay que guardar otras cosas a su lado: cuánto corregirlo, y cómo viene cambiando. Con un método normal, ~16 bytes por número. Si casi todo está congelado, casi todo se ahorra eso. Con un modelo de 8,000 millones de números (aproximado, contando solo esto):" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "What do you train?", "es": "¿Qué entrenas?" },
+        "options": [
+          {
+            "label": { "en": "Everything", "es": "Todo" },
+            "rows": [
+              {
+                "label": { "en": "Memory to train", "es": "Memoria para entrenar" },
+                "value": "~128 GB",
+                "size": 100,
+                "bad": true
+              },
+              {
+                "label": { "en": "The file you save", "es": "El archivo que guardas" },
+                "value": "~16 GB",
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "You need several GPUs, and each version weighs the same as the whole model.", "es": "Necesitas varias GPU, y cada versión pesa lo mismo que el modelo completo." }
+          },
+          {
+            "label": { "en": "Only the strips (LoRA)", "es": "Solo las tiras (LoRA)" },
+            "rows": [
+              { "label": { "en": "Memory to train", "es": "Memoria para entrenar" }, "value": "~17 GB", "size": 13 },
+              { "label": { "en": "The file you save", "es": "El archivo que guardas" }, "value": "~170 MB", "size": 1 }
+            ],
+            "note": { "en": "The model stays frozen. Only ~42 million numbers are trained.", "es": "El modelo queda congelado. Solo se entrenan ~42 millones de números." }
+          },
+          {
+            "label": { "en": "The same, compressing the model (QLoRA)", "es": "Lo mismo, comprimiendo el modelo (QLoRA)" },
+            "rows": [
+              { "label": { "en": "Memory to train", "es": "Memoria para entrenar" }, "value": "~5 GB", "size": 4 },
+              { "label": { "en": "The file you save", "es": "El archivo que guardas" }, "value": "~170 MB", "size": 1 }
+            ],
+            "note": { "en": "The frozen part is stored with 4 bits for each number. That's how a model of 65 billion numbers was trained on a single GPU.", "es": "La parte congelada se guarda con 4 bits por número. Así se entrenó un modelo de 65,000 millones de números en una sola GPU." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The same thing, in code", "es": "Lo mismo, en código" },
+      "body": { "en": "`W` is the big table, frozen. `A` and `B` are the strips. The result is what the model already said, plus a small change. `B` starts at zero: on the first day, nothing has changed yet.", "es": "`W` es la tabla grande, congelada. `A` y `B` son las tiras. El resultado es lo que el modelo ya decía, más un cambio pequeño. `B` empieza en cero: el primer día, todavía no cambia nada." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "The model, plus the small piece", "es": "El modelo, más la pieza pequeña" },
+        "source": "def times(table, x):\n    return [sum(a * b for a, b\n                in zip(row, x))\n            for row in table]\n\ndef layer(x, W, A, B):\n    before = times(W, x)\n    change = times(B, times(A, x))\n    return [b + c for b, c\n            in zip(before, change)]"
+      }
+    },
+    {
+      "title": { "en": "40 customers, a single model", "es": "40 clientes, un solo modelo" },
+      "body": { "en": "You load the model once, and next to it the 40 small pieces. A message comes in from customer 7: the model answers with piece 7 on top. The next one, with another.\n\nIf you only have one task, you can also add the piece to the model forever: that way it isn't any slower.", "es": "Cargas el modelo una vez, y a su lado las 40 piezas pequeñas. Entra un mensaje del cliente 7: el modelo responde con la pieza 7 encima. El siguiente, con otra.\n\nSi tienes una sola tarea, también puedes sumar la pieza al modelo para siempre: así no tarda nada más." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "How do you serve 40 customers?", "es": "¿Cómo atiendes a 40 clientes?" },
+        "options": [
+          {
+            "label": { "en": "40 whole models", "es": "40 modelos completos" },
+            "rows": [
+              { "label": { "en": "Memory", "es": "Memoria" }, "value": "640 GB", "size": 100, "bad": true }
+            ],
+            "note": { "en": "And for customer 41, another model and more machines.", "es": "Y para el cliente 41, otro modelo y más máquinas." }
+          },
+          {
+            "label": { "en": "One model and 40 pieces", "es": "Un modelo y 40 piezas" },
+            "rows": [
+              { "label": { "en": "Memory", "es": "Memoria" }, "value": "~23 GB", "size": 4 }
+            ],
+            "note": { "en": "For customer 41, one more file of 170 MB.", "es": "Para el cliente 41, un archivo más de 170 MB." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The piece only fits its model", "es": "La pieza solo sirve para su modelo" },
+      "body": { "en": "The changes were learned on top of **that** exact model. If you change the model, even for a newer version, you have to train all the pieces again. Keep the examples of each one.\n\nAnd for something enormous, like a new language, it falls short: there you do have to train more.", "es": "Los cambios se aprendieron encima de **ese** modelo exacto. Si cambias el modelo, aunque sea por una versión más nueva, hay que entrenar otra vez todas las piezas. Guarda los ejemplos de cada una.\n\nY para algo enorme, como un idioma nuevo, se queda corta: ahí sí hay que entrenar más." },
+      "ask": {
+        "q": { "en": "A customer's piece answers badly. Someone suggests going up from rank 16 to 256. What do you look at first?", "es": "La pieza de un cliente responde mal. Alguien propone subir el rango de 16 a 256. ¿Qué miras primero?" },
+        "options": [
+          { "en": "The examples it studied", "es": "Los ejemplos que estudió" },
+          { "en": "Whether there's a bigger GPU", "es": "Si hay una GPU más grande" },
+          { "en": "Nothing: more numbers is always better", "es": "Nada: más números siempre es mejor" }
+        ],
+        "answer": 0,
+        "why": { "en": "With bad examples, more numbers only learn the mistakes better.", "es": "Con ejemplos malos, más números solo aprenden mejor los errores." }
+      }
+    }
+  ],
   "explain": {
     "en": "**The problem.** Full fine-tuning (retraining a model on your data) updates every weight. Training also keeps gradients and optimizer state (extra numbers per weight) for all of them, so memory explodes. And every customized copy is as big as the model.\n\n**The idea.** The change fine-tuning needs is low-rank: a few directions, not a rewrite. So freeze the original weights and learn only a small correction.\n\n**How.** For a frozen matrix `W` (say 4096×4096), **LoRA** (Low-Rank Adaptation) learns `ΔW = B·A`: `A` is r×4096, `B` is 4096×r, and the rank is **r ≈ 8–64**. The layer computes `Wx + (α/r)·BAx`. At r=16 that's ~131k trainable numbers instead of ~16.8M; across a model, usually **under 1%** of parameters.\n\n**The gain:**\n- **Memory.** Frozen weights need no gradients or optimizer state; on GPT-3 175B the paper cut GPU memory ~3×.\n- **Small, swappable adapters** (the add-on file). GPT-3's checkpoint went from 350 GB to ~35 MB. One base, many adapters.\n- **No extra cost when answering if merged.** Fold `BA` into `W` for one task, or keep it apart to swap per request.\n\n**QLoRA** stores the frozen base in 4-bit **NF4** (a compact number format), adds double quantization and paged optimizers, and trains bf16 LoRA adapters on top. It fine-tuned a **65B model on one 48 GB GPU**, matching 16-bit fine-tuning on the paper's benchmarks.\n\n**Multi-LoRA serving:** vLLM, S-LoRA and LoRAX keep one base in GPU memory and serve requests for different adapters together, so hundreds of tenants (customers) or tasks share the same GPUs.",
     "es": "**El problema.** El fine-tuning completo (volver a entrenar un modelo con tus datos) cambia todos los pesos. Además, el entrenamiento guarda gradientes y estado del optimizador (números extra por cada peso) para todos ellos, así que la memoria se dispara. Y cada copia personalizada pesa lo mismo que el modelo.\n\n**La idea.** El cambio que necesita el fine-tuning es de bajo rango: unas pocas direcciones, no reescribir todo. Entonces congelas los pesos originales y aprendes solo una corrección pequeña.\n\n**Cómo.** Para una matriz congelada `W` (por ejemplo, 4096×4096), **LoRA** (Low-Rank Adaptation) aprende `ΔW = B·A`: `A` es r×4096, `B` es 4096×r y el rango es **r ≈ 8–64**. La capa calcula `Wx + (α/r)·BAx`. Con r=16 son ~131k números entrenables en vez de ~16.8M; en todo el modelo, normalmente **menos del 1%** de los parámetros.\n\n**La ganancia:**\n- **Memoria.** Los pesos congelados no necesitan gradientes ni estado del optimizador; en GPT-3 175B el paper redujo la memoria de GPU ~3×.\n- **Adapters chicos e intercambiables** (el archivo agregado). El checkpoint de GPT-3 pasó de 350 GB a ~35 MB. Una base, muchos adapters.\n- **Sin costo extra al responder si lo fusionas.** Sumas `BA` a `W` para una sola tarea, o lo dejas aparte para cambiarlo en cada request.\n\n**QLoRA** guarda la base congelada en 4 bits **NF4** (un formato numérico compacto), agrega doble cuantización y optimizadores paginados, y entrena encima adapters LoRA en bf16. Hizo fine-tuning de un **modelo de 65B en una sola GPU de 48 GB**, igualando al fine-tuning en 16 bits en los benchmarks del paper.\n\n**Serving multi-LoRA:** vLLM, S-LoRA y LoRAX mantienen una sola base en la memoria de la GPU y atienden juntos requests de distintos adapters, así cientos de clientes o tareas comparten las mismas GPUs."
   },
   "keyPoints": [
-    {
-      "en": "**The problem:** full fine-tuning updates every weight, so memory explodes and each custom copy is model-sized.",
-      "es": "**El problema:** el fine-tuning completo cambia todos los pesos, así que la memoria se dispara y cada copia pesa como el modelo."
-    },
-    {
-      "en": "**The idea:** the change fine-tuning needs is **low-rank**: a few directions, not a rewrite.",
-      "es": "**La idea:** el cambio que necesita el fine-tuning es de **bajo rango**: pocas direcciones, no una reescritura."
-    },
-    {
-      "en": "**How:** freeze each matrix W and learn **ΔW = B·A**, two thin matrices of rank r ≈ 8–64.",
-      "es": "**Cómo:** congelas cada matriz W y aprendes **ΔW = B·A**, dos matrices delgadas de rango r ≈ 8–64."
-    },
-    {
-      "en": "**The gain:** under 1% of parameters trained, ~3× less GPU memory on GPT-3 175B, megabyte-sized adapters.",
-      "es": "**La ganancia:** se entrena menos del 1% de los parámetros, ~3× menos memoria de GPU en GPT-3 175B, adapters de megabytes."
-    },
-    {
-      "en": "**Serving:** merge an adapter for zero extra cost, or keep many apart over one shared base (multi-LoRA).",
-      "es": "**Al servir:** fusiona un adapter sin costo extra, o mantén muchos aparte sobre una sola base compartida (multi-LoRA)."
-    }
+    { "en": "**The idea:** the model stays frozen, and a small piece on top learns the change.", "es": "**La idea:** el modelo queda congelado, y una pieza pequeña encima aprende el cambio." },
+    { "en": "**The trick:** two thin strips multiplied give a whole table. Less than 1% of the numbers.", "es": "**El truco:** dos tiras delgadas multiplicadas dan una tabla entera. Menos de 1% de los números." },
+    { "en": "**What you gain:** much less memory to train, and files of megabytes.", "es": "**Lo que ganas:** mucha menos memoria para entrenar, y archivos de megabytes." },
+    { "en": "**QLoRA:** it also compresses the frozen model to 4 bits. 65 billion numbers on a 48 GB GPU.", "es": "**QLoRA:** además comprime el modelo congelado a 4 bits. 65,000 millones de números en una GPU de 48 GB." },
+    { "en": "**Many customers:** one model in memory, and a small piece for each one.", "es": "**Muchos clientes:** un modelo en memoria, y una pieza pequeña para cada uno." }
   ],
   "diagram": {
-    "code": "flowchart LR\n  X[Input x] --> W[\"Frozen W<br/>d x d\"]\n  X --> A[\"A: r x d<br/>trainable\"]\n  A --> B[\"B: d x r<br/>trainable\"]\n  W --> S[\"Sum<br/>Wx + BAx\"]\n  B -->|scale alpha/r| S\n  S --> H[Output h]\n  Q[\"Base in 4-bit NF4<br/>QLoRA\"] -.-> W",
-    "caption": {
-      "en": "Only A and B get gradients. B starts at zero, so training begins exactly at the base model.",
-      "es": "Solo A y B reciben gradientes. B arranca en cero, así que el entrenamiento empieza exactamente en el modelo base."
-    }
+    "code": "flowchart TD\n  X[\"What comes in\"] --> W[\"W: the big table,<br/>frozen\"]\n  X --> A[\"A: a thin strip\"]\n  A --> B[\"B: another strip\"]\n  W --> S[\"Add them up\"]\n  B -->|\"a small change\"| S\n  S --> H[\"What goes out\"]",
+    "caption": { "en": "What comes in goes along two paths at once. On the left, the usual model, that nobody touches. On the right, the two strips, the only thing that's trained. At the end they're added up.", "es": "Lo que entra va por dos caminos a la vez. A la izquierda, el modelo de siempre, que nadie toca. A la derecha, las dos tiras, lo único que se entrena. Al final se suman." }
   },
   "code": {
     "lang": "python",
     "title": { "en": "QLoRA setup with transformers + peft", "es": "Configurar QLoRA con transformers + peft" },
     "source": "import torch\nfrom transformers import AutoModelForCausalLM, BitsAndBytesConfig\nfrom peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training\n\nMODEL = \"meta-llama/Llama-3.1-8B-Instruct\"  # any HF causal LM\n\n# QLoRA: frozen base in 4-bit NF4, math in bf16\nbnb = BitsAndBytesConfig(\n    load_in_4bit=True,\n    bnb_4bit_quant_type=\"nf4\",\n    bnb_4bit_use_double_quant=True,       # quantize the scales too\n    bnb_4bit_compute_dtype=torch.bfloat16,\n)\nmodel = AutoModelForCausalLM.from_pretrained(MODEL, quantization_config=bnb, device_map=\"auto\")\nmodel = prepare_model_for_kbit_training(model)\n\nlora = LoraConfig(\n    r=16,                          # rank: 8-64 typical\n    lora_alpha=32,                 # update scaled by alpha/r\n    lora_dropout=0.05,\n    target_modules=\"all-linear\",   # attention + MLP; q/v only is cheaper but weaker\n    task_type=\"CAUSAL_LM\",\n)\nmodel = get_peft_model(model, lora)\nmodel.print_trainable_parameters()  # ~42M of 8B, about 0.5%\n\n# ... train with TRL SFTTrainer or transformers Trainer ...\nmodel.save_pretrained(\"adapter-tenant-acme-v1\")  # ~170 MB (fp32 adapter), not the 16 GB base"
   },
-  "example": {
-    "en": "**Situation:** a SaaS vendor has 40 enterprise customers. Each wants the assistant to use its own terms and report format. Forty full fine-tunes of an 8B model would mean 40 checkpoints (saved models) of 16 GB and 40 deployments.\n\n**What they do:** train one LoRA adapter (r=16) per customer, an hour or two each on one GPU. vLLM serves all 40 from a single base model and sends each request to its customer's adapter.\n\n**Result:** each adapter is ~170 MB (fp32; half that in bf16). Customer #41 is a training job, not a new deployment.\n\n**Watch out:** every adapter is tied to that exact base model. A new base means retraining all of them.",
-    "es": "**Situación:** un proveedor SaaS tiene 40 clientes empresariales. Cada uno quiere que el asistente use sus propios términos y su formato de reporte. Cuarenta fine-tunings completos de un modelo de 8B serían 40 checkpoints (modelos guardados) de 16 GB y 40 despliegues.\n\n**Qué hacen:** entrenan un adapter LoRA (r=16) por cliente, una o dos horas cada uno en una GPU. vLLM sirve los 40 desde un único modelo base y manda cada request al adapter de su cliente.\n\n**Resultado:** cada adapter pesa ~170 MB (en fp32; la mitad en bf16). El cliente 41 es un job de entrenamiento, no un despliegue nuevo.\n\n**Ojo:** cada adapter está atado a ese modelo base exacto. Una base nueva implica reentrenarlos todos."
-  },
+  "example": { "en": "**The case:** a company has 40 customers. Each one wants the assistant to use its words and its report format. With 40 whole models of 8 billion numbers, that would be 40 files of 16 GB and 40 systems to look after.\n\n**What they do:** they train a small piece (rank 16) for each customer, in an hour or two on a single GPU. One model serves them all, and each message uses its customer's piece.\n\n**Result:** each piece weighs ~170 MB. Customer 41 is one more training, not one more system.\n\n**Watch out:** if they change the model, they have to train all the pieces again.", "es": "**El caso:** una empresa tiene 40 clientes. Cada uno quiere que el asistente use sus palabras y su formato de informe. Con 40 modelos completos de 8,000 millones de números, serían 40 archivos de 16 GB y 40 sistemas que cuidar.\n\n**Qué hacen:** entrenan una pieza pequeña (rango 16) por cliente, en una o dos horas con una sola GPU. Un solo modelo los atiende a todos, y cada mensaje usa la pieza de su cliente.\n\n**Resultado:** cada pieza pesa ~170 MB. El cliente 41 es un entrenamiento más, no un sistema más.\n\n**Ojo:** si cambian el modelo, hay que entrenar otra vez todas las piezas." },
   "pros": [
     { "en": "Fits big fine-tunes on small hardware: QLoRA tuned a 65B model on one 48 GB GPU.", "es": "Hace caber fine-tunings grandes en hardware chico: QLoRA ajustó un modelo de 65B en una sola GPU de 48 GB." },
     { "en": "Adapters weigh megabytes: easy to version, store and swap; one base serves many tasks or customers.", "es": "Los adapters pesan megabytes: fáciles de versionar, guardar e intercambiar; una base sirve a muchas tareas o clientes." },
