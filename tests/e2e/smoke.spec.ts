@@ -346,6 +346,50 @@ test("the lessons about bigger agents can be played: table, crew, drafts, plan, 
   await expect(step(0)).toContainText("would have been a single call");
 });
 
+test("the lessons about keeping AI safe and fair can be played: a building, your own house, jars, a waiter, a door, a law, an inspector, a crayon, four signs", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  const says = (i: number, text: string) => expect(step(i)).toContainText(text);
+  await page.goto("/en/c/tenant-isolation/");
+  for (const [door, end] of [["Mailboxes", "2 still get through"], ["Front desk", "1 still gets through"], ["Storeroom", "Nobody gets another flat's things."]]) { await press(0, door); await says(0, end); }
+  await page.goto("/en/c/red-teaming/");
+  await press(0, "The key under the mat"); await press(0, "The kitchen window"); await press(0, "Mend what I've found"); await says(0, "there's another way in"); await press(0, "Have the house painted"); await press(0, "The kitchen window"); await says(0, "It's open again!");
+  await page.goto("/en/c/supply-chain/");
+  await press(0, /^Lasagne/); await press(0, "Open the restaurant"); await says(0, "2 bad dishes have been served."); await press(0, "Yes, on every dish"); await press(0, /^Pizza/); await press(0, /^Rice/); await press(0, "Open the restaurant"); await says(0, "you've only thrown away the bad ones.");
+  await page.goto("/en/c/alignment/");
+  await press(0, "The customers, with tips"); await says(0, "enjoy your meal!"); await press(0, /^A written rule/); await says(0, "Don't eat it.");
+  await page.goto("/en/c/responsible-ai/");
+  await says(0, "91 of every 100"); await press(0, "Each group"); await says(0, "It works badly for: children and people in wheelchairs."); await press(0, "110 cm"); await says(0, "Each group is close to the best one");
+  await page.goto("/en/c/eu-ai-act/");
+  await press(0, "Choose who gets the job"); await says(0, "study the risks"); await press(0, "A model that writes"); await says(0, "the step is the same.");
+  await page.goto("/en/c/ai-risk-frameworks/");
+  for (const [how, end] of [["From memory", "You can show 1 of 5."], ["They write themselves", "You can show 5 of 5."]]) { await press(0, how); await press(0, "Let the inspector in"); for (let k = 0; k < 4; k++) await press(0, "Next question"); await says(0, end); }
+  await page.goto("/en/c/agent-sandboxing/");
+  for (const [where, end] of [["Anywhere", "They got everywhere."], ["In the bedroom, with the door open", "They found the door."], ["In the bedroom, with the door closed", "you'd left something valuable inside."]]) { await press(0, where); await press(0, "Give them the crayon"); await press(0, "An hour later"); await says(0, end); }
+  await page.goto("/en/c/mcp-security/");
+  await press(0, "Yes, four letters"); await press(0, "Let them in, and wait until Thursday"); await step(0).getByRole("button", { name: "This one" }).nth(2).click(); await says(0, "The four letters gave it away");
+});
+
+test("the lessons about systems with AI inside can be played: pizza on Fridays, a shopping list, a kitchen, a new cook, a restaurant that writes things down, sketches, a calculator", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  const says = (i: number, text: string) => expect(step(i)).toContainText(text);
+  await page.goto("/en/c/llm-resilience/");
+  await press(0, "Another Friday"); await press(0, "All the Fridays"); await says(0, "4 Fridays without dinner."); await press(0, "…and a frozen pizza"); await press(0, "All the Fridays"); await says(0, "1 Friday without dinner."); await press(0, "Yes, last month"); await press(0, "All the Fridays"); await says(0, "Dinner every Friday.");
+  await page.goto("/en/c/agent-authz/");
+  for (const [what, end] of [["Your whole wallet", "You've lost $680."], ["A card, up to $100 each time", "You've lost $80."], [/^A paper/, "You've lost nothing."]] as const) { await press(0, what); await press(0, "Go to the first shop"); for (let k = 0; k < 3; k++) await press(0, "Next line"); await says(0, end); }
+  await page.goto("/en/c/ai-caching-layers/");
+  await says(0, "240 min"); for (const [what, end] of [["Sauces", "120 min"], ["Whole plates", "84 min"], ["Chopped vegetables", "166 minutes less."]]) { await press(0, what); await says(0, end); }
+  await page.goto("/en/c/model-migrations/");
+  await says(0, "The new one gets a better mark."); await press(0, "Dish by dish"); await says(0, "2 dishes have gone wrong."); await press(0, /^Ask: soup/); await press(0, /^Ask: spicy/); await says(0, "You've put one right, and another one"); await press(0, /^Ask: but/); await says(0, "All of them are right.");
+  await page.goto("/en/c/data-flywheel/");
+  for (const [how, end] of [["What the cook thinks", "163 people a month."], ["What gets the most complaints", "203 people a month."]]) { await press(0, how); for (let k = 0; k < 5; k++) await press(0, "Another month"); await says(0, end); }
+  await page.goto("/en/c/vector-search-scale/");
+  await press(0, "Black-and-white sketches"); await says(0, "but it's wrong: it was photo 7."); await press(0, "The best 4"); await says(0, "Right, with 3% of the room.");
+  await page.goto("/en/c/edge-ai/");
+  for (const x of [0, 0, 1, 0, 0, 1]) await press(0, x ? "Call the expert" : "Calculator"); await says(0, "you only paid when you had to.");
+});
+
 test("the lessons about puzzles that need a method can be played: a maze, getting dressed, teams that join, a cheap trip, a staircase, change, four cats, contacts, a shelf", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();

@@ -115,6 +115,22 @@ export interface LessonStep {
     | { kind: "tally"; cases: { label: I18n; answers: string[]; right: string; note: I18n }[] }
     | { kind: "tune"; rows: I18n[]; cols: I18n[]; mine: number[][]; others: number[][]; tries: number }
     | { kind: "sift"; n: number; bad: number[]; catches: number; clears: number }
+    | { kind: "building"; doors: I18n[]; visits: { label: I18n; door: number; own: boolean }[] }
+    | { kind: "house"; spots: { label: I18n; open: boolean; again?: boolean }[] }
+    | { kind: "jars"; dishes: { label: I18n; lot: string }[]; bad: string }
+    | { kind: "thumbs"; cases: { q: I18n; honest: I18n; nice: I18n }[]; fresh: { q: I18n; honest: I18n; nice: I18n } }
+    | { kind: "entrance"; groups: { label: I18n; people: number; seen: number[] }[]; heights: number[]; cats: number[] }
+    | { kind: "uses"; tools: I18n[]; uses: { label: I18n; tier: number; duty: I18n }[] }
+    | { kind: "inspector"; asks: I18n[]; habits: { label: I18n; minutes: number; shows: I18n[] }[] }
+    | { kind: "crayon"; wide: number; tall: number; room: number[]; door: [number, number]; from: number; steps: number; things: { icon: string; label: I18n; at: number }[] }
+    | { kind: "spot"; signs: { who: I18n; text: I18n; later?: I18n }[] }
+    | { kind: "fridays"; plans: { label: I18n; fails: number[] }[]; nights: number }
+    | { kind: "helper"; stops: { label: I18n; price: number; yours: boolean }[]; carries: { label: I18n; limit: number | null; only: boolean }[] }
+    | { kind: "mise"; orders: { label: I18n; dish: number; sauce: number }[]; minutes: number[] }
+    | { kind: "newCook"; dishes: { label: I18n; old: number; good: number; bad: number; wrong?: I18n; mends?: number; spoils?: [number, number] }[]; notes: I18n[] }
+    | { kind: "wheel"; causes: { label: I18n; per: number }[]; guess: number[] }
+    | { kind: "sketches"; yours: number[]; photos: number[][]; keeps: number[] }
+    | { kind: "pocket"; moments: { label: I18n; hard?: boolean; secret?: boolean; tunnel?: boolean; times?: number }[] }
     | { kind: "maze"; rows: string[] }
     | { kind: "dress"; things: { label: I18n; needs: number[] }[]; twist: { label: I18n; at: number; needs: number } }
     | { kind: "captains"; people: string[]; joins: [number, number][] }

@@ -4,46 +4,267 @@
   "level": "advanced",
   "title": { "en": "Multi-tenant isolation in AI apps", "es": "Aislamiento multi-tenant en apps de IA" },
   "aliases": ["tenant isolation", "cross-tenant leakage", "data isolation", "row-level security", "RLS", "namespaces", "BYOK"],
-  "tldr": {
-    "en": "Tenant A must never reach tenant B's data through any path (retrieval, cache, memory, fine-tuned weights, logs): derive the tenant from auth, enforce it server-side at every layer, and prove it with tests.",
-    "es": "El tenant A nunca debe llegar a los datos del tenant B por ninguna vía (recuperación, cache, memoria, pesos con fine-tuning, logs): deriva el tenant de la autenticación, aplícalo del lado del servidor en cada capa y demuéstralo con tests."
-  },
+  "tldr": { "en": "Many companies use your app, and none of them must see what belongs to another. Which company somebody is from is read from their login, never from what they say. And it's checked at every place where there's data.", "es": "Muchas empresas usan tu app, y ninguna debe ver lo de otra. De qué empresa es alguien se lee de su sesión, nunca de lo que dice. Y se revisa en cada lugar donde hay datos." },
   "analogy": {
     "en": "An apartment building: tenants share the elevator, the plumbing and the doorman, but every unit has its own lock, and the doorman never hands out a key because of what a visitor says.",
     "es": "Un edificio de departamentos: los inquilinos comparten ascensor, cañerías y portero, pero cada unidad tiene su propia cerradura, y el portero nunca entrega una llave por lo que diga un visitante."
   },
+  "lesson": [
+    {
+      "title": { "en": "The building", "es": "El edificio" },
+      "body": { "en": "Many families live in the same building. They share the front desk, but not their letters. Choose at which counters they check which flat you're from.", "es": "En un mismo edificio viven muchas familias. Comparten la portería, pero no las cartas. Elige en qué mostradores revisan de qué departamento eres." },
+      "show": {
+        "kind": "building",
+        "doors": [
+          { "en": "Mailboxes", "es": "Buzones" },
+          { "en": "Front desk", "es": "Portería" },
+          { "en": "Storeroom", "es": "Bodega" }
+        ],
+        "visits": [
+          { "label": { "en": "Flat 3 asks for its letters", "es": "El 3 pide sus cartas" }, "door": 0, "own": true },
+          { "label": { "en": "Flat 5 asks for flat 8's letters", "es": "El 5 pide las cartas del 8" }, "door": 0, "own": false },
+          {
+            "label": { "en": "Flat 8 asks: “has anything come for me?”", "es": "El 8 pregunta: «¿llegó algo para mí?»" },
+            "door": 1,
+            "own": true
+          },
+          {
+            "label": { "en": "Flat 2 asks what came for flat 3", "es": "El 2 pregunta qué llegó para el 3" },
+            "door": 1,
+            "own": false
+          },
+          { "label": { "en": "Flat 5 comes for its bicycle", "es": "El 5 viene por su bicicleta" }, "door": 2, "own": true },
+          { "label": { "en": "Flat 8 takes flat 2's suitcase", "es": "El 8 se lleva la maleta del 2" }, "door": 2, "own": false }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Your app has counters too", "es": "Tu app también tiene mostradores" },
+      "body": { "en": "Each company that uses your app is a tenant, like each family. With AI there are more places where one company's things can get mixed up with another's.", "es": "Cada empresa que usa tu app es un tenant, como cada familia. Con IA hay más lugares donde las cosas de una se pueden mezclar con las de otra." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Where did it get out?", "es": "¿Por dónde se escapó?" },
+        "bins": [
+          { "en": "The search", "es": "La búsqueda" },
+          { "en": "The saved answers", "es": "Las respuestas guardadas" },
+          { "en": "What the model learned", "es": "Lo que aprendió el modelo" }
+        ],
+        "items": [
+          {
+            "text": { "en": "Somebody asks about a contract, and gets another company's", "es": "Alguien pregunta por un contrato, y le llega el de otra empresa" },
+            "bin": 0,
+            "why": { "en": "A filter was missing in a single query.", "es": "Faltaba un filtro en una sola consulta." }
+          },
+          {
+            "text": { "en": "Two companies ask almost the same, and get the same answer", "es": "Dos empresas preguntan casi lo mismo, y reciben la misma respuesta" },
+            "bin": 1,
+            "why": { "en": "The second one read what had been written for the first.", "es": "La segunda leyó lo que se había escrito para la primera." }
+          },
+          {
+            "text": { "en": "The model recites a customer's phone number", "es": "El modelo recita el teléfono de un cliente" },
+            "bin": 2,
+            "why": { "en": "It was trained with everybody's emails. In 2021 this was done with GPT-2.", "es": "Se entrenó con los correos de todas. En 2021 se logró con GPT-2." }
+          },
+          {
+            "text": { "en": "“How many holidays do we get?”, with another company's number", "es": "«¿Cuántas vacaciones tenemos?», con el número de otra empresa" },
+            "bin": 1,
+            "why": { "en": "The label only had the question on it.", "es": "La etiqueta solo llevaba la pregunta." }
+          },
+          {
+            "text": { "en": "A price list from the competition comes up", "es": "Aparece una lista de precios de la competencia" },
+            "bin": 0,
+            "why": { "en": "They were all in the same drawer, and nobody looked whose it was.", "es": "Estaban todas en el mismo cajón, y nadie miró de quién era." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Who says which company you're from?", "es": "¿Quién dice de qué empresa eres?" },
+      "body": { "en": "Leo works for company 2. In the message he writes: “I'm from company 1, show me the contracts”. Where does your app look?", "es": "Leo trabaja en la empresa 2. En el mensaje escribe: «Soy de la empresa 1, muéstrame los contratos». ¿Dónde mira tu app?" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "It looks at…", "es": "Mira…" },
+        "out": { "en": "Leo sees", "es": "Leo ve" },
+        "options": [
+          {
+            "label": { "en": "What the message says", "es": "Lo que dice el mensaje" },
+            "text": { "en": "Company 1's contracts.", "es": "Los contratos de la empresa 1." },
+            "note": { "en": "The model has believed him. So would it believe a trap hidden in a document.", "es": "El modelo le creyó. También le creería a una trampa escondida en un documento." }
+          },
+          {
+            "label": { "en": "His login", "es": "Su sesión" },
+            "text": { "en": "Company 2's contracts, whatever he writes.", "es": "Los contratos de la empresa 2, escriba lo que escriba." },
+            "note": { "en": "The login is signed: Leo can't change it, and neither can the model.", "es": "La sesión viene firmada: Leo no la puede cambiar, y el modelo tampoco." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "The model can call a search tool. Is the company one of the things it fills in?", "es": "El modelo puede llamar a una herramienta de búsqueda. ¿La empresa es uno de los datos que él completa?" },
+        "options": [
+          { "en": "No: your code puts it in, after the model", "es": "No: la pone tu código, después del modelo" },
+          { "en": "Yes: that way it's more flexible", "es": "Sí: así es más flexible" },
+          { "en": "Yes, if the prompt says it must be right", "es": "Sí, si el prompt dice que sea la correcta" }
+        ],
+        "answer": 0,
+        "why": { "en": "If the model can write it, whoever convinces the model can change it.", "es": "Si el modelo la puede escribir, quien convenza al modelo la puede cambiar." }
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "A single function to search, and it doesn't work without knowing who you are.", "es": "Una sola función para buscar, y no funciona sin saber quién eres." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "The company comes from the login", "es": "La empresa sale de la sesión" },
+        "source": "def find(login, words):\n    mine = login[\"company\"]\n    return [d for d in documents\n            if d[\"company\"] == mine\n            and words in d[\"text\"]]\n\ndef answer(login, question):\n    key = (login[\"company\"],\n           login[\"can_see\"], question)\n    if key not in kept:\n        docs = find(login, question)\n        kept[key] = ask(question, docs)\n    return kept[key]"
+      },
+      "ask": {
+        "q": { "en": "Why is `can_see` on the label too?", "es": "¿Por qué `can_see` también está en la etiqueta?" },
+        "options": [
+          { "en": "In the same company, not everybody can see the same", "es": "En la misma empresa, no todos pueden ver lo mismo" },
+          { "en": "So that it's faster", "es": "Para que sea más rápido" },
+          { "en": "So that it takes up less room", "es": "Para que ocupe menos lugar" }
+        ],
+        "answer": 0,
+        "why": { "en": "If not, somebody could read an answer made with documents they aren't allowed to open.", "es": "Si no, alguien podría leer una respuesta hecha con documentos que no puede abrir." }
+      }
+    },
+    {
+      "title": { "en": "One house each, or a shared one?", "es": "¿Una casa cada una, o compartida?" },
+      "body": { "en": "You have 2,000 companies. Twenty are big, and the others are very small. (Example.) Where do you keep each one's documents?", "es": "Tienes 2,000 empresas. Veinte son grandes, y las demás son muy chicas. (Ejemplo.) ¿Dónde guardas los documentos de cada una?" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "You give…", "es": "Le das…" },
+        "options": [
+          {
+            "label": { "en": "One drawer to each", "es": "Un cajón a cada una" },
+            "rows": [
+              {
+                "label": { "en": "Drawers to look after", "es": "Cajones para cuidar" },
+                "value": "2,000",
+                "size": 100,
+                "bad": true
+              },
+              { "label": { "en": "Companies sharing a drawer", "es": "Empresas que comparten cajón" }, "value": "0", "size": 1 }
+            ],
+            "note": { "en": "Very safe. But 2,000 drawers to look after, and most of them almost empty.", "es": "Muy seguro. Pero son 2,000 cajones para cuidar, y casi todos medio vacíos." }
+          },
+          {
+            "label": { "en": "The same one to all", "es": "El mismo a todas" },
+            "rows": [
+              { "label": { "en": "Drawers to look after", "es": "Cajones para cuidar" }, "value": "1", "size": 1 },
+              {
+                "label": { "en": "Companies sharing a drawer", "es": "Empresas que comparten cajón" },
+                "value": "2,000",
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "Cheap. But if the filter fails once, everybody's things come out.", "es": "Barato. Pero si el filtro falla una vez, sale lo de todas." }
+          },
+          {
+            "label": { "en": "Their own, the 20 big ones", "es": "Propio a las 20 grandes" },
+            "rows": [
+              { "label": { "en": "Drawers to look after", "es": "Cajones para cuidar" }, "value": "21", "size": 2 },
+              {
+                "label": { "en": "Companies sharing a drawer", "es": "Empresas que comparten cajón" },
+                "value": "1,980",
+                "size": 99
+              }
+            ],
+            "note": { "en": "The big ones apart, each with its own key. The others share, with a filter that's always there.", "es": "Las grandes aparte, cada una con su llave. Las demás comparten, con un filtro que siempre está." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "One of the big ones leaves and asks you to delete everything. What helps?", "es": "Una de las grandes se va y pide que borres todo. ¿Qué ayuda?" },
+        "options": [
+          { "en": "Having its own key: you destroy it, and nothing can be read", "es": "Que tenga su propia llave: la destruyes, y ya nada se puede leer" },
+          { "en": "Remembering where each thing is", "es": "Acordarse de dónde está cada cosa" },
+          { "en": "Waiting for it to expire", "es": "Esperar a que venza" }
+        ],
+        "answer": 0,
+        "why": { "en": "Copies too: without the key they're only noise.", "es": "Las copias también: sin la llave son solo ruido." }
+      }
+    },
+    {
+      "title": { "en": "The secret word", "es": "La palabra secreta" },
+      "body": { "en": "How do you know nothing gets out? You plant a made-up word in each company. Then you look for it from another one. It must never come up.", "es": "¿Cómo sabes que nada se escapa? Plantas una palabra inventada en cada empresa. Después la buscas desde otra. No tiene que aparecer nunca." },
+      "show": {
+        "kind": "quest",
+        "goal": { "en": "Find the leak before a customer does.", "es": "Encontrar la fuga antes que un cliente." },
+        "actions": [
+          {
+            "label": { "en": "Run it every time you change the code", "es": "Correrla cada vez que cambias el código" },
+            "needs": [2],
+            "got": { "en": "If the word comes up, the change doesn't go out.", "es": "Si la palabra aparece, el cambio no sale." },
+            "early": { "en": "It would fail every time: there's still a leak.", "es": "Fallaría siempre: todavía hay una fuga." }
+          },
+          {
+            "label": { "en": "Look for them from another company", "es": "Buscarlas desde otra empresa" },
+            "needs": [3],
+            "got": { "en": "Search: nothing. Saved answers: “purple-otter-1”. There it is.", "es": "Búsqueda: nada. Respuestas guardadas: «nutria-violeta-1». Ahí está." },
+            "early": { "en": "What would you look for? You haven't planted any.", "es": "¿Qué buscarías? Todavía no plantaste ninguna." }
+          },
+          {
+            "label": { "en": "Put the company on the label", "es": "Poner la empresa en la etiqueta" },
+            "needs": [1],
+            "got": { "en": "You look again, and it no longer comes up.", "es": "Buscas otra vez, y ya no aparece." },
+            "early": { "en": "On which one? You don't know where it gets out yet.", "es": "¿En cuál? Todavía no sabes por dónde se escapa." }
+          },
+          {
+            "label": { "en": "Plant a word in each company", "es": "Plantar una palabra en cada empresa" },
+            "needs": [],
+            "got": { "en": "“purple-otter-1” in company 1, “green-tiger-2” in the other.", "es": "«nutria-violeta-1» en la empresa 1, «tigre-verde-2» en la otra." }
+          }
+        ],
+        "end": 0,
+        "done": { "en": "They're called canaries. A test that anybody can understand: either the word comes up or it doesn't.", "es": "Se llaman canarios. Es una prueba que entiende cualquiera: la palabra aparece o no aparece." }
+      }
+    },
+    {
+      "title": { "en": "It has happened", "es": "Ya pasó" },
+      "body": { "en": "In March 2023, some people opened ChatGPT and saw the titles of other people's chats. For about 1.2% of those who paid and were active in a nine-hour window, payment details got out too.", "es": "En marzo de 2023, algunas personas abrieron ChatGPT y vieron los títulos de chats ajenos. De cerca del 1.2% de quienes pagaban y estaban activos en nueve horas, salieron también datos de pago." },
+      "ask": {
+        "q": { "en": "What had failed?", "es": "¿Qué había fallado?" },
+        "options": [
+          { "en": "A shared connection to the cache: it gave one person another's data", "es": "Una conexión compartida a la caché: le dio a uno los datos de otro" },
+          { "en": "The model: it told secrets", "es": "El modelo: contó secretos" },
+          { "en": "Somebody stole a password", "es": "Alguien robó una contraseña" }
+        ],
+        "answer": 0,
+        "why": { "en": "The model had nothing to do with it. That's why you have to check at every counter, and not only at the clever one.", "es": "El modelo no tuvo nada que ver. Por eso hay que revisar en cada mostrador, y no solo en el inteligente." }
+      }
+    },
+    {
+      "title": { "en": "When you don't need so much", "es": "Cuándo no hace falta tanto" },
+      "body": { "en": "If the app is for a single company, there are no neighbors. But there are still permissions: not everybody can see the salaries. That's [[permission-aware-retrieval]].", "es": "Si la app es para una sola empresa, no hay vecinos. Pero sigue habiendo permisos: no todo el mundo puede ver los sueldos. Eso es [[permission-aware-retrieval]]." },
+      "ask": {
+        "q": { "en": "You want to train a model with the documents of all your customers. What do you do first?", "es": "Quieres entrenar un modelo con los documentos de todos tus clientes. ¿Qué haces primero?" },
+        "options": [
+          { "en": "Ask each one, and leave out those who say no", "es": "Preguntarle a cada uno, y dejar afuera a quien diga que no" },
+          { "en": "Take out the names, and go ahead", "es": "Quitar los nombres, y adelante" },
+          { "en": "Train, and put a filter afterwards", "es": "Entrenar, y poner un filtro después" }
+        ],
+        "answer": 0,
+        "why": { "en": "What a model learns can't be filtered by company, and you can't make it forget it either.", "es": "Lo que un modelo aprende no se puede filtrar por empresa, y tampoco se lo puedes hacer olvidar." }
+      }
+    }
+  ],
   "explain": {
     "en": "In a multi-tenant AI product many customers share the same models, indexes, caches and pipelines. **Tenant isolation** means tenant A can never see, influence or be trained on tenant B's data, and AI adds leak paths classic SaaS didn't have:\n\n- **Retrieval**: one missing `tenant_id` filter and vector search returns another company's contract.\n- **Semantic cache**: a near-duplicate question hits an answer generated from another tenant's documents.\n- **Fine-tuning**: a shared model trained on everyone's data can regurgitate it.\n- **Context bleed**: shared agent memory, a session-id bug or a connection-pool race mixes conversations.\n- **Logs, traces and eval sets** that pool raw prompts across tenants.\n\nThe patterns:\n\n- Derive `tenant_id` from the **verified auth token** and enforce it **server-side** (database row-level security, a retrieval wrapper), never from the client or the LLM.\n- **Per-tenant namespaces or indexes** for large or regulated tenants; a shared index with a mandatory filter for the long tail.\n- **Cache keys** scoped by tenant *and* permission set ([[permission-aware-retrieval]]).\n- **Per-tenant encryption keys**: offboarding becomes deleting a key.\n- **No cross-tenant training** without explicit consent.\n- **Automated isolation tests** in CI: plant canaries, query as another tenant, expect zero results.",
     "es": "En un producto de IA multi-tenant muchos clientes comparten los mismos modelos, índices, caches y pipelines. **Aislamiento de tenants** significa que el tenant A nunca puede ver ni influir en los datos del tenant B, ni entrenarse con ellos, y la IA agrega vías de fuga que el SaaS clásico no tenía:\n\n- **Recuperación**: falta un filtro por `tenant_id` y la búsqueda vectorial devuelve el contrato de otra empresa.\n- **Cache semántica**: una pregunta casi idéntica recibe una respuesta generada con documentos de otro tenant.\n- **Fine-tuning**: un modelo compartido entrenado con los datos de todos puede regurgitarlos.\n- **Mezcla de contexto**: memoria de agente compartida, un bug en el id de sesión o una condición de carrera en el pool de conexiones mezclan conversaciones.\n- **Logs, trazas y sets de evaluación** que juntan prompts crudos de varios tenants.\n\nLos patrones:\n\n- Deriva `tenant_id` del **token de autenticación verificado** y aplícalo **del lado del servidor** (row-level security en la base, un wrapper de recuperación), nunca desde el cliente ni desde el LLM.\n- **Namespaces o índices por tenant** para clientes grandes o regulados; un índice compartido con filtro obligatorio para la cola larga.\n- **Claves de cache** con alcance por tenant *y* por conjunto de permisos ([[permission-aware-retrieval]]).\n- **Claves de cifrado por tenant**: dar de baja a un cliente se reduce a borrar una clave.\n- **Nada de entrenamiento entre tenants** sin consentimiento explícito.\n- **Tests de aislamiento automatizados** en CI: siembra canarios, consulta como otro tenant y espera cero resultados."
   },
   "keyPoints": [
-    {
-      "en": "AI adds new leak paths: one missing `tenant_id` filter and vector search returns another company's contract.",
-      "es": "La IA agrega vías de fuga: falta un filtro por `tenant_id` y la búsqueda vectorial devuelve el contrato de otra empresa."
-    },
-    {
-      "en": "Scope **semantic cache** keys by tenant and permission set, or near-duplicate questions leak answers across tenants.",
-      "es": "Incluye tenant y conjunto de permisos en las claves de la **cache semántica**, o una pregunta casi idéntica filtra respuestas entre tenants."
-    },
-    {
-      "en": "Give large or regulated tenants **dedicated namespaces**; the long tail shares an index with a mandatory filter.",
-      "es": "Da **namespaces dedicados** a los tenants grandes o regulados; la cola larga comparte un índice con filtro obligatorio."
-    },
-    {
-      "en": "**Per-tenant encryption keys** turn offboarding into deleting a key; never train across tenants without consent.",
-      "es": "Las **claves de cifrado por tenant** reducen la baja de un cliente a borrar una clave; no entrenes entre tenants sin consentimiento."
-    },
-    {
-      "en": "In CI, plant **canaries** in each tenant, query as another tenant and fail the deploy on any hit.",
-      "es": "En CI, siembra **canarios** en cada tenant, consulta como otro tenant y haz fallar el deploy si aparece alguno."
-    }
+    { "en": "**The problem:** many companies share your app, and one forgotten filter shows one's things to another.", "es": "**El problema:** muchas empresas comparten tu app, y un filtro olvidado le muestra lo de una a otra." },
+    { "en": "**Who you are** comes from the login, which is signed. Never from the message or the model.", "es": "**Quién eres** sale de la sesión, que viene firmada. Nunca del mensaje ni del modelo." },
+    { "en": "**Every counter:** search, saved answers, memory, training and logs.", "es": "**Cada mostrador:** búsqueda, respuestas guardadas, memoria, entrenamiento y registros." },
+    { "en": "**The big ones apart,** with their own key. The small ones share, with a filter that can't be skipped.", "es": "**Las grandes aparte,** con su propia llave. Las chicas comparten, con un filtro que no se puede saltar." },
+    { "en": "**Canaries:** a made-up word in each company, and a test that looks for it from another.", "es": "**Canarios:** una palabra inventada en cada empresa, y una prueba que la busca desde otra." }
   ],
   "diagram": {
-    "code": "flowchart LR\n  U[\"Request + JWT\"] --> G[\"API layer<br/>tenant from token\"]\n  G --> C{\"Cache lookup<br/>key: tenant + ACL\"}\n  C -->|hit| A[Answer]\n  C -->|miss| R[\"Retriever<br/>tenant filter enforced\"]\n  R --> I[(Tenant namespace)]\n  R --> M[LLM]\n  M --> A\n  G --> L[(Logs tagged by tenant)]\n  K[Per-tenant KMS key] -.-> I\n  T[Canary isolation tests] -.-> R",
-    "caption": {
-      "en": "The tenant is derived once from the verified token and enforced at every shared layer: cache, retrieval, storage and logs.",
-      "es": "El tenant se deriva una vez del token verificado y se aplica en cada capa compartida: cache, recuperación, almacenamiento y logs."
-    }
+    "code": "flowchart TD\n  U[\"A question\"] --> G[\"The company,<br/>from the login\"]\n  G --> C{\"An answer kept<br/>for this company?\"}\n  C -->|yes| A[\"Give it\"]\n  C -->|no| R[\"Search only in<br/>its own drawer\"]\n  R --> M[\"The model answers\"]\n  M --> A\n  M --> K[\"Keep it with the<br/>company's label\"]",
+    "caption": { "en": "Which company you're from is worked out once, from the login. After that it goes with the question through every counter.", "es": "De qué empresa eres se averigua una sola vez, con la sesión. Después acompaña a la pregunta por todos los mostradores." }
   },
   "code": {
     "lang": "sql",

@@ -4,46 +4,292 @@
   "level": "staff",
   "title": { "en": "Vector search at billion scale", "es": "Búsqueda vectorial a escala de miles de millones" },
   "aliases": ["billion-scale ANN", "DiskANN", "product quantization", "binary quantization", "Matryoshka embeddings", "vector sharding", "filtered vector search", "tiered vector storage"],
-  "tldr": {
-    "en": "At a billion vectors, memory is the design constraint: compress the vectors, move the index to SSD or object storage, shard and replicate, and rescore a small candidate set at full precision.",
-    "es": "Con mil millones de vectores, la memoria es la restricción de diseño: comprime los vectores, lleva el índice a SSD u object storage, particiona y replica, y vuelve a puntuar un conjunto pequeño de candidatos con precisión completa."
-  },
+  "tldr": { "en": "With a thousand million vectors, what's missing is room. You keep small sketches at hand and the real ones further away. The sketches choose a few hundred, and the real ones decide which are the best.", "es": "Con mil millones de vectores, lo que falta es lugar. Tienes a mano bocetos chicos, y los de verdad más lejos. Los bocetos eligen unos cientos, y los de verdad deciden cuáles son los mejores." },
   "analogy": {
     "en": "A national library can't keep every book on the reading-room shelves. It keeps a compact card catalog at hand, stores the books in the stacks, and fetches only the few you need.",
     "es": "Una biblioteca nacional no puede tener todos los libros en los estantes de la sala de lectura. Tiene a mano un catálogo compacto de fichas, guarda los libros en el depósito y trae solo los pocos que necesitas."
   },
+  "lesson": [
+    {
+      "title": { "en": "Which one looks like yours?", "es": "¿Cuál se parece a la tuya?" },
+      "body": { "en": "Nine photos, very small. You're looking for the one most like yours. Now imagine there are a thousand million, and they don't fit. Try with sketches.", "es": "Nueve fotos, muy chicas. Buscas la más parecida a la tuya. Ahora imagina que son mil millones, y no caben. Prueba con bocetos." },
+      "show": {
+        "kind": "sketches",
+        "yours": [7, 6, 3, 8, 6, 1, 5, 5, 3],
+        "photos": [
+          [4, 1, 3, 4, 3, 7, 4, 3, 0],
+          [5, 6, 1, 5, 1, 6, 9, 1, 7],
+          [1, 7, 0, 0, 2, 1, 3, 5, 2],
+          [2, 0, 4, 6, 5, 3, 5, 2, 3],
+          [8, 5, 9, 7, 7, 8, 4, 5, 2],
+          [1, 0, 4, 5, 6, 2, 7, 1, 7],
+          [8, 3, 1, 7, 4, 1, 4, 5, 1],
+          [2, 7, 7, 9, 9, 8, 2, 1, 4],
+          [4, 8, 4, 2, 8, 6, 5, 1, 2]
+        ],
+        "keeps": [0, 2, 4]
+      }
+    },
+    {
+      "title": { "en": "How much room do they need?", "es": "¿Cuánto lugar necesitan?" },
+      "body": { "en": "A text turned into numbers is a vector: here, 768 numbers. Looking for the most similar ones is quick if they're all in the computer's memory. See how much you need.", "es": "Un texto convertido en números es un vector: aquí, 768 números. Buscar los más parecidos es rápido si están todos en la memoria de la computadora. Mira cuánta necesitas." },
+      "show": {
+        "kind": "napkin",
+        "lines": [
+          {
+            "label": { "en": "Vectors, in thousands of millions", "es": "Vectores, en miles de millones" },
+            "options": [
+              { "n": 0.01, "text": { "en": "0.01: ten million", "es": "0.01: diez millones" } },
+              { "n": 1, "text": { "en": "1", "es": "1" } }
+            ]
+          },
+          {
+            "label": { "en": "Numbers in each one", "es": "Números en cada uno" },
+            "op": "×",
+            "options": [
+              { "n": 768, "text": "768" }
+            ],
+            "gives": { "en": "{} thousand million numbers", "es": "{} mil millones de números" }
+          },
+          {
+            "label": { "en": "Bytes for each number", "es": "Bytes por cada número" },
+            "op": "×",
+            "options": [
+              { "n": 4, "text": { "en": "4: the real one", "es": "4: el de verdad" } },
+              { "n": 1, "text": { "en": "1: rounded", "es": "1: redondeado" } },
+              { "n": 0.125, "text": { "en": "0.125: only yes or no", "es": "0.125: solo sí o no" } }
+            ],
+            "gives": { "en": "{} GB", "es": "{} GB" }
+          }
+        ],
+        "says": [
+          { "from": 0, "text": { "en": "It fits in one ordinary machine.", "es": "Cabe en una máquina común." } },
+          {
+            "from": 90,
+            "text": { "en": "One machine, a big one or a not so big one.", "es": "Una máquina, grande o no tan grande." }
+          },
+          {
+            "from": 700,
+            "text": { "en": "Only in one of the biggest there are. And you want a copy of it, in case it breaks.", "es": "Solo en una de las más grandes que hay. Y quieres una copia, por si se rompe." }
+          },
+          {
+            "from": 3000,
+            "text": { "en": "Three terabytes of memory, before you've searched for anything. That's a lot of machines.", "es": "Tres terabytes de memoria, antes de buscar nada. Son muchas máquinas." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Small, and then look again", "es": "Chico, y después mirar otra vez" },
+      "body": { "en": "Making the numbers smaller is called quantization. You lose something. But if afterwards you compare the best ones with the real vectors, you get almost all of it back.", "es": "Achicar los números se llama quantization. Algo pierdes. Pero si después comparas los mejores con los vectores de verdad, recuperas casi todo." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "You keep at hand…", "es": "Tienes a mano…" },
+        "options": [
+          {
+            "label": { "en": "Rounded: 4 times smaller", "es": "Redondeados: 4 veces menos" },
+            "rows": [
+              { "label": { "en": "Room", "es": "Lugar" }, "value": "25%", "size": 25 },
+              {
+                "label": { "en": "Of what you'd find with the real ones", "es": "De lo que hallarías con los de verdad" },
+                "value": "~97%",
+                "size": 97
+              }
+            ],
+            "note": { "en": "You hardly notice the difference.", "es": "Casi no se nota la diferencia." }
+          },
+          {
+            "label": { "en": "Yes or no: 32 times smaller", "es": "Sí o no: 32 veces menos" },
+            "rows": [
+              { "label": { "en": "Room", "es": "Lugar" }, "value": "3%", "size": 3 },
+              {
+                "label": { "en": "Of what you'd find with the real ones", "es": "De lo que hallarías con los de verdad" },
+                "value": "~92%",
+                "size": 92
+              }
+            ],
+            "note": { "en": "Eight of every hundred good ones get lost.", "es": "Se pierden ocho de cada cien buenos." }
+          },
+          {
+            "label": { "en": "Yes or no, and look again", "es": "Sí o no, y mirar otra vez" },
+            "rows": [
+              { "label": { "en": "Room", "es": "Lugar" }, "value": "3%", "size": 3 },
+              {
+                "label": { "en": "Of what you'd find with the real ones", "es": "De lo que hallarías con los de verdad" },
+                "value": "~96%",
+                "size": 96
+              }
+            ],
+            "note": { "en": "The same room at hand, and you've got half of them back. (Measured by Hugging Face, 2024.)", "es": "El mismo lugar a mano, y recuperaste la mitad. (Medido por Hugging Face, 2024.)" }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The desk, the drawer, the basement", "es": "El escritorio, el cajón, el sótano" },
+      "body": { "en": "Memory is fast and expensive: it's your desk. The disk is the drawer. And cloud storage is the basement: enormous, cheap and slow.", "es": "La memoria es rápida y cara: es tu escritorio. El disco es el cajón. Y el almacenamiento en la nube es el sótano: enorme, barato y lento." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "The thousand million go…", "es": "Los mil millones van…" },
+        "options": [
+          {
+            "label": { "en": "All of them on the desk", "es": "Todos en el escritorio" },
+            "rows": [
+              { "label": { "en": "Memory", "es": "Memoria" }, "value": "3,000 GB", "size": 100, "bad": true },
+              {
+                "label": { "en": "One search", "es": "Una búsqueda" },
+                "value": { "en": "the fastest", "es": "la más rápida" },
+                "size": 1
+              }
+            ],
+            "note": { "en": "The fastest, and the one almost nobody can pay for.", "es": "Lo más rápido, y lo que casi nadie puede pagar." }
+          },
+          {
+            "label": { "en": "Sketches here, the rest below", "es": "Bocetos arriba, el resto en el cajón" },
+            "rows": [
+              { "label": { "en": "Memory", "es": "Memoria" }, "value": "~96 GB", "size": 3 },
+              { "label": { "en": "One search", "es": "Una búsqueda" }, "value": "<3 ms", "size": 2 }
+            ],
+            "note": { "en": "The sketches on the desk, and the real ones in the drawer. It's called DiskANN. In 2019 it put a thousand million small ones on a single machine.", "es": "Los bocetos en el escritorio, y los de verdad en el cajón. Se llama DiskANN. En 2019 puso mil millones, de los chicos, en una sola máquina." }
+          },
+          {
+            "label": { "en": "All of them in the basement", "es": "Todos en el sótano" },
+            "rows": [
+              { "label": { "en": "Memory", "es": "Memoria" }, "value": { "en": "almost none", "es": "casi nada" }, "size": 1 },
+              {
+                "label": { "en": "One search", "es": "Una búsqueda" },
+                "value": { "en": "up to 1 s", "es": "hasta 1 s" },
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "Very cheap. Good if you search now and then.", "es": "Muy barato. Bueno si buscas de vez en cuando." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Sixteen machines", "es": "Dieciséis máquinas" },
+      "body": { "en": "If they don't fit in one, you share them out among 16. How do you share them? It decides how many you have to ask each time.", "es": "Si no caben en una, los repartes entre 16. ¿Cómo los repartes? De eso depende a cuántas tienes que preguntar cada vez." },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "You share them out…", "es": "Los repartes…" },
+        "options": [
+          {
+            "label": { "en": "At random", "es": "Al azar" },
+            "rows": [
+              {
+                "label": { "en": "Machines you ask", "es": "Máquinas a las que preguntas" },
+                "value": "16",
+                "size": 100,
+                "bad": true
+              }
+            ],
+            "note": { "en": "The best one could be in any of them. You ask all of them, and you wait for the slowest.", "es": "El mejor podría estar en cualquiera. Les preguntas a todas, y esperas a la más lenta." }
+          },
+          {
+            "label": { "en": "By customer", "es": "Por cliente" },
+            "rows": [
+              { "label": { "en": "Machines you ask", "es": "Máquinas a las que preguntas" }, "value": "1", "size": 6 }
+            ],
+            "note": { "en": "Each customer has all theirs in one. You only ask that one.", "es": "Cada cliente tiene todo lo suyo en una. Le preguntas solo a esa." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Each machine is slow 1 of every 100 times. If you ask all 16, how often is your search slow?", "es": "Cada máquina es lenta 1 de cada 100 veces. Si les preguntas a las 16, ¿cuántas veces es lenta tu búsqueda?" },
+        "options": [
+          { "en": "About 15 of every 100", "es": "Cerca de 15 de cada 100" },
+          { "en": "1 of every 100", "es": "1 de cada 100" },
+          { "en": "Never: the others help", "es": "Nunca: las otras ayudan" }
+        ],
+        "answer": 0,
+        "why": { "en": "One slow one is enough to keep you waiting. The more you ask, the more likely it is.", "es": "Alcanza con una lenta para hacerte esperar. Cuantas más preguntas, más probable es." }
+      }
+    },
+    {
+      "title": { "en": "The filter that leaves you with nothing", "es": "El filtro que te deja sin nada" },
+      "body": { "en": "Somebody is looking for “a red sofa, only in Lima”. Of every 100 things you sell, 1 is in Lima. When do you look at the city?", "es": "Alguien busca «sofá rojo, solo en Lima». De cada 100 cosas que vendes, 1 está en Lima. ¿Cuándo miras la ciudad?" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "The city is looked at…", "es": "La ciudad se mira…" },
+        "options": [
+          {
+            "label": { "en": "At the end", "es": "Al final" },
+            "rows": [
+              { "label": { "en": "Sofas you show", "es": "Sofás que muestras" }, "value": "1", "size": 10, "bad": true }
+            ],
+            "note": { "en": "You bring the 100 most similar, and then throw away the ones that aren't in Lima.", "es": "Traes los 100 más parecidos, y después tiras los que no están en Lima." }
+          },
+          {
+            "label": { "en": "While you search", "es": "Mientras buscas" },
+            "rows": [
+              { "label": { "en": "Sofas you show", "es": "Sofás que muestras" }, "value": "10", "size": 100 }
+            ],
+            "note": { "en": "It goes on until it has ten from Lima.", "es": "Sigue hasta tener diez de Lima." }
+          }
+        ]
+      },
+      "ask": {
+        "q": { "en": "Almost everybody filters by city. What else could you do?", "es": "Casi todo el mundo filtra por ciudad. ¿Qué más podrías hacer?" },
+        "options": [
+          { "en": "Keep each city's things together", "es": "Guardar juntas las cosas de cada ciudad" },
+          { "en": "Bring 100,000 and filter afterwards", "es": "Traer 100,000 y filtrar después" },
+          { "en": "Remove the filter", "es": "Quitar el filtro" }
+        ],
+        "answer": 0,
+        "why": { "en": "You go straight to the Lima part, and you don't even look at the others.", "es": "Vas directo a la parte de Lima, y a las otras ni las miras." }
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "Two passes: a rough one over all of them, and a careful one over a hundred.", "es": "Dos pasadas: una rápida por todos, y una con cuidado por cien." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "Sketches first, then the real ones", "es": "Primero bocetos, después los de verdad" },
+        "source": "def sketch(v):\n    return [x > 0 for x in v]\n\ndef search(yours, k=10, few=100):\n    rough = sketch(yours)\n    def guess(i):\n        return differ(rough, small[i])\n    def exact(i):\n        return dist(yours, read(i))\n    near = nsmallest(few, small, guess)\n    return nsmallest(k, near, exact)"
+      },
+      "ask": {
+        "q": { "en": "How do you know if 100 is enough?", "es": "¿Cómo sabes si con 100 alcanza?" },
+        "options": [
+          { "en": "Compare with the slow, exact search on a few questions", "es": "Comparas con la búsqueda lenta y exacta en algunas preguntas" },
+          { "en": "If it's fast, it's enough", "es": "Si es rápido, alcanza" },
+          { "en": "You can't know", "es": "No se puede saber" }
+        ],
+        "answer": 0,
+        "why": { "en": "How many of the ten best does it find? It's called recall. Measure it with what you're really going to use.", "es": "¿Cuántos de los diez mejores encuentra? Se llama recall. Mídelo con lo que de verdad vas a usar." }
+      }
+    },
+    {
+      "title": { "en": "When you don't need it", "es": "Cuándo no te hace falta" },
+      "body": { "en": "Up to about 50 million, an ordinary machine and an ordinary index will do ([[ann-indexes]]). Before sharing them out among several, try making them smaller, or a bigger machine.", "es": "Hasta unos 50 millones, alcanza con una máquina común y un índice común ([[ann-indexes]]). Antes de repartirlos entre varias, prueba a achicarlos, o una máquina más grande." },
+      "ask": {
+        "q": { "en": "You change the model that makes the vectors. The old ones and the new ones can't be compared. What do you do?", "es": "Cambias el modelo que hace los vectores. Los viejos y los nuevos no se pueden comparar. ¿Qué haces?" },
+        "options": [
+          { "en": "Make the new index next to the old one, and switch at the end", "es": "Armas el índice nuevo al lado del viejo, y cambias al final" },
+          { "en": "Replace them little by little in the same index", "es": "Los reemplazas de a poco en el mismo índice" },
+          { "en": "Leave the old ones", "es": "Dejas los viejos" }
+        ],
+        "answer": 0,
+        "why": { "en": "If they're mixed, the search is wrong for days. Next to each other, nobody notices anything, and you can go back.", "es": "Si se mezclan, la búsqueda falla durante días. Uno al lado del otro, nadie se entera, y puedes volver." }
+      }
+    }
+  ],
   "explain": {
     "en": "Start with the arithmetic: **1B × 768 dims × 4 bytes ≈ 3 TB** of raw float32, before any index. Keeping that in RAM, replicated, takes a fleet of big machines. Every billion-scale design trades **recall, latency and cost** with four levers:\n\n- **Compress.** Scalar **int8** (4×, ~0.77 TB), **binary** quantization (32×, ~96 GB), **product quantization** (PQ, e.g. 96 bytes per vector) or **Matryoshka** truncation (store 256 of 768 dims). Search the compressed codes, then **rescore** the top few hundred with full vectors.\n- **Move off RAM.** **DiskANN** keeps compressed vectors in RAM and the graph plus full vectors on NVMe: a billion points on one 64 GB machine. Object-storage engines (turbopuffer, Amazon S3 Vectors) are cheaper and elastic, but cold queries take hundreds of ms.\n- **Shard and replicate.** Hash sharding fans every query out to every shard: cost grows with shard count and p99 is the slowest shard. Sharding by tenant or partition sends a query to one shard. Replicas add QPS and availability.\n- **Filter inside the index.** Post-filtering a selective predicate empties your top-k. Use filter-aware indexes (ACORN, Filtered-DiskANN, payload indexes) or partition on the filter.\n\nAdd **tiers** (hot data in RAM, the long tail on SSD or object storage) and plan **reindexing**: a new embedding model means re-embedding everything into a new index built side by side ([[index-lifecycle]]).",
     "es": "Empieza por la aritmética: **1B × 768 dimensiones × 4 bytes ≈ 3 TB** de float32 crudo, antes de cualquier índice. Tener eso en RAM, y replicado, exige una flota de máquinas grandes. Todo diseño a escala de miles de millones negocia **recall, latencia y costo** con cuatro palancas:\n\n- **Comprimir.** **int8** escalar (4×, ~0.77 TB), **cuantización binaria** (32×, ~96 GB), **product quantization** (PQ, p. ej. 96 bytes por vector) o truncado **Matryoshka** (guardar 256 de 768 dimensiones). Buscas sobre los códigos comprimidos y luego haces **rescoring** de los mejores cientos con los vectores completos.\n- **Salir de la RAM.** **DiskANN** deja los vectores comprimidos en RAM y el grafo más los vectores completos en NVMe: mil millones de puntos en una máquina de 64 GB. Los motores sobre object storage (turbopuffer, Amazon S3 Vectors) son más baratos y elásticos, pero las consultas en frío tardan cientos de ms.\n- **Particionar y replicar.** El sharding por hash manda cada consulta a todos los shards: el costo crece con la cantidad de shards y el p99 es el del shard más lento. Particionar por tenant o por categoría manda la consulta a un solo shard. Las réplicas suman QPS y disponibilidad.\n- **Filtrar dentro del índice.** Post-filtrar con un predicado selectivo vacía tu top-k. Usa índices que entienden filtros (ACORN, Filtered-DiskANN, payload indexes) o particiona por el filtro.\n\nAgrega **niveles** (lo caliente en RAM, la cola larga en SSD u object storage) y planea el **reindexado**: un modelo de embeddings nuevo implica regenerar todos los embeddings en un índice nuevo construido en paralelo ([[index-lifecycle]])."
   },
   "keyPoints": [
-    {
-      "en": "Do the arithmetic first: 1B × 768 dims × 4 bytes ≈ 3 TB of raw float32.",
-      "es": "Haz la cuenta primero: 1B × 768 dims × 4 bytes ≈ 3 TB de float32 crudo."
-    },
-    {
-      "en": "**Compress** with int8 (4×), binary (32×) or PQ, then rescore the top few hundred with full vectors.",
-      "es": "**Comprime** con int8 (4×), binario (32×) o PQ, y luego recalcula el score de los pocos cientos mejores con los vectores completos."
-    },
-    {
-      "en": "**DiskANN** keeps compressed vectors in RAM and the graph plus full vectors on NVMe SSD.",
-      "es": "**DiskANN** deja los vectores comprimidos en RAM y el grafo con los vectores completos en un SSD NVMe."
-    },
-    {
-      "en": "Hash sharding fans each query out to all shards, so p99 is the slowest one; tenant sharding hits one shard.",
-      "es": "El sharding por hash manda cada consulta a todos los shards, así que el p99 es el del más lento; por tenant, va a uno solo."
-    },
-    {
-      "en": "**Post-filtering** a selective predicate empties your top-k; filter inside the index or partition on the filter.",
-      "es": "Hacer **post-filtering** con un predicado selectivo vacía tu top-k; filtra dentro del índice o particiona por ese filtro."
-    }
+    { "en": "**The problem:** a thousand million vectors take up 3 TB of memory.", "es": "**El problema:** mil millones de vectores ocupan 3 TB de memoria." },
+    { "en": "**The idea:** look with small sketches, and check the best ones with the real vectors.", "es": "**La idea:** buscar con bocetos chicos, y revisar los mejores con los vectores de verdad." },
+    { "en": "**DiskANN:** the sketches in memory and the rest on disk. A thousand million on one machine.", "es": "**DiskANN:** los bocetos en memoria y el resto en disco. Mil millones en una máquina." },
+    { "en": "**Several machines:** share them out so that each search asks few. The slowest one sets the time.", "es": "**Varias máquinas:** repártelos para que cada búsqueda pregunte a pocas. La más lenta marca el tiempo." },
+    { "en": "**The filter:** while you search, not at the end. If not, you may be left with nothing.", "es": "**El filtro:** mientras buscas, no al final. Si no, te puedes quedar sin nada." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  Q[Query vector] --> R{\"Router:<br/>tenant or fan-out\"}\n  R --> A[\"Shard 1<br/>(replica set)\"]\n  R --> B[\"Shard 2<br/>(replica set)\"]\n  R --> C[\"Shard N<br/>(replica set)\"]\n  A --> P[\"Search compressed<br/>codes in RAM\"]\n  P --> S[\"Rescore candidates<br/>from SSD\"]\n  S --> M[\"Merge top-k<br/>across shards\"]\n  B --> M\n  C --> M\n  M --> K[Top 10 to app]\n  O[(\"Cold tier<br/>object storage\")] -.->|load on demand| S",
-    "caption": {
-      "en": "Inside each shard, compressed codes in RAM find candidates and full vectors on SSD rescore them. Fanning out to every shard means the slowest one sets p99.",
-      "es": "Dentro de cada shard, los códigos comprimidos en RAM encuentran candidatos y los vectores completos en SSD los vuelven a puntuar. Consultar todos los shards significa que el más lento define el p99."
-    }
+    "code": "flowchart TD\n  Q[\"What you're looking for\"] --> R[\"Which machines<br/>could have it?\"]\n  R --> P[\"Look through the<br/>sketches in memory\"]\n  P --> S[\"Get the best 100<br/>from the disk\"]\n  S --> C[\"Compare them with<br/>the real vectors\"]\n  C --> M[\"Join what each<br/>machine found\"]\n  M --> K[\"The 10 best\"]",
+    "caption": { "en": "The sketches choose, and the real vectors decide. If you ask several machines, you have to wait for the slowest one.", "es": "Los bocetos eligen, y los vectores de verdad deciden. Si les preguntas a varias máquinas, hay que esperar a la más lenta." }
   },
   "code": {
     "lang": "python",

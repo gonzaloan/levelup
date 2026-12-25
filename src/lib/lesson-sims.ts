@@ -1075,3 +1075,88 @@ export function shelfOf(asks: number[], room: number, how: Pile): { books: numbe
   }
   return { books, looks, out };
 }
+
+/** Dinner on Fridays with several plans, in order. A plan fails on some nights, and one you never tried also fails the first time you need it. Which plan gave dinner each night: -1 is none. */
+export function fridays(plans: number[][], have: number, tried: boolean, nights: number): number[] {
+  const used = new Set<number>();
+  return Array.from({ length: nights }, (_, n) => { for (let p = 0; p < have; p++) { if (plans[p].includes(n)) continue; if (p && !tried && !used.has(p)) { used.add(p); continue; } return p; } return -1; });
+}
+
+export type Carry = { limit: number | null; only: boolean };
+/** Somebody runs an errand for you with a list that a stranger has written on. What each stop lets through, and what you lose. */
+export function helper(stops: { price: number; yours: boolean }[], carry: Carry): { ok: boolean[]; lost: number } {
+  const ok = stops.map((x) => (carry.limit === null || x.price <= carry.limit) && (!carry.only || x.yours));
+  return { ok, lost: stops.reduce((a, x, k) => a + (ok[k] && !x.yours ? x.price : 0), 0) };
+}
+
+/** A kitchen with things ready beforehand: whole plates, sauces, chopped vegetables. Each order starts from the most finished thing there is. */
+export function mise(orders: { dish: number; sauce: number }[], ready: boolean[], minutes: number[]): { from: number; minutes: number }[] {
+  const dishes = new Set<number>(), sauces = new Set<number>(); let chopped = false;
+  return orders.map((o) => { const from = ready[0] && dishes.has(o.dish) ? 0 : ready[1] && sauces.has(o.sauce) ? 1 : ready[2] && chopped ? 2 : 3; dishes.add(o.dish); sauces.add(o.sauce); chopped = true; return { from, minutes: minutes[from] }; });
+}
+
+export type Tasting = { old: number; good: number; bad: number; mends?: number; spoils?: [number, number] };
+/** A new cook makes your dishes. `mends` is the note that puts a dish right; `spoils` is a note that ruins it, and the one that saves it. */
+export function tasting(dishes: Tasting[], notes: number[]): { right: boolean[]; marks: number[]; old: number; now: number } {
+  const right = dishes.map((d) => (d.mends === undefined || notes.includes(d.mends)) && !(d.spoils && notes.includes(d.spoils[0]) && !notes.includes(d.spoils[1]))), marks = dishes.map((d, k) => (right[k] ? d.good : d.bad)), mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+  return { right, marks, old: mean(dishes.map((d) => d.old)), now: mean(marks) };
+}
+
+/** A restaurant that mends one thing a month. `causes`: how many of every 100 leave unhappy because of each. Happy people come back and bring others. */
+export function wheel(causes: number[], order: number[], months: number): { diners: number; unhappy: number; left: number[] }[] {
+  let diners = 100, left = causes; const all = [{ diners, unhappy: causes.reduce((a, b) => a + b, 0), left }];
+  for (let m = 0; m < months; m++) { left = left.map((x, k) => (k === order[m] ? 0 : x)); const per = left.reduce((a, b) => a + b, 0); diners = Math.round(diners * (0.6 + 0.6 * (1 - per / 100))); all.push({ diners, unhappy: Math.round((diners * per) / 100), left }); }
+  return all;
+}
+
+/** Look for the photo most like yours with rough black-and-white sketches, and then compare the best few with the real photos. */
+export function sketches(yours: number[], photos: number[][], keep: number): { order: number[]; pick: number; real: number } {
+  const far = (a: number[], b: number[]) => a.reduce((d, x, k) => d + (x - b[k]) ** 2, 0), dots = (v: number[]) => v.map((x) => (x >= 5 ? 1 : 0)), all = photos.map((_, k) => k);
+  const best = (list: number[]) => list.reduce((a, k) => (far(yours, photos[k]) < far(yours, photos[a]) ? k : a)), rough = photos.map((p) => far(dots(yours), dots(p))), order = [...all].sort((a, b) => rough[a] - rough[b] || a - b);
+  return { order, pick: keep ? best(order.slice(0, keep)) : order[0], real: best(all) };
+}
+
+export type Moment = { hard?: boolean; secret?: boolean; tunnel?: boolean; times?: number };
+/** A calculator in your pocket, or a call to somebody who knows a lot. What happens with each question. */
+export function pocket(m: Moment, call: boolean): { right: boolean; told: boolean; seconds: number; cost: number } {
+  const n = m.times ?? 1, reached = call && !m.tunnel;
+  return { right: call ? reached : !m.hard, told: reached && !!m.secret, seconds: (call ? 60 : 5) * n, cost: reached ? n : 0 };
+}
+
+/** A building with several counters where you can ask for things. Without a check at that counter, whoever asks gets it, even if it belongs to another flat. */
+export function building(visits: { door: number; own: boolean }[], checked: boolean[]): ("own" | "leak" | "stopped")[] {
+  return visits.map((v) => (v.own ? "own" : checked[v.door] ? "stopped" : "leak"));
+}
+
+/** A house you try to break into. After mending what you found and painting, some spots open again. */
+export function house(spots: { open: boolean; again?: boolean }[], mended: number[], painted: boolean): boolean[] {
+  return spots.map((x, k) => (painted && !!x.again) || (x.open && !mended.includes(k)));
+}
+
+/** A call says that one lot was bad. Which dishes did you throw away: who falls ill, and what was wasted? */
+export function jars(dishes: { lot: string }[], bad: string, thrown: number[]): { ill: number; wasted: number } {
+  return { ill: dishes.filter((d, k) => d.lot === bad && !thrown.includes(k)).length, wasted: dishes.filter((d, k) => d.lot !== bad && thrown.includes(k)).length };
+}
+
+/** An automatic door that sees some groups better than others: how many of each it opens for, all together, and next to the group it sees best. */
+export function entrance(groups: { people: number; seen: number[] }[], at: number): { all: number; each: number[]; next: number[] } {
+  const each = groups.map((g) => g.seen[at] / g.people), top = Math.max(...each), people = groups.reduce((a, g) => a + g.people, 0);
+  return { all: groups.reduce((a, g) => a + g.seen[at], 0) / people, each, next: each.map((x) => x / top) };
+}
+
+/** A child with a crayon walks around a flat of `w` columns. `room`: the cells of the bedroom; with the door closed nobody leaves it. The walk is always the same. */
+export function crayon(w: number, h: number, room: number[], from: number, steps: number, how: "anywhere" | "open" | "closed", door: [number, number]): number[] {
+  let at = from, seed = 683; const path = [at], inside = (c: number) => room.includes(c);
+  const can = (a: number, b: number) => how === "anywhere" || inside(a) === inside(b) || (how === "open" && door.includes(a) && door.includes(b));
+  for (let k = 0; k < steps; k++) {
+    const x = at % w, y = Math.floor(at / w), next = [[x + 1, y], [x, y + 1], [x - 1, y], [x, y - 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < w && b < h).map(([a, b]) => b * w + a).filter((c) => can(at, c)), fresh = next.filter((c) => !path.includes(c)), go = fresh.length ? fresh : next;
+    seed = (seed * 48271) % 2147483647; at = go[seed % go.length]; path.push(at);
+  }
+  return path;
+}
+
+/** Four letters that depend on every character of a text: change one, and they change. */
+export function seal(text: string): string {
+  let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  return Array.from({ length: 4 }, (_, k) => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(h / 24 ** k) % 24]).join("");
+}

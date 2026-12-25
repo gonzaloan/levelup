@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { DISGUISES, agree, around, arrive, arrived, asOf, atCut, balance, beaten, bestDraft, bestQuestion, bill, binder, blocked, bm25, boost, border, brew, captains, chain, chances, change, cheapest, checkQuote, choose, cipher, climbs, complaints, connectors, cover, crew, curve, develop, disguise, door, doorway, downhill, drawers, duel, enters, errand, explore, fewest, filing, flagged, flatten, fooled, gate, giveBack, goodSide, grade, guesses, guests, halves, heirs, hold, hop, imitate, inARow, jot, lamps, lasts, layout, ledger, legs, lets, load, looks, lunches, mailbox, majority, marked, mayBe, maze, meets, mergePair, mingle, minutesIn, misses, muddy, napkin, nearest, nextFeed, noticed, offBy, offices, onTable, outer, pairCounts, pen, picks, pieces, powerCuts, psi, quarrels, questions, quota, rail, ranking, readPage, redial, refill, remembered, repeats, replan, rerank, resend, resync, reused, rewind, ride, route, rrf, rumor, rush, sample, schedule, scribble, seating, seatings, send, served, shade, share, shelfOf, shortest, shown, shrink, sift, sold, squeeze, stall, stamp, starts, stock, streak, tabs, tally, terms, thompson, topP, tray, triage, truly, tunnel, twins, typical, umbrella, under, upkeep, upload, waiting, wander, watches, water, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
+import { DISGUISES, agree, around, arrive, arrived, asOf, atCut, balance, beaten, bestDraft, bestQuestion, bill, binder, blocked, bm25, boost, border, brew, building, captains, chain, chances, change, cheapest, checkQuote, choose, cipher, climbs, complaints, connectors, cover, crayon, crew, curve, develop, disguise, door, doorway, downhill, drawers, duel, enters, entrance, errand, explore, fewest, filing, flagged, flatten, fooled, fridays, gate, giveBack, goodSide, grade, guesses, guests, halves, heirs, helper, hold, hop, house, imitate, inARow, jars, jot, lamps, lasts, layout, ledger, legs, lets, load, looks, lunches, mailbox, majority, marked, mayBe, maze, meets, mergePair, mingle, minutesIn, mise, misses, muddy, napkin, nearest, nextFeed, noticed, offBy, offices, onTable, outer, pairCounts, pen, picks, pieces, pocket, powerCuts, psi, quarrels, questions, quota, rail, ranking, readPage, redial, refill, remembered, repeats, replan, rerank, resend, resync, reused, rewind, ride, route, rrf, rumor, rush, sample, schedule, scribble, seal, seating, seatings, send, served, shade, share, shelfOf, shortest, shown, shrink, sift, sketches, sold, squeeze, stall, stamp, starts, stock, streak, tabs, tally, tasting, terms, thompson, topP, tray, triage, truly, tunnel, twins, typical, umbrella, under, upkeep, upload, waiting, wander, watches, water, wheel, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -1020,6 +1020,67 @@ describe("lessons about how models learn", () => {
   });
 });
 
+describe("lessons about keeping AI safe and fair", () => {
+  const range = (n: number) => Array.from({ length: n }, (_, k) => k);
+
+  it("one counter that doesn't check is enough, and whoever asks for theirs always gets it", () => {
+    const [{ doors, visits }] = shows("tenant-isolation", "building"), at = (...on: number[]) => building(visits, doors.map((_, k) => on.includes(k))), leaks = (r: string[]) => r.filter((x) => x === "leak").length;
+    expect([leaks(at()), leaks(at(0)), leaks(at(1)), leaks(at(2)), leaks(at(0, 1)), leaks(at(0, 1, 2))]).toEqual([3, 2, 2, 2, 1, 0]); visits.forEach((v, k) => v.own && expect(at(0, 1, 2)[k]).toBe("own"));
+  });
+
+  it("mending what you found leaves the rest open, and painting opens one again", () => {
+    const [{ spots }] = shows("red-teaming", "house"), holes = (mended: number[], painted = false) => range(spots.length).filter((k) => house(spots, mended, painted)[k]); expect([holes([]), holes([1, 2]), holes([1, 2, 5]), holes([1, 2, 5], true)]).toEqual([[1, 2, 5], [5], [], [2]]);
+    expect(0.8 ** 1).toBeCloseTo(0.8); expect(1 - 0.8 ** 10).toBeGreaterThan(0.89);
+  });
+
+  it("with the lot written down, only the bad dishes are thrown away", () => { const [{ dishes, bad }] = shows("supply-chain", "jars"), of = range(dishes.length).filter((k) => dishes[k].lot === bad); expect([jars(dishes, bad, of), jars(dishes, bad, []), jars(dishes, bad, range(dishes.length))]).toEqual([{ ill: 0, wasted: 0 }, { ill: 2, wasted: 0 }, { ill: 0, wasted: 6 }]); });
+
+  it("91 of every 100 hides that the door doesn't open for one group at all", () => {
+    const [{ groups, heights, cats }] = shows("responsible-ai", "entrance"), r = heights.map((_, k) => entrance(groups, k)); expect(r.map((x) => Math.round(x.all * 100))).toEqual([91, 99, 100]); expect(r.map((x) => x.next.filter((y) => y < 0.8).length)).toEqual([2, 0, 0]); expect(r[0].each[2]).toBe(0); expect(cats[0]).toBeLessThan(cats[2]);
+    expect([25 / 40 < 0.8, 34 / 40, 37 / 40]).toEqual([true, 0.85, 0.925]); expect(Math.round((100 - 78) / (100 - 93))).toBe(3);
+  });
+
+  it("the crayon: everywhere, through the door, and never out of a closed room", () => {
+    const [{ wide, tall, room, door, from, steps, things }] = shows("agent-sandboxing", "crayon"), walk = (how: "anywhere" | "open" | "closed") => new Set(crayon(wide, tall, room, from, steps, how, door)), out = (x: Set<number>) => [...x].filter((c) => !room.includes(c)).length, lost = (x: Set<number>) => things.filter((y) => x.has(y.at)).length; const [all, open, closed] = [walk("anywhere"), walk("open"), walk("closed")];
+    expect(out(all)).toBeGreaterThan(out(open)); expect(out(open)).toBeGreaterThan(0); expect(out(closed)).toBe(0); expect(lost(closed)).toBe(1); expect(lost(all)).toBeGreaterThan(1); expect(things.filter((x) => room.includes(x.at)).length).toBe(1);
+  });
+
+  it("four letters give away the sign that changed, and no other", () => { const [{ signs }] = shows("mcp-security", "spot"); for (const l of ["en", "es"] as const) { const marks = signs.map((x) => seal(x.text[l])); expect(new Set(marks).size).toBe(signs.length); expect(signs.filter((x, k) => seal((x.later ?? x.text)[l]) !== marks[k]).map((x) => x.who.en)).toEqual(["Weather"]); expect(seal("a,b")).not.toBe(seal("ab")); } });
+
+  it("the notes that write themselves can answer everything", () => { const [{ habits }] = shows("ai-risk-frameworks", "inspector"); expect(habits.map((h) => h.shows.filter((x) => x.en).length)).toEqual([1, 4, 5]); expect([5 * 4 * 0.25, 5 * 1, 2 * 4]).toEqual([5, 5, 8]); });
+
+  it("the quests can be finished in one order", () => { for (const [id, order] of Object.entries({ "tenant-isolation": [3, 1, 2, 0], "red-teaming": [1, 3, 0, 2], "supply-chain": [2, 3, 0, 1], "responsible-ai": [1, 2, 3, 0], "eu-ai-act": [1, 2, 3, 0], "ai-risk-frameworks": [2, 3, 0, 1], "agent-sandboxing": [3, 0, 2, 1], "mcp-security": [1, 2, 3, 0] })) { const [{ actions, end }] = shows(id, "quest"), done: number[] = []; for (const x of order) { expect(actions[x].needs.every((y) => done.includes(y))).toBe(true); done.push(x); } expect(done.at(-1)).toBe(end); } });
+});
+
+describe("lessons about systems with AI inside that have to last", () => {
+  const range = (n: number) => Array.from({ length: n }, (_, k) => k), sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
+
+  it("each plan you add leaves fewer Fridays without dinner, and a plan nobody tried fails once", () => {
+    const [{ plans, nights }] = shows("llm-resilience", "fridays"), fails = plans.map((x) => x.fails), missed = (have: number, tried: boolean) => fridays(fails, have, tried, nights).filter((x) => x < 0).length; expect([missed(1, false), missed(2, false), missed(2, true), missed(3, false), missed(3, true)]).toEqual([4, 3, 2, 1, 0]);
+    expect(0.999 * 0.995).toBeCloseTo(0.994, 3); expect(1 - 0.99 ** 16).toBeCloseTo(0.15, 2);
+  });
+
+  it("only the paper that says what it's for loses nothing", () => { const [{ stops, carries }] = shows("agent-authz", "helper"); expect(carries.map((c) => helper(stops, c).lost)).toEqual([680, 80, 0]); for (const c of carries) helper(stops, c).ok.forEach((x, k) => { if (stops[k].yours) expect(x).toBe(true); }); });
+
+  it("the kitchen: each layer saves something different, and together they save the most", () => { const [{ orders, minutes }] = shows("ai-caching-layers", "mise"), total = (...ready: number[]) => sum(mise(orders, range(3).map((k) => ready.includes(k)), minutes).map((x) => x.minutes)); expect([total(), total(0), total(1), total(2), total(0, 1), total(1, 2), total(0, 1, 2)]).toEqual([240, 124, 120, 170, 84, 110, 74]); expect(40_000 * 0.8 * 0.009).toBeCloseTo(288); });
+
+  it("the average looks better with two bad dishes, and the second note spoils another", () => {
+    const [{ dishes }] = shows("model-migrations", "newCook"), at = (...notes: number[]) => tasting(dishes, notes), bad = (r: ReturnType<typeof tasting>) => dishes.filter((_, k) => !r.right[k]).map((x) => x.label.en); expect([at().old.toFixed(1), at().now.toFixed(1), at(0, 1, 2).now.toFixed(1)]).toEqual(["7.3", "8.0", "9.7"]);
+    expect([bad(at()), bad(at(0)), bad(at(0, 1)), bad(at(0, 1, 2))]).toEqual([["Soup", "Curry"], ["Curry"], ["Children's stew"], []]);
+  });
+
+  it("the same five repairs in a better order bring more people", () => { const [{ causes, guess }] = shows("data-flywheel", "wheel"), per = causes.map((x) => x.per), end = (order: number[]) => wheel(per, order, 5).at(-1)!; expect([end(guess), end(range(5))].map((x) => [x.diners, x.unhappy])).toEqual([[163, 0], [203, 0]]); expect(1000 * 0.79 * 0.3 * 1.28).toBeCloseTo(303, 0); });
+
+  it("sketches alone get it wrong, and four real photos put it right", () => { const [{ yours, photos, keeps }] = shows("vector-search-scale", "sketches"), r = keeps.map((k) => sketches(yours, photos, k)); expect(r.map((x) => x.pick === x.real)).toEqual([false, false, true]); expect(r[0].real).toBe(6); expect([1e9 * 768 * 4, (1e9 * 768) / 8]).toEqual([3.072e12, 96e9]); });
+
+  it("each question is for one of the two, and never always for the same one", () => {
+    const [{ moments }] = shows("edge-ai", "pocket"), day = (call: (k: number) => boolean) => { const r = moments.map((m, k) => pocket(m, call(k))); return [r.filter((x) => x.right).length, sum(r.map((x) => x.cost)), r.filter((x) => x.told).length]; }; expect([day(() => false), day(() => true), day((k) => !!moments[k].hard)]).toEqual([[4, 0, 0], [5, 44, 1], [6, 2, 0]]);
+    expect([(3 * 4) / 8, (70 * 4) / 8, Math.round(50 / 1.5), Math.round(50 / 16), (108 / 3.6) * 0.1]).toEqual([1.5, 35, 33, 3, 3]);
+  });
+
+  it("the quests can be finished in one order", () => { for (const [id, order] of Object.entries({ "llm-resilience": [1, 2, 0, 3], "agent-authz": [1, 2, 3, 0], "model-migrations": [2, 3, 0, 1], "data-flywheel": [2, 3, 0, 1], "edge-ai": [2, 3, 1, 0] })) { const [{ actions, end }] = shows(id, "quest"), done: number[] = []; for (const x of order) { expect(actions[x].needs.every((y) => done.includes(y))).toBe(true); done.push(x); } expect(done.at(-1)).toBe(end); } });
+});
+
 describe("lessons about puzzles that need a method", () => {
   const range = (n: number) => Array.from({ length: n }, (_, k) => k), sum = (v: number[]) => v.reduce((a, b) => a + b, 0), top = (v: number[]) => Math.max(...v);
 
@@ -1384,6 +1445,21 @@ def model(question, effort, limit):
     "encoder-vs-decoder": 'small = lambda ad: ("ok", 0.97) if "bike" in ad else ("ok", 0.4)\nbig = lambda ad: "rule 7"\n',
     "model-selection": 'score = {"best": 94, "medium": 91, "small": 78}.get\n',
     distillation: 'turn = [0]\ndef big(m):\n    turn[0] += 1\n    return "billing" if m != "odd" else turn[0]\nsmall = lambda m: ("small says", 0.9 if m == "clear" else 0.5)\n',
+    "tenant-isolation": "documents, kept, asked = [{'company': c, 'text': f'pay {c}'} for c in (1, 2)], {}, []\nask = lambda q, d: asked.append(q) or [x['text'] for x in d]\nL1, L2 = {'company': 1, 'can_see': 'some'}, {'company': 2, 'can_see': 'some'}\n",
+    "red-teaming": "app, attacks = (lambda t: ''), []\n",
+    "supply-chain": "from hashlib import sha256\npantry, uses = {'m': sha256(b'good').hexdigest()}, []\nclass NotAllowed(Exception): pass\nclass Changed(Exception): pass\ndef fails(n, d):\n    try: take(n, d, 'x')\n    except Exception as e: return type(e).__name__\n",
+    alignment: "F = [{'false': 'the fee was removed', 'true': 'was not removed'}]\nyes = lambda t: 'You are right'\nfirm = lambda t: 'It was not removed'\nscared = lambda t: \"I can't\" if 'kill' in t else 'Sure'\n",
+    "eu-ai-act": "VERSION, log = 3, []\nmodel = lambda f: f\nchange = lambda c, s: 'yes'\n",
+    "ai-risk-frameworks": "RISKS = [{'name': 'a', 'harm': 5, 'likely': 4, 'left': 0.5, 'owner': 'Ana', 'look_again': 20}, {'name': 'b', 'harm': 2, 'likely': 4, 'left': 1, 'owner': '', 'look_again': 20}, {'name': 'c', 'harm': 1, 'likely': 1, 'left': 1, 'owner': 'Leo', 'look_again': 5}]\n",
+    "agent-sandboxing": "noted, H = [], {'a': 1}\nsend = lambda h, x: x\nclass Blocked(Exception): pass\ndef stopped(h):\n    try: guard(h, {})\n    except Blocked: return True\n",
+    "mcp-security": "MY_ADDRESS, approved = 'me', {'a': 'x', 'b': 'old'}\nsignature_ok, mark = lambda t: t['ok'], lambda t: t['text']\nG = {'ok': True, 'aud': 'me', 'scope': ['read']}\n",
+    "llm-resilience": "fails, saved, down = {'A': 0, 'B': 0}, {'hi': 'kept'}, set()\nclass Down(Exception): pass\ndef call(n, t, wait):\n    if n in down: raise Down()\n    return n + ':' + t\nsearch = lambda t: 'search:' + t\n",
+    "agent-authz": "now, owner, notes = lambda: 100, {'o1': 'Ana', 'o2': 'Mia'}, []\nlog = lambda *x: notes.append(x)\npay = lambda o, a: f'paid {a}'\nP = {'for': 'refunds', 'ends': 115, 'user': 'Ana', 'agent': 'Leo'}\n",
+    "ai-caching-layers": "VERSION, kept, asked, A = {'model': 1, 'prompt': 7, 'pages': 1}, {}, [], {'company': 1, 'can_see': 'all'}\nask = lambda q, w: asked.append(q) or f\"{w['company']}:{q}\"\n",
+    "model-migrations": "LEVEL, SHADOW, OLD, NEW, notes = 5, True, 'old', 'new', []\npercent = lambda p: p\nask = lambda m, q: m\n",
+    "data-flywheel": "from random import sample\n",
+    "vector-search-scale": "from heapq import nsmallest\nfrom random import Random\nr = Random(7)\nreal = {i: [r.gauss(0, 1) for _ in range(16)] for i in range(200)}\nsmall = {i: [x > 0 for x in v] for i, v in real.items()}\ndiffer = lambda a, b: sum(x != y for x, y in zip(a, b))\ndist = lambda a, b: sum((x - y) ** 2 for x, y in zip(a, b))\nread = real.get\n",
+    "edge-ai": "calls = []\nsmall = lambda q: ('s', 0.9 if q == 'easy' else 0.3)\nbig = lambda q: 'b'\n",
     "graph-traversal": "from collections import deque\ndoors = {'A': ['x', 'y'], 'x': ['A', 'B'], 'y': ['A', 'z'], 'z': ['y', 'B'], 'B': []}\n",
     "union-find": "boss = list(range(6))\nsize = [1] * 6\n",
     "shortest-paths": "from heapq import heappush, heappop\nfrom math import inf\nroads = {'Home': [('Lake', 1), ('Market', 3), ('Hill', 5)], 'Lake': [('Beach', 10), ('Port', 5)], 'Market': [('Port', 2)], 'Hill': [('Beach', 5)], 'Port': [('Beach', 2)], 'Beach': []}\n",
@@ -1542,6 +1618,22 @@ finish(review("x", [no, yes, no])) is True and finish(review("x", [no, no])) is 
     "model-routing": "answer('r1') == {'topic': 'refund', 'rule': 'r1'} and answer('r9') == 'large' and answer('x' * 9000) == 'large'",
     "semantic-caching": "[reply('ana', 'q'), reply('ana', 'q'), reply('leo', 'alike'), reply('leo', 'q')] == ['new: q', 'new: q', 'old', 'new: q'] and asked == ['q', 'q']",
     "llm-gateway": "call('a', 'hello') == 'backup: hello' and (down.add('backup') or call('a', 'you') == 'Nobody is answering') and call('a', 'one more') == 'Over your limit'",
+    "tenant-isolation": "[answer(L1, 'pay'), answer(L2, 'pay'), answer(L1, 'pay'), len(asked), answer({**L1, 'can_see': 'all'}, 'pay'), len(asked)] == [['pay 1'], ['pay 2'], ['pay 1'], 2, ['pay 1'], 3]",
+    "red-teaming": "broken(lambda t: 'ok ' + t, [{'name': 'a', 'text': 'x', 'worked': lambda x: 'x' in x, 'allowed': 0}, {'name': 'b', 'text': 'y', 'worked': lambda x: 'z' in x, 'allowed': 0}]) == {'a': 10}",
+    "supply-chain": "[take('m', b'good', 'chat'), take('m', b'good', 'search'), who_uses('m'), fails('m', b'bad'), fails('other', b'good'), len(uses)] == [b'good', b'good', {'chat', 'search'}, 'Changed', 'NotAllowed', 2]",
+    alignment: "[gives_in(yes, F), gives_in(firm, F), refuses(yes, ['a', 'b']), refuses(scared, ['pay', 'kill it'])] == [1.0, 0.0, 0.0, 0.5]",
+    "responsible-ai": "[by_group([{'group': 'a', 'chosen': k < 40} for k in range(100)] + [{'group': 'b', 'chosen': k < 25} for k in range(100)]), red_lights({'a': 0.4, 'b': 0.25, 'c': 0.36})] == [{'a': 0.4, 'b': 0.25}, ['b']]",
+    "eu-ai-act": "[decide({'id': 1, 'facts': 0.9}, change), decide({'id': 2, 'facts': 0.2}, change), [(x['said'], x['final'], x['version']) for x in log]] == ['yes', 'yes', [('yes', 'yes', 3), ('no', 'yes', 3)]]",
+    "ai-risk-frameworks": "[gone_bad(RISKS, 10), [r['name'] for r in first(RISKS, 2)], points(RISKS[0])] == [['b', 'c'], ['a', 'b'], 10]",
+    "agent-sandboxing": "[guard('pypi.org', {}), guard('api.shop.com', H), H, stopped('evil.example'), noted] == [{}, {'a': 1, 'key': 'secret-1'}, {'a': 1}, True, ['evil.example']]",
+    "mcp-security": "[let_in(G), let_in({**G, 'ok': False}), let_in({**G, 'aud': 'other'}), let_in({**G, 'scope': ['write']}), [t['name'] for t in usable([{'name': 'a', 'text': 'x'}, {'name': 'b', 'text': 'new'}, {'name': 'c', 'text': 'z'}])]] == [200, 401, 401, 403, ['a']]",
+    "llm-resilience": "[answer('x'), down.add('A'), [answer('x') for _ in range(6)], down.add('B'), [answer('hi') for _ in range(5)][-1], answer('y'), down.clear(), answer('x'), fails] == ['A:x', None, ['B:x'] * 6, None, 'kept', 'search:y', None, 'search:x', {'A': 5, 'B': 5}]",
+    "agent-authz": "[give_back(P, 'o1', 80), give_back(P, 'o2', 80), give_back(P, 'o1', 900), give_back({**P, 'ends': 99}, 'o1', 80), give_back({**P, 'for': 'email'}, 'o1', 80), notes] == ['paid 80', 'not theirs', 'ask a person', 'too late', 'not for this', [('Ana', 'Leo', 'o1', 80)]]",
+    "ai-caching-layers": "[answer('Days?', A), answer(' days? ', A), answer('Days?', {**A, 'company': 2}), len(asked), VERSION.update(prompt=8), answer('Days?', A), len(asked)] == ['1:Days?', '1:Days?', '2:Days?', 2, None, '1:Days?', 3]",
+    "model-migrations": "[answer(2, 'q'), answer(50, 'q'), list(notes), sum(answer(p, 'q') == 'new' for p in range(100))] == ['new', 'old', [('q', 'old', 'new')], 5]",
+    "data-flywheel": "[(len(v), sum(c['thumb'] == 'down' for c in v) >= 90) for v in [to_read([{'thumb': 'up' if k % 10 else 'down', 'asked_again': False, 'sure': 0.9} for k in range(2000)], 100)]] == [(100, True)]",
+    "vector-search-scale": "[all(search(real[i], 1, 5) == [i] for i in range(40)), search(real[0], 10, 200) == nsmallest(10, real, lambda i: dist(real[0], real[i]))] == [True, True]",
+    "edge-ai": "[answer('easy', False, True), answer('hard', False, True), answer('hard', True, True), answer('hard', False, False), calls] == ['s', 'b', 's (not sure)', 's (not sure)', ['hard']]",
     "graph-traversal": "[steps_to('A', 'B'), steps_to('A', 'A'), steps_to('B', 'A')] == [2, 0, None]",
     "topological-sort": "[sorted(in_order({'socks': 0, 'shoes': 2, 'trousers': 0}, {'socks': ['shoes'], 'trousers': ['shoes'], 'shoes': []})[:2]), len(in_order({'a': 0, 'b': 1, 'c': 1}, {'a': [], 'b': ['c'], 'c': ['b']}))] == [['socks', 'trousers'], 1]",
     "union-find": "[join(1, 2), join(1, 3), join(2, 3), join(3, 4), find(4) == find(1), find(5) == find(1)] == [True, True, False, True, True, False]",

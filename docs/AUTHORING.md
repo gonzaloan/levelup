@@ -155,6 +155,14 @@ before its diagram.
   priced map), `stairs` (every way up, one or two steps at a time), `coins` (give change with the fewest coins, with and without the
   5¢), `cats` (four cats that mustn't see each other), `contacts` (find a name letter by letter: the whole list or drawers),
   `shelfful` (a shelf for four books: only the order, only a list, or both).
+- **About systems with AI inside that have to last:** `fridays` (dinner with one plan, two or three, tried or not), `helper` (somebody
+  shops for you: a wallet, a card or a paper that says what it's for), `mise` (plates, sauces or vegetables left ready), `newCook` (the
+  average mark, or dish by dish), `wheel` (what do you mend each month: a guess, or the complaints?), `sketches` (find the photo with
+  rough sketches and a few real ones), `pocket` (a calculator, or a call that costs $1).
+- **About keeping AI safe and fair:** `building` (at which counters do they check who you are?), `house` (break into your own house,
+  mend it, paint it, try again), `jars` (one lot is bad: with notes or without), `thumbs` (a waiter learns from what you reward),
+  `entrance` (an automatic door: the total, or each group), `uses` (one tool, four steps of the law), `inspector` (what can you
+  show?), `crayon` (a child in your flat, with the door open or closed), `spot` (one of four signs has changed).
 - In a row of steps (`chips`), `at` is where you are now; `mark` is red, only for something that goes wrong.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.

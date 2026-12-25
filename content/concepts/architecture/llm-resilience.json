@@ -4,46 +4,256 @@
   "level": "advanced",
   "title": { "en": "Resilience: multi-provider failover & degradation", "es": "Resiliencia: failover multiproveedor y degradación" },
   "aliases": ["failover", "fallback", "circuit breaker", "graceful degradation", "multi-provider", "hedged requests", "provisioned throughput", "high availability"],
-  "tldr": {
-    "en": "LLM providers fail loudly (outages, 429/529) and quietly (latency spikes, quality regressions). Time out fast, retry with backoff, trip circuit breakers, fail over to an evaluated backup, then degrade gracefully.",
-    "es": "Los proveedores de LLM fallan de forma ruidosa (caídas, 429/529) y silenciosa (picos de latencia, regresiones de calidad). Corta rápido por timeout, reintenta con backoff, abre circuit breakers, pasa a un respaldo evaluado y luego degrada con elegancia."
-  },
+  "tldr": { "en": "The model you depend on will fail one day, sometimes without saying so. Wait only a little, have a plan B that you've already tried, and if everything fails give something simpler instead of nothing.", "es": "El modelo del que dependes va a fallar algún día, y a veces sin avisar. Espera poco, ten un plan B que ya hayas probado, y si todo falla da algo más simple en vez de nada." },
   "analogy": {
     "en": "A hospital's power: grid first, then a generator that is tested monthly, then battery for critical machines, then flashlights. Each step does less, but the lights never go fully out.",
     "es": "La electricidad de un hospital: primero la red, luego un generador que se prueba cada mes, después baterías para los equipos críticos y al final linternas. Cada paso hace menos, pero nunca se apaga todo."
   },
+  "lesson": [
+    {
+      "title": { "en": "Pizza on Fridays", "es": "Viernes de pizza" },
+      "body": { "en": "Some friends come for dinner every Friday. Play the 20 Fridays with one plan, and then with more. And look at what happens with a plan nobody has tried.", "es": "Todos los viernes vienen amigos a cenar. Juega los 20 viernes con un solo plan, y después con más. Y mira qué pasa con un plan que nadie probó." },
+      "show": {
+        "kind": "fridays",
+        "nights": 20,
+        "plans": [
+          { "label": { "en": "The usual pizzeria", "es": "La pizzería de siempre" }, "fails": [3, 7, 12, 16] },
+          { "label": { "en": "Another pizzeria", "es": "Otra pizzería" }, "fails": [12, 16] },
+          { "label": { "en": "A frozen pizza", "es": "Una pizza congelada" }, "fails": [] }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Failures you hear, and failures you don't", "es": "Fallas que se oyen y fallas que no" },
+      "body": { "en": "Your app calls a company's model. When that fails, it doesn't always give an error. Sometimes it answers, but late or worse. Your alarm only hears errors.", "es": "Tu app llama al modelo de una empresa. Cuando eso falla, no siempre da un error. A veces responde, pero tarde o peor. Tu alarma solo oye los errores." },
+      "show": {
+        "kind": "sort",
+        "q": { "en": "Does the alarm go off?", "es": "¿Suena la alarma?" },
+        "bins": [
+          { "en": "Yes, it's an error", "es": "Sí, es un error" },
+          { "en": "No, it looks fine", "es": "No, parece todo bien" }
+        ],
+        "items": [
+          {
+            "text": { "en": "It answers “529: overloaded”", "es": "Responde «529: sobrecargado»" },
+            "bin": 0,
+            "why": { "en": "An error with a number. Your alarm sees it.", "es": "Un error con número. Tu alarma lo ve." }
+          },
+          {
+            "text": { "en": "The first word takes 20 seconds, not 1", "es": "La primera palabra tarda 20 segundos, no 1" },
+            "bin": 1,
+            "why": { "en": "In the end it answers. For the alarm everything's fine, and people have gone.", "es": "Al final responde. Para la alarma está todo bien, y la gente ya se fue." }
+          },
+          {
+            "text": { "en": "A whole region of the provider is down", "es": "Se cae una región entera del proveedor" },
+            "bin": 0,
+            "why": { "en": "Everything gives an error.", "es": "Todo da error." }
+          },
+          {
+            "text": { "en": "The answers get worse because of a bug of theirs", "es": "Las respuestas empeoran por un error de ellos" },
+            "bin": 1,
+            "why": { "en": "It happened in 2025: at the worst hour, up to 16% of one Claude model's requests, and not one error.", "es": "Pasó en 2025: en la peor hora, hasta el 16% de los pedidos a un modelo de Claude, y ni un error." }
+          },
+          {
+            "text": { "en": "“429: you're asking for too much”", "es": "«429: estás pidiendo demasiado»" },
+            "bin": 0,
+            "why": { "en": "Another error with a number.", "es": "Otro error con número." }
+          },
+          {
+            "text": { "en": "It says yes to everything since yesterday", "es": "Desde ayer dice que sí a todo" },
+            "bin": 1,
+            "why": { "en": "Only somebody who reads the answers will see it.", "es": "Solo lo ve alguien que lea las respuestas." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "How long do you wait?", "es": "¿Cuánto esperas?" },
+      "body": { "en": "The first word normally comes in 1 second, and sometimes in 3. Tonight something's wrong, and it takes 40. (Example.) When do you give up and go to plan B?", "es": "La primera palabra suele llegar en 1 segundo, y a veces en 3. Esta noche algo anda mal, y tarda 40. (Ejemplo.) ¿Cuándo te rindes y pasas al plan B?" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "You wait…", "es": "Esperas…" },
+        "options": [
+          {
+            "label": { "en": "As long as it takes", "es": "Lo que haga falta" },
+            "rows": [
+              {
+                "label": { "en": "Longest wait tonight", "es": "La espera más larga de hoy" },
+                "value": "40 s",
+                "size": 100,
+                "bad": true
+              },
+              { "label": { "en": "Good answers you throw away", "es": "Respuestas buenas que tiras" }, "value": "0%", "size": 1 }
+            ],
+            "note": { "en": "Nobody looks at an empty screen for 40 seconds.", "es": "Nadie mira 40 segundos una pantalla vacía." }
+          },
+          {
+            "label": { "en": "5 seconds", "es": "5 segundos" },
+            "rows": [
+              { "label": { "en": "Longest wait tonight", "es": "La espera más larga de hoy" }, "value": "5 s", "size": 13 },
+              { "label": { "en": "Good answers you throw away", "es": "Respuestas buenas que tiras" }, "value": "0%", "size": 1 }
+            ],
+            "note": { "en": "On a normal day it almost never matters. Tonight it saves everyone.", "es": "Un día normal casi nunca importa. Hoy salva a todo el mundo." }
+          },
+          {
+            "label": { "en": "Half a second", "es": "Medio segundo" },
+            "rows": [
+              { "label": { "en": "Longest wait tonight", "es": "La espera más larga de hoy" }, "value": "0.5 s", "size": 2 },
+              {
+                "label": { "en": "Good answers you throw away", "es": "Respuestas buenas que tiras" },
+                "value": { "en": "almost all", "es": "casi todas" },
+                "size": 95,
+                "bad": true
+              }
+            ],
+            "note": { "en": "You give up even when nothing's wrong, and plan B gets everything.", "es": "Te rindes aunque no pase nada, y el plan B recibe todo." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "The switch", "es": "El interruptor" },
+      "body": { "en": "It's failed five times in a row. Why make a sixth person wait? You cut it off, like the switch in your house when there's a short circuit. It's called a **circuit breaker**.", "es": "Falló cinco veces seguidas. ¿Para qué hacer esperar a una sexta persona? Lo cortas, como el interruptor de tu casa cuando hay un cortocircuito. Se llama **circuit breaker**." },
+      "show": {
+        "kind": "frames",
+        "shape": "chips",
+        "values": ["A", "A", "A", "A", "A", "A", "·", "·", "·"],
+        "frames": [
+          {
+            "on": [0],
+            "note": { "en": "The first one goes to provider A, and works.", "es": "La primera va al proveedor A, y sale bien." }
+          },
+          {
+            "on": [0],
+            "mark": [1, 2, 3, 4, 5],
+            "note": { "en": "The next five fail, one after another. Each one waited 5 seconds.", "es": "Las cinco siguientes fallan, una tras otra. Cada una esperó 5 segundos." }
+          },
+          {
+            "values": ["A", "A", "A", "A", "A", "A", "B", "B", "·"],
+            "on": [0, 6, 7],
+            "mark": [1, 2, 3, 4, 5],
+            "note": { "en": "Click: you cut it off. The next ones go straight to B, without waiting.", "es": "Clic: lo cortas. Las siguientes van directo a B, sin esperar." }
+          },
+          {
+            "values": ["A", "A", "A", "A", "A", "A", "B", "B", "A"],
+            "on": [0, 6, 7],
+            "mark": [1, 2, 3, 4, 5],
+            "at": [8],
+            "note": { "en": "A while later you let a single one through to A. Is it back? Then they all go back.", "es": "Un rato después dejas pasar una sola a A. ¿Volvió? Entonces vuelven todas." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "In code", "es": "En código" },
+      "body": { "en": "First A, then B, and at the end something that doesn't need any model.", "es": "Primero A, después B, y al final algo que no necesita ningún modelo." },
+      "show": {
+        "kind": "code",
+        "lang": "python",
+        "title": { "en": "Always something to answer with", "es": "Siempre algo que responder" },
+        "source": "def answer(text):\n    for name in (\"A\", \"B\"):\n        if fails[name] >= 5:\n            continue\n        try:\n            said = call(name, text, 5)\n            fails[name] = 0\n            return said\n        except Down:\n            fails[name] += 1\n    if text in saved:\n        return saved[text]\n    return search(text)"
+      },
+      "ask": {
+        "q": { "en": "A has failed 5 times, and it's working again. What does this code do?", "es": "A falló 5 veces, y ya volvió a funcionar. ¿Qué hace este código?" },
+        "options": [
+          { "en": "It never asks A again: nobody goes to look", "es": "No le pregunta nunca más: nadie va a mirar" },
+          { "en": "It goes back to A by itself", "es": "Vuelve solo a A" },
+          { "en": "It asks both", "es": "Les pregunta a los dos" }
+        ],
+        "answer": 0,
+        "why": { "en": "The last step of the switch is missing: every so often, let one through to see.", "es": "Falta el último paso del interruptor: cada tanto, dejar pasar una para ver." }
+      }
+    },
+    {
+      "title": { "en": "Plan B speaks differently", "es": "El plan B habla distinto" },
+      "body": { "en": "B is another model. If you send it the instructions you wrote for A, it may get the format wrong, and your app breaks on the worst day. (Example, with 100 test questions.)", "es": "B es otro modelo. Si le mandas las instrucciones que escribiste para A, puede equivocarse de formato, y tu app se rompe el peor día. (Ejemplo, con 100 preguntas de prueba.)" },
+      "show": {
+        "kind": "pick",
+        "q": { "en": "Tonight B answers with…", "es": "Esta noche B responde con…" },
+        "options": [
+          {
+            "label": { "en": "A's instructions", "es": "Las instrucciones de A" },
+            "rows": [
+              { "label": { "en": "Good answers from A", "es": "Respuestas buenas de A" }, "value": "89", "size": 89 },
+              { "label": { "en": "Good answers from B", "es": "Respuestas buenas de B" }, "value": "58", "size": 58, "bad": true }
+            ],
+            "note": { "en": "Nobody had ever tried it. You find out tonight.", "es": "Nadie lo había probado. Te enteras esta noche." }
+          },
+          {
+            "label": { "en": "Its own, tested every week", "es": "Las suyas, probadas cada semana" },
+            "rows": [
+              { "label": { "en": "Good answers from A", "es": "Respuestas buenas de A" }, "value": "89", "size": 89 },
+              { "label": { "en": "Good answers from B", "es": "Respuestas buenas de B" }, "value": "86", "size": 86 }
+            ],
+            "note": { "en": "A little worse than A. Almost nobody notices.", "es": "Un poco peor que A. Casi nadie lo nota." }
+          }
+        ]
+      }
+    },
+    {
+      "title": { "en": "Three hours overloaded", "es": "Tres horas de sobrecarga" },
+      "body": { "en": "It's Monday, and your support assistant starts to fail. (Example.) Get through the three hours without leaving people with no answer.", "es": "Es lunes, y tu asistente de soporte empieza a fallar. (Ejemplo.) Pasa las tres horas sin dejar a la gente sin respuesta." },
+      "show": {
+        "kind": "quest",
+        "goal": { "en": "Keep answering until A is back.", "es": "Seguir respondiendo hasta que A vuelva." },
+        "actions": [
+          {
+            "label": { "en": "Send them to provider B", "es": "Mandarlos al proveedor B" },
+            "needs": [1, 2],
+            "got": { "en": "Slightly shorter answers. People hardly notice.", "es": "Respuestas un poco más cortas. La gente casi no lo nota." },
+            "early": { "en": "There's something more like A to try first.", "es": "Hay algo más parecido a A para probar primero." }
+          },
+          {
+            "label": { "en": "Look at what's failing", "es": "Mirar qué falla" },
+            "needs": [],
+            "got": { "en": "Error 529 in 30% of them, and only in one region.", "es": "Error 529 en el 30%, y solo en una región." }
+          },
+          {
+            "label": { "en": "The same model, in another region", "es": "El mismo modelo, en otra región" },
+            "needs": [1],
+            "got": { "en": "It works for an hour. Then that region fills up too.", "es": "Funciona una hora. Después esa región también se llena." },
+            "early": { "en": "Is it all of A, or a part? Look first.", "es": "¿Es todo A, o una parte? Mira primero." }
+          },
+          {
+            "label": { "en": "Tell somebody if B gets over 20%", "es": "Avisar si B pasa del 20%" },
+            "needs": [0],
+            "got": { "en": "One message to whoever is on call, not a thousand.", "es": "Un mensaje a quien está de guardia, y no mil." },
+            "early": { "en": "Nobody is using B yet.", "es": "Todavía nadie usa B." }
+          }
+        ],
+        "end": 3,
+        "done": { "en": "From the most similar to the simplest: another region, another provider, a saved answer, a list of results, a person.", "es": "De lo más parecido a lo más simple: otra región, otro proveedor, una respuesta guardada, una lista de resultados, una persona." }
+      }
+    },
+    {
+      "title": { "en": "When you don't need it", "es": "Cuándo no te hace falta" },
+      "body": { "en": "If it can wait, let it wait. A job that runs at night goes into a queue and tries again later: that's [[retries-backoff]]. A second provider has to be tested every week, and that costs.", "es": "Si puede esperar, que espere. Un trabajo de la noche se pone en una fila y lo intenta después: eso es [[retries-backoff]]. A un segundo proveedor hay que probarlo cada semana, y eso cuesta." },
+      "ask": {
+        "q": { "en": "Your app works 99.9% of the time, and the model 99.5%. How often do both work at once?", "es": "Tu app funciona el 99.9% del tiempo, y el modelo el 99.5%. ¿Cuánto funcionan los dos a la vez?" },
+        "options": [
+          { "en": "About 99.4%: each one takes something away", "es": "Cerca del 99.4%: cada uno resta un poco" },
+          { "en": "99.9%: yours is what counts", "es": "El 99.9%: cuenta la tuya" },
+          { "en": "99.7%: halfway", "es": "El 99.7%: la mitad" }
+        ],
+        "answer": 0,
+        "why": { "en": "You can't be more reliable than what you depend on. Unless you have a plan B.", "es": "No puedes ser más confiable que aquello de lo que dependes. Salvo que tengas un plan B." }
+      }
+    }
+  ],
   "explain": {
     "en": "You inherit the reliability of every provider you call, and LLM APIs fail in more ways than most dependencies:\n\n- **Hard failures**: regional or global outages, 5xx errors.\n- **Overload**: 429 rate limits, Anthropic's 529 *overloaded*, no capacity in one region.\n- **Latency spikes**: TTFT jumps from 1 s to 20 s with no error.\n- **Silent quality regressions**: a provider bug or model update degrades answers while returning HTTP 200.\n\nThe patterns, in the order a request meets them ([[retries-backoff]]):\n\n1. **Timeouts** on TTFT and total time, not just on connect.\n2. **Retries** for transient errors only, with backoff, jitter and a retry budget.\n3. **Circuit breaker** per provider and region: after N failures, stop sending traffic, then probe.\n4. **Fallback** to another region or provider, usually in the [[llm-gateway]]. The backup needs **its own prompt and evals**: a prompt tuned for one model can lose quality or break the JSON schema on another.\n5. **Hedged requests**: if the first call is slower than ~p95, send a second and keep the winner.\n6. **Degradation ladder**: smaller model → cached answer → plain search results → human.\n\nFor critical traffic, buy **reserved capacity** (Azure OpenAI PTUs, Bedrock or Vertex AI provisioned throughput, priority tiers) and route across regions. Set [[slos]] on success rate, TTFT and an online quality score.",
     "es": "Heredas la confiabilidad de cada proveedor al que llamas, y las APIs de LLM fallan de más formas que casi cualquier otra dependencia:\n\n- **Fallas duras**: caídas regionales o globales, errores 5xx.\n- **Sobrecarga**: rate limits 429, el 529 *overloaded* de Anthropic, falta de capacidad en una región.\n- **Picos de latencia**: el TTFT salta de 1 s a 20 s sin ningún error.\n- **Regresiones de calidad silenciosas**: un bug del proveedor o una actualización del modelo empeora las respuestas mientras devuelve HTTP 200.\n\nLos patrones, en el orden en que una request se los encuentra ([[retries-backoff]]):\n\n1. **Timeouts** sobre el TTFT y el tiempo total, no solo sobre la conexión.\n2. **Reintentos** solo para errores transitorios, con backoff, jitter y un presupuesto de reintentos.\n3. **Circuit breaker** por proveedor y región: tras N fallas, deja de mandar tráfico y luego prueba.\n4. **Fallback** a otra región u otro proveedor, normalmente en el [[llm-gateway]]. El respaldo necesita **su propio prompt y sus propias evals**: un prompt afinado para un modelo puede perder calidad o romper el esquema JSON en otro.\n5. **Hedged requests**: si la primera llamada tarda más que ~el p95, manda una segunda y quédate con la que gane.\n6. **Escalera de degradación**: modelo más chico → respuesta en caché → resultados de búsqueda simples → humano.\n\nPara tráfico crítico, compra **capacidad reservada** (PTUs de Azure OpenAI, provisioned throughput de Bedrock o Vertex AI, tiers de prioridad) y enruta entre regiones. Define [[slos]] de tasa de éxito, TTFT y un puntaje de calidad online."
   },
   "keyPoints": [
-    {
-      "en": "Not all failures are loud: latency spikes and quality regressions can return HTTP 200 with no error.",
-      "es": "No todas las fallas hacen ruido: los picos de latencia y las regresiones de calidad pueden devolver HTTP 200 sin error."
-    },
-    {
-      "en": "Set **timeouts** on TTFT and total time, and retry only transient errors, within a retry budget.",
-      "es": "Pon **timeouts** al TTFT y al tiempo total, y reintenta solo los errores transitorios, dentro de un retry budget."
-    },
-    {
-      "en": "A **circuit breaker** per provider and region stops traffic after N failures, then probes for recovery.",
-      "es": "Un **circuit breaker** por proveedor y región corta el tráfico tras N fallas y luego prueba si ya se recuperó."
-    },
-    {
-      "en": "The backup model needs **its own prompt and evals**: a prompt tuned for one model can break on another.",
-      "es": "El modelo de respaldo necesita **su propio prompt y sus evals**: un prompt ajustado a un modelo puede romperse en otro."
-    },
-    {
-      "en": "Last, degrade step by step: smaller model, cached answer, plain search results, then a human.",
-      "es": "Al final, degrada por escalones: un modelo más chico, una respuesta en cache, resultados de búsqueda simples y, por último, un humano."
-    }
+    { "en": "**The problem:** the model isn't yours, and it can fail without giving any error.", "es": "**El problema:** el modelo no es tuyo, y puede fallar sin dar ningún error." },
+    { "en": "**Wait only a little:** a limit for the first word and another for the whole answer.", "es": "**Espera poco:** un límite para la primera palabra y otro para la respuesta entera." },
+    { "en": "**Circuit breaker:** after several failures in a row, stop asking, and look every so often to see if it's back.", "es": "**Circuit breaker:** tras varias fallas seguidas, deja de preguntar, y mira cada tanto si volvió." },
+    { "en": "**Plan B:** another model needs its own instructions, tested every week. If not, it isn't a plan.", "es": "**Plan B:** otro modelo necesita sus propias instrucciones, probadas cada semana. Si no, no es un plan." },
+    { "en": "**Going down step by step:** another region, another provider, a saved answer, results, a person.", "es": "**Bajar de a poco:** otra región, otro proveedor, una respuesta guardada, resultados, una persona." }
   ],
   "diagram": {
-    "code": "flowchart TD\n  Q[Request] --> B{\"Primary breaker<br/>closed?\"}\n  B -->|yes| P[\"Primary model<br/>timeout + 1 retry\"]\n  B -->|open| F\n  P -->|ok| A[Answer]\n  P -->|\"429, 529, timeout\"| F[\"Backup provider<br/>own prompt, evals\"]\n  F -->|ok| A\n  F -->|fail| S[\"Smaller model<br/>reduced features\"]\n  S -->|ok| A\n  S -->|fail| C[(Cached answer)]\n  C -->|hit| A\n  C -->|miss| R[\"Search results<br/>no generation\"]\n  R --> H[Human handoff]",
-    "caption": {
-      "en": "Each rung trades quality for availability. Test every rung regularly, or it fails the day you need it.",
-      "es": "Cada escalón cambia calidad por disponibilidad. Prueba cada escalón con regularidad, o fallará justo el día que lo necesites."
-    }
+    "code": "flowchart TD\n  Q[\"A question\"] --> B{\"Has A been<br/>cut off?\"}\n  B -->|no| A[\"Ask A, and wait<br/>only a little\"]\n  B -->|yes| C[\"Ask B, with its<br/>own instructions\"]\n  A -->|fails| C\n  C -->|fails| D[\"A saved answer\"]\n  D -->|there isn't one| E[\"Search results,<br/>or a person\"]",
+    "caption": { "en": "Each step down is a bit worse than the one before, and all of them are better than nothing. Try them all before you need them.", "es": "Cada escalón es un poco peor que el anterior, y todos son mejores que nada. Pruébalos todos antes de necesitarlos." }
   },
   "code": {
     "lang": "python",

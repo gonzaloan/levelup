@@ -378,6 +378,52 @@ function lessonStep(f, x, t, list, E) {
     if (!(s.tries >= 3 && s.tries <= 6)) E(`${f}.show.tries: want 3-6`);
   } else if (s?.kind === "sift") {
     if (!(s.n === 200 && s.bad?.length === 3 && s.bad[0] === 0 && s.bad[2] <= 100 && s.catches > 50 && s.clears > 50) || !rising(s.bad)) E(`${f}.show: want 200 people, three rising counts from 0, and how often it's right`);
+  } else if (s?.kind === "building") {
+    list(`${f}.show.doors`, s.doors, 3, 3, (g, y) => t(g, y, { max: 3, es: false })); list(`${f}.show.visits`, s.visits, 5, 7, (g, y) => { t(`${g}.label`, y.label, { max: 11, es: false }); if (!s.doors?.[y.door]) E(`${g}.door: want one of the doors`); });
+    if (!s.doors?.every((_, d) => s.visits?.some((v) => v.door === d && !v.own)) || !s.visits?.some((v) => v.own)) E(`${f}.show: want somebody who asks for what isn't theirs at every door, and somebody who asks for theirs`);
+  } else if (s?.kind === "house") {
+    list(`${f}.show.spots`, s.spots, 5, 7, (g, y) => t(`${g}.label`, y.label, { max: 5, es: false })); if (!(s.spots?.filter((x) => x.open).length >= 2) || s.spots.filter((x) => x.open && x.again).length !== 1) E(`${f}.show.spots: want two or more open ones, and exactly one that opens again after painting`);
+  } else if (s?.kind === "jars") {
+    list(`${f}.show.dishes`, s.dishes, 6, 8, (g, y) => { t(`${g}.label`, y.label, { max: 3, es: false }); if (!y.lot) E(`${g}.lot: want one`); }); const n = s.dishes?.filter((x) => x.lot === s.bad).length; if (!(n >= 2 && n <= 3)) E(`${f}.show: want two or three dishes from the bad lot`);
+  } else if (s?.kind === "thumbs") {
+    const one = (g, y) => { t(`${g}.q`, y?.q, { max: 16, es: false }); t(`${g}.honest`, y?.honest, { max: 14, es: false }); t(`${g}.nice`, y?.nice, { max: 14, es: false }); }; list(`${f}.show.cases`, s.cases, 3, 5, one); one(`${f}.show.fresh`, s.fresh); if (!(s.cases?.length % 2)) E(`${f}.show.cases: want an odd number, so that one side wins`);
+  } else if (s?.kind === "entrance") {
+    list(`${f}.show.groups`, s.groups, 3, 3, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); if (y.seen?.length !== 3 || y.seen.some((x, k) => x > y.people || x < (y.seen[k - 1] ?? 0))) E(`${g}.seen: want one for each height, never fewer lower down`); });
+    if (s.heights?.length !== 3 || s.cats?.length !== 3 || s.groups?.reduce((a, g) => a + g.people, 0) !== 100 || !(s.groups[1].seen[0] / s.groups[1].people < 0.8)) E(`${f}.show: want three heights, 100 people, and a group that's badly served by the first one`);
+  } else if (s?.kind === "uses") {
+    list(`${f}.show.tools`, s.tools, 2, 3, (g, y) => t(g, y, { max: 6, es: false })); list(`${f}.show.uses`, s.uses, 4, 5, (g, y) => { t(`${g}.label`, y.label, { max: 9, es: false }); t(`${g}.duty`, y.duty, { max: 35, es: false }); }); if (![0, 1, 2, 3].every((k) => s.uses?.some((x) => x.tier === k))) E(`${f}.show.uses: want one for each of the four steps`);
+  } else if (s?.kind === "inspector") {
+    list(`${f}.show.asks`, s.asks, 5, 5, (g, y) => t(g, y, { max: 11, es: false })); list(`${f}.show.habits`, s.habits, 3, 3, (g, y) => { t(`${g}.label`, y.label, { max: 6, es: false }); if (y.shows?.length !== 5) E(`${g}.shows: want one for each question, empty if there's nothing to show`); (y.shows ?? []).forEach((z, k) => (z.en || z.es) && t(`${g}.shows[${k}]`, z, { max: 9, es: false })); });
+    const n = (s.habits ?? []).map((h) => h.shows?.filter((x) => x.en).length); if (!(n[0] < n[1] && n[1] < n[2] && n[2] === 5 && s.habits[2].minutes < s.habits[1].minutes)) E(`${f}.show.habits: want memory, a notebook that forgets once and notes that write themselves`);
+  } else if (s?.kind === "crayon") {
+    list(`${f}.show.things`, s.things, 2, 4, (g, y) => { t(`${g}.label`, y.label, { max: 3, es: false }); if (!y.icon || !(y.at >= 0 && y.at < s.wide * s.tall)) E(`${g}: want an icon and a square of the flat`); });
+    if (!s.room?.includes(s.from) || !s.room.includes(s.door?.[0]) || s.room.includes(s.door?.[1]) || !s.things?.some((x) => s.room.includes(x.at)) || !s.things.some((x) => !s.room.includes(x.at))) E(`${f}.show: want a start inside the room, a door from in to out, and valuable things on both sides`);
+  } else if (s?.kind === "spot") {
+    list(`${f}.show.signs`, s.signs, 4, 4, (g, y) => { t(`${g}.who`, y.who, { max: 3, es: false }); t(`${g}.text`, y.text, { max: 22, es: false }); if (y.later) { t(`${g}.later`, y.later, { max: 34, es: false }); for (const l of ["en", "es"]) if (y.later[l].split(" ").slice(0, 7).join(" ") !== y.text[l].split(" ").slice(0, 7).join(" ")) E(`${g}.later: want the same beginning (${l})`); } });
+    if (s.signs?.filter((x) => x.later).length !== 1) E(`${f}.show.signs: want exactly one that changes`);
+  } else if (s?.kind === "fridays") {
+    list(`${f}.show.plans`, s.plans, 3, 4, (g, y) => { t(`${g}.label`, y.label, { max: 5, es: false }); if (!y.fails?.every((k) => k >= 0 && k < s.nights)) E(`${g}.fails: want nights that exist`); });
+    if (s.nights !== 20 || !(s.plans?.[0].fails.length >= 3) || s.plans.at(-1).fails.length) E(`${f}.show: want 20 nights, a first plan that fails on three or more and a last one that never does`);
+  } else if (s?.kind === "helper") {
+    list(`${f}.show.stops`, s.stops, 3, 5, (g, y) => { t(`${g}.label`, y.label, { max: 7, es: false }); if (!(y.price > 0)) E(`${g}.price: want one`); });
+    list(`${f}.show.carries`, s.carries, 3, 3, (g, y) => t(`${g}.label`, y.label, { max: 11, es: false }));
+    if (!s.stops?.some((x) => x.yours) || s.stops.filter((x) => !x.yours).length !== 2 || !s.carries?.[2]?.only) E(`${f}.show: want two lines that aren't yours, and the paper that only allows yours at the end`);
+  } else if (s?.kind === "mise") {
+    list(`${f}.show.orders`, s.orders, 6, 9, (g, y) => t(`${g}.label`, y.label, { max: 2, es: false }));
+    if (!(s.minutes?.length === 4 && s.minutes.every((x, k) => x > (s.minutes[k - 1] ?? 0)))) E(`${f}.show.minutes: want four that go up: plate, sauce, vegetables, from the beginning`);
+  } else if (s?.kind === "newCook") {
+    list(`${f}.show.notes`, s.notes, 3, 3, (g, y) => t(g, y, { max: 9, es: false }));
+    list(`${f}.show.dishes`, s.dishes, 5, 7, (g, y) => { t(`${g}.label`, y.label, { max: 3, es: false }); if (y.mends !== undefined || y.spoils) t(`${g}.wrong`, y.wrong, { max: 7, es: false }); });
+    const bad = (n) => (s.dishes ?? []).filter((d) => (d.mends !== undefined && !n.includes(d.mends)) || (d.spoils && n.includes(d.spoils[0]) && !n.includes(d.spoils[1]))), mean = (n) => (s.dishes ?? []).reduce((a, d) => a + (bad(n).includes(d) ? d.bad : d.good), 0) / s.dishes?.length;
+    if (!(bad([]).length >= 2 && bad([0, 1]).length && !bad([0, 1, 2]).length && mean([]) > (s.dishes ?? []).reduce((a, d) => a + d.old, 0) / s.dishes?.length)) E(`${f}.show: want a better average that hides two bad dishes, a second note that spoils one, and a third that leaves them all right`);
+  } else if (s?.kind === "wheel") {
+    list(`${f}.show.causes`, s.causes, 4, 6, (g, y) => t(`${g}.label`, y.label, { max: 3, es: false }));
+    if (s.guess?.length !== s.causes?.length || new Set(s.guess).size !== s.guess?.length || s.causes?.reduce((a, x) => a + x.per, 0) !== 30) E(`${f}.show: want an order with every cause once, and 30 unhappy people of every 100`);
+  } else if (s?.kind === "sketches") {
+    if (!(s.yours?.length === 9 && s.photos?.length === 9 && s.photos.every((p) => p.length === 9 && p.every((x) => x >= 0 && x <= 9)) && s.keeps?.length === 3 && !s.keeps[0])) E(`${f}.show: want nine photos of 3 × 3 greys from 0 to 9, and three amounts that start at 0`);
+  } else if (s?.kind === "pocket") {
+    list(`${f}.show.moments`, s.moments, 5, 7, (g, y) => t(`${g}.label`, y.label, { max: 14, es: false }));
+    if (!s.moments?.some((m) => m.hard) || !s.moments.some((m) => m.tunnel) || !s.moments.some((m) => m.secret) || s.moments.some((m) => m.hard && m.tunnel)) E(`${f}.show.moments: want one hard, one with no signal and one that's private; never hard and with no signal`);
   } else if (s?.kind === "maze") {
     const w = s.rows?.[0]?.length, all = s.rows?.join("") ?? "";
     if (!(s.rows?.length >= 5 && s.rows.length <= 9 && w >= 7 && w <= 9 && s.rows.every((r) => r.length === w && /^[#.SE]+$/.test(r))) || all.split("S").length !== 2 || all.split("E").length !== 2) E(`${f}.show: want 5-9 rows of 7-9 squares (# . S E), with one way in and one way out`);
