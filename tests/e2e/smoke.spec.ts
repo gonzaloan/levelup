@@ -346,6 +346,48 @@ test("the lessons about bigger agents can be played: table, crew, drafts, plan, 
   await expect(step(0)).toContainText("would have been a single call");
 });
 
+test("the lessons about leading can be played: a kitchen, neighbours, a mechanic, a leak, friends, a story", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  const says = (i: number, text: string) => expect(step(i)).toContainText(text);
+  await page.goto("/en/c/staff-role/");
+  await says(0, "Cooking wins."); await press(0, "First, a day with each of the 4 cooks"); await says(0, "20 dishes fewer."); await press(0, "a month (20 days)"); await says(0, "340 dishes more.");
+  await page.goto("/en/c/influence/");
+  await says(0, "1 in favour. There's no lift."); await press(0, "Ground floor"); await says(0, "2 in favour, and you need 4."); await press(0, "Third floor"); await press(0, "The night nurse"); await says(0, "4 in favour. It goes through."); await press(0, "The baby's family"); await says(0, "The meeting lasts ten minutes.");
+  await page.goto("/en/c/tradeoff-communication/");
+  await says(0, "is it serious?"); await press(0, "First, what to do"); await says(0, "Now you can decide."); await press(0, "As they found it out"); await press(0, "30 seconds"); await says(0, "because you weren't in a hurry.");
+  await page.goto("/en/c/incident-leadership/");
+  await says(0, "210 litres."); await press(0, "One person, who doesn't touch the water"); await says(0, "150 litres."); await press(0, "Turn off the main tap"); await says(0, "20 litres, and a mop.");
+  await page.goto("/en/c/mentoring/");
+  await press(0, "You explain it"); await says(0, "That's it."); await press(0, "Leo"); await press(0, "You explain it"); await says(0, "That isn't what's missing."); await press(0, "You ask questions"); await press(0, "Vera"); await press(0, "You open a door"); await says(0, "All three were stuck");
+  await page.goto("/en/c/behavioral-star/");
+  await says(0, "More than 60 seconds."); await press(0, /^My cousin was coming/); await says(0, "It fits, and there's still something"); await press(0, /^The bakery opened/); await says(0, "50 seconds, and it says it all.");
+});
+
+test("the lessons about deciding can be played: a fridge, a plan, odd things, a tattoo, a moped, a mess, a robot, an app, juices", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  const says = (i: number, text: string) => expect(step(i)).toContainText(text);
+  await page.goto("/en/c/technical-strategy/");
+  await says(0, "120 minutes."); await press(0, "“Let's all live well together!”"); await says(0, "120 minutes, the same."); await press(0, /^“You use it/); await says(0, "5 of 6, without talking.");
+  await page.goto("/en/c/design-docs/");
+  await says(0, "$8,000."); await press(0, "Your best friend"); await says(0, "Look for whoever could say no."); for (const who of ["Whoever cooks", "Your grandma, in a wheelchair", "The electrician", "The plumber"]) await press(0, who); await says(0, "It's all been put right with a rubber.");
+  await page.goto("/en/c/adrs/");
+  await says(0, "You've broken 2."); await press(0, "Leave it all, just in case"); await says(0, "2 things are useless"); await press(0, "Read the note that's with each one"); await says(0, "You know which are needed, and which aren't.");
+  await page.goto("/en/c/one-way-doors/");
+  await says(0, "15 days thinking."); await press(0, "None: first idea"); await says(0, "201 days undoing."); await press(0, "Only the ones that are hard to undo"); await says(0, "7 days in all.");
+  await page.goto("/en/c/build-vs-buy/");
+  await press(0, "3 years"); await says(0, "The moped wins, by $5,640!"); await press(0, "And petrol, repairs and insurance"); await says(0, "The company wins, by $840.");
+  await page.goto("/en/c/tech-debt/");
+  await says(0, "10 minutes a month."); await press(0, "With whatever loses you most time"); await says(0, "230 minutes, every month.");
+  await page.goto("/en/c/ai-strategy/");
+  await says(0, "“Welcoming guests”."); await press(0, "Adding up the marks"); await says(0, "“Cooking breakfast”."); await press(0, "Multiplying the marks"); await says(0, "“Taking up towels”.");
+  await page.goto("/en/c/ai-assisted-engineering/");
+  await says(0, "It saves you 8 minutes."); await press(0, "I compare with last month"); await says(0, "It saves you 6 minutes."); await press(0, "And with a neighbour who hasn't got the app"); await says(0, "It costs you 4 minutes.");
+  await page.goto("/en/c/ai-finops/");
+  await says(0, "March is the worst."); await press(0, "What each juice costs me"); await says(0, "No: April is the worst.");
+});
+
 test("the lessons that design a platform or a ranking can be played: taxis, robots, hairdressers, boots, books, a feed, a wall, doubts, sieves, driving", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();

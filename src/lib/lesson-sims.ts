@@ -1538,3 +1538,77 @@ export function learner(skills: number[], share: number[], lessons: number, how:
   for (let k = 0; k < lessons; k++) miss[how === "most" ? top(share) : how === "even" ? k % miss.length : top(miss)] *= 0.8;
   return miss.map((x) => 100 - x);
 }
+
+/** Some days in a kitchen. You cook every day, or you spend a day teaching each of the first `teach` cooks, who make so many more dishes from the next day on. */
+export function chef(days: number, mine: number, cooks: number, each: number, more: number, teach: number): number {
+  let n = cooks * each * days; for (let d = 0; d < days; d++) n += (d < teach ? 0 : mine) + Math.min(d, teach) * more;
+  return n;
+}
+
+/** Some questions that come up in a shared flat. Which ones are still open, if they're talked over one by one, if there's a nice wish on the fridge, or if there's a rule that settles some of them? */
+export function motto(settled: boolean[], way: "talk" | "wish" | "rule"): number[] {
+  return settled.map((_, k) => k).filter((k) => way !== "rule" || !settled[k]);
+}
+
+/** Some people who look at the plan of a house. Each sees a fault (or none). What you didn't ask about is found once the house is built. */
+export function blueprint(faults: number[], shown: number[]): { late: number[]; cost: number } {
+  const late = faults.map((_, k) => k).filter((k) => faults[k] > 0 && !shown.includes(k)); return { late, cost: late.reduce((a, k) => a + faults[k], 0) };
+}
+
+/** Some odd things in an old house. Some still do their job. Do you take them all away, leave them all, or read the note? */
+export function oddities(needed: boolean[], way: "take" | "leave" | "read"): ("right" | "broken" | "useless")[] {
+  return needed.map((x) => (way === "read" ? "right" : way === "take" ? (x ? "broken" : "right") : x ? "right" : "useless"));
+}
+
+export type Choosing = { undo: number; wrong: boolean };
+/** Some decisions; your first idea is wrong in some of them, and undoing it takes so many days. Do you think all of them over, none, or only the ones that are hard to undo? */
+export function tattoo(list: Choosing[], think: number, way: "all" | "none" | "hard", line: number): { slow: number[]; thinking: number; undoing: number } {
+  const slow = list.map((_, k) => k).filter((k) => way === "all" || (way === "hard" && list[k].undo > line));
+  return { slow, thinking: slow.length * think, undoing: list.reduce((a, x, k) => a + (x.wrong && !slow.includes(k) ? x.undo : 0), 0) };
+}
+
+/** Your own moped or a delivery company. How much does each one cost after so many months, looking only at the purchase or at everything? */
+export function moped(buy: number, keep: number, rent: number, months: number, all: boolean): { own: number; hire: number } {
+  return { own: buy + (all ? keep * months : 0), hire: rent * months };
+}
+
+/** Some neighbours vote. Whoever has a worry votes no, unless you've been to see them first and sorted it out. */
+export function neighbours(worried: boolean[], seen: number[]): boolean[] { return worried.map((x, k) => !x || seen.includes(k)); }
+
+/** Somebody listens for so many seconds. Which sentences do they get to hear whole? */
+export function mechanic(secs: number[], order: number[], patience: number): number[] {
+  let t = 0; return order.filter((k) => { t += secs[k]; return t <= patience; });
+}
+
+export type Mess = { ugly: number; minutes: number; times: number; hours: number };
+/** Some untidy places and a few hours. Which ones do you tidy up, and how many minutes a month do you save? */
+export function mess(places: Mess[], hours: number, way: "ugly" | "lost"): { done: number[]; saved: number } {
+  const worth = (p: Mess) => (way === "ugly" ? p.ugly : p.minutes * p.times); let left = hours;
+  const done = places.map((_, k) => k).sort((a, b) => worth(places[b]) - worth(places[a])).filter((k) => { if (places[k].hours > left || !worth(places[k])) return false; left -= places[k].hours; return true; });
+  return { done, saved: done.reduce((a, k) => a + places[k].minutes * places[k].times, 0) };
+}
+
+export type Job = { wow: number; marks: number[] };
+/** The first job for a robot: the most striking one, the one with most points, or the one with the biggest product, where a single low mark drags it down? */
+export function robot(jobs: Job[], way: "wow" | "add" | "times"): number[] {
+  return jobs.map((j) => (way === "wow" ? j.wow : way === "add" ? j.marks.reduce((a, b) => a + b, 0) : j.marks.reduce((a, b) => a * b, 1)));
+}
+
+/** An app that promises to save you time. How many minutes does it save: by how it feels, against last month, or against somebody without it, in the same weeks? */
+export function gps(me: [number, number], friend: [number, number], felt: number, way: "feel" | "before" | "friend"): number {
+  return way === "feel" ? felt : me[0] - me[1] - (way === "friend" ? friend[0] - friend[1] : 0);
+}
+
+/** A juice stall, month by month. Which one is the worst, if you look at what you spent or at what each glass cost you? */
+export function lemonade(months: { spent: number; cups: number }[], way: "total" | "each"): { values: number[]; worst: number } {
+  const values = months.map((m) => (way === "total" ? m.spent : m.spent / m.cups)); return { values, worst: values.lastIndexOf(Math.max(...values)) };
+}
+
+/** A pipe has burst. How many minutes does the water run, depending on what's done first and on whether somebody's in charge? */
+export function leak(find: number, tap: number, muddle: number, first: "find" | "tap", chief: boolean): number { return (first === "find" ? find : tap) + (chief ? 0 : muddle); }
+
+export type Piece = { secs: number; tells: "where" | "mine" | "did" | "end" | "learnt" | null };
+/** A story told in pieces. How long does it take, and what do its listeners find out? */
+export function tale(pieces: Piece[], kept: number[]): { secs: number; told: string[] } {
+  const on = pieces.filter((_, k) => kept.includes(k)); return { secs: on.reduce((a, p) => a + p.secs, 0), told: on.flatMap((p) => p.tells ?? []) };
+}

@@ -115,6 +115,21 @@ export interface LessonStep {
     | { kind: "tally"; cases: { label: I18n; answers: string[]; right: string; note: I18n }[] }
     | { kind: "tune"; rows: I18n[]; cols: I18n[]; mine: number[][]; others: number[][]; tries: number }
     | { kind: "sift"; n: number; bad: number[]; catches: number; clears: number }
+    | { kind: "chef"; days: number[]; mine: number; cooks: number; each: number; more: number }
+    | { kind: "motto"; wish: I18n; rule: I18n; cases: { q: I18n; answer?: I18n }[]; minutes: number }
+    | { kind: "blueprint"; people: { who: I18n; sees: I18n; costs: number }[] }
+    | { kind: "oddities"; things: { thing: I18n; note: I18n; needed: boolean; happens: I18n }[] }
+    | { kind: "tattoo"; list: { what: I18n; back: I18n; undo: number; wrong: boolean }[]; think: number; line: number }
+    | { kind: "moped"; buy: number; keep: number; rent: number; months: number[] }
+    | { kind: "neighbours"; people: { who: I18n; fear?: I18n; fix?: I18n }[]; need: number }
+    | { kind: "mechanic"; lines: { text: I18n; secs: number; tells?: string }[]; patience: number[] }
+    | { kind: "mess"; places: { what: I18n; ugly: number; minutes: number; times: number; hours: number }[]; hours: number }
+    | { kind: "robot"; jobs: { what: I18n; then: I18n; wow: number; marks: number[] }[] }
+    | { kind: "gps"; me: [number, number]; friend: [number, number]; felt: number }
+    | { kind: "lemonade"; months: { name: I18n; spent: number; cups: number }[] }
+    | { kind: "leak"; rate: number; find: number; tap: number; muddle: number }
+    | { kind: "stuck"; people: { who: I18n; says: I18n; needs: "tell" | "ask" | "open"; then: { tell: I18n; ask: I18n; open: I18n } }[] }
+    | { kind: "tale"; pieces: { text: I18n; secs: number; tells: "where" | "mine" | "did" | "end" | "learnt" | null }[]; limit: number }
     | { kind: "reception"; teams: I18n[] }
     | { kind: "vacuums"; crumbs: number; a: number[]; b: number[] }
     | { kind: "barbers"; clients: { who: I18n; at: number; cut: string }[]; names: string[]; known: number; fresh: number }

@@ -185,6 +185,11 @@ before its diagram.
 - **That design a platform or a ranking:** `reception` (who rings for the taxi?), `vacuums` (is it a fair test?), `barbers` (who knows your cut?),
   `boots` (say the size before the storeroom), `bookshop` (read once, write a card), `mixer` (what goes first?), `poster` (what it pays × how likely),
   `doubts` (sell, ask or say no), `sieves` (cheap first, people last), `learner` (practise what goes worst).
+- **About leading:** `chef` (cook or teach?), `neighbours` (see them before the vote), `mechanic` (what to do goes first), `leak` (turn off the tap,
+  then look), `stuck` (explain, ask or open a door), `tale` (a story in 60 seconds).
+- **About deciding:** `motto` (a rule that says no), `blueprint` (who hasn't seen the plan?), `oddities` (read the note first), `tattoo` (think over what
+  can't be undone), `moped` (count everything), `mess` (what you trip over, not what's ugly), `robot` (multiply the marks), `gps` (against somebody without
+  it), `lemonade` (what each one costs).
 - In a row of steps (`chips`), `at` is where you are now; `mark` is red, only for something that goes wrong.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.

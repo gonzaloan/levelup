@@ -378,6 +378,36 @@ function lessonStep(f, x, t, list, E) {
     if (!(s.tries >= 3 && s.tries <= 6)) E(`${f}.show.tries: want 3-6`);
   } else if (s?.kind === "sift") {
     if (!(s.n === 200 && s.bad?.length === 3 && s.bad[0] === 0 && s.bad[2] <= 100 && s.catches > 50 && s.clears > 50) || !rising(s.bad)) E(`${f}.show: want 200 people, three rising counts from 0, and how often it's right`);
+  } else if (s?.kind === "chef") {
+    const run = (days, teach) => { let n = 0; for (let d = 0; d < days; d++) n += (d < teach ? 0 : s.mine) + Math.min(d, teach) * s.more; return n; }; if (s.days?.length !== 2 || !(run(s.days[0], 0) > run(s.days[0], s.cooks)) || !(run(s.days[1], s.cooks) > run(s.days[1], 0))) E(`${f}.show: want two lengths; cooking wins the short one and teaching the long one`);
+  } else if (s?.kind === "motto") {
+    t(`${f}.show.wish`, s.wish, { max: 8, es: false }); t(`${f}.show.rule`, s.rule, { max: 18, es: false }); s.cases?.forEach((c, k) => { t(`${f}.show.cases[${k}].q`, c.q, { max: 9, es: false }); if (c.answer) t(`${f}.show.cases[${k}].answer`, c.answer, { max: 8, es: false }); }); if (s.cases?.length !== 6 || s.cases.filter((c) => !c.answer).length !== 1) E(`${f}.show.cases: want six, and just one that the rule doesn't settle`);
+  } else if (s?.kind === "blueprint") {
+    s.people?.forEach((p, k) => { t(`${f}.show.people[${k}].who`, p.who, { max: 5, es: false }); t(`${f}.show.people[${k}].sees`, p.sees, { max: 16, es: false }); }); if (!(s.people?.length >= 4 && s.people.length <= 5) || s.people.filter((p) => !p.costs).length !== 1) E(`${f}.show.people: want 4-5, and just one who only says nice things (costs 0)`);
+  } else if (s?.kind === "oddities") {
+    s.things?.forEach((x, k) => { t(`${f}.show.things[${k}].thing`, x.thing, { max: 8, es: false }); t(`${f}.show.things[${k}].note`, x.note, { max: 18, es: false }); t(`${f}.show.things[${k}].happens`, x.happens, { max: 10, es: false }); }); if (s.things?.length !== 4 || s.things.filter((x) => x.needed).length !== 2) E(`${f}.show.things: want four, two of them still needed`);
+  } else if (s?.kind === "tattoo") {
+    s.list?.forEach((x, k) => { t(`${f}.show.list[${k}].what`, x.what, { max: 7, es: false }); t(`${f}.show.list[${k}].back`, x.back, { max: 12, es: false }); }); if (s.list?.length !== 5 || !s.list.some((x) => x.wrong && x.undo > s.line) || !s.list.some((x) => x.wrong && x.undo <= s.line)) E(`${f}.show.list: want five decisions; the first idea fails in one that's easy to undo and in one that isn't`);
+  } else if (s?.kind === "moped") {
+    const n = s.months?.at(-1); if (s.months?.length !== 2 || !(s.buy < s.rent * n) || !(s.buy + s.keep * n > s.rent * n)) E(`${f}.show: want buying to look cheaper in the long run, and not to be so once everything's counted`);
+  } else if (s?.kind === "neighbours") {
+    s.people?.forEach((p, k) => { t(`${f}.show.people[${k}].who`, p.who, { max: 3, es: false }); if (p.fear) { t(`${f}.show.people[${k}].fear`, p.fear, { max: 14, es: false }); t(`${f}.show.people[${k}].fix`, p.fix, { max: 14, es: false }); } }); if (s.people?.length !== 5 || s.people.filter((p) => !p.fear).length !== 1 || !(s.need >= 3 && s.need < 5)) E(`${f}.show: want five neighbours, just one with no worries, and 3-4 votes needed`);
+  } else if (s?.kind === "mechanic") {
+    s.lines?.forEach((x, k) => t(`${f}.show.lines[${k}].text`, x.text, { max: 18, es: false })); const secs = s.lines?.map((x) => x.secs) ?? [], tells = s.lines?.filter((x) => x.tells) ?? [], sum = (v) => v.reduce((a, b) => a + b, 0); if (s.lines?.length !== 5 || tells.length !== 2 || !s.lines[4].tells || !s.lines[3].tells || s.patience?.length !== 2 || !(secs[3] + secs[4] <= s.patience[0]) || !(sum(secs.slice(0, 4)) > s.patience[0]) || !(sum(secs) <= s.patience[1])) E(`${f}.show: want five sentences, the two useful ones at the end, and two lengths: only those two fit in the short one`);
+  } else if (s?.kind === "mess") {
+    s.places?.forEach((p, k) => t(`${f}.show.places[${k}].what`, p.what, { max: 5, es: false })); if (s.places?.length !== 5 || s.places.some((p) => !(p.ugly >= 1 && p.ugly <= 5) || !(p.hours <= s.hours))) E(`${f}.show.places: want five, 1-5 ugly, that fit in the hours one by one`);
+  } else if (s?.kind === "robot") {
+    s.jobs?.forEach((j, k) => { t(`${f}.show.jobs[${k}].what`, j.what, { max: 4, es: false }); t(`${f}.show.jobs[${k}].then`, j.then, { max: 16, es: false }); }); const top = (g) => s.jobs.reduce((m, j) => (g(j) > g(m) ? j : m)); if (s.jobs?.length !== 4 || s.jobs.some((j) => j.marks?.length !== 3) || new Set([(j) => j.wow, (j) => j.marks.reduce((a, b) => a + b, 0), (j) => j.marks.reduce((a, b) => a * b, 1)].map(top)).size !== 3) E(`${f}.show.jobs: want four jobs, and a different first one for each way of choosing`);
+  } else if (s?.kind === "gps") {
+    if (!(s.me?.[0] > s.me?.[1]) || !(s.friend?.[0] - s.friend?.[1] > s.me[0] - s.me[1])) E(`${f}.show: want you to go faster than before, and your neighbour to have gained even more`);
+  } else if (s?.kind === "lemonade") {
+    s.months?.forEach((m, k) => t(`${f}.show.months[${k}].name`, m.name, { max: 2, es: false })); const worst = (g) => s.months.reduce((m, x) => (g(x) >= g(m) ? x : m)); if (s.months?.length !== 4 || worst((m) => m.spent) === worst((m) => m.spent / m.cups)) E(`${f}.show.months: want four, and a different worst one by total and by glass`);
+  } else if (s?.kind === "leak") {
+    if (!(s.tap < s.find) || !(s.rate > 0) || !(s.muddle > 0)) E(`${f}.show: turning off the tap has to be quicker than finding the hole`);
+  } else if (s?.kind === "stuck") {
+    s.people?.forEach((p, k) => { t(`${f}.show.people[${k}].who`, p.who, { max: 2, es: false }); t(`${f}.show.people[${k}].says`, p.says, { max: 28, es: false }); for (const x of ["tell", "ask", "open"]) t(`${f}.show.people[${k}].then.${x}`, p.then?.[x], { max: 20, es: false }); }); if (s.people?.length !== 3 || new Set(s.people.map((p) => p.needs)).size !== 3) E(`${f}.show.people: want three, each with a different need`);
+  } else if (s?.kind === "tale") {
+    s.pieces?.forEach((p, k) => t(`${f}.show.pieces[${k}].text`, p.text, { max: 14, es: false })); const sum = (v) => v.reduce((a, p) => a + p.secs, 0); if (s.pieces?.length !== 7 || new Set(s.pieces.flatMap((p) => p.tells ?? [])).size !== 5 || !(sum(s.pieces) > s.limit) || !(sum(s.pieces.filter((p) => p.tells)) <= s.limit)) E(`${f}.show: want seven pieces that don't all fit, five of them needed`);
   } else if (s?.kind === "reception") {
     if (s.teams?.length !== 6) E(`${f}.show.teams: want six teams`); s.teams?.forEach((x, k) => t(`${f}.show.teams[${k}]`, x, { max: 2, es: false }));
   } else if (s?.kind === "vacuums") {

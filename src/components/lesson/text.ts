@@ -908,6 +908,65 @@ export const T = {
       passes: (n: number): string => `They pass, with ${n}.`, hides: (x: string, n: number): string => `Look at “${x}”: ${n}. As it comes up so little, the average doesn't notice.`, blind: "This is the good one. And the average is nearly the same as the others: with that number alone, you couldn't tell.", fails: (x: string, n: number): string => `They don't pass: “${x}”, ${n}.`, here: "Better to find out here than in the street. Now you know what to practise.",
       good: "They pass, and you'd get in the car.", why: "They practised where they went wrong, and nothing's been hidden behind the average.",
     },
+    chef: {
+      q: "How do you spend your week?", cook: "Cooking, every day", teach: (n: number): string => `First, a day with each of the ${n} cooks`, when: "You count the dishes after…", week: (n: number): string => `a week (${n} days)`, month: (n: number): string => `a month (${n} days)`, dishes: (n: number): string => `${n.toLocaleString("en-US")} dishes`, away: "The day you're ill",
+      best: "Cooking wins.", look: "Nobody cooks as much as you do. Now look at the whole month, and at the day you're ill.", fewer: (n: number): string => `${n} dishes fewer.`, wait: "You've spent four days teaching, and it isn't noticed yet. Count them again after a month.", stuck: (n: number): string => `You're losing ${n} dishes.`, only: "You're the best cook there is, and the only one.", good: (n: number): string => `${n} dishes more.`, why: "You cook less, and more is cooked. And if you're ill, the kitchen carries on.",
+    },
+    neighbours: {
+      q: "Who do you go and see before the meeting?", rail: "Tomorrow's vote", yes: "yes", no: "no", keen: "“About time!”", nobody: "“Nobody told me anything about this.”", already: "Already agreed. You had a coffee.", votes: "Votes for the lift", of: (a: number, b: number): string => `${a} of ${b}`,
+      lost: (n: number): string => `${n} in favour. There's no lift.`, surprise: "They found out in front of everybody. Whoever's surprised says no, just in case.", still: (a: number, b: number): string => `${a} in favour, and you need ${b}.`, more: "Whoever you've seen votes yes. Look at who says no, and why.", enough: (n: number): string => `${n} in favour. It goes through.`, quiet: "But somebody's lost something, and you haven't listened to them. They could make things hard for you later.", good: "The meeting lasts ten minutes.", why: "Everything had been said before, one by one. And look: the plan got better with what each of them told you.",
+    },
+    mechanic: {
+      q: "In what order do they tell you?", found: "As they found it out", useful: "First, what to do", how: "You listen for…", secs: (n: number): string => `${n} seconds`, rail: "What the mechanic says", missed: "you'd stopped listening", knows: "What you needed to know", of: (a: number, b: number): string => `${a} of ${b}`,
+      lost: "“OK, OK… but is it serious?”", end: "The important thing was at the end, and you'd already gone.", luck: "You got there, because you weren't in a hurry.", busy: "Try it on a day with only 10 seconds.", good: "Now you can decide.", why: "What to do, how much it is and what happens if you don't. The rest, if you ask.",
+    },
+    leak: {
+      q: "What's first?", find: "Look for where it's coming from", tap: "Turn off the main tap", who: "Who's in charge?", all: "Nobody: they all run", one: "One person, who doesn't touch the water", minutes: "Water running", min: (n: number): string => `${n} min`, water: "Water on the floor", l: (n: number): string => `${n} litres`,
+      wet: (n: number): string => `${n} litres.`, mess: "They're all looking under the same sink, and nobody's turned off the tap.", cause: "One person directs, and well. But while they look for the hole, it goes on raining downstairs.", better: (n: number): string => `${n} litres.`, thought: "Three people thought that somebody else was turning it off.", good: (n: number): string => `${n} litres, and a mop.`, why: "One person directs, another turns off the tap, another tells the neighbour. The hole is looked for afterwards, and dry.",
+    },
+    stuck: {
+      q: "Who are you going to help?", how: "What do you do?", tell: "You explain it", ask: "You ask questions", open: "You open a door", done: "Friends who've got unstuck", of: (a: number, b: number): string => `${a} of ${b}`, start: "Read what's wrong, and choose how to help.", yes: "That's it.", no: "That isn't what's missing.", why: "All three were stuck, and none for the same reason. Before helping, look at what's missing.",
+    },
+    tale: {
+      q: "What do you tell? (Tap to take something out.)", secs: (n: number): string => `${n} s`, rail: "What they want to know", where: "What was going on", mine: "What was up to you", did: "What you did", end: "How it ended", learnt: "What you learnt", time: "How long it takes",
+      long: (n: number): string => `More than ${n} seconds.`, sleep: "They're looking at the clock, and you haven't got to what you did. What could you leave out?", gap: "Something's missing.", which: (x: string): string => `They'll ask you: “${x.toLowerCase()}?”.`, fits: "It fits, and there's still something that says nothing about you.", cut: "Take it out too: nobody will miss it.", good: (n: number): string => `${n} seconds, and it says it all.`, why: "Half the time goes on what you did. And there's time left for them to ask.",
+    },
+    motto: {
+      q: "What do you write on the fridge?", nothing: "Nothing: we talk it over each time", talk: (n: number): string => `Talked over: ${n} min`, time: "This week's arguments", min: (n: number): string => `${n} min`,
+      lots: (n: number): string => `${n} minutes.`, again: "And next week, the same six again.", same: (n: number): string => `${n} minutes, the same.`, agree: "Everybody agrees with it. That's why it doesn't settle anything: it doesn't say no to anybody.", good: (a: number, b: number): string => `${a} of ${b}, without talking.`, why: "It says no to some things, and that's why it's useful. The cat isn't like the others: that one does deserve a talk.",
+    },
+    blueprint: {
+      q: "Who do you show the plan to?", rail: "What they see", paper: "On paper", built: "With the house built", somebody: "Somebody", rubber: "a rubber", zero: "nothing", cost: "What it costs to fix",
+      lots: (x: string): string => `${x}.`, hammer: "They all notice when they come to see the house. And now it's done with a hammer.", nice: "“It's lovely!”", who: "You've shown it to whoever was going to say yes. Look for whoever could say no.", left: (n: number, x: string): string => `${n === 1 ? "One thing was" : `${n} things were`} still not seen: ${x}.`, ask: "Who hasn't looked at it, and will have to live or work with this?", good: "It's all been put right with a rubber.", why: "They're the same faults. The only thing that's changed is when they were found.",
+    },
+    oddities: {
+      q: "What do you do with these things?", take: "Take them all away", leave: "Leave it all, just in case", read: "Read the note that's with each one", broken: "Things you've broken", junk: "Junk that stays", nothing: "Nothing happens.", works: "It works.", dust: "It's been doing nothing for years.", stays: "It stays", goes: "It goes",
+      oops: (n: number): string => `You've broken ${n}.`, knew: "They looked like nonsense. Whoever put them there knew something that you don't.", safe: "Nothing's broken.", fear: (n: number): string => `But ${n} things are useless, and nobody dares touch them. In ten years there'll be twenty.`, good: "You know which are needed, and which aren't.", why: "The note doesn't say what it is: that can be seen. It says why, and until when.",
+    },
+    tattoo: {
+      q: "Which ones do you think over?", all: "All of them", none: "None: first idea", hard: "Only the ones that are hard to undo", slow: (n: number): string => `You think it over for ${n} days`, wrong: "First idea… and it was a bad one", right: "First idea, and it was good", thinking: "Days thinking", undoing: "Days undoing", days: (n: number): string => `${n}`,
+      late: (n: number): string => `${n} days thinking.`, dinner: "Three of them were about where to have dinner tonight.", regret: (n: number): string => `${n} days undoing.`, ink: "Nearly all of it is because of the tattoo. The rest is put right in a moment.", good: (n: number): string => `${n} days in all.`, why: "For what's easy to undo, being wrong is cheaper than thinking. For the rest, it isn't.",
+    },
+    moped: {
+      q: "What do you count?", price: "Only what it costs to buy", everything: "And petrol, repairs and insurance", when: "How long for?", first: "The first month", years: (n: number): string => `${n} years`, buys: "Buying the moped", keeps: "Keeping it", hires: "The delivery company", month: (x: string): string => `${x} a month`, own: "Your own moped", hire: "The company",
+      early: "In a month, there's no comparing.", longer: "Look at the three years you'll have it for.", cheap: (x: string): string => `The moped wins, by ${x}!`, forgot: "Or that's what it looks like. A moped drinks petrol, breaks down and needs insurance.", good: (x: string): string => `The company wins, by ${x}.`, why: "Buying it was the cheap part. And nobody chooses a pizzeria for its moped.",
+    },
+    mess: {
+      q: (n: number): string => `You've got ${n} hours. Where do you start?`, ugly: "With the ugliest", lost: "With whatever loses you most time", mess: (n: number): string => `mess: ${n} of 5`, what: (a: number, b: number, c: number): string => `${b ? `It loses you ${a} min, ${b} ${b === 1 ? "time" : "times"} a month` : "Nobody ever opens them"} · ${c} h to tidy up`, tidy: "Tidied up", saved: "Time you save each month", min: (n: number): string => `${n} min`,
+      pretty: (x: string, n: number): string => `“${x}”, spotless: ${n} minutes a month.`, keys: "It looks great. And tomorrow you'll be looking for the keys again.", good: (n: number): string => `${n} minutes, every month.`, why: "The garage is still a disaster, and it doesn't matter: you go in once a month. What's worth it is what you trip over every day.",
+    },
+    robot: {
+      q: "How do you choose its first job?", wow: "What looks best in the photo", add: "Adding up the marks", times: "Multiplying the marks", job: "Job", marks: ["Helps", "Can it?", "If it's wrong"], first: (x: string): string => `“${x}”.`, photo: "It came out in the paper. The next day it was put away.",
+      hidden: "It had a one, and the sum hid it: two fives cover it up.", why: "Multiplying, a single one sinks everything. It's dull, and that's why it's a good start: the second job's already on its way.",
+    },
+    gps: {
+      q: "How do you find out if it works?", feel: "I ask you how it feels", before: "I compare with last month", friend: "And with a neighbour who hasn't got the app", quote: "“I get there much sooner! It must save me 8 minutes.”", last: "last month", now: "this month", mine: (x: string): string => `You, ${x}`, theirs: (x: string): string => `Your neighbour, ${x}`, min: (n: number): string => `${n} min`,
+      saves: (n: number): string => `It saves you ${n} minutes.`, watch: "Or so you say. Nobody's looked at the clock.", other: "The clock doesn't lie. But was the app the only thing that changed this month?", good: (n: number): string => `It costs you ${n} minutes.`, why: (n: number): string => `It's the school holidays: without any app, your neighbour gets there ${n} minutes sooner. You, only 6.`,
+    },
+    lemonade: {
+      q: "What do you look at?", total: "What I've spent", each: "What each juice costs me", sold: (x: string, n: number): string => `${x} (${n} juices)`,
+      alarm: (x: string): string => `${x} is the worst.`, wait: "You nearly close the stall. But why did you spend so much? Look at how many you sold.", good: (x: string): string => `No: ${x} is the worst.`, why: "March was the best: more was spent because more was sold. In April you spent less, and each juice cost you nearly twice as much.",
+    },
     verify: {
       sources: "The sources", answer: "The answer", keep: "Leave it", drop: "Remove it", quote: (x: string): string => `Quote: “${x}”`, look: "Look again.",
       fine: (id: string): string => `${id} exists, the sentence is there, and it says that.`, "no-source": (id: string): string => `${id} doesn't exist. A program catches this one.`, "no-quote": (id: string): string => `That sentence isn't in ${id}. A program catches this one.`,
@@ -1819,6 +1878,65 @@ export const T = {
       q: (n: number): string => `¿Qué practica en las ${n} clases?`, most: "Lo que aparece más", even: "Un poco de todo", worst: "Lo que le sale peor", exam: "¿Cuándo aprueba?", mean: (n: number): string => `Si el promedio es ${n} o más`, all: (n: number): string => `Si saca ${n} o más en cada camino`, road: (x: string, n: number): string => `${x} (${n} de cada 100 km)`, average: "Promedio",
       passes: (n: number): string => `Aprueba, con ${n}.`, hides: (x: string, n: number): string => `Mira «${x}»: ${n}. Como aparece tan poco, el promedio no lo nota.`, blind: "Esta es la buena. Y el promedio es casi el mismo que con las otras: solo con ese número, no podrías distinguirlas.", fails: (x: string, n: number): string => `No aprueba: «${x}», ${n}.`, here: "Mejor enterarse aquí que en la calle. Ahora sabes qué practicar.",
       good: "Aprueba, y te subirías a ese auto.", why: "Practicó donde se equivocaba, y nada quedó escondido detrás del promedio.",
+    },
+    chef: {
+      q: "¿En qué usas tu semana?", cook: "Cocinar, todos los días", teach: (n: number): string => `Primero, un día con cada una de las ${n} personas que cocinan`, when: "Cuentas los platos después de…", week: (n: number): string => `una semana (${n} días)`, month: (n: number): string => `un mes (${n} días)`, dishes: (n: number): string => `${n.toLocaleString("en-US")} platos`, away: "El día que te enfermas",
+      best: "Gana cocinar.", look: "Nadie cocina tanto como tú. Ahora mira el mes entero, y el día que te enfermas.", fewer: (n: number): string => `${n} platos menos.`, wait: "Pasaste cuatro días enseñando, y todavía no se nota. Cuéntalos otra vez después de un mes.", stuck: (n: number): string => `Estás perdiendo ${n} platos.`, only: "Nadie cocina mejor que tú, y nadie más cocina bien.", good: (n: number): string => `${n} platos más.`, why: "Cocinas menos, y se cocina más. Y si te enfermas, la cocina sigue.",
+    },
+    neighbours: {
+      q: "¿A quién vas a ver antes de la reunión?", rail: "La votación de mañana", yes: "sí", no: "no", keen: "«¡Ya era hora!»", nobody: "«A mí nadie me dijo nada de esto.»", already: "Ya estaba de acuerdo. Tomaron un café.", votes: "Votos por el ascensor", of: (a: number, b: number): string => `${a} de ${b}`,
+      lost: (n: number): string => `${n} a favor. No hay ascensor.`, surprise: "Se enteraron delante de todo el mundo. Quien se lleva una sorpresa dice que no, por si acaso.", still: (a: number, b: number): string => `${a} a favor, y necesitas ${b}.`, more: "Quien ya habló contigo vota que sí. Mira quién dice que no, y por qué.", enough: (n: number): string => `${n} a favor. Se aprueba.`, quiet: "Pero alguien pierde algo, y no lo escuchaste. Después te puede complicar las cosas.", good: "La reunión dura diez minutos.", why: "Todo se había dicho antes, de a una persona. Y mira: el plan mejoró con lo que te contó cada quien.",
+    },
+    mechanic: {
+      q: "¿En qué orden te lo cuentan?", found: "Como lo fueron descubriendo", useful: "Primero, qué hay que hacer", how: "Escuchas durante…", secs: (n: number): string => `${n} segundos`, rail: "Lo que dice el taller", missed: "ya no escuchabas", knows: "Lo que necesitabas saber", of: (a: number, b: number): string => `${a} de ${b}`,
+      lost: "«Sí, sí… ¿pero es grave?»", end: "Lo importante estaba al final, y tú ya no estabas.", luck: "Llegaste, porque no tenías apuro.", busy: "Prueba en un día de solo 10 segundos.", good: "Ahora puedes decidir.", why: "Qué hacer, cuánto cuesta y qué pasa si no lo haces. Lo demás, si preguntas.",
+    },
+    leak: {
+      q: "¿Qué va primero?", find: "Buscar de dónde sale", tap: "Cerrar la llave principal", who: "¿Quién dirige?", all: "Nadie: todo el mundo corre", one: "Una persona, que no toca el agua", minutes: "Sale agua durante", min: (n: number): string => `${n} min`, water: "Agua en el piso", l: (n: number): string => `${n} litros`,
+      wet: (n: number): string => `${n} litros.`, mess: "Todo el mundo mira debajo del mismo lavabo, y nadie cerró la llave.", cause: "Una persona dirige, y bien. Pero mientras buscan el agujero, en el piso de abajo sigue lloviendo.", better: (n: number): string => `${n} litros.`, thought: "Tres personas creyeron que la cerraba otra.", good: (n: number): string => `${n} litros, y un trapeador.`, why: "Una persona dirige, otra cierra la llave, otra le avisa al vecino. El agujero se busca después, y en seco.",
+    },
+    stuck: {
+      q: "¿A quién vas a ayudar?", how: "¿Qué haces?", tell: "Se lo explicas", ask: "Le haces preguntas", open: "Le abres una puerta", done: "Personas que ya avanzan", of: (a: number, b: number): string => `${a} de ${b}`, start: "Lee qué le pasa, y elige cómo ayudar.", yes: "Eso es.", no: "No es eso lo que falta.", why: "Las tres estaban atascadas, y ninguna por lo mismo. Antes de ayudar, mira qué falta.",
+    },
+    tale: {
+      q: "¿Qué cuentas? (Toca algo para quitarlo.)", secs: (n: number): string => `${n} s`, rail: "Lo que quieren saber", where: "Qué pasaba", mine: "Qué te tocaba a ti", did: "Qué hiciste", end: "Cómo terminó", learnt: "Qué aprendiste", time: "Cuánto dura",
+      long: (n: number): string => `Más de ${n} segundos.`, sleep: "Ya miran el reloj, y todavía no llegaste a lo que hiciste. ¿Qué podrías quitar?", gap: "Falta algo.", which: (x: string): string => `Te lo van a preguntar: «¿${x.toLowerCase()}?».`, fits: "Cabe, y todavía hay algo que no dice nada de ti.", cut: "Quítalo también: nadie lo va a extrañar.", good: (n: number): string => `${n} segundos, y está todo.`, why: "La mitad del tiempo se va en lo que hiciste. Y queda tiempo para que pregunten.",
+    },
+    motto: {
+      q: "¿Qué escribes en el refrigerador?", nothing: "Nada: se conversa cada vez", talk: (n: number): string => `Se conversa: ${n} min`, time: "Discusiones de esta semana", min: (n: number): string => `${n} min`,
+      lots: (n: number): string => `${n} minutos.`, again: "Y la semana que viene, las mismas seis.", same: (n: number): string => `${n} minutos, los mismos.`, agree: "Todo el mundo está de acuerdo. Por eso no resuelve nada: no le dice que no a nadie.", good: (a: number, b: number): string => `${a} de ${b}, sin conversar.`, why: "Dice que no a algunas cosas, y por eso sirve. Lo del gato es distinto: eso sí merece una charla.",
+    },
+    blueprint: {
+      q: "¿A quién le muestras el plano?", rail: "Lo que ven", paper: "En papel", built: "Con la casa hecha", somebody: "Alguien", rubber: "una goma de borrar", zero: "nada", cost: "Lo que cuesta arreglarlo",
+      lots: (x: string): string => `${x}.`, hammer: "Todo el mundo lo nota cuando viene a ver la casa. Y ahora se arregla a martillazos.", nice: "«¡Qué bonita!»", who: "Se lo mostraste a quien te iba a decir que sí. Busca a quien podría decirte que no.", left: (n: number, x: string): string => `${n === 1 ? "Quedó una cosa" : `Quedaron ${n} cosas`} sin ver: ${x}.`, ask: "¿Quién no lo miró, y va a tener que vivir o trabajar con esto?", good: "Todo se arregló con una goma de borrar.", why: "Son las mismas fallas. Lo único que cambió es cuándo se vieron.",
+    },
+    oddities: {
+      q: "¿Qué haces con estas cosas?", take: "Quitarlas todas", leave: "No tocar nada, por si acaso", read: "Leer la nota que tiene cada una", broken: "Cosas que rompiste", junk: "Cosas inútiles que quedan", nothing: "No pasa nada.", works: "Funciona.", dust: "Hace años que no sirve para nada.", stays: "Se queda", goes: "Se va",
+      oops: (n: number): string => `Rompiste ${n}.`, knew: "Parecían tonterías. Quien las puso ahí sabía algo que tú no.", safe: "No se rompió nada.", fear: (n: number): string => `Pero ${n} cosas no sirven, y nadie se atreve a tocarlas. En diez años serán veinte.`, good: "Sabes cuáles hacen falta, y cuáles no.", why: "La nota no dice qué es: eso se ve. Dice por qué, y hasta cuándo.",
+    },
+    tattoo: {
+      q: "¿Cuáles piensas con calma?", all: "Todas", none: "Ninguna: la primera idea", hard: "Solo las difíciles de deshacer", slow: (n: number): string => `Lo piensas ${n} días`, wrong: "La primera idea… y era mala", right: "La primera idea, y era buena", thinking: "Días pensando", undoing: "Días deshaciendo", days: (n: number): string => `${n}`,
+      late: (n: number): string => `${n} días pensando.`, dinner: "Tres fueron para decidir dónde cenar esta noche.", regret: (n: number): string => `${n} días deshaciendo.`, ink: "Casi todos, por el tatuaje. Lo demás se arregla en un momento.", good: (n: number): string => `${n} días en total.`, why: "En lo que se deshace fácil, equivocarse cuesta menos que pensar. En lo demás, no.",
+    },
+    moped: {
+      q: "¿Qué cuentas?", price: "Solo lo que cuesta comprarla", everything: "Y gasolina, arreglos y seguro", when: "¿Durante cuánto tiempo?", first: "El primer mes", years: (n: number): string => `${n} años`, buys: "Comprar la moto", keeps: "Mantenerla", hires: "La empresa de envíos", month: (x: string): string => `${x} al mes`, own: "Tu propia moto", hire: "La empresa",
+      early: "En un mes, no hay comparación.", longer: "Mira los tres años que la vas a tener.", cheap: (x: string): string => `¡Gana la moto, por ${x}!`, forgot: "O eso parece. Una moto gasta gasolina, se rompe y necesita seguro.", good: (x: string): string => `Gana la empresa, por ${x}.`, why: "Comprarla era la parte barata. Y nadie elige una pizzería por su moto.",
+    },
+    mess: {
+      q: (n: number): string => `Tienes ${n} horas. ¿Por dónde empiezas?`, ugly: "Por lo más feo", lost: "Por lo que más tiempo te quita", mess: (n: number): string => `desorden: ${n} de 5`, what: (a: number, b: number, c: number): string => `${b ? `Te quita ${a} min, ${b} ${b === 1 ? "vez" : "veces"} al mes` : "Nadie las abre nunca"} · ${c} h para ordenar`, tidy: "Ordenado", saved: "Tiempo que ganas cada mes", min: (n: number): string => `${n} min`,
+      pretty: (x: string, n: number): string => `«${x}», impecable: ${n} minutos al mes.`, keys: "Quedó precioso. Y mañana vas a buscar las llaves otra vez.", good: (n: number): string => `${n} minutos, todos los meses.`, why: "El garaje sigue siendo un desastre, y no importa: entras una vez al mes. Conviene arreglar aquello con lo que tropiezas cada día.",
+    },
+    robot: {
+      q: "¿Cómo eliges su primer trabajo?", wow: "Lo que mejor queda en la foto", add: "Sumando las notas", times: "Multiplicando las notas", job: "Trabajo", marks: ["Ayuda", "¿Puede?", "Si falla"], first: (x: string): string => `«${x}».`, photo: "Salió en el periódico. Al día siguiente lo guardaron.",
+      hidden: "Tenía un uno, y la suma lo escondió: dos cincos lo tapan.", why: "Al multiplicar, un solo uno lo hunde todo. Es aburrido, y por eso es un buen comienzo: el segundo trabajo ya viene en camino.",
+    },
+    gps: {
+      q: "¿Cómo averiguas si sirve?", feel: "Te pregunto qué sientes", before: "Comparo con el mes pasado", friend: "Y con alguien del barrio que no tiene la app", quote: "«¡Llego mucho antes! Me debe ahorrar 8 minutos.»", last: "el mes pasado", now: "este mes", mine: (x: string): string => `Tú, ${x}`, theirs: (x: string): string => `Sin la app, ${x}`, min: (n: number): string => `${n} min`,
+      saves: (n: number): string => `Te ahorra ${n} minutos.`, watch: "O eso dices. Nadie miró el reloj.", other: "El reloj no miente. ¿Pero la app fue lo único que cambió este mes?", good: (n: number): string => `Te cuesta ${n} minutos.`, why: (n: number): string => `Son las vacaciones de la escuela: sin ninguna app, esa persona llega ${n} minutos antes. Tú, solo 6.`,
+    },
+    lemonade: {
+      q: "¿Qué miras?", total: "Lo que gasté", each: "Lo que me cuesta cada jugo", sold: (x: string, n: number): string => `${x} (${n} jugos)`,
+      alarm: (x: string): string => `Lo peor es ${x}.`, wait: "Casi cierras el puesto. ¿Pero por qué gastaste tanto? Mira cuántos vendiste.", good: (x: string): string => `No: lo peor es ${x}.`, why: "Marzo fue el mejor: se gastó más porque se vendió más. En abril gastaste menos, y cada jugo te costó casi el doble.",
     },
     verify: {
       sources: "Las fuentes", answer: "La respuesta", keep: "Dejarla", drop: "Quitarla", quote: (x: string): string => `Cita: «${x}»`, look: "Mira de nuevo.",
