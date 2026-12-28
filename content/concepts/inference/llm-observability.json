@@ -5,10 +5,6 @@
   "title": { "en": "LLM observability", "es": "Observabilidad de LLMs" },
   "aliases": ["LLM tracing", "LLM monitoring", "OpenTelemetry GenAI", "Langfuse", "LangSmith", "Arize Phoenix", "Helicone", "trace replay"],
   "tldr": { "en": "Save what happened inside each answer: what it searched for, what it was sent, what it wrote, how long it took and what it cost. When one goes wrong, you open it and see at which step.", "es": "Guarda lo que pasó dentro de cada respuesta: qué buscó, qué se le envió, qué escribió, cuánto tardó y cuánto costó. Cuando una sale mal, la abres y ves en qué paso." },
-  "analogy": {
-    "en": "A flight data recorder: when something goes wrong you don't guess what the pilot saw, you play back every instrument reading and every input in order.",
-    "es": "La caja negra de un avión: cuando algo sale mal no adivinas qué vio el piloto, reproduces en orden cada lectura de los instrumentos y cada acción."
-  },
   "lesson": [
     {
       "title": { "en": "Everything's green, and it's wrong", "es": "Todo en verde, y está mal" },
@@ -49,7 +45,7 @@
           {
             "label": { "en": "Search the documents", "es": "Buscar en los documentos" },
             "takes": 0.3,
-            "saw": { "en": "In: “change password”.\nOut: “Go to Settings, Old account…” (help centre, 2023).", "es": "Entra: «cambiar contraseña».\nSale: «Ve a Ajustes, Cuenta antigua…» (centro de ayuda, 2023)." }
+            "saw": { "en": "In: “change password”.\nOut: “Go to Settings, Old account…” (help center, 2023).", "es": "Entra: «cambiar contraseña».\nSale: «Ve a Ajustes, Cuenta antigua…» (centro de ayuda, 2023)." }
           },
           {
             "label": { "en": "The model writes", "es": "El modelo escribe" },
@@ -63,7 +59,7 @@
           }
         ],
         "guilty": 1,
-        "why": { "en": "It brought a page from the old help centre. The model repeated what it read: blaming it wouldn't have fixed anything.", "es": "Trajo una página del centro de ayuda viejo. El modelo repitió lo que leyó: culparlo no habría arreglado nada." }
+        "why": { "en": "It brought a page from the old help center. The model repeated what it read: blaming it wouldn't have fixed anything.", "es": "Trajo una página del centro de ayuda viejo. El modelo repitió lo que leyó: culparlo no habría arreglado nada." }
       }
     },
     {
@@ -101,7 +97,7 @@
           {
             "label": { "en": "Open their steps", "es": "Abrir sus pasos" },
             "needs": [3],
-            "got": { "en": "The search brings pages from the old help centre.", "es": "El buscador trae páginas del centro de ayuda viejo." },
+            "got": { "en": "The search brings pages from the old help center.", "es": "El buscador trae páginas del centro de ayuda viejo." },
             "early": { "en": "Whose? There are thousands of answers.", "es": "¿Los de cuáles? Hay miles de respuestas." }
           },
           {
@@ -195,7 +191,7 @@
     "title": { "en": "OpenTelemetry spans with GenAI attributes", "es": "Spans de OpenTelemetry con atributos GenAI" },
     "source": "from opentelemetry import trace\nfrom openai import OpenAI\n\nMODEL = \"gpt-4.1-mini\"  # any chat model\ntracer = trace.get_tracer(\"support-bot\")\nclient = OpenAI()\n\ndef answer(question: str, user_id: str) -> tuple[str, str]:\n    with tracer.start_as_current_span(\"support.answer\") as root:\n        root.set_attribute(\"app.user\", pseudonymize(user_id))  # no raw PII\n        with tracer.start_as_current_span(\"retrieve\") as s:\n            docs = search(question, k=8)\n            s.set_attribute(\"app.retrieval.doc_ids\", [d.id for d in docs])\n        prompt = prompts.get(\"support-answer\", version=14)  # versioned template\n        with tracer.start_as_current_span(f\"chat {MODEL}\") as s:  # GenAI span name\n            s.set_attribute(\"gen_ai.operation.name\", \"chat\")\n            s.set_attribute(\"gen_ai.request.model\", MODEL)\n            s.set_attribute(\"gen_ai.request.temperature\", 0.2)\n            s.set_attribute(\"app.prompt.version\", prompt.version)\n            r = client.chat.completions.create(model=MODEL, temperature=0.2,\n                    messages=prompt.render(question=question, docs=docs))\n            s.set_attribute(\"gen_ai.response.model\", r.model)\n            s.set_attribute(\"gen_ai.usage.input_tokens\", r.usage.prompt_tokens)\n            s.set_attribute(\"gen_ai.usage.output_tokens\", r.usage.completion_tokens)\n            s.set_attribute(\"app.cost_usd\", price(r.model, r.usage))\n        trace_id = format(root.get_span_context().trace_id, \"032x\")\n        return r.choices[0].message.content, trace_id  # UI sends feedback with it\n\n# Export over OTLP to Langfuse, Phoenix or your APM; auto-instrumentors\n# (OpenLLMetry, OpenInference) can set the gen_ai.* attributes for you."
   },
-  "example": { "en": "**The case:** on a Tuesday, a support assistant's thumbs-down go from ~4% to ~11%. The panel shows nothing strange: same speed, no errors.\n\n**What they do:** they open the answers with a thumbs down. In the search step, pages from a closed help centre appear. On Monday, a process had put them back in the search engine.\n\n**How they check it:** they repeat 50 of those answers without those pages. 46 come out right.\n\n**What stays:** those 50 become tests, so next time they'll know before publishing. Finding the cause took them about an hour.\n\n**Watch out:** it was an hour because the full text of each step was saved. With only the numbers, they'd still be guessing.", "es": "**El caso:** un martes, los pulgares abajo de un asistente de soporte pasan de ~4% a ~11%. El panel no muestra nada raro: la misma velocidad, sin errores.\n\n**Qué hacen:** abren las respuestas con pulgar abajo. En el paso de búsqueda aparecen páginas de un centro de ayuda cerrado. El lunes, un proceso las había vuelto a meter en el buscador.\n\n**Cómo lo confirman:** repiten 50 de esas respuestas sin esas páginas. 46 salen bien.\n\n**Qué queda:** esas 50 pasan a ser pruebas, así la próxima vez lo sabrán antes de publicar. Encontrar la causa les tomó cerca de una hora.\n\n**Ojo:** fue una hora porque el texto completo de cada paso estaba guardado. Solo con los números, seguirían adivinando." },
+  "example": { "en": "**The case:** on a Tuesday, a support assistant's thumbs-down go from ~4% to ~11%. The panel shows nothing strange: same speed, no errors.\n\n**What they do:** they open the answers with a thumbs down. In the search step, pages from a closed help center appear. On Monday, a process had put them back in the search engine.\n\n**How they check it:** they repeat 50 of those answers without those pages. 46 come out right.\n\n**What stays:** those 50 become tests, so next time they'll know before publishing. Finding the cause took them about an hour.\n\n**Watch out:** it was an hour because the full text of each step was saved. With only the numbers, they'd still be guessing.", "es": "**El caso:** un martes, los pulgares abajo de un asistente de soporte pasan de ~4% a ~11%. El panel no muestra nada raro: la misma velocidad, sin errores.\n\n**Qué hacen:** abren las respuestas con pulgar abajo. En el paso de búsqueda aparecen páginas de un centro de ayuda cerrado. El lunes, un proceso las había vuelto a meter en el buscador.\n\n**Cómo lo confirman:** repiten 50 de esas respuestas sin esas páginas. 46 salen bien.\n\n**Qué queda:** esas 50 pasan a ser pruebas, así la próxima vez lo sabrán antes de publicar. Encontrar la causa les tomó cerca de una hora.\n\n**Ojo:** fue una hora porque el texto completo de cada paso estaba guardado. Solo con los números, seguirían adivinando." },
   "pros": [
     { "en": "Debug by reading what the model actually saw instead of guessing.", "es": "Depuras leyendo lo que el modelo realmente vio en lugar de adivinar." },
     { "en": "Cost and latency split by feature, prompt version, model and tenant (customer).", "es": "Costo y latencia separados por funcionalidad, versión del prompt, modelo y tenant (cliente)." },

@@ -5,13 +5,9 @@
   "title": { "en": "Multi-tenancy patterns", "es": "Patrones de multi-tenancy" },
   "aliases": ["multi-tenant", "silo model", "pool model", "bridge model", "noisy neighbor", "tenant catalog", "row-level security", "deployment stamps"],
   "tldr": { "en": "It's serving many customers with one single system, like the flats of a building. You choose what they share and what each one has apart: sharing is cheap; being apart is safer and quieter.", "es": "Es atender a muchos clientes con un solo sistema, como los departamentos de un edificio. Tú eliges qué comparten y qué tiene cada uno aparte: compartir es barato; estar aparte es más seguro y más tranquilo." },
-  "analogy": {
-    "en": "An apartment building: pool tenants share plumbing and elevators, a silo tenant gets a detached house with its own meter, and a bridge is the penthouse with a private elevator in a shared building.",
-    "es": "Un edificio de departamentos: los inquilinos del pool comparten cañerías y ascensores, un inquilino en silo tiene una casa aparte con su propio medidor, y un bridge es el penthouse con ascensor privado dentro del edificio compartido."
-  },
   "lesson": [
     {
-      "title": { "en": "The neighbour's pool", "es": "La piscina del vecino" },
+      "title": { "en": "The neighbor's pool", "es": "La piscina del vecino" },
       "body": { "en": "Four flats share a building's water. One day the fourth one decides to fill a pool. Try the three ways of sharing the water.", "es": "Cuatro departamentos comparten el agua de un edificio. Un día el cuarto decide llenar una piscina. Prueba las tres formas de repartir el agua." },
       "show": {
         "kind": "tank",
@@ -279,7 +275,7 @@
           { "en": "Buy more machines", "es": "Comprar más máquinas" }
         ],
         "answer": 0,
-        "why": { "en": "It's the neighbour with the pool. With a limit for each one, their documents go up slowly and nobody else notices. More machines? They'd fill those too.", "es": "Es el vecino de la piscina. Con un límite para cada uno, sus documentos suben despacio y nadie más lo nota. ¿Más máquinas? También las llenaría." }
+        "why": { "en": "It's the neighbor with the pool. With a limit for each one, their documents go up slowly and nobody else notices. More machines? They'd fill those too.", "es": "Es el vecino de la piscina. Con un límite para cada uno, sus documentos suben despacio y nadie más lo nota. ¿Más máquinas? También las llenaría." }
       }
     }
   ],
@@ -291,7 +287,7 @@
     { "en": "**Sharing everything (pool)** is the cheapest: a single system to look after. The risk is mixing up customers.", "es": "**Compartir todo (pool)** es lo más barato: un solo sistema que cuidar. El riesgo es mezclar clientes." },
     { "en": "**Something for each one (silo)** is the safest, but with 300 customers there are 300 systems.", "es": "**Algo para cada uno (silo)** es lo más seguro, pero con 300 clientes hay 300 sistemas." },
     { "en": "**Almost always, both (bridge):** almost everyone shares, and only those with a reason live apart.", "es": "**Casi siempre, los dos (bridge):** casi todos comparten, y solo vive aparte quien tiene una razón." },
-    { "en": "**The noisy neighbour:** put a limit on each customer, so that one doesn't use up what belongs to all.", "es": "**El vecino ruidoso:** ponle un límite a cada cliente, para que uno no se gaste lo de todos." },
+    { "en": "**The noisy neighbor:** put a limit on each customer, so that one doesn't use up what belongs to all.", "es": "**El vecino ruidoso:** ponle un límite a cada cliente, para que uno no se gaste lo de todos." },
     { "en": "**A book that says where each one lives.** Moving somebody is copying their data and changing one line.", "es": "**Un libro que dice dónde vive cada quien.** Mudar a alguien es copiar sus datos y cambiar una línea." }
   ],
   "diagram": {
@@ -303,7 +299,7 @@
     "title": { "en": "Tenant catalog plus a per-tenant token budget", "es": "Catálogo de tenants y presupuesto de tokens por tenant" },
     "source": "import time\nfrom dataclasses import dataclass\n\n@dataclass\nclass Tenant:\n    id: str\n    tier: str              # \"pro\" (pool) | \"enterprise\" (silo)\n    db_dsn: str            # shared pool DSN, or a dedicated one\n    namespace: str         # vector index namespace\n    tokens_per_min: int    # LLM quota, set by tier\n\n# The one place that knows where each tenant lives: moving a tenant = one row.\nCATALOG = {\n    \"acme\": Tenant(\"acme\", \"pro\", POOL_DSN, \"ns-acme\", 200_000),\n    \"bigbank\": Tenant(\"bigbank\", \"enterprise\", BIGBANK_DSN, \"ns-bigbank\", 2_000_000),\n}\n_buckets: dict[str, tuple[float, float]] = {}   # tenant -> (tokens left, last refill)\n\ndef take(t: Tenant, cost: int) -> bool:\n    \"\"\"Token bucket per tenant: one tenant's batch job can't starve the rest.\"\"\"\n    left, last = _buckets.get(t.id, (t.tokens_per_min, time.monotonic()))\n    now = time.monotonic()\n    left = min(t.tokens_per_min, left + (now - last) * t.tokens_per_min / 60)\n    ok = left >= cost\n    _buckets[t.id] = (left - cost if ok else left, now)\n    return ok\n\ndef handle(tenant_id: str, prompt: str) -> str:   # tenant_id from the verified JWT\n    t = CATALOG[tenant_id]\n    if not take(t, estimate_tokens(prompt)):\n        raise TooManyRequests(retry_after=10)      # 429 for this tenant only\n    docs = vector_search(prompt, namespace=t.namespace)\n    return call_llm(prompt, docs, db=t.db_dsn, tier=t.tier)"
   },
-  "example": { "en": "A program that reads documents has **2,000 customers** in one shared database. Each row has its owner, and the database checks it.\n\n**A bank arrives** with a big contract. It asks for its data to be in Europe, and with its own key. They don't redo the program: they build a copy of the system in Europe with the same plans, move the bank's data, and change its line in the book.\n\n**The noisy neighbour:** a customer on the free plan was uploading so many documents that it used about **60%** of a shared part. With a limit for each customer, the rest went back to normal.", "es": "Un programa que lee documentos tiene **2,000 clientes** en una base de datos compartida. Cada fila tiene su dueño, y la base de datos lo revisa.\n\n**Llega un banco** con un contrato grande. Pide que sus datos estén en Europa, y con su propia llave. No rehacen el programa: montan una copia del sistema en Europa con los mismos planos, mudan los datos del banco, y cambian su línea en el libro.\n\n**El vecino ruidoso:** un cliente del plan gratis subía tantos documentos que usaba cerca del **60%** de una parte compartida. Con un límite para cada cliente, el resto volvió a la normalidad." },
+  "example": { "en": "A program that reads documents has **2,000 customers** in one shared database. Each row has its owner, and the database checks it.\n\n**A bank arrives** with a big contract. It asks for its data to be in Europe, and with its own key. They don't redo the program: they build a copy of the system in Europe with the same plans, move the bank's data, and change its line in the book.\n\n**The noisy neighbor:** a customer on the free plan was uploading so many documents that it used about **60%** of a shared part. With a limit for each customer, the rest went back to normal.", "es": "Un programa que lee documentos tiene **2,000 clientes** en una base de datos compartida. Cada fila tiene su dueño, y la base de datos lo revisa.\n\n**Llega un banco** con un contrato grande. Pide que sus datos estén en Europa, y con su propia llave. No rehacen el programa: montan una copia del sistema en Europa con los mismos planos, mudan los datos del banco, y cambian su línea en el libro.\n\n**El vecino ruidoso:** un cliente del plan gratis subía tantos documentos que usaba cerca del **60%** de una parte compartida. Con un límite para cada cliente, el resto volvió a la normalidad." },
   "pros": [
     { "en": "Pool: lowest cost per tenant and one fleet to deploy, migrate and monitor.", "es": "Pool: el menor costo por tenant y una sola flota que desplegar, migrar y monitorear." },
     { "en": "Silo: strongest isolation, plus easy per-tenant residency, keys, backups and deletion.", "es": "Silo: el aislamiento más fuerte, además de residencia, llaves, backups y borrado por tenant sin complicaciones." },

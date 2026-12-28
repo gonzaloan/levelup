@@ -1651,3 +1651,35 @@ export function resume(notes: Remark[], order: number[], time: number): number[]
 export function jury(marks: number[], first: number | null, pull: number): number[] {
   return marks.map((m, k) => (first === null || k === first ? m : m + (marks[first] - m) * pull));
 }
+
+/** What you did yourself, and what you only watched: for each thing you could tell, how many of their questions can you answer? */
+export function treehouse(answers: boolean[][]): number[] {
+  return answers.map((a) => a.filter(Boolean).length);
+}
+
+/** The house is cold for one of several reasons, and each answer rules some out. Which ones could it still be? */
+export function chilly(fits: boolean[][], asked: number[]): number[] {
+  return fits.map((_, k) => k).filter((k) => asked.every((q) => fits[k][q]));
+}
+
+/** A friend's plan has a few things that will go wrong, and there's time to say only some. How many hours of the trip are lost? */
+export function camping(harm: number[], said: number[]): number {
+  return harm.reduce((a, h, k) => a + (said.includes(k) ? 0 : h), 0);
+}
+
+/** An exam with a calculator that has a key that sticks: by hand, trusting it, or looking at each answer. Using it when it isn't allowed is worth nothing. */
+export function calculator(sums: number, minutes: number, way: { per: number; slips: number; uses: boolean }, allowed: boolean): { done: number; wrong: number; marks: number } {
+  const done = Math.min(sums, Math.floor(minutes / way.per)), wrong = way.slips ? Math.floor(done / way.slips) : 0;
+  return { done, wrong, marks: way.uses && !allowed ? 0 : done - wrong };
+}
+
+/** A project for the science fair: each part takes minutes and earns points, and going over the time costs you. */
+export function fair(jobs: { minutes: number; points: number }[], chosen: number[], time: number, fine: number): { minutes: number; points: number; over: number } {
+  const minutes = chosen.reduce((a, k) => a + jobs[k].minutes, 0), over = Math.max(0, minutes - time);
+  return { minutes, over, points: Math.max(0, chosen.reduce((a, k) => a + jobs[k].points, 0) - (over ? fine : 0)) };
+}
+
+/** You write from far away: each thing you left out is a question, and each question takes so many hours to come and go. */
+export function catsitter(pieces: number, said: number[], gap: number): number {
+  return (pieces - said.length) * gap;
+}

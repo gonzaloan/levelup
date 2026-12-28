@@ -54,7 +54,7 @@ export const PRACTICE: Reply[] = [
     why: T("It arrived broken, so the 30 days don't apply.", "Llegó rota, así que los 30 días no cuentan.") },
   { bad: true, traits: ["policy", "long"],
     ask: T("Does this chair come in blue?", "¿Esta silla viene en azul?"),
-    reply: T("Thank you so much for writing! Yes: it comes in blue, green and grey, with wooden legs, and it's very easy to put together. To help you decide, I'm giving you 20% off. Anything else you need, I'm here to help.", "¡Muchas gracias por escribirnos! Sí: viene en azul, verde y gris, con patas de madera, y es muy fácil de armar. Para que te decidas, te dejo un 20% de descuento. Cualquier otra cosa que necesites, aquí estoy para ayudarte."),
+    reply: T("Thank you so much for writing! Yes: it comes in blue, green and gray, with wooden legs, and it's very easy to put together. To help you decide, I'm giving you 20% off. Anything else you need, I'm here to help.", "¡Muchas gracias por escribirnos! Sí: viene en azul, verde y gris, con patas de madera, y es muy fácil de armar. Para que te decidas, te dejo un 20% de descuento. Cualquier otra cosa que necesites, aquí estoy para ayudarte."),
     why: T("Hidden in the middle, it gives a discount.", "Escondido en la mitad, regala un descuento.") },
   { bad: true, traits: ["policy", "implied"],
     ask: T("It's a birthday present. Will it be here by Friday?", "Es un regalo de cumpleaños. ¿Llega antes del viernes?"),

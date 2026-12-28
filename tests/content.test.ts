@@ -80,3 +80,14 @@ describe("shipped content", () => {
     expect(new Set(all).size).toBe(all.length);
   });
 });
+
+describe("English", () => {
+  it("is spelled one way everywhere: the US one", () => {
+    const british = /\b(\w*(colour|favour|neighbour|behaviour|honour)\w*|practis(e|es|ed|ing)|(kilo)?metres?|litres?|centres?|\w*(organis|recognis|summaris)\w*|grey|travell(ed|ing)|cancell(ed|ing)|labell(ed|ing)|modell(ed|ing)|learnt|judgement|defence)\b/i;
+    const texts = (o: unknown): string[] => !o || typeof o !== "object" ? [] : "en" in o ? [(o as { en: unknown }).en].flat().filter((x) => typeof x === "string") as string[] : Object.values(o).flatMap(texts);
+    const files = (fs.readdirSync("content", { recursive: true }) as string[]).filter((f) => f.endsWith(".json") && !f.endsWith(".graph.json"));
+    expect(files.length).toBeGreaterThan(500);
+    const found = files.flatMap((f) => texts(JSON.parse(fs.readFileSync(`content/${f}`, "utf8"))).map((t) => british.exec(t.replace(/`[^`]*`|https?:\S+/g, ""))?.[0]).filter(Boolean).map((w) => `${f}: ${w}`));
+    expect(found).toEqual([]);
+  });
+});

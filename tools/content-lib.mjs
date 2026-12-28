@@ -379,6 +379,18 @@ function lessonStep(f, x, t, list, E) {
     if (!(s.tries >= 3 && s.tries <= 6)) E(`${f}.show.tries: want 3-6`);
   } else if (s?.kind === "sift") {
     if (!(s.n === 200 && s.bad?.length === 3 && s.bad[0] === 0 && s.bad[2] <= 100 && s.catches > 50 && s.clears > 50) || !rising(s.bad)) E(`${f}.show: want 200 people, three rising counts from 0, and how often it's right`);
+  } else if (s?.kind === "treehouse") {
+    s.asks?.forEach((x, k) => t(`${f}.show.asks[${k}]`, x, { max: 9, es: false })); s.stories?.forEach((x, k) => { t(`${f}.show.stories[${k}].what`, x.what, { max: 7, es: false }); t(`${f}.show.stories[${k}].say`, x.say, { max: 30 }); x.answers?.forEach((a, j) => a && t(`${f}.show.stories[${k}].answers[${j}]`, a, { max: 14, es: false })); }); const known = s.stories?.map((x) => x.answers.filter(Boolean).length) ?? []; if (known.length !== 3 || s.asks?.length !== 5 || s.stories.some((x) => x.answers.length !== 5) || known.filter((n) => n === 5).length !== 1 || known.some((n) => n !== 5 && n > 2) || known[0] === 5) E(`${f}.show: want three stories and five questions; only one, not the first, answers them all`);
+  } else if (s?.kind === "chilly") {
+    s.causes?.forEach((c, k) => t(`${f}.show.causes[${k}].what`, c.what, { max: 8, es: false })); s.asks?.forEach((x, k) => { t(`${f}.show.asks[${k}].q`, x.q, { max: 8, es: false }); t(`${f}.show.asks[${k}].a`, x.a, { max: 16, es: false }); }); const left = s.causes?.filter((c) => c.fits.every(Boolean)) ?? []; if (s.causes?.length !== 6 || s.asks?.length !== 3 || left.length !== 1 || s.causes.some((c) => c.fits.length !== 3) || s.asks.some((_, q) => s.causes.filter((c) => c.fits[q]).length > 4) || !(left[0].cost * 10 <= Math.max(...s.causes.map((c) => c.cost)))) E(`${f}.show: want six causes and three questions; each rules out some, together they leave one, and it's cheap`);
+  } else if (s?.kind === "camping") {
+    s.notes?.forEach((n, k) => { t(`${f}.show.notes[${k}].text`, n.text, { max: 12, es: false }); t(`${f}.show.notes[${k}].then`, n.then, { max: 14, es: false }); }); if (!(s.notes?.length >= 5 && s.notes.length <= 7) || s.notes.filter((n) => n.harm > 0).length !== s.most || s.most !== 2) E(`${f}.show: want 5-7 remarks, and exactly the two you may say matter`);
+  } else if (s?.kind === "calculator") {
+    const n = (per) => Math.min(s.sums, Math.floor(s.minutes / per)); if (!(s.slips > 1) || !(n(s.hand) < s.sums) || n(s.check) !== s.sums || !(n(s.trust) - Math.floor(n(s.trust) / s.slips) < s.sums) || !(n(s.trust) - Math.floor(n(s.trust) / s.slips) > n(s.hand))) E(`${f}.show: want by hand not to finish, trusting it to lose marks, and checking to get them all`);
+  } else if (s?.kind === "fair") {
+    s.jobs?.forEach((j, k) => { t(`${f}.show.jobs[${k}].what`, j.what, { max: 9, es: false }); if (j.need) t(`${f}.show.jobs[${k}].need`, j.need, { max: 25 }); }); const best = s.jobs?.filter((j) => j.need) ?? [], sum = (v, x) => v.reduce((a, j) => a + j[x], 0); if (s.jobs?.length !== 6 || sum(best, "points") !== 100 || !(sum(best, "minutes") <= s.time) || s.jobs.some((j) => !j.need && sum(best, "minutes") + j.minutes <= s.time) || !(sum(s.jobs, "points") - s.fine < 100) || !(s.first?.length >= 1) || sum(s.first.map((k) => s.jobs[k]), "minutes") > s.time) E(`${f}.show: want six jobs; the ones that are needed add up to 100 and fit, and nothing else fits with them`);
+  } else if (s?.kind === "catsitter") {
+    s.pieces?.forEach((p, k) => { t(`${f}.show.pieces[${k}].what`, p.what, { max: 12, es: false }); t(`${f}.show.pieces[${k}].ask`, p.ask, { max: 8, es: false }); }); if (!(s.pieces?.length >= 3 && s.pieces.length <= 5) || !(s.gap > 0)) E(`${f}.show: want 3-5 things a message needs, each with the question it saves`);
   } else if (s?.kind === "parade") {
     s.pieces?.forEach((p, k) => t(`${f}.show.pieces[${k}].what`, p.what, { max: 4, es: false })); const sum = s.pieces?.reduce((a, p) => a + p.weeks, 0), before = s.pieces?.slice(0, s.fresh).reduce((a, p) => a + p.weeks, 0); if (s.pieces?.length !== 4 || s.fresh !== 3 || !(sum <= s.limit) || !(sum + before > s.limit)) E(`${f}.show: want four pieces, the new one last; in time if it goes first, late if it doesn't`);
   } else if (s?.kind === "airport") {
@@ -892,8 +904,7 @@ export function validateConcept(c, file, domains) {
   t("title", c.title, { min: 1, max: 10, es: false });
   list("aliases", c.aliases, 1, 12, (f, x) => { if (typeof x !== "string" || !x.trim()) E(`${f} must be a string`); });
   t("tldr", c.tldr, { min: 8, max: 45 });
-  t("analogy", c.analogy, { req: false, max: 50 });
-  if (c.lesson !== undefined) list("lesson", c.lesson, 3, 8, (f, x) => lessonStep(f, x, t, list, E));
+  list("lesson", c.lesson, 3, 8, (f, x) => lessonStep(f, x, t, list, E));
   t("explain", c.explain, { min: 60, max: isCase ? 460 : 270 });
   // The page leads with these; `explain` is the folded "full explanation".
   if (c.keyPoints !== undefined || REQUIRE_KEY_POINTS) list("keyPoints", c.keyPoints, 3, 5, (f, x) => t(f, x, { min: 4, max: 20 }));
@@ -924,7 +935,7 @@ export function validateConcept(c, file, domains) {
     else if (c.code.source.split("\n").length > 40) E(`code.source: ${c.code.source.split("\n").length} lines > 40`);
     t("code.title", c.code.title, { max: 14, es: false });
   }
-  const known = new Set(["id","domain","level","title","aliases","tldr","analogy","lesson","explain","keyPoints","diagram","code","example","deepDive","pros","cons","whenToUse","whenNotToUse","numbers","pitfalls","interview","related","sources"]);
+  const known = new Set(["id","domain","level","title","aliases","tldr","lesson","explain","keyPoints","diagram","code","example","deepDive","pros","cons","whenToUse","whenNotToUse","numbers","pitfalls","interview","related","sources"]);
   for (const k of Object.keys(c)) if (!known.has(k)) E(`unknown field "${k}"`);
   return { errors, warnings };
 }

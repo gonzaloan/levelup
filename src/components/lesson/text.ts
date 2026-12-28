@@ -138,7 +138,7 @@ export const T = {
     notes: { asks: "Someone looks for", q: "How do you store the pieces?", ways: ["Alone", "With the title", "With a note"], first: "It's the first one. Now it says who and when." },
     hops: {
       q: "How many do you keep in mind?", keep: (n: number): string => (n === 1 ? "Only the closest" : `The ${n} closest`), drawn: "A map of points joined by roads, with a star", looked: "Points you looked at", of: (n: number, all: number): string => `${n} of ${all}`, go: "Ask the next one",
-      start: "You're at the big point. You only know its neighbours.", step: (n: number): string => (n ? `It introduces you to ${n === 1 ? "1 more" : `${n} more`}. You go to the closest to the star that you haven't asked yet.` : "It doesn't introduce you to anyone new."),
+      start: "You're at the big point. You only know its neighbors.", step: (n: number): string => (n ? `It introduces you to ${n === 1 ? "1 more" : `${n} more`}. You go to the closest to the star that you haven't asked yet.` : "It doesn't introduce you to anyone new."),
       stuck: "None of the ones you have in mind takes you any closer, so you stop. But the closest was another one: the one with the circle.", found: (n: number, all: number): string => `You arrived, and it really is the closest. You looked at ${n} of ${all}.`,
     },
     zones: {
@@ -327,7 +327,7 @@ export const T = {
     },
     shelf: {
       seen: (n: number): string => `${n} of 100 see it`, sold: (n: number): string => `${n} sold`, total: (n: number): string => `Sold in week ${n}, for every 100 people`, start: "Top to bottom: from eye level to the floor. How do you order them next week?", sales: "The best sellers first", fair: "The most bought by those who saw it",
-      same: "Exactly the same order. What was on top sold more because it was on top.", better: (n: number): string => `Now ${n} are sold.`, why: "People's favourites were on the floor, where almost nobody looked.", kept: "It stays the same, and now it's true: the best ones are on top.",
+      same: "Exactly the same order. What was on top sold more because it was on top.", better: (n: number): string => `Now ${n} are sold.`, why: "People's favorites were on the floor, where almost nobody looked.", kept: "It stays the same, and now it's true: the best ones are on top.",
     },
     stalls: {
       start: (n: number): string => `You have ${n} lunches, and you don't know any of the three. Where do you go?`, never: "you haven't been", tally: (a: number, b: number): string => `${a} good of ${b}`, truth: (n: number): string => `really: ${n} of 100`, good: "It was good!", bad: "Not a good day.",
@@ -351,7 +351,7 @@ export const T = {
       next: "Next month", look: "Look at how it's doing", teach: "Teach it again", at: (a: number, b: number): string => `Month ${a} of ${b}`,
     },
     asof: {
-      q: (n: number): string => `It's minute ${n}. What does the board say?`, drawn: (x: string, n: number): string => `The match, with its scores: ${x}. You're at minute ${n}`, start: "The grey part hasn't happened yet, even if you can see it here.", right: (n: number): string => `That's it: it was the last one written, at minute ${n}.`,
+      q: (n: number): string => `It's minute ${n}. What does the board say?`, drawn: (x: string, n: number): string => `The match, with its scores: ${x}. You're at minute ${n}`, start: "The gray part hasn't happened yet, even if you can see it here.", right: (n: number): string => `That's it: it was the last one written, at minute ${n}.`,
       future: "You're reading the future!", later: (a: number, b: number): string => `That goal came at minute ${a}, and it's only minute ${b}.`, past: (n: number): string => `That one was already old: there was another goal at minute ${n}.`, over: "Three moments", done: (a: number, b: number): string => `${a} of ${b} right.`, why: "The rule is always the same: the last thing that was written before that moment.", n: (a: number, b: number): string => `${a} of ${b}`,
     },
     twins: {
@@ -424,9 +424,9 @@ export const T = {
       one: "Only one side can decide.", tie: "Neither side can decide, so everyone waits.", stands: (n: number, k: number): string => `A group of ${n} can go on without ${k === 1 ? "one of them" : `${k} of them`}.`,
     },
     closet: {
-      q: "How do you keep the coats?", ticket: "By ticket number", list: "With a catalogue", ask: "What do they ask you for?",
+      q: "How do you keep the coats?", ticket: "By ticket number", list: "With a catalog", ask: "What do they ask you for?",
       look: "Coats you have to look at", of: (n: number, of: number): string => `${n} of ${of}`, leave: "Things to write for each new coat", notes: (n: number): string => String(n),
-      direct: "With the number you go straight to it. Both ways are just as good.", everything: "A number doesn't tell you what the coat is like. You look at them one by one.", catalogue: "The catalogue says which ones. But somebody has to fill it in for every coat that comes in.",
+      direct: "With the number you go straight to it. Both ways are just as good.", everything: "A number doesn't tell you what the coat is like. You look at them one by one.", catalog: "The catalog says which ones. But somebody has to fill it in for every coat that comes in.",
     },
     tabs: {
       q: "Which tabs do you add to the notebook?", times: (n: number): string => (n === 1 ? "once a month" : `${n} times a month`), read: "Pages you turn in a month", written: "Lines you write in a month",
@@ -438,9 +438,9 @@ export const T = {
       unknown: "You can't tell.", gone: "Each new number erased the one before it.",
     },
     unwind: {
-      later: "not yet", booked: (n: number): string => `booked, $${n} paid`, failed: (x: string): string => x, undone: "cancelled", start: "Three bookings, in three different companies. Make them one at a time.", book: "Make the next booking", leave: "Leave it like this",
+      later: "not yet", booked: (n: number): string => `booked, $${n} paid`, failed: (x: string): string => x, undone: "canceled", start: "Three bookings, in three different companies. Make them one at a time.", book: "Make the next booking", leave: "Leave it like this",
       broke: (n: number): string => `The trip can't happen, and you've already paid $${n}. What do you do?`, stuck: (n: number): string => `You've paid $${n} for a trip you can't take.`, nobody: "None of the companies knows about the others, so nobody will undo it for you.",
-      retry: "The airline doesn't answer. Try again: a cancellation has to get done, however many times it takes.", clean: "Everything is cancelled.", fee: (n: number): string => `It isn't as if nothing had happened: the airline kept $${n}. But nothing is left half done.`,
+      retry: "The airline doesn't answer. Try again: a cancellation has to get done, however many times it takes.", clean: "Everything is canceled.", fee: (n: number): string => `It isn't as if nothing had happened: the airline kept $${n}. But nothing is left half done.`,
     },
     errand: {
       think: (n: number): string => `You think there are ${n} numbers to look up.`, count: (n: number): string => `You counted them: there are ${n}.`, one: "Look them up one by one", all: "Copy the whole phone book", about: (n: number): string => `about ${n} min`, took: (n: number): string => `it took ${n} min`,
@@ -497,7 +497,7 @@ export const T = {
       not: ["But it doesn't say where.", "But it doesn't say why.", "But without the other two, you wouldn't have known which notes to read."],
     },
     tank: {
-      q: "How is the water shared?", ways: ["One tank for all", "One tank, with a limit each", "A tank for each flat"], day: "What day is it?", normal: "A normal day", of: (a: number, b: number): string => `${a} of ${b} litres`, costs: (n: number): string => `$${n} a month per flat.`, quiet: "Everyone has what they need.", dry: (n: number): string => `One neighbour drinks up the tank, and ${n} are left without enough.`, fair: "Everyone has their part guaranteed, and the one who asks for more gets what's left over.", alone: "What one does doesn't touch anybody else. But you pay for four tanks, and most of the time they're half empty.",
+      q: "How is the water shared?", ways: ["One tank for all", "One tank, with a limit each", "A tank for each flat"], day: "What day is it?", normal: "A normal day", of: (a: number, b: number): string => `${a} of ${b} liters`, costs: (n: number): string => `$${n} a month per flat.`, quiet: "Everyone has what they need.", dry: (n: number): string => `One neighbor drinks up the tank, and ${n} are left without enough.`, fair: "Everyone has their part guaranteed, and the one who asks for more gets what's left over.", alone: "What one does doesn't touch anybody else. But you pay for four tanks, and most of the time they're half empty.",
     },
     hold: {
       what: "What do you order?", q: "How do you find out it's ready?", ways: ["Stay on the line", "Call back every 10 s", "Leave your number"], open: "Line busy", asks: "Times you ask", knows: "You find out after", s: (n: number): string => (n < 60 ? `${n} s` : n % 60 ? `${Math.floor(n / 60)} min ${n % 60} s` : `${n / 60} min`), never: "you don't",
@@ -677,7 +677,7 @@ export const T = {
       good: "Friendly and short. That's what you wanted.", why: "In your pairs, the good one was friendlier, and not longer.", wordy: "Friendly… and endless. You never said “longer”. But the ones you liked were longer too.", cold: "Longer, and still cold.", brief: "Brief, but still cold. More examples are missing.",
     },
     attempts: {
-      q: "Which exercise do you practise? Each one, eight times.", done: "It can do all of them.", skill: "What it has learned", rounds: "Times you've practised", of: (a: number, b: number): string => `${a} of ${b}`, came: (n: number): string => `${n} of 8 came out right`, start: "Nobody explains anything. There's only a sheet with the answers: right or wrong.",
+      q: "Which exercise do you practice? Each one, eight times.", done: "It can do all of them.", skill: "What it has learned", rounds: "Times you've practiced", of: (a: number, b: number): string => `${a} of ${b}`, came: (n: number): string => `${n} of 8 came out right`, start: "Nobody explains anything. There's only a sheet with the answers: right or wrong.",
       learned: "Some came out and others didn't. It looks at what the good ones had, and does more of that.", easy: "All eight right. There's nothing to compare: it learns nothing.", hard: "All eight wrong. There's nothing to compare: it learns nothing.", end: (n: number): string => `Done in ${n} rounds.`, why: "What's useful changes as it learns: what used to be too hard starts to come out sometimes.",
     },
     album: {
@@ -685,8 +685,8 @@ export const T = {
       start: "The box is as it came. Look at the two marks: they aren't the same.", lies: "The mark is higher than what the child knows. Some of the questions had already been seen, with the answer.", harm: "The two marks agree. But a wrong card teaches the wrong thing.", twice: "Nothing wrong in it. But some are still repeated, and they take time.", done: "5 cards, 10 minutes, and the child knows more than with 12.", why: "You didn't look for more cards. You took out the ones that got in the way.",
     },
     piano: {
-      q: "What do you practise each day?", only: "Only the new piece", keep: "One day in five, the old ones", pace: "How hard?", hard: "Very hard", gentle: "Gently", look: "What do you listen to?", new: "Only the new piece", all: "Everything", fresh: "The new piece", old: "The ones you already knew",
-      start: "You know ten classical pieces very well. In ten days you have to play a new one.", day: (n: number, all: number): string => `Day ${n} of ${all}.`, next: "Another day", jump: "All ten days", great: "It sounds very good! Now listen to everything.", lost: (x: number): string => `The old ones have dropped from 9 to ${x.toFixed(1)}.`, why: "Nobody told you to forget them. You just stopped playing them.", less: "Less than practising very hard, but they've dropped.", both: "The new one sounds good, and the old ones are still there.", price: "The new one could've been a bit better. It's a good swap.", slow: "The new one is slower to learn. It depends on how much hurry you're in.",
+      q: "What do you practice each day?", only: "Only the new piece", keep: "One day in five, the old ones", pace: "How hard?", hard: "Very hard", gentle: "Gently", look: "What do you listen to?", new: "Only the new piece", all: "Everything", fresh: "The new piece", old: "The ones you already knew",
+      start: "You know ten classical pieces very well. In ten days you have to play a new one.", day: (n: number, all: number): string => `Day ${n} of ${all}.`, next: "Another day", jump: "All ten days", great: "It sounds very good! Now listen to everything.", lost: (x: number): string => `The old ones have dropped from 9 to ${x.toFixed(1)}.`, why: "Nobody told you to forget them. You just stopped playing them.", less: "Less than practicing very hard, but they've dropped.", both: "The new one sounds good, and the old ones are still there.", price: "The new one could've been a bit better. It's a good swap.", slow: "The new one is slower to learn. It depends on how much hurry you're in.",
     },
     abroad: {
       q: "What do you do before you start?", tasks: "What you need there", can: "you can", cannot: "you can't", done: "Things you can do", time: "What it takes", of: (a: number, b: number): string => `${a} of ${b}`, weeks: (n: number): string => (n === 1 ? "1 week" : `${n} weeks`),
@@ -795,9 +795,9 @@ export const T = {
       good: (n: number): string => `$${n}: exactly right.`, why: "The quick count is for looking at during the day. The one at night, with everything in, is the one you pay.", calm: (n: number): string => `At night, in the box, there are ${n} different numbers.`,
     },
     ballots: {
-      q: "What does each class count?", own: "Its own votes", some: "All the votes for some flavours", send: "How many names does it send you?", first: (n: number): string => n === 1 ? "Only the first" : `The first ${n}`, room: (n: number): string => `Class ${n}`, wins: (x: string): string => `${x} wins, with`,
-      wrong: (x: string, n: number): string => `It isn't true: ${x.toLowerCase()} got ${n}.`, third: "It was third in all three classes, so nobody sent you its name.", found: "This time you got it right.", luck: "But who told you that three names were enough? With other votes, the favourite could be fourth in every class.",
-      good: (x: string, n: number): string => `${x}, with ${n}.`, why: "All the votes for a flavour are counted in one place, so no part of it can get lost. Sending just the first is enough.",
+      q: "What does each class count?", own: "Its own votes", some: "All the votes for some flavors", send: "How many names does it send you?", first: (n: number): string => n === 1 ? "Only the first" : `The first ${n}`, room: (n: number): string => `Class ${n}`, wins: (x: string): string => `${x} wins, with`,
+      wrong: (x: string, n: number): string => `It isn't true: ${x.toLowerCase()} got ${n}.`, third: "It was third in all three classes, so nobody sent you its name.", found: "This time you got it right.", luck: "But who told you that three names were enough? With other votes, the favorite could be fourth in every class.",
+      good: (x: string, n: number): string => `${x}, with ${n}.`, why: "All the votes for a flavor are counted in one place, so no part of it can get lost. Sending just the first is enough.",
     },
     lineup: {
       q: "How does each one know what place they're in?", count: "Counting how many are in front", shirt: "With the number on their shirt", signs: "With a sign every four people", you: "Who are you?", rail: "The line, from the most points to the fewest", looks: "Things you look at to know your place", writes: (n: number): string => `Things to rewrite if somebody overtakes ${n}`,
@@ -853,14 +853,14 @@ export const T = {
     },
     target: {
       who: "Who's shooting?", q: "When do you paint the target?", after: "Afterwards, round each arrow", before: "Before shooting", rail: "The wall, with the arrows and what's painted", red: "painted", hits: "On target", of: (a: number, b: number): string => `${a} of ${b}`, all: "Six out of six!", nothing: "Look at the other one. Also six out of six. When a test is always passed, it tells you nothing.",
-      good: (who: string): string => `${who} is good.`, now: (who: string): string => `Now it means something. Look at how ${who} does.`, not: (who: string): string => `${who} needs to practise.`, why: "It's bad news, and very useful: you found out here, and not at the competition.",
+      good: (who: string): string => `${who} is good.`, now: (who: string): string => `Now it means something. Look at how ${who} does.`, not: (who: string): string => `${who} needs to practice.`, why: "It's bad news, and very useful: you found out here, and not at the competition.",
     },
     reception: {
       q: "Who rings for the taxi?", each: "Each team, with its own account", shared: "Everybody, with the same card", desk: "Reception, and each team has its card", today: "And today…", lost: "Somebody loses a card", bill: "The bill's three times bigger", strike: "The taxi company's on strike", rail: "The six teams", hit: "Teams with something to sort out", desks: "People who've noticed", of: (a: number, b: number): string => `${a} of ${b}`,
       says: {
         each: { lost: [(): string => "Only one team stops.", "That works well. Now look at the bill, and at the strike."], bill: [(): string => "Six bills, and nobody adds them up.", "To know how much it is altogether, you've got to ask six times."], strike: [(): string => "Six teams look for another company.", "Each one by itself, and all at the same time."] },
-        shared: { lost: [(): string => "Nobody's got a taxi.", "The card's been cancelled, and it was everybody's."], bill: [(): string => "Nobody knows who it was.", "There's only one name on the bill: the company's."], strike: [(): string => "Six teams learn another number.", "They all rang the taxi company themselves."] },
-        desk: { lost: [(): string => "Only one team stops.", "That card's cancelled, and the others carry on."], bill: [(who: string): string => `It was ${who}.`, "Reception writes down each trip, with its team."], strike: [(): string => "Only reception has noticed.", "It rings another company. The teams still say “a taxi, please”."] },
+        shared: { lost: [(): string => "Nobody's got a taxi.", "The card's been canceled, and it was everybody's."], bill: [(): string => "Nobody knows who it was.", "There's only one name on the bill: the company's."], strike: [(): string => "Six teams learn another number.", "They all rang the taxi company themselves."] },
+        desk: { lost: [(): string => "Only one team stops.", "That card's canceled, and the others carry on."], bill: [(who: string): string => `It was ${who}.`, "Reception writes down each trip, with its team."], strike: [(): string => "Only reception has noticed.", "It rings another company. The teams still say “a taxi, please”."] },
       } as Record<"each" | "shared" | "desk", Record<"lost" | "bill" | "strike", [(who: string) => string, string]>>,
     },
     vacuums: {
@@ -904,9 +904,9 @@ export const T = {
       near: (a: string, b: number): string => `${a} for people, and $${b}.`, twice: "Very good. But notes you'd already banned are being read again, as if they were new.", good: (a: string, b: number): string => `${a} for people, and $${b}.`, why: "First what's cheap, for many. At the end what's expensive, for few. And the worst ones, already known, are out at once.",
     },
     learner: {
-      q: (n: number): string => `What do they practise in the ${n} lessons?`, most: "What comes up most", even: "A bit of everything", worst: "What goes worst", exam: "How do they pass?", mean: (n: number): string => `If the average is ${n} or more`, all: (n: number): string => `If there's ${n} or more on each road`, road: (x: string, n: number): string => `${x} (${n} of every 100 km)`, average: "Average",
-      passes: (n: number): string => `They pass, with ${n}.`, hides: (x: string, n: number): string => `Look at “${x}”: ${n}. As it comes up so little, the average doesn't notice.`, blind: "This is the good one. And the average is nearly the same as the others: with that number alone, you couldn't tell.", fails: (x: string, n: number): string => `They don't pass: “${x}”, ${n}.`, here: "Better to find out here than in the street. Now you know what to practise.",
-      good: "They pass, and you'd get in the car.", why: "They practised where they went wrong, and nothing's been hidden behind the average.",
+      q: (n: number): string => `What do they practice in the ${n} lessons?`, most: "What comes up most", even: "A bit of everything", worst: "What goes worst", exam: "How do they pass?", mean: (n: number): string => `If the average is ${n} or more`, all: (n: number): string => `If there's ${n} or more on each road`, road: (x: string, n: number): string => `${x} (${n} of every 100 km)`, average: "Average",
+      passes: (n: number): string => `They pass, with ${n}.`, hides: (x: string, n: number): string => `Look at “${x}”: ${n}. As it comes up so little, the average doesn't notice.`, blind: "This is the good one. And the average is nearly the same as the others: with that number alone, you couldn't tell.", fails: (x: string, n: number): string => `They don't pass: “${x}”, ${n}.`, here: "Better to find out here than in the street. Now you know what to practice.",
+      good: "They pass, and you'd get in the car.", why: "They practiced where they went wrong, and nothing's been hidden behind the average.",
     },
     chef: {
       q: "How do you spend your week?", cook: "Cooking, every day", teach: (n: number): string => `First, a day with each of the ${n} cooks`, when: "You count the dishes after…", week: (n: number): string => `a week (${n} days)`, month: (n: number): string => `a month (${n} days)`, dishes: (n: number): string => `${n.toLocaleString("en-US")} dishes`, away: "The day you're ill",
@@ -914,21 +914,21 @@ export const T = {
     },
     neighbours: {
       q: "Who do you go and see before the meeting?", rail: "Tomorrow's vote", yes: "yes", no: "no", keen: "“About time!”", nobody: "“Nobody told me anything about this.”", already: "Already agreed. You had a coffee.", votes: "Votes for the lift", of: (a: number, b: number): string => `${a} of ${b}`,
-      lost: (n: number): string => `${n} in favour. There's no lift.`, surprise: "They found out in front of everybody. Whoever's surprised says no, just in case.", still: (a: number, b: number): string => `${a} in favour, and you need ${b}.`, more: "Whoever you've seen votes yes. Look at who says no, and why.", enough: (n: number): string => `${n} in favour. It goes through.`, quiet: "But somebody's lost something, and you haven't listened to them. They could make things hard for you later.", good: "The meeting lasts ten minutes.", why: "Everything had been said before, one by one. And look: the plan got better with what each of them told you.",
+      lost: (n: number): string => `${n} in favor. There's no lift.`, surprise: "They found out in front of everybody. Whoever's surprised says no, just in case.", still: (a: number, b: number): string => `${a} in favor, and you need ${b}.`, more: "Whoever you've seen votes yes. Look at who says no, and why.", enough: (n: number): string => `${n} in favor. It goes through.`, quiet: "But somebody's lost something, and you haven't listened to them. They could make things hard for you later.", good: "The meeting lasts ten minutes.", why: "Everything had been said before, one by one. And look: the plan got better with what each of them told you.",
     },
     mechanic: {
       q: "In what order do they tell you?", found: "As they found it out", useful: "First, what to do", how: "You listen for…", secs: (n: number): string => `${n} seconds`, rail: "What the mechanic says", missed: "you'd stopped listening", knows: "What you needed to know", of: (a: number, b: number): string => `${a} of ${b}`,
       lost: "“OK, OK… but is it serious?”", end: "The important thing was at the end, and you'd already gone.", luck: "You got there, because you weren't in a hurry.", busy: "Try it on a day with only 10 seconds.", good: "Now you can decide.", why: "What to do, how much it is and what happens if you don't. The rest, if you ask.",
     },
     leak: {
-      q: "What's first?", find: "Look for where it's coming from", tap: "Turn off the main tap", who: "Who's in charge?", all: "Nobody: they all run", one: "One person, who doesn't touch the water", minutes: "Water running", min: (n: number): string => `${n} min`, water: "Water on the floor", l: (n: number): string => `${n} litres`,
-      wet: (n: number): string => `${n} litres.`, mess: "They're all looking under the same sink, and nobody's turned off the tap.", cause: "One person directs, and well. But while they look for the hole, it goes on raining downstairs.", better: (n: number): string => `${n} litres.`, thought: "Three people thought that somebody else was turning it off.", good: (n: number): string => `${n} litres, and a mop.`, why: "One person directs, another turns off the tap, another tells the neighbour. The hole is looked for afterwards, and dry.",
+      q: "What's first?", find: "Look for where it's coming from", tap: "Turn off the main tap", who: "Who's in charge?", all: "Nobody: they all run", one: "One person, who doesn't touch the water", minutes: "Water running", min: (n: number): string => `${n} min`, water: "Water on the floor", l: (n: number): string => `${n} liters`,
+      wet: (n: number): string => `${n} liters.`, mess: "They're all looking under the same sink, and nobody's turned off the tap.", cause: "One person directs, and well. But while they look for the hole, it goes on raining downstairs.", better: (n: number): string => `${n} liters.`, thought: "Three people thought that somebody else was turning it off.", good: (n: number): string => `${n} liters, and a mop.`, why: "One person directs, another turns off the tap, another tells the neighbor. The hole is looked for afterwards, and dry.",
     },
     stuck: {
       q: "Who are you going to help?", how: "What do you do?", tell: "You explain it", ask: "You ask questions", open: "You open a door", done: "Friends who've got unstuck", of: (a: number, b: number): string => `${a} of ${b}`, start: "Read what's wrong, and choose how to help.", yes: "That's it.", no: "That isn't what's missing.", why: "All three were stuck, and none for the same reason. Before helping, look at what's missing.",
     },
     tale: {
-      q: "What do you tell? (Tap to take something out.)", secs: (n: number): string => `${n} s`, rail: "What they want to know", where: "What was going on", mine: "What was up to you", did: "What you did", end: "How it ended", learnt: "What you learnt", time: "How long it takes",
+      q: "What do you tell? (Tap to take something out.)", secs: (n: number): string => `${n} s`, rail: "What they want to know", where: "What was going on", mine: "What was up to you", did: "What you did", end: "How it ended", learnt: "What you learned", time: "How long it takes",
       long: (n: number): string => `More than ${n} seconds.`, sleep: "They're looking at the clock, and you haven't got to what you did. What could you leave out?", gap: "Something's missing.", which: (x: string): string => `They'll ask you: “${x.toLowerCase()}?”.`, fits: "It fits, and there's still something that says nothing about you.", cut: "Take it out too: nobody will miss it.", good: (n: number): string => `${n} seconds, and it says it all.`, why: "Half the time goes on what you did. And there's time left for them to ask.",
     },
     motto: {
@@ -960,8 +960,8 @@ export const T = {
       hidden: "It had a one, and the sum hid it: two fives cover it up.", why: "Multiplying, a single one sinks everything. It's dull, and that's why it's a good start: the second job's already on its way.",
     },
     gps: {
-      q: "How do you find out if it works?", feel: "I ask you how it feels", before: "I compare with last month", friend: "And with a neighbour who hasn't got the app", quote: "“I get there much sooner! It must save me 8 minutes.”", last: "last month", now: "this month", mine: (x: string): string => `You, ${x}`, theirs: (x: string): string => `Your neighbour, ${x}`, min: (n: number): string => `${n} min`,
-      saves: (n: number): string => `It saves you ${n} minutes.`, watch: "Or so you say. Nobody's looked at the clock.", other: "The clock doesn't lie. But was the app the only thing that changed this month?", good: (n: number): string => `It costs you ${n} minutes.`, why: (n: number): string => `It's the school holidays: without any app, your neighbour gets there ${n} minutes sooner. You, only 6.`,
+      q: "How do you find out if it works?", feel: "I ask you how it feels", before: "I compare with last month", friend: "And with a neighbor who hasn't got the app", quote: "“I get there much sooner! It must save me 8 minutes.”", last: "last month", now: "this month", mine: (x: string): string => `You, ${x}`, theirs: (x: string): string => `Your neighbor, ${x}`, min: (n: number): string => `${n} min`,
+      saves: (n: number): string => `It saves you ${n} minutes.`, watch: "Or so you say. Nobody's looked at the clock.", other: "The clock doesn't lie. But was the app the only thing that changed this month?", good: (n: number): string => `It costs you ${n} minutes.`, why: (n: number): string => `It's the school holidays: without any app, your neighbor gets there ${n} minutes sooner. You, only 6.`,
     },
     lemonade: {
       q: "What do you look at?", total: "What I've spent", each: "What each juice costs me", sold: (x: string, n: number): string => `${x} (${n} juices)`,
@@ -990,6 +990,30 @@ export const T = {
     jury: {
       q: "How are the marks given?", aloud: (x: string): string => `Out loud. ${x} starts`, write: "Each one writes first, then they talk", judge: "Judge",
       wins: (x: string): string => `${x} wins.`, same: (x: string): string => `${x} liked it, and the others didn't dare say anything very different. Four judges, one opinion.`, luck: (x: string): string => `Now they copy ${x.charAt(0).toLowerCase()}${x.slice(1)}. The winner's changed, and nobody sang any differently: it depends on who talks first.`, good: "Now there are four opinions. Three judges saw the same thing, and one didn't. That's what you talk about.",
+    },
+    treehouse: {
+      q: "Which one do you tell?", rail: "What they ask you", blank: "“I don't know, that wasn't me”", known: "Questions you can answer", of: (a: number, b: number): string => `${a} of ${b}`, score: (a: number, b: number): string => `${a} of ${b}.`,
+    },
+    chilly: {
+      q: "What do you ask your aunt?", rail: "What it could be", no: "it isn't that", cost: (n: number): string => `$${n.toLocaleString("en-US")}`, free: "free", left: "What it could still be", of: (a: number, b: number): string => `${a} of ${b}`,
+      blind: (n: number): string => `It could be ${n} things.`, start: (x: string, n: number): string => `“${x}”? That's $${n.toLocaleString("en-US")}, and perhaps the house is just as cold. Ask first.`, fewer: (n: number): string => `${n} left.`, more: "The list's already shorter. Ask another one.",
+      found: (x: string, n: number): string => `${x}: $${n}.`, saved: (n: number, q: number): string => `Tonight your aunt sleeps warm. ${q} questions, and you haven't spent $${n.toLocaleString("en-US")} for nothing.`,
+    },
+    camping: {
+      q: (n: number): string => `Choose the ${n} things you'd say`, rail: "How it went", hours: (n: number): string => `${n} ${n === 1 ? "hour" : "hours"}`, fixed: "they thought about it in time", lost: "Hours of the weekend lost",
+      start: (n: number): string => n === 1 ? "One more. Your friend's got to go." : "What could spoil the weekend? And what's only your taste?", good: "A lovely weekend.", why: "You said the two things that could spoil it. The rest was your taste, and it isn't your trip.", half: "Something's still gone wrong.", almost: "One of the two was worth it. The other didn't change anything.", none: "You'd seen it, and you talked about something else.", taste: "You said what you'd have done. And it wasn't your trip.",
+    },
+    calculator: {
+      rule: "What did the teacher say?", yes: "You may use it", no: "You may not", q: "How do you do the sums?", trust: "I type, and copy the answer", check: "I type, and see if it makes sense", hand: "By hand", done: "Sums finished", wrong: "Wrong", marks: "Mark", of: (a: number, b: number): string => `${a} of ${b}`, score: (a: number, b: number): string => `${a} of ${b}.`,
+      stuck: (n: number): string => `The 8 key sticks, and it types it twice. You handed in ${n} silly answers without looking.`, looked: "“7 × 8 = 616? It can't be.” You did it again. It types, and you think.", slow: "All of them right, but you ran out of time. Here it was a help.", own: "They're yours. And if you practice by hand, next time there'll be more.", zero: "Zero.", cheat: "It doesn't matter how many were right. Today they wanted to see what you can do without it.",
+    },
+    fair: {
+      q: "What do you do in three hours?", job: (x: string, n: number): string => `${x} · ${n} min`, took: "Your time", min: (a: number, b: number): string => `${a} of ${b} min`, marks: "The judges' mark", of: (n: number): string => `${n} of 100`, points: (n: number): string => `${n} of 100.`,
+      over: (n: number): string => `${n} minutes over.`, late: (n: number): string => `The sheet said three hours: ${n} points less. They wanted to see how you choose, too.`, why: "It erupts, it's understood, and you say what you left out. It isn't the prettiest, and it's the best one.",
+    },
+    catsitter: {
+      q: "What do you put in the message?", you: "You, from the airport", hello: "Hi! Can you do me a favor?", rail: "What they ask you", reply: (n: number): string => `your answer arrives ${n} hours later`, eats: "The cat eats", hours: (n: number): string => `in ${n} hours`, now: "today",
+      hungry: (n: number): string => `The cat's waited ${n} hours.`, polite: "It was a very kind message, and nothing can be done with it.", each: (n: number): string => `Each thing you left out is a question, and you're flying: ${n} hours there and back.`, good: "It's eaten today.", why: "You land, and there's a photo of the cat. They didn't have to ask you anything.",
     },
     verify: {
       sources: "The sources", answer: "The answer", keep: "Leave it", drop: "Remove it", quote: (x: string): string => `Quote: “${x}”`, look: "Look again.",
@@ -1421,7 +1445,7 @@ export const T = {
     closet: {
       q: "¿Cómo guardas los abrigos?", ticket: "Por número de ficha", list: "Con un catálogo", ask: "¿Qué te piden?",
       look: "Abrigos que tienes que mirar", of: (n: number, of: number): string => `${n} de ${of}`, leave: "Datos que anotas por cada abrigo", notes: (n: number): string => String(n),
-      direct: "Con el número vas directo. Las dos formas sirven igual de bien.", everything: "Un número no te dice cómo es el abrigo. Los miras uno por uno.", catalogue: "El catálogo te dice cuáles son. Pero alguien tiene que llenarlo con cada abrigo que entra.",
+      direct: "Con el número vas directo. Las dos formas sirven igual de bien.", everything: "Un número no te dice cómo es el abrigo. Los miras uno por uno.", catalog: "El catálogo te dice cuáles son. Pero alguien tiene que llenarlo con cada abrigo que entra.",
     },
     tabs: {
       q: "¿Qué pestañas le pones al cuaderno?", times: (n: number): string => (n === 1 ? "una vez al mes" : `${n} veces al mes`), read: "Páginas que pasas al mes", written: "Líneas que escribes al mes",
@@ -1985,6 +2009,30 @@ export const T = {
     jury: {
       q: "¿Cómo se ponen las notas?", aloud: (x: string): string => `En voz alta. Empieza ${x.charAt(0).toLowerCase()}${x.slice(1)}`, write: "Cada quien escribe la suya, y después hablan", judge: "Jurado",
       wins: (x: string): string => `Gana ${x}.`, same: (x: string): string => `A ${x.charAt(0).toLowerCase()}${x.slice(1)} le gustó, y nadie se animó a decir algo muy distinto. Cuatro jurados, una opinión.`, luck: (x: string): string => `Ahora copian a ${x.charAt(0).toLowerCase()}${x.slice(1)}. Cambió quien gana, y nadie cantó distinto: depende de quién habla primero.`, good: "Ahora hay cuatro opiniones. Tres personas vieron lo mismo, y una no. De eso se conversa.",
+    },
+    treehouse: {
+      q: "¿Cuál cuentas?", rail: "Lo que te preguntan", blank: "«No sé, eso no lo hice yo»", known: "Preguntas que sabes contestar", of: (a: number, b: number): string => `${a} de ${b}`, score: (a: number, b: number): string => `${a} de ${b}.`,
+    },
+    chilly: {
+      q: "¿Qué le preguntas a tu tía?", rail: "Lo que puede ser", no: "no es eso", cost: (n: number): string => `$${n.toLocaleString("en-US")}`, free: "gratis", left: "Lo que todavía puede ser", of: (a: number, b: number): string => `${a} de ${b}`,
+      blind: (n: number): string => `Pueden ser ${n} cosas.`, start: (x: string, n: number): string => `¿«${x}»? Son $${n.toLocaleString("en-US")}, y quizás la casa sigue igual de fría. Primero pregunta.`, fewer: (n: number): string => `Quedan ${n}.`, more: "La lista ya es más corta. Haz otra.",
+      found: (x: string, n: number): string => `${x}: $${n}.`, saved: (n: number, q: number): string => `Esta noche tu tía duerme sin frío. ${q} preguntas, y no gastaste $${n.toLocaleString("en-US")} para nada.`,
+    },
+    camping: {
+      q: (n: number): string => `Elige las ${n} cosas que le dirías`, rail: "Cómo salió", hours: (n: number): string => `${n} ${n === 1 ? "hora" : "horas"}`, fixed: "lo pensaron a tiempo", lost: "Horas perdidas del fin de semana",
+      start: (n: number): string => n === 1 ? "Una más. Ya se tiene que ir." : "¿Qué puede arruinar el fin de semana? ¿Y qué es solo tu gusto?", good: "Un fin de semana precioso.", why: "Dijiste las dos cosas que podían arruinarlo. Lo demás era tu gusto, y no es tu viaje.", half: "Algo salió mal de todos modos.", almost: "Una de las dos valía la pena. La otra no cambió nada.", none: "Lo habías visto, y hablaste de otra cosa.", taste: "Dijiste lo que tú habrías hecho. Y no era tu viaje.",
+    },
+    calculator: {
+      rule: "¿Qué dijo la profesora?", yes: "Se puede usar", no: "No se puede", q: "¿Cómo haces las cuentas?", trust: "Tecleo, y copio el resultado", check: "Tecleo, y miro si tiene sentido", hand: "A mano", done: "Cuentas terminadas", wrong: "Mal", marks: "Nota", of: (a: number, b: number): string => `${a} de ${b}`, score: (a: number, b: number): string => `${a} de ${b}.`,
+      stuck: (n: number): string => `La tecla del 8 se traba, y lo escribe dos veces. Entregaste ${n} disparates sin mirar.`, looked: "«¿7 × 8 = 616? No puede ser.» Lo hiciste otra vez. Ella teclea, y tú piensas.", slow: "Todas bien, pero no te alcanzó el tiempo. Aquí era una ayuda.", own: "Son tuyas. Y si practicas a mano, la próxima vez serán más.", zero: "Cero.", cheat: "No importa cuántas estaban bien. Hoy querían ver qué puedes hacer sin ella.",
+    },
+    fair: {
+      q: "¿Qué haces en tres horas?", job: (x: string, n: number): string => `${x} · ${n} min`, took: "Tu tiempo", min: (a: number, b: number): string => `${a} de ${b} min`, marks: "La nota del jurado", of: (n: number): string => `${n} de 100`, points: (n: number): string => `${n} de 100.`,
+      over: (n: number): string => `${n} minutos de más.`, late: (n: number): string => `La hoja decía tres horas: ${n} puntos menos. También querían ver cómo eliges.`, why: "Entra en erupción, se entiende, y dices qué dejaste fuera. No es el más bonito, y es el mejor.",
+    },
+    catsitter: {
+      q: "¿Qué pones en el mensaje?", you: "Tú, desde el aeropuerto", hello: "¡Hola! ¿Me haces un favor?", rail: "Lo que te preguntan", reply: (n: number): string => `tu respuesta llega ${n} horas después`, eats: "El gato come", hours: (n: number): string => `en ${n} horas`, now: "hoy",
+      hungry: (n: number): string => `El gato esperó ${n} horas.`, polite: "Era un mensaje muy amable, y con él no se puede hacer nada.", each: (n: number): string => `Cada cosa que falta es una pregunta, y tú vas volando: ${n} horas de ida y vuelta.`, good: "Ya comió, hoy mismo.", why: "Aterrizas, y hay una foto del gato. No tuvo que preguntarte nada.",
     },
     verify: {
       sources: "Las fuentes", answer: "La respuesta", keep: "Dejarla", drop: "Quitarla", quote: (x: string): string => `Cita: «${x}»`, look: "Mira de nuevo.",

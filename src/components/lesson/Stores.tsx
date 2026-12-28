@@ -117,7 +117,7 @@ export function Closet({ coats, asks, locale }: { coats: { no: number; is: strin
       <Choice q={t.ask} options={asks.map((x, value) => ({ value, label: x.text }))} value={q} set={setQ} />
       <ul className={s.coats}>{coats.map((c, k) => <li key={k} data-seen={seen[k] ? "" : undefined} data-hit={hit[k] ? "" : undefined}><b>{c.no}</b><span>{hit[k] || seen[k] ? c.tags.join(", ") : "?"}</span></li>)}</ul>
       <Bars rows={[{ label: t.look, value: t.of(opened, coats.length), size: (100 * opened) / coats.length, bad: opened === coats.length }, { label: t.leave, value: way === "ticket" ? t.notes(1) : t.notes(1 + coats[0].tags.length), size: way === "ticket" ? 100 / 3 : 100 }]} />
-      <p className={s.say} aria-live="polite">{a.no !== undefined ? t.direct : way === "ticket" ? t.everything : t.catalogue}</p>
+      <p className={s.say} aria-live="polite">{a.no !== undefined ? t.direct : way === "ticket" ? t.everything : t.catalog}</p>
     </div>
   );
 }

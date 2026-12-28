@@ -50,8 +50,6 @@ const UI = {
   concepts: { en: "concepts", es: "conceptos" },
   mastered: { en: "mastered", es: "dominados" },
   tldr: { en: "In one sentence", es: "En una frase" },
-  analogy: { en: "Analogy", es: "Analogía" },
-  howItWorks: { en: "How it works", es: "Cómo funciona" },
   lesson: { en: "Step by step", es: "Paso a paso" },
   inShort: { en: "In short", es: "En resumen" },
   picture: { en: "In a picture", es: "En un dibujo" },

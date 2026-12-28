@@ -67,8 +67,8 @@ export default async function ConceptPage({ params }: P) {
   // The table of contents names the page's sections, not every fold inside "Go deeper".
   const toc = [
     { id: "tldr", label: L("tldr") },
-    c.lesson && { id: "lesson", label: L("lesson") },
-    { id: "how", label: L(c.lesson ? "inShort" : "howItWorks") },
+    { id: "lesson", label: L("lesson") },
+    { id: "how", label: L("inShort") },
     c.diagram && { id: "diagram", label: L("picture") },
     checks.length && { id: "check", label: L("checkTitle") },
     codeIt && { id: "code-it", label: L("codeIt") },
@@ -110,7 +110,6 @@ export default async function ConceptPage({ params }: P) {
 
       <article className="concept">
         {episode && pos?.index === 1 && <EpisodeNote ep={episode} locale={locale} />}
-        {c.analogy && !c.lesson && <p className="analogy"><span>{L("analogy")}:</span> {t(c.analogy, locale)}</p>}
 
         {isCase && related.length > 0 && (
           <section className="fundamentals" aria-label={locale === "es" ? "Fundamentos que vas a usar" : "Fundamentals you'll use"}>
@@ -126,15 +125,13 @@ export default async function ConceptPage({ params }: P) {
           </section>
         )}
 
-        {c.lesson && (
-          <section id="lesson">
-            <h2>{L("lesson")}</h2>
-            <Lesson steps={c.lesson} locale={locale} />
-          </section>
-        )}
+        <section id="lesson">
+          <h2>{L("lesson")}</h2>
+          <Lesson steps={c.lesson} locale={locale} />
+        </section>
 
         <section id="how">
-          <h2>{L(c.lesson ? "inShort" : "howItWorks")}</h2>
+          <h2>{L("inShort")}</h2>
           {c.keyPoints?.length
             ? <ul className="keypoints">{c.keyPoints.map((p, i) => <li key={i}><Markdown inline src={t(p, locale)} locale={locale} /></li>)}</ul>
             : <Markdown src={t(c.explain, locale)} locale={locale} />}

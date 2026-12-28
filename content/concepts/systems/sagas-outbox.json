@@ -17,14 +17,10 @@
     "2PC"
   ],
   "tldr": { "en": "When something takes several steps in different systems, you can't undo it all at once. A saga gives each step its way of being undone. The outbox makes sure that, if you save something, the notice to the others also goes out.", "es": "Cuando algo son varios pasos en sistemas distintos, no puedes deshacerlo todo de una vez. Una saga le da a cada paso su forma de deshacerse. El outbox asegura que, si guardas algo, el aviso a los demás también salga." },
-  "analogy": {
-    "en": "Booking a trip yourself: flight first, then hotel. If the hotel is full you don't rewind time, you cancel the flight, maybe paying a fee. That cancellation is a compensation.",
-    "es": "Organizar un viaje por tu cuenta: primero el vuelo, luego el hotel. Si el hotel está lleno, no rebobinas el tiempo: cancelas el vuelo, quizá pagando una penalidad. Esa cancelación es una compensación."
-  },
   "lesson": [
     {
       "title": { "en": "The trip that couldn't be", "es": "El viaje que no pudo ser" },
-      "body": { "en": "You're organising a trip: flight, hotel and car. They're three companies, and none of them knows about the others. Book them, and see what happens.", "es": "Organizas un viaje: vuelo, hotel y auto. Son tres empresas, y ninguna sabe de las otras. Reserva, y mira qué pasa." },
+      "body": { "en": "You're organizing a trip: flight, hotel and car. They're three companies, and none of them knows about the others. Book them, and see what happens.", "es": "Organizas un viaje: vuelo, hotel y auto. Son tres empresas, y ninguna sabe de las otras. Reserva, y mira qué pasa." },
       "show": {
         "kind": "unwind",
         "steps": [
@@ -70,12 +66,12 @@
       "ask": {
         "q": { "en": "Why `insist(u)` and not just `u()`?", "es": "¿Por qué `insist(u)` y no solo `u()`?" },
         "options": [
-          { "en": "Cancelling can fail too, and it has to get done", "es": "Cancelar también puede fallar, y tiene que quedar hecho" },
+          { "en": "Canceling can fail too, and it has to get done", "es": "Cancelar también puede fallar, y tiene que quedar hecho" },
           { "en": "So it's faster", "es": "Para que sea más rápido" },
           { "en": "To cancel twice", "es": "Para cancelar dos veces" }
         ],
         "answer": 0,
-        "why": { "en": "And as it may arrive twice, cancelling something already cancelled must do nothing. See [[idempotency]].", "es": "Y como puede llegar dos veces, cancelar algo ya cancelado no debe hacer nada. Mira [[idempotency]]." }
+        "why": { "en": "And as it may arrive twice, canceling something already canceled must do nothing. See [[idempotency]].", "es": "Y como puede llegar dos veces, cancelar algo ya cancelado no debe hacer nada. Mira [[idempotency]]." }
       }
     },
     {
@@ -176,7 +172,7 @@
     { "en": "**Saga:** each step has its compensation. If one fails, you do them from the last to the first.", "es": "**Saga:** cada paso tiene su compensación. Si uno falla, las haces desde la última hasta la primera." },
     { "en": "**What has no way back goes last,** and in the meantime everything is \"pending\".", "es": "**Lo que no tiene vuelta va al final,** y mientras tanto todo está «pendiente»." },
     { "en": "**Outbox:** save the change and its notice together, in the same transaction. Another program sends it.", "es": "**Outbox:** guarda el cambio y su aviso juntos, en la misma transacción. Otro programa lo envía." },
-    { "en": "**A notice can arrive twice:** whoever receives it recognises it by its number.", "es": "**Un aviso puede llegar dos veces:** quien lo recibe lo reconoce por su número." }
+    { "en": "**A notice can arrive twice:** whoever receives it recognizes it by its number.", "es": "**Un aviso puede llegar dos veces:** quien lo recibe lo reconoce por su número." }
   ],
   "diagram": {
     "code": "flowchart TD\n  F[\"1. Book flight\"] -->|ok| H[\"2. Book hotel\"]\n  H -->|ok| P[\"3. Charge card\"]\n  P -->|fails| CH[Cancel hotel]\n  CH --> CF[Cancel flight]\n  CF --> X[Nothing left half done]\n  P -->|ok| OK[Trip booked]",
@@ -190,7 +186,7 @@
     },
     "source": "import json, uuid\nimport psycopg\nfrom psycopg.types.json import Jsonb\n\ndef place_order(conn: psycopg.Connection, user_id: int, total: int) -> int:\n    # Order row and its event commit together or not at all: no dual write\n    with conn.transaction():\n        order_id = conn.execute(\n            \"INSERT INTO orders (user_id, total, status) \"\n            \"VALUES (%s, %s, 'PENDING') RETURNING id\", (user_id, total)).fetchone()[0]\n        conn.execute(\n            \"INSERT INTO outbox (id, aggregate_id, type, payload) VALUES (%s, %s, %s, %s)\",\n            (uuid.uuid4(), order_id, \"OrderPlaced\",\n             Jsonb({\"order_id\": order_id, \"total\": total})))\n    return order_id\n\ndef relay_once(conn: psycopg.Connection, producer, batch: int = 100) -> None:\n    # Debezium would tail the WAL instead of polling. At-least-once: a crash\n    # after flush() but before DELETE re-publishes, so consumers dedupe by id.\n    with conn.transaction():\n        rows = conn.execute(\n            \"SELECT id, aggregate_id, type, payload FROM outbox \"\n            \"ORDER BY created_at LIMIT %s FOR UPDATE\", (batch,)).fetchall()\n        for id_, agg, type_, payload in rows:\n            producer.send(\"orders\",\n                          key=str(agg).encode(),   # same key = same partition = ordered\n                          value=json.dumps({\"id\": str(id_), \"type\": type_, **payload}).encode())\n        producer.flush()\n        conn.execute(\"DELETE FROM outbox WHERE id = ANY(%s)\", ([r[0] for r in rows],))"
   },
-  "example": { "en": "An assistant plans a trip in three steps: book a flight (**$420**), book a hotel (**$310**) and charge the card. The hotel answers *\"sold out\"*.\n\nThe program, not the model, cancels the flight, and tries until it succeeds. Then the assistant looks for another hotel.\n\nEach step saves its change and its notice together, with an outbox. So the billing team never charges for a cancelled booking, and never misses one that went well.\n\nThe charge is the last step, and a person confirms it first.", "es": "Un asistente organiza un viaje en tres pasos: reservar un vuelo (**$420**), reservar un hotel (**$310**) y cobrar la tarjeta. El hotel responde *«agotado»*.\n\nEl programa, no el modelo, cancela el vuelo, y lo intenta hasta lograrlo. Después el asistente busca otro hotel.\n\nCada paso guarda su cambio y su aviso juntos, con un outbox. Así el equipo de facturación nunca cobra una reserva cancelada, ni se pierde una que salió bien.\n\nEl cobro es el último paso, y antes lo confirma una persona." },
+  "example": { "en": "An assistant plans a trip in three steps: book a flight (**$420**), book a hotel (**$310**) and charge the card. The hotel answers *\"sold out\"*.\n\nThe program, not the model, cancels the flight, and tries until it succeeds. Then the assistant looks for another hotel.\n\nEach step saves its change and its notice together, with an outbox. So the billing team never charges for a canceled booking, and never misses one that went well.\n\nThe charge is the last step, and a person confirms it first.", "es": "Un asistente organiza un viaje en tres pasos: reservar un vuelo (**$420**), reservar un hotel (**$310**) y cobrar la tarjeta. El hotel responde *«agotado»*.\n\nEl programa, no el modelo, cancela el vuelo, y lo intenta hasta lograrlo. Después el asistente busca otro hotel.\n\nCada paso guarda su cambio y su aviso juntos, con un outbox. Así el equipo de facturación nunca cobra una reserva cancelada, ni se pierde una que salió bien.\n\nEl cobro es el último paso, y antes lo confirma una persona." },
   "pros": [
     {
       "en": "Cross-service consistency without 2PC or distributed locks; each service keeps its own database.",

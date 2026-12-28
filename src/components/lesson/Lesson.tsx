@@ -38,6 +38,7 @@ import { AsOf, Bake, Counter, Dials, Feed, Labels, Pipes, Shift, Twins, Upkeep }
 import { Boost, Clues, Curve, Develop, Downhill, Duel, Fences, Nights, Party, Shelf, Stalls, Stencil, Umbrella } from "./Learn";
 import { Gate, Highlight, Inspect, League, Pages, Peek, Sift, Streak, Tally, Tune } from "./Trust";
 import { Airport, Faults, Jury, Parade, Resume, Toys } from "./Work";
+import { Calculator, Camping, Catsitter, Chilly, Fair, Treehouse } from "./Loop";
 import s from "./lesson.module.css";
 
 export function Lesson({ steps, locale }: { steps: LessonStep[]; locale: Locale }) {
@@ -122,6 +123,12 @@ function Show({ show, locale }: { show: NonNullable<LessonStep["show"]>; locale:
     case "bridge": return <Bridge locale={locale} />;
     case "crash": return <Crash steps={show.steps.map(named)} locale={locale} />;
     case "screen": return <Screen goal={t(show.goal, locale)} shots={show.shots.map((x) => ({ ...x, items: x.items.map(named) }))} done={t(show.done, locale)} locale={locale} />;
+    case "treehouse": return <Treehouse stories={show.stories.map((x) => ({ what: x.what[locale], say: x.say[locale], answers: x.answers.map((a) => a && a[locale]) }))} asks={show.asks.map((x) => x[locale])} locale={locale} />;
+    case "chilly": return <Chilly causes={show.causes.map((c) => ({ ...c, what: c.what[locale] }))} asks={show.asks.map((x) => ({ q: x.q[locale], a: x.a[locale] }))} locale={locale} />;
+    case "camping": return <Camping notes={show.notes.map((n) => ({ text: n.text[locale], harm: n.harm, then: n.then[locale] }))} most={show.most} locale={locale} />;
+    case "calculator": return <Calculator sums={show.sums} minutes={show.minutes} hand={show.hand} trust={show.trust} check={show.check} slips={show.slips} locale={locale} />;
+    case "fair": return <Fair jobs={show.jobs.map((j) => ({ what: j.what[locale], minutes: j.minutes, points: j.points, need: j.need?.[locale] }))} time={show.time} fine={show.fine} first={show.first} locale={locale} />;
+    case "catsitter": return <Catsitter pieces={show.pieces.map((p) => ({ what: p.what[locale], ask: p.ask[locale] }))} gap={show.gap} locale={locale} />;
     case "parade": return <Parade pieces={show.pieces.map((p) => ({ ...p, what: p.what[locale] }))} fresh={show.fresh} limit={show.limit} locale={locale} />;
     case "airport": return <Airport days={show.days} leave={show.leave} need={show.need} locale={locale} />;
     case "faults": return <Faults list={show.list.map((x) => ({ ...x, what: x.what[locale] }))} locale={locale} />;

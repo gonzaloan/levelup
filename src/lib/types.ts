@@ -115,6 +115,12 @@ export interface LessonStep {
     | { kind: "tally"; cases: { label: I18n; answers: string[]; right: string; note: I18n }[] }
     | { kind: "tune"; rows: I18n[]; cols: I18n[]; mine: number[][]; others: number[][]; tries: number }
     | { kind: "sift"; n: number; bad: number[]; catches: number; clears: number }
+    | { kind: "treehouse"; stories: { what: I18n; answers: (I18n | null)[]; say: I18n }[]; asks: I18n[] }
+    | { kind: "chilly"; causes: { what: I18n; cost: number; fits: boolean[] }[]; asks: { q: I18n; a: I18n }[] }
+    | { kind: "camping"; notes: { text: I18n; harm: number; then: I18n }[]; most: number }
+    | { kind: "calculator"; sums: number; minutes: number; hand: number; trust: number; check: number; slips: number }
+    | { kind: "fair"; jobs: { what: I18n; minutes: number; points: number; need?: I18n }[]; time: number; fine: number; first: number[] }
+    | { kind: "catsitter"; pieces: { what: I18n; ask: I18n }[]; gap: number }
     | { kind: "parade"; pieces: { what: I18n; weeks: number }[]; fresh: number; limit: number }
     | { kind: "airport"; days: number[]; leave: number[]; need: number }
     | { kind: "faults"; list: { what: I18n; cost: number; days: number }[] }
@@ -297,8 +303,7 @@ export interface Concept {
   title: I18n;
   aliases: string[];
   tldr: I18n;
-  analogy?: I18n;
-  lesson?: LessonStep[];
+  lesson: LessonStep[];
   explain: I18n;
   keyPoints?: I18n[];
   diagram?: { code: string; caption: I18n };

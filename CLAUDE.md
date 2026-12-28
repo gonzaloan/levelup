@@ -6,8 +6,7 @@ Static Next.js export, content-as-data, no backend, no tracking. Read this befor
 
 ## The product, in one line
 Every concept on one page, in the same order: one-sentence TL;DR → **lesson** (step by step from a
-small case, with things to try; `docs/AUTHORING.md`, gold: `sliding-window`; the rest are being
-written) → **key points** (3–5 bullets) → diagram, its caption first → **check yourself** (its exercises, inline) → everything else folded
+small case, with things to try; `docs/AUTHORING.md`, gold: `sliding-window`) → **key points** (3–5 bullets) → diagram, its caption first → **check yourself** (its exercises, inline) → everything else folded
 (full explanation, code, example, trade-offs, numbers, pitfalls, interview Q&A, deep dive) →
 related → sources. The owner wants it **concise, scannable and interactive**: essentials first,
 detail one tap away. The study path answers one question first: "what do I do next?".
@@ -25,7 +24,8 @@ detail one tap away. The study path answers one question first: "what do I do ne
   date older than 12 months: the list to re-verify. Advisory; `--strict` fails on undated prices.
 - `npm run review` — regenerates `docs/review/checklist.md`: every concept (core first) with its
   facts and sources and four boxes, for a human expert's pass. Tick boxes there and commit.
-- `npm run e2e` — Playwright smoke tests against `out/` (build first; always `--workers=1`), plus
+- `npm run e2e` — Playwright smoke tests against `out/` (build first; always `--workers=1`; served by
+  `tools/serve-out.mjs`, which `npm start` also uses), plus
   `tests/e2e/a11y.spec.ts`: axe on the key screens in both themes (a concept page: dark on desktop, light
   on the phone, so CI stays under its 30 minutes), no serious/critical WCAG A/AA issue,
   and `tests/e2e/robust.spec.ts`: corrupt or blocked storage, 320 px, backup, install, error page.

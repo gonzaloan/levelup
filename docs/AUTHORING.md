@@ -40,8 +40,7 @@ on the first read:
 The owner opened a concept and met a diagram with no context. A concept is now told from zero, like
 a good course: one small idea at a time, each one resting on the one before, with something to try.
 `lesson` is that story; the page opens with it, then "In short" (`keyPoints`), then the diagram.
-Gold: `content/concepts/coding/sliding-window.json`. A concept without one still shows its key points
-before its diagram.
+Gold: `content/concepts/coding/sliding-window.json`. Every concept has one: the validator asks for it.
 
 - **3–8 steps, one idea each.** A concrete case from daily life → do it by hand → what hurts → the
   trick → the same thing in code or in a real system → a harder case → when it doesn't work.
@@ -192,6 +191,8 @@ before its diagram.
   it), `lemonade` (what each one costs).
 - **About getting work done:** `parade` (the piece nobody's ever made goes first), `airport` (a number, and how sure you are), `faults` (what waiting
   costs ÷ how long it takes), `toys` (pay for a number and you get the number), `resume` (what's serious goes first), `jury` (write before talking).
+- **About the interview itself:** `treehouse` (tell what you decided), `chilly` (ask before you buy), `camping` (what's serious, not your taste),
+  `calculator` (look at what it says), `fair` (what's needed first, and stop on time), `catsitter` (each thing left out is a question).
 - In a row of steps (`chips`), `at` is where you are now; `mark` is red, only for something that goes wrong.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.
@@ -211,8 +212,7 @@ before its diagram.
 | `title` | yes | ≤ 8 words | `{en, es}`. Keep standard English terms in ES when that's what engineers say |
 | `aliases` | yes | 2–8 | search synonyms & acronyms, plain strings (e.g. `"RRF"`, `"HNSW"`) |
 | `tldr` | yes | ≤ 35 words | the one sentence you'd say out loud in an interview |
-| `analogy` | no | ≤ 40 words | everyday analogy; skip it rather than force a bad one |
-| `lesson` | new concepts: yes | 3–8 steps, body ≤ 75 words | `[{title, body, show?, ask?}]`, see "The lesson" |
+| `lesson` | yes | 3–8 steps, body ≤ 75 words | `[{title, body, show?, ask?}]`, see "The lesson" |
 | `explain` | yes | 90–230 words (EN) | markdown. What it is → how it works. Design cases may go to 420 |
 | `keyPoints` | yes | 3–5 items, ≤ 20 words each (EN) | `[{en, es}]`. "How it works" in 20 seconds; the page shows these and folds `explain` |
 | `diagram` | strongly encouraged | ≤ 14 nodes | `{code, caption{en,es}}`, Mermaid (rules below) |
@@ -236,6 +236,10 @@ Every learner-facing text is `{ "en": "...", "es": "..." }`. `code.source`, `dia
 `[[concept-id]]` to link another concept (renders with its title; must be a real id), or
 `[[concept-id|words]]` when the title would break the sentence.
 In `explain` of design cases you may use `### Subheadings`. No tables, no HTML, no images.
+
+## English
+
+US spelling (color, neighbor, practice, canceled); `tests/content.test.ts` checks it.
 
 ## Spanish
 

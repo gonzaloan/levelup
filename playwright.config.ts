@@ -12,7 +12,7 @@ export default defineConfig({
     launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
   },
   webServer: {
-    command: "npx --yes serve out -l 4180 --no-port-switching",
+    command: "node tools/serve-out.mjs 4180",
     url: "http://localhost:4180/es/",
     timeout: 60_000,
     reuseExistingServer: true,
