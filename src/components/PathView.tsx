@@ -9,6 +9,10 @@ import { useStudyState } from "./practice/usePractice";
 import { statusOf } from "./Mastered";
 import { Icon } from "./Icon";
 import { Station } from "./Station";
+import { EpisodeNote } from "./series/Note";
+import { Face, Stamp, EP } from "./series/Art";
+import { useSeries } from "./series/useSeries";
+import type { EpisodeCard } from "@/lib/series";
 import { GoLink } from "./Go";
 import { ProjectProgress } from "./Project";
 import { useReadiness, useTarget } from "./useRoles";
@@ -17,7 +21,7 @@ import { LEVEL_NAME } from "@/lib/roles";
 const MINE_KEY = "fg.path.mine";
 
 export interface PathConcept { id: string; t: string; line: string; no: number }
-export interface PathModuleView { id: string; t: string; line: string; concepts: PathConcept[] }
+export interface PathModuleView { id: string; t: string; line: string; ep: EpisodeCard; concepts: PathConcept[] }
 export interface PathPhaseView { id: string; t: string; goal: string; modules: PathModuleView[]; project?: { id: string; t: string; n: number } }
 
 /** "Fase 1 · Fundamentos" → "Fundamentos": the number is already drawn next to it. */
@@ -25,6 +29,7 @@ const shortName = (title: string) => title.split(" · ").pop() ?? title;
 
 export function PathView({ phases, locale }: { phases: PathPhaseView[]; locale: Locale }) {
   const [s] = useStudyState();
+  const [tale] = useSeries();
   const es = locale === "es";
   const studied = (id: string) => statusOf(s, id) !== "none";
   const target = useTarget();
@@ -74,6 +79,7 @@ export function PathView({ phases, locale }: { phases: PathPhaseView[]; locale: 
             <span className="hub-label">{started ? (es ? `Tu siguiente paso · ${done}/${all.length} estudiados` : `Your next step · ${done}/${all.length} studied`) : (es ? "Empieza aquí" : "Start here")}</span>
             <div className="ns-name"><Station line={next.line} no={next.no} size="lg" /><strong className="ns-title">{next.t}</strong></div>
             <span className="hub-sub">{next.phase.t} · {next.module.t}</span>
+            <EpisodeNote ep={next.module.ep} locale={locale} onSign />
             <div className="ns-actions">
               <GoLink href={`/${locale}/c/${next.id}/`} title={started ? (es ? "Continuar" : "Continue") : (es ? "Empezar" : "Start")} sub={es ? "Léelo y responde «Pruébate»" : "Read it and answer “Check yourself”"} />
             </div>
@@ -108,13 +114,21 @@ export function PathView({ phases, locale }: { phases: PathPhaseView[]; locale: 
             return (
               <details key={mod.id} data-line={mod.line} className={`module-row${complete ? " complete" : ""}${here ? " here" : ""}`} open={here}>
                 <summary>
-                  {/* The station fills like a clock with what you have studied; a tick when it is all of it. */}
-                  <span className="mr-node" aria-hidden="true" style={{ ["--p" as string]: `${Math.round((100 * k) / mod.concepts.length)}%` }}>{complete && <Icon name="check" size={16} />}</span>
+                  {/* The module's stamp: washed out until you get there, postmarked when it is yours. */}
+                  <span className="mr-stamp" aria-hidden="true"><Stamp id={mod.ep.id} line={mod.line} state={complete ? "done" : here ? "here" : "ahead"} /></span>
                   <span className="mr-t">{mod.t}</span>
                   {/* Progress only once a module has started: untouched ones stay quiet, not a wall of zeros. */}
                   <span className={`mr-count${k ? "" : " mr-quiet"}`}>{k > 0 ? `${k}/${mod.concepts.length}` : mod.concepts.length}</span>
                   <Icon name="right" size={18} className="mr-chev" />
                 </summary>
+                {!tale?.off && (
+                  <Link className="mr-episode" href={`/${locale}/story/${mod.ep.id}/`}>
+                    <Face who={mod.ep.hook.who} mood={mod.ep.hook.mood} size={44} />
+                    <span><small>{EP(locale, mod.ep.no)}</small><strong>{mod.ep.t}</strong></span>
+                    {complete && (tale?.seen[mod.ep.id] ?? 0) < 2 && <span className="ml-next">{es ? "tienes una carta" : "you've got mail"}</span>}
+                    <Icon name="right" size={18} />
+                  </Link>
+                )}
                 <ol className="module-list">
                   {mod.concepts.map((c) => {
                     const st = statusOf(s, c.id);

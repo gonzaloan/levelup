@@ -20,7 +20,7 @@ export function drawCard(ctx: CanvasRenderingContext2D, c: Challenge, scores: nu
   const es = locale === "es";
   const font = (weight: number, px: number) => `${weight} ${px}px "Sofia Sans Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
   // The black overhead sign (docs/specs/look.md), with the yellow stripe that says "this way".
-  ctx.fillStyle = "#0b0d0f"; ctx.fillRect(0, 0, CARD.w, CARD.h);
+  ctx.fillStyle = "#13213a"; ctx.fillRect(0, 0, CARD.w, CARD.h);
   ctx.fillStyle = "#ffd000"; ctx.fillRect(0, 0, CARD.w, 14);
   ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#ffffff"; ctx.font = font(750, 38);

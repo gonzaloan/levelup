@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { MOODS, PEOPLE, PLACES, STAMPS } from "./art-lib.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const CONTENT = path.join(ROOT, "content");
@@ -1313,5 +1314,48 @@ export function validateDrill(d, conceptIds, file) {
   for (const [i, s] of (d.sources ?? []).entries()) if (!s.title || !/^https:\/\//.test(s.url ?? "")) E(`sources[${i}]: needs title and an https url`);
   const known = new Set(["id", "kind", "title", "brief", "minutes", "fields", "followUps", "rubric", "reference", "concepts", "sources"]);
   for (const k of Object.keys(d)) if (!known.has(k)) E(`unknown field "${k}"`);
+  return errors;
+}
+
+/* The story (content/series.json, docs/specs/story.md): Recado, one episode per module of the path,
+   in its order. Lines are short because they are read one tap at a time on a phone. */
+export function validateSeries(s, phases) {
+  const errors = [];
+  const E = (m) => errors.push(m);
+  const both = (x, what, max) => {
+    if (!x?.en?.trim() || !x?.es?.trim()) return E(`${what} needs en and es`);
+    for (const l of ["en", "es"]) if (words(x[l]) > max) E(`${what}: ${words(x[l])} words in ${l}, want ${max} at most`);
+    if (x.en.trim() === x.es.trim() && words(x.en) > 3) E(`${what}: es is identical to en`);
+  };
+  const who = (x, what, speaker) => { if (![...PEOPLE, "pio"].includes(x) && !(speaker && x === "you")) E(`${what}: nobody is called "${x}" (tools/art-lib.mjs)`); };
+  const line = (l, what, max = 30) => {
+    who(l?.who, what, true);
+    if (l?.mood !== undefined && !MOODS.includes(l.mood)) E(`${what}: mood must be one of ${MOODS.join(", ")}`);
+    both(l?.say, what, max);
+  };
+  const scene = (ls, what, min, max) => {
+    if (!Array.isArray(ls) || ls.length < min || ls.length > max) return E(`${what}: want ${min}-${max} lines`);
+    ls.forEach((l, i) => line(l, `${what}[${i}]`));
+  };
+  if (!s.company?.name) E("company.name is missing");
+  both(s.company?.about, "company.about", 50);
+  for (const x of s.cast ?? []) { who(x.id, "cast"); if (!x.name) E(`cast ${x.id}: name is missing`); both(x.role, `cast ${x.id}.role`, 14); both(x.line, `cast ${x.id}.line`, 20); }
+  if (JSON.stringify((s.seasons ?? []).map((x) => x.phase)) !== JSON.stringify(phases.map((p) => p.id))) E("seasons: one per phase of the path, in its order");
+  for (const x of s.seasons ?? []) { both(x.title, `season ${x.phase}.title`, 5); both(x.about, `season ${x.phase}.about`, 30); }
+  const modules = phases.flatMap((p) => p.modules.map((m) => m.id));
+  if (JSON.stringify((s.episodes ?? []).map((e) => e.id)) !== JSON.stringify(modules)) E("episodes: one per module of content/path.json, in its order");
+  for (const e of s.episodes ?? []) {
+    if (!PLACES.includes(e.place)) E(`${e.id}: place must be one of ${PLACES.join(", ")}`);
+    if (!STAMPS.includes(e.id)) E(`${e.id}: no stamp drawn in tools/art-lib.mjs`);
+    both(e.title, `${e.id}.title`, 8);
+    both(e.stamp, `${e.id}.stamp (what the drawing shows)`, 10);
+    line(e.hook, `${e.id}.hook`, 18);
+    scene(e.before, `${e.id}.before`, 4, 7);
+    who(e.guess?.who, `${e.id}.guess`);
+    both(e.guess?.q, `${e.id}.guess.q`, 18);
+    if (e.guess?.options?.length !== 2) E(`${e.id}.guess: want 2 options`);
+    (e.guess?.options ?? []).forEach((o, i) => { both(o.t, `${e.id}.guess.options[${i}]`, 12); line(o.re, `${e.id}.guess.options[${i}].re`); });
+    scene(e.after, `${e.id}.after`, 4, 7);
+  }
   return errors;
 }

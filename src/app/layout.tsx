@@ -3,6 +3,7 @@ import "@fontsource-variable/inter/opsz.css";
 import "@fontsource-variable/sofia-sans/wght.css";
 import "@fontsource-variable/sofia-sans/wght-italic.css";
 import "./globals.css";
+import { display } from "./fonts";
 import { SYNC_CONFIG, syncEnabled } from "@/lib/sync";
 
 // What a page may load and talk to. Scripts are Next's own inline bootstraps plus this origin; the
@@ -28,7 +29,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   // The overhead sign is black in both themes, and so is the bar above it.
-  themeColor: "#0b0d0f",
+  themeColor: "#13213a",
 };
 
 // Runs before paint: theme (stored or system) and <html lang> from the URL, so there is no flash.
@@ -38,7 +39,7 @@ const BOOT = `(function(){var d=document.documentElement;try{var t=localStorage.
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" data-theme="dark" suppressHydrationWarning>
+    <html lang="es" data-theme="dark" className={display.variable} suppressHydrationWarning>
       <head>
         {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
         <script dangerouslySetInnerHTML={{ __html: BOOT }} />

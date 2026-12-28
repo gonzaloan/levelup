@@ -18,7 +18,7 @@ export default async function Privacy({ params }: P) {
   if (locale === "es") return (
     <LegalPage locale={locale} title="Privacidad" lead="Puedes estudiar sin cuenta. No usamos analítica, publicidad ni cookies de seguimiento, y no vendemos datos.">
       <h2>Sin cuenta</h2>
-      <p>Todo se queda en tu navegador: progreso, código, borradores, historias STAR, plan y rol objetivo. No recibimos nada de eso. Si borras los datos del navegador, se pierde; por eso existe el respaldo en Perfil.</p>
+      <p>Todo se queda en tu navegador: progreso, código, borradores, historias STAR, plan, rol objetivo y qué escenas de Recado viste. No recibimos nada de eso. Si borras los datos del navegador, se pierde; por eso existe el respaldo en Perfil.</p>
       <p>Para usar levelup sin conexión, tu navegador también guarda copias de las páginas que visitas.</p>
       <h2>Con cuenta (opcional)</h2>
       <p>Entras con la misma cuenta de <A href="https://certs.skillrealm.dev">get-certified</A>. Tu correo y tu contraseña los administra Amazon Cognito. Los servidores están en Estados Unidos (AWS, us-east-1).</p>
@@ -29,7 +29,7 @@ export default async function Privacy({ params }: P) {
         <li>qué problemas resolviste y cuándo toca repetirlos;</li>
         <li>qué etapas de entrevista ensayaste y cuándo.</li>
       </ul>
-      <p>Tu código, tus borradores, tus historias y tu plan no se sincronizan: nunca salen de tu dispositivo.</p>
+      <p>Tu código, tus borradores, tus historias, tu plan y lo que viste de Recado no se sincronizan: nunca salen de tu dispositivo.</p>
       <h2>Voz y código</h2>
       <p>Si grabas una respuesta, el audio queda en la memoria de tu navegador y desaparece al salir. El código Python corre en tu dispositivo.</p>
       <h2>Quién más recibe algo</h2>
@@ -48,7 +48,7 @@ export default async function Privacy({ params }: P) {
   return (
     <LegalPage locale={locale} title="Privacy" lead="You can study without an account. No analytics, no ads, no tracking cookies, and we don't sell data.">
       <h2>Without an account</h2>
-      <p>Everything stays in your browser: progress, code, drafts, STAR stories, plan and target role. We receive none of it. Clearing your browser&apos;s data loses it, which is why Profile has a backup.</p>
+      <p>Everything stays in your browser: progress, code, drafts, STAR stories, plan, target role and which scenes of Recado you have seen. We receive none of it. Clearing your browser&apos;s data loses it, which is why Profile has a backup.</p>
       <p>To work offline, your browser also keeps copies of the pages you visit.</p>
       <h2>With an account (optional)</h2>
       <p>You sign in with the same account as <A href="https://certs.skillrealm.dev">get-certified</A>. Amazon Cognito manages your email and password. The servers are in the United States (AWS, us-east-1).</p>
@@ -59,7 +59,7 @@ export default async function Privacy({ params }: P) {
         <li>which problems you solved and when they come back;</li>
         <li>which interview stages you rehearsed, and when.</li>
       </ul>
-      <p>Your code, drafts, stories and plan are not synced: they never leave your device.</p>
+      <p>Your code, drafts, stories, plan and what you have seen of Recado are not synced: they never leave your device.</p>
       <h2>Voice and code</h2>
       <p>If you record an answer, the audio stays in your browser&apos;s memory and is gone when you leave. Python code runs on your device.</p>
       <h2>Who else receives anything</h2>

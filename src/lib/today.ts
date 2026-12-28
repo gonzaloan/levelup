@@ -7,6 +7,8 @@ export type TaskState = "done" | "todo" | "locked";
 export interface MissionInput {
   /** A concept was first read today. */
   learnedToday: boolean;
+  /** Every concept of the path is studied: nothing new is left to learn. */
+  allLearned?: boolean;
   /** There is something to review: a card, or a concept read (its items come as new cards). */
   canReview: boolean;
   /** Cards due now. */
@@ -26,7 +28,7 @@ export function missionOf(m: MissionInput): Mission {
   const reviewed = m.reviewSessionDone || (m.reviewedToday > 0 && m.due === 0);
   const review: TaskState = !m.canReview ? "locked" : reviewed ? "done" : "todo";
   const tasks: Mission["tasks"] = [
-    { id: "learn", state: m.learnedToday ? "done" : "todo" },
+    { id: "learn", state: m.learnedToday || m.allLearned ? "done" : "todo" },
     { id: "review", state: review },
     { id: "gym", state: m.gymDone ? "done" : "todo" },
   ];

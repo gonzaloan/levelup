@@ -1,49 +1,36 @@
 // Renders public/og.png (1200×630), the image shown when a link is shared, and the app icons
-// (public/icon-192.png, icon-512.png, apple-touch-icon.png) in the metro identity (docs/specs/look.md):
-// a black sign, Sofia Sans, the real network of topics, the yellow plate with the climbing line.
-// Run it by hand after `npm run build` when the brand changes (needs Chromium); the output is committed.
+// (public/icon-192.png, icon-512.png, apple-touch-icon.png) with the look of docs/specs/look.md: the
+// people of Recado under a navy sign, Anybody for the lettering, Pío's head as the mark.
+// Run it by hand when the brand changes (needs Chromium); the output is committed.
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT, launchBrowser } from "./content-lib.mjs";
+import { castSvg, markSvg } from "./art-lib.mjs";
 
-const read = (...p) => fs.readFileSync(path.join(ROOT, ...p));
-const sofia = read("node_modules", "@fontsource-variable", "sofia-sans", "files", "sofia-sans-latin-wght-normal.woff2").toString("base64");
-
-// The network and its colours come from the site itself, so the picture can never drift from it.
-const built = path.join(ROOT, "out", "en", "graph", "index.html");
-const network = fs.existsSync(built) ? fs.readFileSync(built, "utf8").match(/<svg class="net"[\s\S]*?<\/svg>/)?.[0] : null;
-if (!network) { console.error("No network in out/en/graph/index.html: run `npm run build` first."); process.exit(1); }
-const lines = read("src", "app", "globals.css").toString().match(/^\[data-line="[^\n]+$/gm).join("\n");
-
-/** The mark: a line that climbs two steps and ends in a station (same drawing as src/app/icon.svg). */
-const MARK = read("src", "app", "icon.svg").toString();
+const font = (...p) => fs.readFileSync(path.join(ROOT, ...p)).toString("base64");
+const anybody = font("src", "app", "fonts", "anybody.woff2");
+const sofia = font("node_modules", "@fontsource-variable", "sofia-sans", "files", "sofia-sans-latin-wght-normal.woff2");
+const MARK = markSvg();
 
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+  @font-face { font-family: "Anybody"; font-weight: 500 900; font-stretch: 75% 130%; src: url(data:font/woff2;base64,${anybody}) format("woff2"); }
   @font-face { font-family: "Sofia Sans"; font-weight: 1 1000; src: url(data:font/woff2;base64,${sofia}) format("woff2"); }
-  ${lines}
   * { box-sizing: border-box; margin: 0; }
-  body { width: 1200px; height: 630px; overflow: hidden; position: relative; background: #0b0d0f; color: #ffffff; font-family: "Sofia Sans", sans-serif; }
-  .net { position: absolute; left: 500px; top: -28px; width: 1010px; height: auto; }
-  .net-line { fill: none; stroke: var(--line); stroke-width: 12; stroke-linejoin: round; stroke-linecap: round; }
-  .net-case { fill: none; stroke: #0b0d0f; stroke-width: 20; stroke-linejoin: round; }
-  .net-stop, .net-ring { fill: #ffffff; stroke: #0b0d0f; stroke-width: 2; }
-  .net-ring { stroke-width: 4; }
-  .net-hit, .net-end, .net text { display: none; }
-  .fade { position: absolute; inset: 0; background: linear-gradient(90deg, #0b0d0f 38%, rgb(11 13 15 / 0.86) 50%, rgb(11 13 15 / 0) 66%); }
-  .copy { position: absolute; left: 72px; top: 68px; bottom: 64px; width: 590px; display: flex; flex-direction: column; }
-  .brand { display: flex; align-items: center; gap: 18px; font-weight: 850; font-size: 46px; letter-spacing: -0.02em; }
-  .brand svg { width: 68px; height: 68px; }
-  h1 { margin-top: 74px; font-weight: 850; font-size: 80px; line-height: 0.98; letter-spacing: -0.025em; }
-  p { margin-top: 26px; font-size: 31px; line-height: 1.3; color: #b9c1c5; font-weight: 500; }
-  .foot { margin-top: auto; font-size: 26px; font-weight: 700; }
+  body { width: 1200px; height: 630px; overflow: hidden; position: relative; background: #13213a; color: #ffffff; font-family: "Sofia Sans", sans-serif; }
+  .cast { position: absolute; left: 0; bottom: 0; width: 1200px; height: 330px; overflow: hidden; }
+  .cast svg { position: absolute; bottom: 0; left: 0; width: 1200px; height: 430px; }
+  .stripe { position: absolute; left: 0; right: 0; bottom: 330px; height: 14px; background: repeating-linear-gradient(-45deg, #e23d2e 0 20px, #ffffff 20px 40px, #2458c6 40px 60px, #ffffff 60px 80px); }
+  .copy { position: absolute; left: 60px; right: 60px; top: 44px; }
+  .brand { display: flex; align-items: center; gap: 16px; font: 850 38px "Anybody"; }
+  .brand svg { width: 60px; height: 60px; }
+  h1 { margin-top: 34px; white-space: nowrap; font: 850 56px/1.04 "Anybody"; font-stretch: 90%; letter-spacing: -0.02em; }
+  p { margin-top: 12px; font-size: 27px; color: #b7c4da; font-weight: 500; }
 </style></head><body>
-  ${network}
-  <div class="fade"></div>
+  <div class="cast">${castSvg()}</div><div class="stripe"></div>
   <div class="copy">
     <div class="brand">${MARK}<span>levelup</span></div>
-    <h1>Your next stop: the interview.</h1>
-    <p>One concept at a time, in order, for Staff Engineers and AI Architects.</p>
-    <div class="foot">English · Español</div>
+    <h1>Staff interviews, one story at a time.</h1>
+    <p>For Staff Engineers and AI Architects. English · Español</p>
   </div>
 </body></html>`;
 
@@ -55,9 +42,9 @@ const out = path.join(ROOT, "public", "og.png");
 await page.screenshot({ path: out, type: "png" });
 console.log("wrote", path.relative(ROOT, out));
 
-// App icons: the plate fills the tile (the system rounds it), the line stays inside the maskable
+// App icons: the plate fills the tile (the system rounds it), the head stays inside the maskable
 // safe zone (centre 80%). iOS ignores the manifest and wants its own 180 px file.
-const TILE = MARK.replace(/ rx="[^"]+"/, "");
+const TILE = MARK.replace(/ rx="15"/, "");
 for (const size of [180, 192, 512]) {
   const p = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
   await p.setContent(`<body style="margin:0"><style>svg{display:block;width:${size}px;height:${size}px}</style>${TILE}</body>`);

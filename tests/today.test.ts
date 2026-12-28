@@ -10,6 +10,11 @@ describe("today's mission", () => {
     expect(m.next).toBe("learn");
     expect(m.done).toBe(0);
   });
+  it("with the whole path studied there is nothing to learn: review comes first", () => {
+    const m = missionOf({ ...base, allLearned: true, canReview: true });
+    expect(m.tasks[0].state).toBe("done");
+    expect(m.next).toBe("review");
+  });
   it("cards due point to review once today's concept is learned", () => {
     const m = missionOf({ ...base, learnedToday: true, canReview: true, due: 7 });
     expect(m.next).toBe("review");

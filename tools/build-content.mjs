@@ -4,7 +4,8 @@
 // Usage: node tools/build-content.mjs [--allow-missing]   (runs automatically before dev/build)
 import fs from "node:fs";
 import path from "node:path";
-import { loadDomains, listConceptFiles, validateConcept, conceptPath, diagramHash, readDiagramHash, narrowCode, DIAGRAMS, ROOT, listExerciseFiles, validateExercises, listProblemFiles, validateProblem, listProjectFiles, validateProject, listRoleFiles, validateRole, loadPractices, validatePractices, listDrillFiles, validateDrill } from "./content-lib.mjs";
+import { loadDomains, listConceptFiles, validateConcept, conceptPath, diagramHash, readDiagramHash, narrowCode, DIAGRAMS, ROOT, listExerciseFiles, validateExercises, listProblemFiles, validateProblem, listProjectFiles, validateProject, listRoleFiles, validateRole, loadPractices, validatePractices, listDrillFiles, validateDrill, validateSeries } from "./content-lib.mjs";
+import { allArt } from "./art-lib.mjs";
 
 const allowMissing = process.argv.includes("--allow-missing");
 const domains = loadDomains();
@@ -44,6 +45,16 @@ if (fs.existsSync(labsFile)) {
   }
   const reg = fs.readFileSync(path.join(ROOT, "src", "components", "labs", "registry.tsx"), "utf8");
   for (const id of ids) if (!reg.includes(`"${id}": dynamic(`)) errors.push(`labs: "${id}" is missing from registry.tsx`);
+}
+
+// The story: one episode per module, everyone and everywhere drawn, the drawings up to date.
+{
+  const phases = JSON.parse(fs.readFileSync(path.join(ROOT, "content", "path.json"), "utf8")).phases;
+  validateSeries(JSON.parse(fs.readFileSync(path.join(ROOT, "content", "series.json"), "utf8")), phases).forEach((e) => errors.push(`series: ${e}`));
+  for (const [f, svg] of Object.entries(allArt())) {
+    const file = path.join(ROOT, "public", "art", f);
+    if (!fs.existsSync(file) || fs.readFileSync(file, "utf8") !== svg) { errors.push(`art: ${f} is missing or stale — run npm run art`); break; }
+  }
 }
 
 // The logo catalog must name real icons.

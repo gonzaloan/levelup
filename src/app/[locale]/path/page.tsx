@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { t } from "@/lib/i18n";
-import { getConcept, getPath, lineOfModule, projectOfPhase, stationOf } from "@/lib/content";
+import { episodeCards, getConcept, getPath, lineOfModule, projectOfPhase, stationOf } from "@/lib/content";
 import { PathView, type PathPhaseView } from "@/components/PathView";
 
 type P = { params: Promise<{ locale: Locale }> };
@@ -14,14 +14,14 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 
 export default async function PathPage({ params }: P) {
   const { locale } = await params;
-  const es = locale === "es";
+  const es = locale === "es", episodes = episodeCards(locale);
   const phases: PathPhaseView[] = getPath().map((p) => {
     const pj = projectOfPhase(p.id);
     return {
     id: p.id, t: t(p.title, locale), goal: t(p.goal, locale),
     project: pj ? { id: pj.id, t: t(pj.title, locale), n: pj.milestones.length } : undefined,
     modules: p.modules.map((m) => ({
-      id: m.id, t: t(m.title, locale), line: lineOfModule(m),
+      id: m.id, t: t(m.title, locale), line: lineOfModule(m), ep: episodes[m.id],
       concepts: m.concepts.map((id) => ({ id, t: t(getConcept(id)!.title, locale), ...stationOf(id) })),
     })),
     };

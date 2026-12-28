@@ -5,7 +5,7 @@ import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { DIFF, LOCALES, m, t } from "@/lib/i18n";
 import { designCases } from "@/components/practice/designCase";
-import { allConcepts, checkItemsFor, conceptsOf, getConcept, getDomain, labsFor, neighbors, pathPosition, problemsFor, stationOf } from "@/lib/content";
+import { allConcepts, checkItemsFor, conceptsOf, episodeCards, getConcept, getDomain, labsFor, neighbors, pathPosition, problemsFor, stationOf } from "@/lib/content";
 import type { Concept } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 import { Lesson } from "@/components/lesson/Lesson";
@@ -14,6 +14,8 @@ import { CodeBlock } from "@/components/CodeBlock";
 import { Diagram } from "@/components/Diagram";
 import { DomainChip } from "@/components/Bits";
 import { Bullet, Station } from "@/components/Station";
+import { Stamp } from "@/components/series/Art";
+import { EpisodeNote } from "@/components/series/Note";
 import { ModuleLine } from "@/components/ModuleLine";
 import { ConceptEnd, MasteredDot } from "@/components/Mastered";
 import { Toc } from "@/components/Toc";
@@ -46,6 +48,7 @@ export default async function ConceptPage({ params }: P) {
   const d = getDomain(c.domain)!;
   const { prev, next } = neighbors(id);
   const pos = pathPosition(id);
+  const episode = pos ? episodeCards(locale)[pos.module.id] : undefined;
   // The rail lists the path module you're in (the same order as Hoy, Ruta and the next button).
   const siblings = pos ? pos.module.concepts.map(getConcept).filter((x): x is Concept => !!x) : conceptsOf(d.id);
   const related = c.related.map(getConcept).filter((x): x is NonNullable<typeof x> => !!x);
@@ -78,7 +81,7 @@ export default async function ConceptPage({ params }: P) {
       {/* The station's sign: which line and module you are on, the name and the idea in one sentence. */}
       <header className="sign concept-sign">
         <div className="sign-in">
-          <Station {...stationOf(id)} />
+          {episode ? <Link className="cs-stamp" href={`/${locale}/story/${episode.id}/`} tabIndex={-1} aria-hidden="true"><Stamp id={episode.id} line={episode.line} state="here" big /></Link> : <Station {...stationOf(id)} />}
           <div className="cs-copy">
             <div className="crumbs">
               <DomainChip id={d.id} locale={locale} />
@@ -106,6 +109,7 @@ export default async function ConceptPage({ params }: P) {
       </aside>
 
       <article className="concept">
+        {episode && pos?.index === 1 && <EpisodeNote ep={episode} locale={locale} />}
         {c.analogy && !c.lesson && <p className="analogy"><span>{L("analogy")}:</span> {t(c.analogy, locale)}</p>}
 
         {isCase && related.length > 0 && (
@@ -306,7 +310,7 @@ export default async function ConceptPage({ params }: P) {
           </ul>
         </section>
 
-        <ConceptEnd id={c.id} locale={locale} next={next ? { id: next.id, title: t(next.title, locale) } : null} />
+        <ConceptEnd id={c.id} locale={locale} next={next ? { id: next.id, title: t(next.title, locale) } : null} episode={episode} module={pos?.module.concepts ?? []} />
       </article>
 
       <KeyNav self={`/${locale}/c/${id}/`} prev={prev ? `/${locale}/c/${prev.id}/` : undefined} next={next ? `/${locale}/c/${next.id}/` : undefined} />

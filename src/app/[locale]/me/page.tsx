@@ -3,12 +3,13 @@ import type { Metadata } from "next";
 import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { m } from "@/lib/i18n";
-import { allConcepts } from "@/lib/content";
+import { albumSeasons, allConcepts } from "@/lib/content";
 import { MeBackup, MeStats } from "@/components/Me";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AccountRow } from "@/components/Account";
 import { Offline } from "@/components/Offline";
 import { Icon } from "@/components/Icon";
+import { AlbumCard } from "@/components/series/Album";
 import { LegalLinks } from "@/components/Legal";
 import { TargetCard } from "@/components/Role";
 
@@ -30,6 +31,7 @@ export default async function Me({ params }: P) {
       <header className="page-head plain"><div><h1>{es ? "Perfil" : "Profile"}</h1></div></header>
       <TargetCard locale={locale} />
       <MeStats locale={locale} total={allConcepts().length} />
+      <AlbumCard seasons={albumSeasons(locale)} locale={locale} />
       <Link className="me-card me-link" href={`/${locale}/library/`}>
         <span className="hub-label">{es ? "Biblioteca" : "Library"}</span>
         <strong>{es ? "Todos los temas, mapa, cheatsheet, preguntas y labs" : "Every topic, map, cheatsheet, questions and labs"}</strong>

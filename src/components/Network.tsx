@@ -1,5 +1,4 @@
 // The network as static SVG: every topic a line, every concept a station (src/lib/network.ts).
-// `art` is the same drawing without links or names, for the first visit.
 import type { Locale } from "@/lib/types";
 import { t } from "@/lib/i18n";
 import { getConcept, getDomains } from "@/lib/content";
@@ -31,19 +30,13 @@ const LABEL: Record<string, [which: 0 | 1, dx: number, dy: number, anchor?: "end
  *  Context Protocol (MCP)" → "MCP". */
 const short = (s: string) => { const acronym = s.match(/\(([A-Z]{2,5})\)$/); if (acronym) return acronym[1]; const x = s.replace(/^(Diseño|Design|Patrón|Pattern): /, "").replace(/ \(.*\)$/, "").replace(/: .*$/, ""); return x[0].toUpperCase() + x.slice(1); };
 
-export function Network({ locale, art }: { locale: Locale; art?: boolean }) {
+export function Network({ locale }: { locale: Locale }) {
   const domains = getDomains();
   const net = network(domains);
   const title = (id: string) => t(getConcept(id)!.title, locale);
   const lines = net.paths.map((p) => (
     <g key={p.line} data-line={p.line}><path className="net-case" d={p.d} /><path className="net-line" d={p.d} /></g>
   ));
-  if (art) return (
-    <svg className="net" viewBox={`0 0 ${NET.width} ${NET.height}`} aria-hidden="true">
-      {lines}
-      {net.stops.filter((s) => s.change).map((s) => <circle key={s.id} className="net-x" cx={s.x} cy={s.y} r="11" />)}
-    </svg>
-  );
   const changes = new Map(CHANGES.flatMap(([a, b, x, y]) => [[a, { x, y, d: `M${x} ${y - 11}A11 11 0 0 0 ${x} ${y + 11}Z` }], [b, { x, y, d: `M${x} ${y - 11}A11 11 0 0 1 ${x} ${y + 11}Z` }]]));
   return (
     <svg className="net" viewBox={`0 0 ${NET.width} ${NET.height}`} role="group" aria-label={locale === "es" ? "Mapa de conceptos" : "Concept map"}>

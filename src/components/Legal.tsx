@@ -4,7 +4,7 @@ import { Back } from "./Bits";
 
 // Privacy and terms in plain words. Every claim here is about what the code does today (src/lib/sync.ts,
 // src/lib/backup.ts, public/sw.js): change one, change the other, and move the date.
-export const LEGAL_DATE = { en: "December 22, 2026", es: "22 de diciembre de 2026" };
+export const LEGAL_DATE = { en: "December 28, 2026", es: "28 de diciembre de 2026" };
 const EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? "";
 const ISSUES = "https://github.com/gonzaloan/levelup/issues";
 

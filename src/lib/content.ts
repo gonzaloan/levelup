@@ -5,6 +5,7 @@ import type { Concept, Domain, I18n, Locale } from "./types";
 import type { PItem } from "./practice/types";
 import { flowWalk, sequenceWalk, type WalkGraph, type WalkStep } from "./diagram-walk";
 import { DRILL_KINDS, type DrillKind } from "./drills";
+import type { EpisodeCard, Line, Mood, Who } from "./series";
 
 const ROOT = process.cwd();
 const CONTENT = path.join(ROOT, "content");
@@ -240,3 +241,29 @@ export function getDrills(): Drill[] {
   return drills;
 }
 export const getDrill = (id: string) => getDrills().find((d) => d.id === id);
+
+/* The story (content/series.json, docs/specs/story.md): one episode per module, in path order. */
+interface RawLine { who: Who; mood?: Mood; say: I18n }
+interface RawEpisode { id: string; place: string; title: I18n; stamp: I18n; hook: RawLine; before: RawLine[]; guess: { who: Who; q: I18n; options: { t: I18n; re: RawLine }[] }; after: RawLine[] }
+interface RawSeries { company: { name: string; about: I18n }; cast: { id: Who; name: string; role: I18n; line: I18n }[]; seasons: { phase: string; title: I18n; about: I18n }[]; episodes: RawEpisode[] }
+let series: RawSeries | undefined;
+export const getSeries = (): RawSeries => (series ??= JSON.parse(fs.readFileSync(path.join(CONTENT, "series.json"), "utf8")) as RawSeries);
+const nameOf = (who: Who, locale: Locale) => (who === "you" ? { en: "You", es: "Tú" }[locale] : who === "new" ? { en: "Someone new", es: "Alguien nuevo" }[locale] : getSeries().cast.find((x) => x.id === who)?.name ?? "");
+const lineOf = (l: RawLine, locale: Locale): Line => ({ who: l.who, name: nameOf(l.who, locale), mood: l.mood ?? "calm", say: l.say[locale] });
+
+/** Every episode's card by module id: number, name, colour and the line that hooks you. */
+export function episodeCards(locale: Locale): Record<string, EpisodeCard> {
+  const byId = new Map(getSeries().episodes.map((e) => [e.id, e]));
+  return Object.fromEntries(getPath().flatMap((ph) => ph.modules).map((m, i) => { const e = byId.get(m.id)!; return [m.id, { id: m.id, no: i + 1, t: e.title[locale], line: lineOfModule(m), stamp: e.stamp[locale], hook: lineOf(e.hook, locale) }]; }));
+}
+/** An episode's scenes and guess, in one language. */
+export function episodeScenes(id: string, locale: Locale) {
+  const e = getSeries().episodes.find((x) => x.id === id);
+  return e && { place: e.place, before: e.before.map((l) => lineOf(l, locale)), after: e.after.map((l) => lineOf(l, locale)),
+    guess: { who: e.guess.who, name: nameOf(e.guess.who, locale), q: e.guess.q[locale], options: e.guess.options.map((o) => ({ t: o.t[locale], re: lineOf(o.re, locale) })) } };
+}
+/** The album's seasons: a phase each, with its episodes and their concepts. */
+export function albumSeasons(locale: Locale) {
+  const cards = episodeCards(locale);
+  return getPath().map((ph) => { const s = getSeries().seasons.find((x) => x.phase === ph.id)!; return { id: ph.id, t: s.title[locale], about: s.about[locale], episodes: ph.modules.map((m) => ({ ...cards[m.id], module: m.title[locale], concepts: m.concepts })) }; });
+}

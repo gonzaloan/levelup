@@ -19,6 +19,7 @@ detail one tap away. The study path answers one question first: "what do I do ne
   lists (`tools/offline-list.mjs` → `out/offline-<locale>.json`), then `tools/check-site.mjs`: a
   broken internal link or anchor fails the build.
 - `npm run diagrams` — re-render Mermaid → SVG (needs Chromium; outputs are committed).
+- `npm run art` — redraws the story's faces, places and stamps (`tools/art-lib.mjs` → `public/art`, committed).
 - `npm run links` — source-URL liveness (curl; 403s from bot-blocking sites are reported apart).
 - `npm run stale` — facts that age (vendor prices, spec versions, product status) with no date or a
   date older than 12 months: the list to re-verify. Advisory; `--strict` fails on undated prices.
@@ -88,11 +89,16 @@ detail one tap away. The study path answers one question first: "what do I do ne
   exactly one full solution and that every decision in it is needed.
 - `content/tech.json` — logos (CC0) of the tools and companies a concept mentions, drawn as static SVG at
   build time by `src/lib/visuals.ts`.
-- **The look** (`docs/specs/look.md`, read it before touching a screen): a metro network. A topic is a line
+- **The look** (`docs/specs/look.md`, read it before touching a screen): the post. A topic is a line
   (`data-line="<topic id>"` → `--line`, `--line-ink`; codes in `src/lib/lines.ts`), a concept is a numbered
-  station (`Station`, `Bullet` in `src/components/Station.tsx`), yellow only means "you are here / go".
-  `/graph` is the network map (`src/lib/network.ts`, hand-drawn routes; every change is a real `related`
-  pair) and Inicio shows your route (`src/lib/route-map.ts`). After a brand change: `node tools/make-og.mjs`.
+  stop (`Station`, `Bullet` in `src/components/Station.tsx`), a module is a stamp, yellow only means "this
+  way". `/graph` is the network map (`src/lib/network.ts`, hand-drawn routes; every change is a real
+  `related` pair). After a brand change: `node tools/make-og.mjs`.
+- **The story** (`docs/specs/story.md`): `content/series.json`, one episode of Recado per path module (same
+  id and order: a new module needs an episode and a stamp). `src/components/series/`, `/story`,
+  `/story/<module>`, state in `fg.series.v1` (`src/lib/series.ts`, local only; stamps are derived from
+  what is studied). Drawings: `tools/art-lib.mjs` → `npm run art` → `public/art` (committed, never
+  hand-edited; the gate fails if stale). It frames the lessons, never blocks them, and can be turned off.
 - `content/problems/<id>.json` — original coding problems per pattern (rules: `docs/PROBLEMS.md`),
   solved in the browser at `/practice/code`: Pyodide (MPL-2.0, self-hosted from node_modules into
   `public/pyodide/` by the build) runs in a module Web Worker (`public/py/worker.mjs`) with a 5 s

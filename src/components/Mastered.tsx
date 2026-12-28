@@ -7,6 +7,8 @@ import { learn, LEARN_XP, type StudyState } from "@/lib/practice/store";
 import { isToday } from "@/lib/today";
 import { Icon } from "./Icon";
 import { GoButton, GoLink } from "./Go";
+import { Letter, useLetter } from "./series/Note";
+import type { EpisodeCard } from "@/lib/series";
 
 type Status = "none" | "read" | "practiced" | "solid";
 export function statusOf(s: StudyState | null, id: string): Status {
@@ -52,9 +54,11 @@ export function LineDots({ ids, label }: { ids: string[]; label: string }) {
 /** End of a concept page: one primary step.
  *  Unread → "Done reading" (marks it, pays XP, and shows the reward right here).
  *  Learned today → back to today's mission (a full load, so Hoy opens at the top with its new count).
+ *  Last one of its module → the letter that closes the episode comes first (src/components/series).
  *  Read before → the next concept on the path. Read is never unset here: it would undo the day. */
-export function ConceptEnd({ id, locale, next }: { id: string; locale: Locale; next: Stop | null }) {
+export function ConceptEnd({ id, locale, next, episode, module = [] }: { id: string; locale: Locale; next: Stop | null; episode?: EpisodeCard; module?: string[] }) {
   const [s, update] = useStudyState();
+  const letter = useLetter(episode, module);
   const es = locale === "es";
   if (!s) return <nav className="concept-end" aria-busy="true" />;
   const read = !!s.read[id];
@@ -66,8 +70,9 @@ export function ConceptEnd({ id, locale, next }: { id: string; locale: Locale; n
           title={es ? "Listo, lo leí" : "Done reading"} sub={es ? `+${LEARN_XP} XP · entra a tu repaso` : `+${LEARN_XP} XP · joins your review`} />
       )}
       {today && <p className="ce-done" role="status"><Icon name="check" size={16} /> {es ? `Lo aprendiste hoy (+${LEARN_XP} XP). Ya está en tu repaso.` : `Learned today (+${LEARN_XP} XP). It's in your review now.`}</p>}
-      {today && <GoLink className="ce-go" reload href={`/${locale}/`} icon="right" title={es ? "Seguir con tu día" : "Continue your day"} sub={es ? "Tu misión de hoy" : "Today's mission"} />}
-      {read && !today && next && <GoLink className="ce-go" href={`/${locale}/c/${next.id}/`} icon="right" title={es ? "Siguiente en tu ruta" : "Next on your path"} sub={next.title} />}
+      {read && letter && episode && <Letter ep={episode} locale={locale} />}
+      {today && !letter && <GoLink className="ce-go" reload href={`/${locale}/`} icon="right" title={es ? "Seguir con tu día" : "Continue your day"} sub={es ? "Tu misión de hoy" : "Today's mission"} />}
+      {read && !today && !letter && next && <GoLink className="ce-go" href={`/${locale}/c/${next.id}/`} icon="right" title={es ? "Siguiente en tu ruta" : "Next on your path"} sub={next.title} />}
       {(today || !read) && next && <Link className="link-btn ce-next" href={`/${locale}/c/${next.id}/`}>{es ? "Siguiente concepto" : "Next concept"}: {next.title} <Icon name="right" size={14} /></Link>}
     </nav>
   );

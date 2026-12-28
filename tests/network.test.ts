@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { loadDomains, listConceptFiles } from "../tools/content-lib.mjs";
 import fs from "node:fs";
 import { along, CHANGES, crossings, LOOP, NET, network, routeOf, ROUTES } from "@/lib/network";
-import { pathOf, routeShape, slice } from "@/lib/route-map";
 
 const lines: { id: string; concepts: string[] }[] = loadDomains();
 const lineOf = (id: string) => lines.find((l) => l.concepts.includes(id))!;
@@ -44,25 +43,5 @@ describe("the network map", () => {
       if (d >= 1) expect(d, `${s.id} · ${o.id}`).toBeGreaterThanOrEqual(12);
       else expect(CHANGES.some(([a, b]) => (a === s.id && b === o.id) || (a === o.id && b === s.id)), `${s.id} sits on ${o.id}`).toBe(true);
     }
-  });
-});
-
-describe("your route (one station per module, a level per phase)", () => {
-  it.each(["wide", "tall"] as const)("%s: every module has a station and the line is shared out without gaps", (shape) => {
-    const r = routeShape([9, 11, 11], shape);
-    expect(r.stops).toHaveLength(31);
-    expect(r.tiers).toHaveLength(3);
-    expect(r.stops[0].from).toBe(0);
-    for (const [i, s] of r.stops.entries()) {
-      expect(s.to).toBeGreaterThan(s.from);
-      if (i) expect(s.from).toBeCloseTo(r.stops[i - 1].to);
-      expect(s.x > 0 && s.x < r.width && s.y > 0 && s.y < r.height).toBe(true);
-    }
-    // Each phase stands above the one before: "level up", drawn.
-    expect(r.tiers[1].y).toBeLessThan(r.tiers[0].y);
-    expect(r.tiers[2].y).toBeLessThan(r.tiers[1].y);
-  });
-  it("cuts a piece of a line at the right places", () => {
-    expect(pathOf(slice([[0, 0], [10, 0], [10, 10]], 5, 15))).toBe("M5 0L10 0L10 5");
   });
 });

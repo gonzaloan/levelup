@@ -3,8 +3,8 @@ import fs from "node:fs";
 
 // Derived from the data, never hardcoded: a new topic must not break the suite.
 const DOMAINS: { id: string; concepts: string[] }[] = JSON.parse(fs.readFileSync("content/domains.json", "utf8"));
-const PATH: string[] = (JSON.parse(fs.readFileSync("content/path.json", "utf8")) as { phases: { modules: { concepts: string[] }[] }[] })
-  .phases.flatMap((p) => p.modules.flatMap((m) => m.concepts));
+const MODULES = (JSON.parse(fs.readFileSync("content/path.json", "utf8")) as { phases: { modules: { id: string; concepts: string[] }[] }[] }).phases.flatMap((p) => p.modules);
+const PATH: string[] = MODULES.flatMap((m) => m.concepts);
 
 const PRACTICES: { id: string; route: string }[] = JSON.parse(fs.readFileSync("content/practices.json", "utf8"));
 const readDir = <T,>(dir: string): T[] => fs.readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(`${dir}/${f}`, "utf8")));
@@ -1086,11 +1086,58 @@ test("home: the first question is the role; two taps set it, and the home shows 
   await expect(page.locator(".pt-role")).toContainText(role.title.en);
 });
 
+test("the story: the last concept of a module brings a letter, a stamp and the next episode; it can be turned off", async ({ page }) => {
+  const [first, second] = MODULES, last = first.concepts.at(-1)!;
+  await page.addInitScript((ids) => {
+    if (localStorage.getItem("fg.study.v1")) return;
+    localStorage.setItem("fg.ask.v1", "skip");
+    localStorage.setItem("fg.study.v1", JSON.stringify({ v: 1, cards: {}, days: {}, read: Object.fromEntries(ids.map((id) => [id, Date.now() - 864e5])) }));
+  }, first.concepts.slice(0, -1));
+  // One to go: the letter is there, closed, and says so.
+  await page.goto(`/en/story/${first.id}/`);
+  await expect(page.locator("#after")).toContainText("One concept to go");
+  await page.goto(`/en/c/${last}/`);
+  await page.locator(".concept-end .ce-mark").click();
+  await page.getByRole("link", { name: /Open the letter/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/en/story/${first.id}/#after$`));
+  await page.locator("#after").getByRole("button", { name: "Show the whole scene" }).click();
+  await expect(page.locator("#after")).toContainText("A new stamp for your album");
+  await expect(page.locator("#after .go")).toHaveAttribute("href", `/en/story/${second.id}/`);
+  // Today comes the review. The next morning the next module opens with its episode, and the album counts the stamp.
+  await page.goto("/en/");
+  await expect(page.locator(".today-go")).toHaveAttribute("href", /mode=daily/);
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("fg.study.v1")!); for (const id in s.read) s.read[id] -= 864e5; localStorage.setItem("fg.study.v1", JSON.stringify(s)); });
+  await page.goto("/en/");
+  await expect(page.locator(".today-go")).toHaveAttribute("href", `/en/story/${second.id}/`);
+  await expect(page.locator("main")).toContainText(`1 of ${MODULES.length} stamps`);
+  await page.goto("/en/story/");
+  await expect(page.locator("main li a[href*='/story/']")).toHaveCount(MODULES.length);
+  // Turned off: Home and the path go straight to the concepts.
+  await page.getByRole("checkbox", { name: /Show the story/ }).uncheck();
+  await page.goto("/en/");
+  await expect(page.locator(".today-go")).toHaveAttribute("href", `/en/c/${second.concepts[0]}/`);
+  await expect(page.locator("#album")).toHaveCount(0);
+});
+
+test("roles: every card uses its width", async ({ page }) => {
+  await page.goto("/en/roles/");
+  for (const card of await page.locator(".role-card").all()) {
+    const [box, text] = [await card.boundingBox(), await card.locator(".pc-text").boundingBox()];
+    expect(text!.width).toBeGreaterThan(box!.width * 0.7);
+  }
+});
+
 test("day one: Today → learn a concept → back to Today at 1/3, review unlocked, XP and a streak", async ({ page }) => {
   await page.goto("/en/");
   await page.locator(".ask-skip").click(); // no role: the path's own order
   await expect(page.locator(".today-count")).toHaveText("0/3");
+  // A new module opens with its episode: a scene, a guess, and the way to the first concept.
   await page.locator(".today-go").click();
+  await expect(page).toHaveURL(new RegExp(`/en/story/${MODULES[0].id}/$`));
+  await page.getByRole("button", { name: "Go on" }).click();
+  await page.getByRole("button", { name: "Show the whole scene" }).click();
+  await page.getByRole("group", { name: "Your guess" }).getByRole("button").first().click();
+  await page.locator("main .go").first().click();
   await expect(page).toHaveURL(new RegExp(`/en/c/${PATH[0]}/$`));
   // "Check yourself" comes before everything folded.
   const order = await page.evaluate(() => [...document.querySelectorAll("#how, #check, #deeper")].map((e) => e.id));
