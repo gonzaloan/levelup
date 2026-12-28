@@ -37,6 +37,7 @@ import { Closet, Council, Doors, Doorway, Drawers, Errand, Heirs, Mirrors, Offic
 import { AsOf, Bake, Counter, Dials, Feed, Labels, Pipes, Shift, Twins, Upkeep } from "./Ops";
 import { Boost, Clues, Curve, Develop, Downhill, Duel, Fences, Nights, Party, Shelf, Stalls, Stencil, Umbrella } from "./Learn";
 import { Gate, Highlight, Inspect, League, Pages, Peek, Sift, Streak, Tally, Tune } from "./Trust";
+import { Airport, Faults, Jury, Parade, Resume, Toys } from "./Work";
 import s from "./lesson.module.css";
 
 export function Lesson({ steps, locale }: { steps: LessonStep[]; locale: Locale }) {
@@ -121,6 +122,12 @@ function Show({ show, locale }: { show: NonNullable<LessonStep["show"]>; locale:
     case "bridge": return <Bridge locale={locale} />;
     case "crash": return <Crash steps={show.steps.map(named)} locale={locale} />;
     case "screen": return <Screen goal={t(show.goal, locale)} shots={show.shots.map((x) => ({ ...x, items: x.items.map(named) }))} done={t(show.done, locale)} locale={locale} />;
+    case "parade": return <Parade pieces={show.pieces.map((p) => ({ ...p, what: p.what[locale] }))} fresh={show.fresh} limit={show.limit} locale={locale} />;
+    case "airport": return <Airport days={show.days} leave={show.leave} need={show.need} locale={locale} />;
+    case "faults": return <Faults list={show.list.map((x) => ({ ...x, what: x.what[locale] }))} locale={locale} />;
+    case "toys": return <Toys floor={show.floor} speed={show.speed} hour={show.hour} coin={show.coin} locale={locale} />;
+    case "resume": return <Resume notes={show.notes.map((n) => ({ ...n, text: n.text[locale] }))} time={show.time} locale={locale} />;
+    case "jury": return <Jury singers={show.singers.map((x) => ({ who: x.who[locale], marks: x.marks }))} judges={show.judges.map((x) => x[locale])} pull={show.pull} locale={locale} />;
     case "chef": return <Chef days={show.days} mine={show.mine} cooks={show.cooks} each={show.each} more={show.more} locale={locale} />;
     case "motto": return <Motto wish={show.wish[locale]} rule={show.rule[locale]} cases={show.cases.map((c) => ({ q: c.q[locale], answer: c.answer?.[locale] }))} minutes={show.minutes} locale={locale} />;
     case "blueprint": return <Blueprint people={show.people.map((p) => ({ ...p, who: p.who[locale], sees: p.sees[locale] }))} locale={locale} />;

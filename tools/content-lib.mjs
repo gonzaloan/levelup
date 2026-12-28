@@ -378,6 +378,18 @@ function lessonStep(f, x, t, list, E) {
     if (!(s.tries >= 3 && s.tries <= 6)) E(`${f}.show.tries: want 3-6`);
   } else if (s?.kind === "sift") {
     if (!(s.n === 200 && s.bad?.length === 3 && s.bad[0] === 0 && s.bad[2] <= 100 && s.catches > 50 && s.clears > 50) || !rising(s.bad)) E(`${f}.show: want 200 people, three rising counts from 0, and how often it's right`);
+  } else if (s?.kind === "parade") {
+    s.pieces?.forEach((p, k) => t(`${f}.show.pieces[${k}].what`, p.what, { max: 4, es: false })); const sum = s.pieces?.reduce((a, p) => a + p.weeks, 0), before = s.pieces?.slice(0, s.fresh).reduce((a, p) => a + p.weeks, 0); if (s.pieces?.length !== 4 || s.fresh !== 3 || !(sum <= s.limit) || !(sum + before > s.limit)) E(`${f}.show: want four pieces, the new one last; in time if it goes first, late if it doesn't`);
+  } else if (s?.kind === "airport") {
+    const ok = (m) => s.days.filter((d) => d <= m).length; if (s.days?.length !== 10 || s.leave?.length !== 3 || !(ok(s.leave[0]) < s.need) || !(ok(s.leave[1]) >= s.need && ok(s.leave[1]) < 10) || ok(s.leave[2]) !== 10) E(`${f}.show: want ten days and three times to leave: too late, nearly always in time, and always`);
+  } else if (s?.kind === "faults") {
+    s.list?.forEach((x, k) => t(`${f}.show.list[${k}].what`, x.what, { max: 5, es: false })); if (s.list?.length !== 3 || new Set(s.list.map((x) => x.cost / x.days)).size !== 3 || s.list.reduce((m, x) => (x.cost > m.cost ? x : m)) === s.list.reduce((m, x) => (x.cost / x.days > m.cost / m.days ? x : m))) E(`${f}.show.list: want three; the one that costs most a day isn't the one to start with`);
+  } else if (s?.kind === "toys") {
+    if (!(s.floor > 0 && s.speed > 0 && s.coin > 0) || !(s.speed * s.hour > s.floor * 3) || !(s.floor / s.speed < s.hour / 2)) E(`${f}.show: want a room that's soon tidied, and many more toys paid for than there are`);
+  } else if (s?.kind === "resume") {
+    s.notes?.forEach((n, k) => t(`${f}.show.notes[${k}].text`, n.text, { max: 12, es: false })); const keys = s.notes?.filter((n) => n.key) ?? [], sum = (v) => v.reduce((a, n) => a + n.minutes, 0); if (!(s.notes?.length >= 5 && s.notes.length <= 7) || keys.length !== 2 || !(sum(s.notes) > s.time) || !(sum(keys) < s.time) || !(sum(s.notes.slice(0, s.notes.indexOf(keys[0]) + 1)) > s.time)) E(`${f}.show: want 5-7 remarks, two that matter; read in order, there's no time to reach them`);
+  } else if (s?.kind === "jury") {
+    s.judges?.forEach((x, k) => t(`${f}.show.judges[${k}]`, x, { max: 4, es: false })); const mean = (m, first) => m.reduce((a, x, k) => a + (first === null || k === first ? x : x + (m[first] - x) * s.pull), 0) / m.length; if (s.singers?.length !== 2 || s.judges?.length !== 4 || s.singers.some((x) => x.marks?.length !== 4) || !(mean(s.singers[0].marks, 0) > mean(s.singers[1].marks, 0)) || !(mean(s.singers[1].marks, null) > mean(s.singers[0].marks, null))) E(`${f}.show: want two singers and four judges; the first wins only when the first judge speaks before the others`);
   } else if (s?.kind === "chef") {
     const run = (days, teach) => { let n = 0; for (let d = 0; d < days; d++) n += (d < teach ? 0 : s.mine) + Math.min(d, teach) * s.more; return n; }; if (s.days?.length !== 2 || !(run(s.days[0], 0) > run(s.days[0], s.cooks)) || !(run(s.days[1], s.cooks) > run(s.days[1], 0))) E(`${f}.show: want two lengths; cooking wins the short one and teaching the long one`);
   } else if (s?.kind === "motto") {

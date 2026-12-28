@@ -190,6 +190,8 @@ before its diagram.
 - **About deciding:** `motto` (a rule that says no), `blueprint` (who hasn't seen the plan?), `oddities` (read the note first), `tattoo` (think over what
   can't be undone), `moped` (count everything), `mess` (what you trip over, not what's ugly), `robot` (multiply the marks), `gps` (against somebody without
   it), `lemonade` (what each one costs).
+- **About getting work done:** `parade` (the piece nobody's ever made goes first), `airport` (a number, and how sure you are), `faults` (what waiting
+  costs ÷ how long it takes), `toys` (pay for a number and you get the number), `resume` (what's serious goes first), `jury` (write before talking).
 - In a row of steps (`chips`), `at` is where you are now; `mark` is red, only for something that goes wrong.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.

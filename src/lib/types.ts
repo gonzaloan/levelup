@@ -115,6 +115,12 @@ export interface LessonStep {
     | { kind: "tally"; cases: { label: I18n; answers: string[]; right: string; note: I18n }[] }
     | { kind: "tune"; rows: I18n[]; cols: I18n[]; mine: number[][]; others: number[][]; tries: number }
     | { kind: "sift"; n: number; bad: number[]; catches: number; clears: number }
+    | { kind: "parade"; pieces: { what: I18n; weeks: number }[]; fresh: number; limit: number }
+    | { kind: "airport"; days: number[]; leave: number[]; need: number }
+    | { kind: "faults"; list: { what: I18n; cost: number; days: number }[] }
+    | { kind: "toys"; floor: number; speed: number; hour: number; coin: number }
+    | { kind: "resume"; notes: { text: I18n; minutes: number; key: boolean }[]; time: number }
+    | { kind: "jury"; singers: { who: I18n; marks: number[] }[]; judges: I18n[]; pull: number }
     | { kind: "chef"; days: number[]; mine: number; cooks: number; each: number; more: number }
     | { kind: "motto"; wish: I18n; rule: I18n; cases: { q: I18n; answer?: I18n }[]; minutes: number }
     | { kind: "blueprint"; people: { who: I18n; sees: I18n; costs: number }[] }

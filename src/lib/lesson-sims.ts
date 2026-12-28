@@ -1612,3 +1612,42 @@ export type Piece = { secs: number; tells: "where" | "mine" | "did" | "end" | "l
 export function tale(pieces: Piece[], kept: number[]): { secs: number; told: string[] } {
   const on = pieces.filter((_, k) => kept.includes(k)); return { secs: on.reduce((a, p) => a + p.secs, 0), told: on.flatMap((p) => p.tells ?? []) };
 }
+
+/** A parade float in pieces. One piece is new to everybody, and its size changes the ones already made: those are made again. Weeks in which each is ready, and in all. */
+export function parade(weeks: number[], fresh: number, order: number[]): { ends: number[]; again: number; total: number } {
+  let at = 0;
+  const ends = order.map((k) => (at += weeks[k])), again = order.slice(0, order.indexOf(fresh)).reduce((a, k) => a + weeks[k], 0);
+  return { ends, again, total: at + again };
+}
+
+/** You leave so many minutes before. On how many of those days would you have arrived in time, and how long would you have waited, on average? */
+export function airport(days: number[], minutes: number): { ok: number; wait: number } {
+  const good = days.filter((d) => d <= minutes);
+  return { ok: good.length, wait: good.length ? good.reduce((a, d) => a + minutes - d, 0) / good.length : 0 };
+}
+
+export type Fault = { cost: number; days: number };
+/** Each broken thing costs you so much a day until it's repaired, and you repair them one by one. What do you lose, in this order? */
+export function faults(list: Fault[], order: number[]): { ends: number[]; total: number } {
+  let at = 0;
+  const ends = order.map((k) => (at += list[k].days));
+  return { ends, total: order.reduce((a, k, i) => a + list[k].cost * ends[i], 0) };
+}
+
+/** What a child does when you pay for toys picked up, for minutes tidying, or when you just look at the room together. */
+export function toys(floor: number, speed: number, hour: number, by: "toys" | "minutes" | "room"): { picked: number; minutes: number; left: number } {
+  if (by === "toys") return { picked: speed * hour, minutes: hour, left: floor }; // what's picked up is dropped again, to pick it up once more
+  return { picked: floor, minutes: by === "minutes" ? hour * 2 : Math.round(floor / speed), left: 0 };
+}
+
+export type Remark = { minutes: number; key: boolean };
+/** Your friend corrects what you say, in the order you say it, until there's no time left. What gets corrected? */
+export function resume(notes: Remark[], order: number[], time: number): number[] {
+  let at = 0;
+  return order.filter((k) => (at += notes[k].minutes) <= time);
+}
+
+/** Marks said out loud: whoever comes after the first moves so far towards that mark. With `first` null, each one writes before anybody talks. */
+export function jury(marks: number[], first: number | null, pull: number): number[] {
+  return marks.map((m, k) => (first === null || k === first ? m : m + (marks[first] - m) * pull));
+}

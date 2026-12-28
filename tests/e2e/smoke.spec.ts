@@ -346,6 +346,25 @@ test("the lessons about bigger agents can be played: table, crew, drafts, plan, 
   await expect(step(0)).toContainText("would have been a single call");
 });
 
+test("the lessons about getting work done can be played: a parade, a plane, repairs, toys, a CV, a contest", async ({ page }) => {
+  const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
+  const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
+  const says = (i: number, text: string) => expect(step(i)).toContainText(text);
+  await page.goto("/en/c/leading-projects/");
+  await says(0, "3 of 4 ready. How well it's going!"); await press(0, "The end"); await says(0, "5 weeks late."); await press(0, "The motor: nobody's ever made it"); await says(0, "Ready, with 1 week to spare.");
+  await page.goto("/en/c/planning-estimation/");
+  await says(0, "5 times of 10."); await press(0, "60 min before"); await says(0, "8 times of 10, and a coffee."); await press(0, "95 min before"); await says(0, "you'd be there 41 minutes early");
+  await page.goto("/en/c/prioritization/");
+  for (const what of [/^The roof/, /^The fridge/, /^The bike/]) await press(0, what); await says(0, "$350. There's a better order.");
+  await press(0, "Again"); for (const what of [/^The fridge/, /^The roof/, /^The bike/]) await press(0, what); await says(0, "$280. It can't be less.");
+  await page.goto("/en/c/engineering-metrics/");
+  await says(0, "60 toys! A record!"); await press(0, "10 cents for each minute tidying"); await says(0, "2 hours, for one room."); await press(0, "Nothing: you look at the room together"); await says(0, "12 minutes, and it's tidy.");
+  await page.goto("/en/c/code-review/");
+  await says(0, "It goes out as it was."); await press(0, "All of it, as you come across it"); await says(0, "3 things corrected."); await press(0, "First what can't go out like that"); await says(0, "Now they can call.");
+  await page.goto("/en/c/hiring-interviews/");
+  await says(0, "Leo wins."); await press(0, "Out loud. The new judge starts"); await says(0, "Vera wins. Now they copy the new judge."); await press(0, "Each one writes first, then they talk"); await says(0, "Now there are four opinions.");
+});
+
 test("the lessons about leading can be played: a kitchen, neighbours, a mechanic, a leak, friends, a story", async ({ page }) => {
   const step = (i: number) => page.locator("#lesson > ol > li").nth(i);
   const press = (i: number, name: string | RegExp) => step(i).getByRole("button", { name, exact: true }).click();
