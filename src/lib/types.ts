@@ -121,6 +121,12 @@ export interface LessonStep {
     | { kind: "calculator"; sums: number; minutes: number; hand: number; trust: number; check: number; slips: number }
     | { kind: "fair"; jobs: { what: I18n; minutes: number; points: number; need?: I18n }[]; time: number; fine: number; first: number[] }
     | { kind: "catsitter"; pieces: { what: I18n; ask: I18n }[]; gap: number }
+    | { kind: "trial"; weeks: number[]; bar: number; price: number }
+    | { kind: "showing"; pieces: { what: I18n; mins: number; theirs: boolean }[]; stays: number }
+    | { kind: "books"; every: number[] }
+    | { kind: "kitchen"; homes: number[]; hours: number; slow: number }
+    | { kind: "funnel"; people: number; steps: { what: I18n; pass: number }[]; fixes: { what: I18n; step: number; to: number }[]; worth: number; cost: number }
+    | { kind: "bikes"; kids: number; hour: number; talk: number[]; each: number }
     | { kind: "parade"; pieces: { what: I18n; weeks: number }[]; fresh: number; limit: number }
     | { kind: "airport"; days: number[]; leave: number[]; need: number }
     | { kind: "faults"; list: { what: I18n; cost: number; days: number }[] }

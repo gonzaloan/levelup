@@ -7,21 +7,22 @@ Live: https://levelup.skillrealm.dev
 
 ## What's inside
 
-- **16 topics, ~275 concepts**, in study order: coding interview patterns (20, from hash maps to
+- **16 topics, ~300 concepts**, in study order: coding interview patterns (20, from hash maps to
   trees, greedy and class design) · distributed systems and building blocks · classic system design
   (feed, chat, payments, KV store, ride hailing, rate limiter, message queue, leaderboard…) ·
   LLM fundamentals · prompting & context engineering · RAG · agents · evals · fine-tuning ·
   inference & cost · security & governance · AI architecture · AI system-design cases · ML
-  foundations · MLOps · Staff/Principal leadership and execution.
+  foundations · MLOps · Staff/Principal leadership and execution, including taking a pilot to production with a
+  customer.
 - **Study path:** one big "next step", three phases, modules folded except the one you are in.
-- **Labs you can touch (13), animated:** loops in motion (code running line by line, every step a
+- **Labs you can touch, animated:** loops in motion (code running line by line, every step a
   square, the shape is the Big-O), a Big-O race on a log clock, back-of-the-envelope calculator,
   latency ladder you can "feel", sliding window stepper, consistent hashing ring where moved keys
   glide to their new owner, rate limiters with tokens dripping and requests bouncing, quorums with
   messages and acks in flight, cache hit ratio (a live LRU), utilization vs latency (a live M/M/c
   queue), Bloom filter beams, GPU memory (weights + KV cache) and a sampling playground. Each
   concept links its lab; motion respects "reduce motion".
-- **Interview practice beyond reading:** ~150 Python coding problems across 19 patterns that you
+- **Interview practice beyond reading:** more than 450 Python coding problems, for patterns and for most concepts, that you
   solve and test in the browser (Pyodide, no server) with graded hints, online-judge style time
   limits on a large input (brute force doesn't pass), spaced re-solving from memory (3, 7, 16, 35,
   75 days), a mock coding interview (two problems, 45 minutes, no hints), a timed 45-minute system design round with a rubric, and a STAR story bank

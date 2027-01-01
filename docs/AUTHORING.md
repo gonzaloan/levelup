@@ -193,6 +193,8 @@ Gold: `content/concepts/coding/sliding-window.json`. Every concept has one: the 
   costs ÷ how long it takes), `toys` (pay for a number and you get the number), `resume` (what's serious goes first), `jury` (write before talking).
 - **About the interview itself:** `treehouse` (tell what you decided), `chilly` (ask before you buy), `camping` (what's serious, not your taste),
   `calculator` (look at what it says), `fair` (what's needed first, and stop on time), `catsitter` (each thing left out is a question).
+- **About working with a customer:** `trial` (agree on the number first), `showing` (the last thing first), `books` (one owner for each thing),
+  `kitchen` (your kitchen or theirs), `funnel` (mend where they leave), `bikes` (whoever's learned it teaches).
 - In a row of steps (`chips`), `at` is where you are now; `mark` is red, only for something that goes wrong.
 - Games show plain text: no backticks, `**` or `[[links]]` inside `show`.
 - A box, a tray item or a label can be one text for both languages or `{ en, es }`.

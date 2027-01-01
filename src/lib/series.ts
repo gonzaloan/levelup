@@ -38,7 +38,7 @@ export const GEAR = [
   { at: 14, en: "a cap", es: "una gorra" },
   { at: 20, en: "a tie", es: "una corbata" },
   { at: 26, en: "a medal", es: "una medalla" },
-  { at: 31, en: "a crown", es: "una corona" },
+  { at: 32, en: "a crown", es: "una corona" },
 ] as const;
 /** How many things Pío wears after `closed` episodes, and the next one to earn. */
 export const gearOf = (closed: number) => ({ n: GEAR.filter((g) => closed >= g.at).length, next: GEAR.find((g) => closed < g.at) ?? null });

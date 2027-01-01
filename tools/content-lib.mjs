@@ -391,6 +391,19 @@ function lessonStep(f, x, t, list, E) {
     s.jobs?.forEach((j, k) => { t(`${f}.show.jobs[${k}].what`, j.what, { max: 9, es: false }); if (j.need) t(`${f}.show.jobs[${k}].need`, j.need, { max: 25 }); }); const best = s.jobs?.filter((j) => j.need) ?? [], sum = (v, x) => v.reduce((a, j) => a + j[x], 0); if (s.jobs?.length !== 6 || sum(best, "points") !== 100 || !(sum(best, "minutes") <= s.time) || s.jobs.some((j) => !j.need && sum(best, "minutes") + j.minutes <= s.time) || !(sum(s.jobs, "points") - s.fine < 100) || !(s.first?.length >= 1) || sum(s.first.map((k) => s.jobs[k]), "minutes") > s.time) E(`${f}.show: want six jobs; the ones that are needed add up to 100 and fit, and nothing else fits with them`);
   } else if (s?.kind === "catsitter") {
     s.pieces?.forEach((p, k) => { t(`${f}.show.pieces[${k}].what`, p.what, { max: 12, es: false }); t(`${f}.show.pieces[${k}].ask`, p.ask, { max: 8, es: false }); }); if (!(s.pieces?.length >= 3 && s.pieces.length <= 5) || !(s.gap > 0)) E(`${f}.show: want 3-5 things a message needs, each with the question it saves`);
+  } else if (s?.kind === "trial") {
+    if (!(s.weeks?.length >= 3 && s.weeks.length <= 5) || !(s.weeks[0] >= s.bar && s.weeks.at(-1) < s.bar) || !(s.price > 0)) E(`${f}.show: want 3-5 weeks: the first passes the number, and the last doesn't`);
+  } else if (s?.kind === "showing") {
+    s.pieces?.forEach((p, k) => t(`${f}.show.pieces[${k}].what`, p.what, { max: 8, es: false })); const own = s.pieces?.find((p) => p.theirs), rest = s.pieces?.filter((p) => !p.theirs) ?? []; if (s.pieces?.length !== 4 || rest.length !== 3 || !(own.mins < s.stays) || !(own.mins + Math.max(...rest.map((p) => p.mins)) > s.stays)) E(`${f}.show: want four things to show, just one of them theirs; it fits if it goes first, and not after the longest`);
+  } else if (s?.kind === "books") {
+    if (!(s.every?.length === 3 && s.every[0] === 7 && s.every[2] === 0)) E(`${f}.show.every: want once a week, something in between, and at once (0)`);
+  } else if (s?.kind === "kitchen") {
+    if (!(s.homes?.length === 3 && s.homes[0] === 1 && s.hours > 0 && s.slow > 1 && s.homes[1] >= s.slow) || !rising(s.homes)) E(`${f}.show: want three rising numbers of homes from 1, and some that are slow to read from the second on`);
+  } else if (s?.kind === "funnel") {
+    s.steps?.forEach((x, k) => t(`${f}.show.steps[${k}].what`, x.what, { max: 6, es: false })); s.fixes?.forEach((x, k) => t(`${f}.show.fixes[${k}].what`, x.what, { max: 9, es: false }));
+    const end = (fix) => s.steps.reduce((a, x, k) => (a * (fix?.step === k ? fix.to : x.pass)) / 100, s.people) * s.worth - s.cost; if (s.steps?.length !== 3 || s.fixes?.length !== 3 || !(end() < 0) || s.fixes.filter((x) => end(x) > 0).length !== 1 || !(end(s.fixes[2]) > 0) || s.fixes.some((x) => !(x.to > s.steps[x.step]?.pass))) E(`${f}.show: want three steps and three changes, and only the last change to pay for itself`);
+  } else if (s?.kind === "bikes") {
+    if (!(s.talk?.length === 2 && s.talk[0] > s.talk[1] && s.talk[0] + 2 * s.each > s.hour) || !((s.hour - s.talk[1]) / s.each < s.kids) || !(2 ** Math.floor((s.hour - s.talk[1]) / s.each) > s.kids)) E(`${f}.show: want two lengths of talk: after the long one there's time for one child, and after the short one for all only if they help each other`);
   } else if (s?.kind === "parade") {
     s.pieces?.forEach((p, k) => t(`${f}.show.pieces[${k}].what`, p.what, { max: 4, es: false })); const sum = s.pieces?.reduce((a, p) => a + p.weeks, 0), before = s.pieces?.slice(0, s.fresh).reduce((a, p) => a + p.weeks, 0); if (s.pieces?.length !== 4 || s.fresh !== 3 || !(sum <= s.limit) || !(sum + before > s.limit)) E(`${f}.show: want four pieces, the new one last; in time if it goes first, late if it doesn't`);
   } else if (s?.kind === "airport") {

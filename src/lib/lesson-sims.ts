@@ -1683,3 +1683,51 @@ export function fair(jobs: { minutes: number; points: number }[], chosen: number
 export function catsitter(pieces: number, said: number[], gap: number): number {
   return (pieces - said.length) * gap;
 }
+
+/** Something on loan for a few weeks. Is there a number agreed on before, and which week do you look at? With no number, nobody decides anything. */
+export function trial(weeks: number[], bar: number | null, look: "first" | "last"): { uses: number; keep: boolean | null } {
+  const uses = weeks[look === "first" ? 0 : weeks.length - 1];
+  return { uses, keep: bar === null ? null : uses >= bar };
+}
+
+/** You show things in some order to somebody who leaves after a while. Which ones did they see to the end? */
+export function showing(mins: number[], order: number[], stays: number): number[] {
+  let at = 0;
+  return order.filter((k) => (at += mins[k]) <= stays);
+}
+
+/** One person's card in two address books, for a week. On Tuesday morning somebody writes the new phone in the first; that afternoon somebody else
+ * corrects the street in the second. They're copied every so many days (0: at once). Without an owner for each thing, the card written last wins whole. */
+export function books(every: number, owner: boolean): { phone: boolean; street: boolean; wrong: number } {
+  const a = { phone: false, street: false, at: 0 }, b = { ...a };
+  const copy = () => {
+    if (owner) { b.phone = a.phone; a.street = b.street; }
+    else if (a.at > b.at) Object.assign(b, a);
+    else Object.assign(a, b);
+  };
+  let wrong = 0;
+  for (let day = 1; day <= 7; day++) {
+    if (day === 2) { Object.assign(a, { phone: true, at: 1 }); if (!every) copy(); Object.assign(b, { street: true, at: 2 }); if (!every) copy(); }
+    if (day > 1 && !(a.phone && a.street && b.phone && b.street)) wrong++;
+    if (every && day % every === 0) copy(); // at night, once the day's over
+  }
+  return { phone: a.phone && b.phone, street: a.street && b.street, wrong };
+}
+
+/** You cook for several homes and a recipe needs correcting: in your kitchen, going to each of theirs, or leaving a sheet that some take a while to read. */
+export function kitchen(homes: number, way: "mine" | "visit" | "leaflet", hours: number, slow: number): { hours: number; leaves: boolean; old: number } {
+  return { hours: way === "visit" ? hours * homes : hours, leaves: way === "mine", old: way === "leaflet" ? Math.floor(homes / slow) : 0 };
+}
+
+/** Of so many people, how many get past each step; `fix` makes one step easier. */
+export function funnel(people: number, rates: number[], fix: { step: number; to: number } | null): number[] {
+  let left = people;
+  return rates.map((r, k) => Math.round((left *= (fix?.step === k ? fix.to : r) / 100)));
+}
+
+/** So many children and one hour: first you talk, then each one needs a few minutes with somebody holding the saddle. With `help`, whoever can already ride holds one too. */
+export function bikes(kids: number, hour: number, talk: number, each: number, help: boolean): { ride: number; minutes: number } {
+  let ride = 0, minutes = talk;
+  while (ride < kids && minutes + each <= hour) { ride = Math.min(kids, ride + 1 + (help ? ride : 0)); minutes += each; }
+  return { ride, minutes };
+}

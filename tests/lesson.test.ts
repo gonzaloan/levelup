@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path, { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { DISGUISES, abroad, agree, airport, around, arrive, arrived, asOf, atCut, attempts, balance, ballots, barbers, beaten, bestDraft, bestQuestion, bill, binder, blocked, blueprint, bm25, bookshop, boost, boots, border, bothWrote, brew, buffet, building, byHeart, calculator, camping, captains, carried, catsitter, chain, chances, change, cheapest, checkQuote, chef, chilly, choose, cipher, clerks, climbs, cloakroom, complaints, connectors, courier, cover, crayon, crew, curve, cutUp, develop, disguise, door, doorsteps, doorway, doubtCost, doubts, downhill, drafted, drawers, drive, duel, enters, entrance, errand, explore, fair, faults, fewest, filing, finish, flagged, flatten, flyers, fooled, fridays, fridge, gate, giveBack, goodSide, gps, grade, guesses, guests, halves, heirs, helper, hold, hop, house, imitate, inARow, jackets, jars, jot, jury, keepers, keylist, lamps, lasts, layout, leak, learner, ledger, legs, lemonade, lets, library, lineup, lists, load, looks, lunches, mailbox, majority, marked, mayBe, maze, mechanic, meets, mergePair, mess, mingle, minutesIn, mise, misses, mixer, moped, motto, muddy, napkin, nearest, neighbours, nextFeed, noticed, oddities, offBy, offices, onTable, onTrain, outer, pairCounts, parade, pen, phones, piano, picks, pieces, pocket, poll, poster, powerCuts, psi, quarrels, questions, quota, rail, ranking, readPage, reception, redial, refill, refunds, remembered, repairs, repeats, replan, rerank, resend, resume, resync, reused, rewind, ride, rings, robot, route, rrf, rumor, rung, rush, saidIn, salty, sample, schedule, scoops, scribble, seal, seating, seatings, send, served, shade, share, shelfOf, shortest, shown, shrink, sieves, sift, silence, sketches, smudges, sold, squeeze, stall, stamp, starts, stock, streak, supper, tables, tabs, tale, tally, target, tasting, tattoo, terms, thompson, tidied, till, topP, totals, toys, tray, treehouse, triage, trivia, truly, tunnel, twins, typical, umbrella, under, unseen, upkeep, upload, vacuums, waiting, wander, watches, water, wheel, whisper, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn } from "@/lib/lesson-sims";
+import { DISGUISES, abroad, agree, airport, around, arrive, arrived, asOf, atCut, attempts, balance, ballots, barbers, beaten, bestDraft, bestQuestion, bill, binder, blocked, blueprint, bm25, bookshop, boost, boots, border, bothWrote, brew, buffet, building, byHeart, calculator, camping, captains, carried, catsitter, chain, chances, change, cheapest, checkQuote, chef, chilly, choose, cipher, clerks, climbs, cloakroom, complaints, connectors, courier, cover, crayon, crew, curve, cutUp, develop, disguise, door, doorsteps, doorway, doubtCost, doubts, downhill, drafted, drawers, drive, duel, enters, entrance, errand, explore, fair, faults, fewest, filing, finish, flagged, flatten, flyers, fooled, fridays, fridge, gate, giveBack, goodSide, gps, grade, guesses, guests, halves, heirs, helper, hold, hop, house, imitate, inARow, jackets, jars, jot, jury, keepers, keylist, lamps, lasts, layout, leak, learner, ledger, legs, lemonade, lets, library, lineup, lists, load, looks, lunches, mailbox, majority, marked, mayBe, maze, mechanic, meets, mergePair, mess, mingle, minutesIn, mise, misses, mixer, moped, motto, muddy, napkin, nearest, neighbours, nextFeed, noticed, oddities, offBy, offices, onTable, onTrain, outer, pairCounts, parade, pen, phones, piano, picks, pieces, pocket, poll, poster, powerCuts, psi, quarrels, questions, quota, rail, ranking, readPage, reception, redial, refill, refunds, remembered, repairs, repeats, replan, rerank, resend, resume, resync, reused, rewind, ride, rings, robot, route, rrf, rumor, rung, rush, saidIn, salty, sample, schedule, scoops, scribble, seal, seating, seatings, send, served, shade, share, shelfOf, shortest, shown, shrink, sieves, sift, silence, sketches, smudges, sold, squeeze, stall, stamp, starts, stock, streak, supper, tables, tabs, tale, tally, target, tasting, tattoo, terms, thompson, tidied, till, topP, totals, toys, tray, treehouse, triage, trivia, truly, tunnel, twins, typical, umbrella, under, unseen, upkeep, upload, vacuums, waiting, wander, watches, water, wheel, whisper, wordByWord, written, zones, type Again, type Door, type Jot, type Sync, type Turn, bikes, books, funnel, kitchen, showing, trial } from "@/lib/lesson-sims";
 import type { Concept, LessonFrame, LessonStep } from "@/lib/types";
 
 const ROOT = join(__dirname, "../content/concepts");
@@ -1036,6 +1036,41 @@ describe("lessons about the interview itself", () => {
   it("what's needed fits in the time and is worth everything; the little trees don't fit", () => { const [{ jobs, time, fine, first }] = shows("take-home-craft", "fair"), need = jobs.map((_, k) => k).filter((k) => jobs[k].need); expect(fair(jobs, need, time, fine)).toEqual({ minutes: 150, points: 100, over: 0 }); expect(fair(jobs, jobs.map((_, k) => k), time, fine)).toEqual({ minutes: 265, points: 70, over: 85 }); expect(fair(jobs, first, time, fine).points).toBe(45); });
 
   it("each thing the message leaves out is a question that takes six hours", () => { const [{ pieces, gap }] = shows("async-communication", "catsitter"); expect(catsitter(pieces.length, [], gap)).toBe(24); expect(catsitter(pieces.length, [0], gap)).toBe(18); expect(catsitter(pieces.length, pieces.map((_, k) => k), gap)).toBe(0); });
+});
+
+describe("lessons about working with a customer", () => {
+  it("the same month is a yes in the first week and a no in the last, and with no number it's neither", () => {
+    const [{ weeks, bar }] = shows("customer-pilots", "trial");
+    expect(trial(weeks, null, "last").keep).toBeNull(); expect(trial(weeks, bar, "first")).toEqual({ uses: 6, keep: true }); expect(trial(weeks, bar, "last")).toEqual({ uses: 1, keep: false });
+  });
+
+  it("their own rug is seen if it goes first or after one short thing, and never after the history", () => {
+    const [{ pieces, stays }] = shows("customer-demos", "showing"), mins = pieces.map((p) => p.mins), key = pieces.findIndex((p) => p.theirs), long = mins.indexOf(Math.max(...mins));
+    expect(showing(mins, [key], stays)).toEqual([key]); expect(showing(mins, [long, key], stays)).toEqual([long]);
+    expect(showing(mins, [key, 3], stays)).toEqual([key, 3]); expect(showing(mins, [key, long], stays)).toEqual([key]);
+  });
+
+  it("copying faster hides the lost phone; an owner for each thing keeps both at any speed", () => {
+    const [{ every }] = shows("enterprise-integration", "books");
+    for (const n of every) { const r = books(n, true); expect([r.phone, r.street]).toEqual([true, true]); }
+    expect(every.map((n) => books(n, true).wrong)).toEqual([6, 1, 0]); expect(every.map((n) => books(n, false))).toEqual([{ phone: false, street: true, wrong: 6 }, { phone: false, street: true, wrong: 6 }, { phone: true, street: true, wrong: 0 }]);
+  });
+
+  it("each way of cooking for twenty homes costs something else: the secret, your days or the versions", () => {
+    const [{ homes, hours, slow }] = shows("customer-cloud", "kitchen"), most = homes.at(-1)!;
+    expect(kitchen(most, "mine", hours, slow)).toEqual({ hours, leaves: true, old: 0 }); expect(kitchen(most, "visit", hours, slow)).toEqual({ hours: 40, leaves: false, old: 0 }); expect(kitchen(most, "leaflet", hours, slow)).toEqual({ hours, leaves: false, old: 4 });
+    expect(kitchen(1, "visit", hours, slow)).toEqual(kitchen(1, "leaflet", hours, slow));
+  });
+
+  it("more people at the door don't pay for the gym; only making them stay does", () => {
+    const [{ people, steps, fixes, worth, cost }] = shows("adoption-value", "funnel"), rates = steps.map((x) => x.pass), net = (fix: (typeof fixes)[number] | null) => funnel(people, rates, fix).at(-1)! * worth - cost;
+    expect(funnel(people, rates, null)).toEqual([60, 30, 9]); expect(net(null)).toBe(-130); expect(fixes.map(net)).toEqual([-40, -10, 140]);
+  });
+
+  it("with a long talk one child rides, alone you reach five, and helping each other all twelve with time to spare", () => {
+    const [{ kids, hour, talk, each }] = shows("workshops-enablement", "bikes");
+    expect(bikes(kids, hour, talk[0], each, true).ride).toBe(1); expect(bikes(kids, hour, talk[1], each, false).ride).toBe(5); expect(bikes(kids, hour, talk[1], each, true)).toEqual({ ride: kids, minutes: 50 });
+  });
 });
 
 describe("lessons about getting work done", () => {

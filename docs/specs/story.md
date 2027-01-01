@@ -1,6 +1,6 @@
 # Story: Recado (spec, 2026-12)
 
-The 31 modules are 31 episodes of one story. Vera has a bakery, Leo builds an app in a weekend so that
+The 32 modules are 32 episodes of one story. Vera has a bakery, Leo builds an app in a weekend so that
 neighbors can do each other favors, and a yellow pigeon called Pío answers the chat. The app is called
 **Recado**. It grows from a street to a city to a country, and every problem it meets is the problem the
 next module teaches. The reader is the new person on the team.
@@ -36,7 +36,7 @@ concepts; the stamps stay).
 ## Where it lives
 - `content/series.json`: company, cast, a season per phase, an episode per module (same id, same order).
   `validateSeries` (`tools/content-lib.mjs`) is the contract; the gate runs it.
-- Drawings: `tools/art-lib.mjs` draws faces (4 moods), Pío with his gear, 8 places, 31 stamps, the group
+- Drawings: `tools/art-lib.mjs` draws faces (4 moods), Pío with his gear, 8 places, 32 stamps, the group
   picture and the mark; `npm run art` writes them to `public/art` (committed; the gate fails if stale).
   A new person needs a face there, a plate colour in `series.module.css` and a line above.
 - Screens: `src/components/series/` — `Scene` (the player), `Episode`, `Album`, `Note` (the hook on Inicio,

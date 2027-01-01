@@ -101,7 +101,7 @@ export const faceSvg = (id, mood) => svg(96, 96, face(CAST[id], mood));
 /** How many finished episodes give him each thing. */
 export const GEAR = [
   { id: "letter", at: 1 }, { id: "scarf", at: 3 }, { id: "bag", at: 5 }, { id: "glasses", at: 9 },
-  { id: "cap", at: 14 }, { id: "tie", at: 20 }, { id: "medal", at: 26 }, { id: "crown", at: 31 },
+  { id: "cap", at: 14 }, { id: "tie", at: 20 }, { id: "medal", at: 26 }, { id: "crown", at: 32 },
 ];
 const PIO_EYE = {
   calm: c(80, 29, 5.6, W) + c(81.4, 29.6, 3, INK) + c(82.5, 28.4, 1, W),
@@ -219,6 +219,7 @@ const MOTIF = {
   "cases-llm": p("M16 34c18-18 46-18 64 0l-5 13-15-3-1-9q-11-4-22 0l-1 9-15 3z", L1) + p("M26 92c0-22 8-38 22-38s22 16 22 38z", D1) + c(48, 74, 11, L1) + [0, 60, 120, 180, 240, 300].map((a) => c(48 + 6.500 * Math.cos((a * Math.PI) / 180), 74 + 6.500 * Math.sin((a * Math.PI) / 180), 1.900, D1)).join("") + s("M6 22q3-9 10-13M90 22q-3-9-10-13", BIRD, 4.500),
   "cases-platform": s("M48 72v26", D1, 8) + r(16, 38, 64, 40, 3, L1) + p("M8 42L48 8l40 34z", RED) + [28, 48, 68].map((x) => p(`M${x - 7} 72V60a7 7 0 0 1 14 0v12z`, D1)).join("") + c(48, 32, 6, D1) + bird(68, 68, 0.36) + bird(28, 68, 0.36, "#dfe6f2") + s("M20 78h56", D1, 4),
   leadership: p("M40 96c0-26-2-34-24-50l9-14c14 10 20 16 23 24 3-8 9-14 23-24l9 14C58 62 56 70 56 96z", D1) + s("M48 92v-8M48 76v-6M38 56l-7-7M58 56l7-7", L1, 3.400) + g("rotate(-38 18 30)", p("M12 26h16v-9l13 14-13 14v-9H12z", L1)).replace("rotate(-38 18 30)", "rotate(-125 20 28)") + g("rotate(-55 76 28)", p("M66 23h14v-9l13 14-13 14v-9H66z", BIRD)),
+  "customer-delivery": r(14, 44, 68, 48, 2, L1) + r(20, 60, 24, 24, 2, D2) + r(52, 58, 22, 34, 2, D1) + c(69, 76, 2, BIRD) + [0, 1, 2, 3, 4, 5].map((i) => p(`M${10 + i * 12.7} 34h12.7v14a6.350 6.350 0 0 1-12.700 0z`, i % 2 ? L1 : RED)).join("") + r(8, 30, 80, 6, 2, D1) + r(36, 2, 24, 24, 4, L1) + p("M45 5h6v6h6v6h-6v6h-6v-6h-6v-6h6z", "#0f8a5f") + bird(32, 75, 0.36) + s("M6 93h84", D1, 4),
   "staff-execution": r(12, 18, 72, 74, 6, L1) + p("M12 24a6 6 0 0 1 6-6h60a6 6 0 0 1 6 6v14H12z", RED) + s("M28 12v12M68 12v12", D1, 6) + [0, 1, 2].flatMap((j) => [0, 1, 2, 3].map((i) => r(20 + i * 15, 46 + j * 15, 10, 10, 2, i + j * 4 === 6 ? BIRD : i + j * 4 < 6 ? D1 : D2))).join("") + s("M52 63l3 3 5-7", D1, 0.01),
   "interview-loop": s("M30 94V60M66 94V60M34 94V74h28v20", D1, 5) + r(24, 54, 48, 11, 5, RED) + p("M28 56V20a10 10 0 0 1 10-10h20a10 10 0 0 1 10 10v36h-7V22H35v34z", D1) + r(35, 17, 26, 26, 6, RED) + bird(48, 48, 0.62),
 };

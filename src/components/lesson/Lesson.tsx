@@ -39,6 +39,7 @@ import { Boost, Clues, Curve, Develop, Downhill, Duel, Fences, Nights, Party, Sh
 import { Gate, Highlight, Inspect, League, Pages, Peek, Sift, Streak, Tally, Tune } from "./Trust";
 import { Airport, Faults, Jury, Parade, Resume, Toys } from "./Work";
 import { Calculator, Camping, Catsitter, Chilly, Fair, Treehouse } from "./Loop";
+import { Bikes, Books, Funnel, Kitchen, Showing, Trial } from "./Customer";
 import s from "./lesson.module.css";
 
 export function Lesson({ steps, locale }: { steps: LessonStep[]; locale: Locale }) {
@@ -129,6 +130,12 @@ function Show({ show, locale }: { show: NonNullable<LessonStep["show"]>; locale:
     case "calculator": return <Calculator sums={show.sums} minutes={show.minutes} hand={show.hand} trust={show.trust} check={show.check} slips={show.slips} locale={locale} />;
     case "fair": return <Fair jobs={show.jobs.map((j) => ({ what: j.what[locale], minutes: j.minutes, points: j.points, need: j.need?.[locale] }))} time={show.time} fine={show.fine} first={show.first} locale={locale} />;
     case "catsitter": return <Catsitter pieces={show.pieces.map((p) => ({ what: p.what[locale], ask: p.ask[locale] }))} gap={show.gap} locale={locale} />;
+    case "trial": return <Trial weeks={show.weeks} bar={show.bar} price={show.price} locale={locale} />;
+    case "showing": return <Showing pieces={show.pieces.map((p) => ({ ...p, what: p.what[locale] }))} stays={show.stays} locale={locale} />;
+    case "books": return <Books every={show.every} locale={locale} />;
+    case "kitchen": return <Kitchen homes={show.homes} hours={show.hours} slow={show.slow} locale={locale} />;
+    case "funnel": return <Funnel people={show.people} steps={show.steps.map((x) => ({ ...x, what: x.what[locale] }))} fixes={show.fixes.map((x) => ({ ...x, what: x.what[locale] }))} worth={show.worth} cost={show.cost} locale={locale} />;
+    case "bikes": return <Bikes kids={show.kids} hour={show.hour} talk={show.talk} each={show.each} locale={locale} />;
     case "parade": return <Parade pieces={show.pieces.map((p) => ({ ...p, what: p.what[locale] }))} fresh={show.fresh} limit={show.limit} locale={locale} />;
     case "airport": return <Airport days={show.days} leave={show.leave} need={show.need} locale={locale} />;
     case "faults": return <Faults list={show.list.map((x) => ({ ...x, what: x.what[locale] }))} locale={locale} />;
