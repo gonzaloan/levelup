@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Concept, Domain, I18n, Locale } from "./types";
 import type { PItem } from "./practice/types";
+import type { TraceStep } from "./practice/python";
 import { flowWalk, sequenceWalk, type WalkGraph, type WalkStep } from "./diagram-walk";
 import { DRILL_KINDS, type DrillKind } from "./drills";
 import type { EpisodeCard, Line, Mood, Who } from "./series";
@@ -186,6 +187,22 @@ export function getProblems(): Problem[] {
 }
 export const getProblem = (id: string) => getProblems().find((p) => p.id === id);
 export const problemsFor = (conceptId: string) => getProblems().filter((p) => p.concept === conceptId);
+
+/* Code step by step (content/cells/<concept>.json) with what each tap shows, recorded by Python
+   itself (tools/check-cells.mjs). Few concepts have it yet: the others open on the problem. */
+export interface CellStep {
+  title: I18n; body: I18n; code: string; say?: I18n; swaps?: { from: string; to: string; say: I18n }[];
+  gap?: { options: { code: string; say: I18n }[]; answer: number };
+  watch?: { fn: string; args: unknown[]; of?: string; lines: Record<string, { say: I18n; end?: I18n }> };
+}
+export interface CellRecord { out?: string; swaps?: string[]; options?: string[]; steps?: TraceStep[] }
+export interface CellFile { concept: string; problem: string; cells: CellStep[]; yours: { title: I18n; body: I18n } }
+export function cellsFor(conceptId: string): (CellFile & { recorded: CellRecord[] }) | null {
+  const at = path.join(CONTENT, "cells", `${conceptId}.json`);
+  if (!fs.existsSync(at)) return null;
+  const read = (f: string) => JSON.parse(fs.readFileSync(f, "utf8"));
+  return { ...(read(at) as CellFile), recorded: read(path.join(CONTENT, "cells", "recorded", `${conceptId}.json`)) as CellRecord[] };
+}
 
 /* Roles (content/roles/*.json) and the practices their loops name (content/practices.json). */
 export interface RoleSkill { id: string; title: I18n; weight: "core" | "plus"; evidence: I18n; concepts: string[]; projects?: string[] }

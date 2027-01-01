@@ -113,6 +113,10 @@ detail one tap away. The study path answers one question first: "what do I do ne
   mock, the Gym and re-solving: `levels` (coding that grows: tests carry a level, passing one unlocks
   the next, `fg.levels.v1`, `src/lib/practice/levels.ts`), `debug` (a buggy service + a bug report),
   `ai-review` (an assistant's confident, subtly wrong code to verify and fix).
+- `content/cells/<concept>.json` — code step by step: the cells that lead to a concept's problem in "Code it"
+  (run, change, fill the gap, watch it run; rules: `docs/PROBLEMS.md`, gold: `sliding-window`). What each tap
+  shows is recorded by `tools/check-cells.mjs --write` and re-run by the gate. `src/components/practice/`
+  `CodeSteps`, `Cells` and `Trace`, which replays any run line by line, the learner's own code included.
 - `/practice/code/review` — re-solve from memory: a solved problem comes back after 3, 7, 16, 35 and
   75 days (`src/lib/practice/resolve.ts`, a Leitner ladder; forgetting restarts it tomorrow), blank
   starter, no paste. Schedule in `fg.code.v1` (`reviews`), synced with the solved marks in the login

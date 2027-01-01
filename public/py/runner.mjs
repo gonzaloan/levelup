@@ -118,18 +118,189 @@ def __perf(payload_json):
     right = err is None and digest == p["perf"].get("sha")
     fast = ms <= limit
     return json.dumps({"ok": right and fast, "ms": round(ms, 1), "right": right, "fast": fast, "digest": digest, "error": err, "limit": round(limit, 1), "scale": round(scale, 2)})
+# The cells of "code step by step" (content/cells): the ones before run first, in silence, so a
+# cell can use what they left; only the last one's output is shown. Every run starts clean: there
+# is no hidden state to get lost in.
+def __cells(payload_json):
+    p = json.loads(payload_json)
+    ns = {"__name__": "cell"}
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            for c in p["before"]:
+                exec(compile(c, "before.py", "exec"), ns)
+        with contextlib.redirect_stdout(out):
+            exec(compile(p["code"], "solution.py", "exec"), ns)
+    except SyntaxError as e:
+        return json.dumps({"stdout": "", "error": f"SyntaxError: {e.msg} (line {e.lineno})"})
+    except Exception as e:
+        return json.dumps({"stdout": out.getvalue()[-2000:], "error": f"{type(e).__name__}: {e}{__where(e.__traceback__)}"})
+    return json.dumps({"stdout": out.getvalue()[-2000:], "error": None})
+
+# Runs one call and writes down what each line did: the values after it, and which items of a list
+# or keys of a dict it looked at. A step is one line executed; the page replays them.
+import ast, sys, types, collections
+
+class __Enough(BaseException):
+    pass
+
+def __small(v):
+    r = repr(v)
+    return r if len(r) <= 60 else r[:57] + "..."
+
+def __shown(v):
+    if isinstance(v, dict) and len(v) <= 12:
+        return {"t": "map", "v": [[__small(k), __small(x)] for k, x in v.items()]}
+    if isinstance(v, (set, frozenset)) and len(v) <= 16:
+        try:
+            return {"t": "set", "v": [__small(x) for x in sorted(v)]}
+        except TypeError:
+            return {"t": "set", "v": [__small(x) for x in v]}
+    if isinstance(v, (list, tuple, collections.deque)) and len(v) <= 16 and all(len(repr(x)) <= 12 for x in v):
+        return {"t": "row", "v": [__small(x) for x in v]}
+    if isinstance(v, str) and 1 < len(v) <= 16:
+        return {"t": "text", "v": list(v)}
+    return __small(v)
+
+__PLAIN = (ast.Name, ast.Constant, ast.BinOp, ast.UnaryOp, ast.Subscript, ast.Slice, ast.Tuple, ast.operator, ast.unaryop, ast.expr_context)
+
+def __looks(tree):
+    """line -> [(name, its index, ready to evaluate)]; only indexes with no calls, so looking never changes anything."""
+    found = collections.defaultdict(list)
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Subscript) and isinstance(n.value, ast.Name) and all(isinstance(x, __PLAIN) for x in ast.walk(n.slice)):
+            found[n.lineno].append((n.value.id, compile(ast.fix_missing_locations(ast.Expression(ast.Subscript(ast.Name("__at", ast.Load()), n.slice, ast.Load()) )), "look", "eval")))
+    return found
+
+class __At:
+    def __getitem__(self, k):
+        return k
+
+def __touch(looks, line, g, l):
+    hit = {}
+    for name, idx in looks.get(line, []):
+        v = l.get(name, g.get(name))
+        try:
+            k = eval(idx, g, {**l, "__at": __At()})
+            if isinstance(v, dict):
+                at = [list(v).index(k)] if k in v else []
+            elif isinstance(k, slice):
+                at = list(range(*k.indices(len(v))))
+            else:
+                at = [k + len(v) if k < 0 else k] if -len(v) <= k < len(v) else []
+        except Exception:
+            continue
+        hit[name] = sorted(set(hit.get(name, []) + at))
+    return {k: v for k, v in hit.items() if v}
+
+def __trace(payload_json):
+    p = json.loads(payload_json)
+    most = p.get("most", 400)
+    ns = {"__name__": "solution"}
+    with contextlib.redirect_stdout(io.StringIO()):
+        try:
+            tree = ast.parse(p["code"])
+            exec(compile(p["code"], "solution.py", "exec"), ns)
+        except SyntaxError as e:
+            return json.dumps({"error": f"SyntaxError: {e.msg} (line {e.lineno})", "steps": []})
+        except Exception as e:
+            return json.dumps({"error": f"{type(e).__name__}: {e}{__where(e.__traceback__)}", "steps": []})
+    f = ns.get(p["fn"])
+    if not callable(f):
+        return json.dumps({"error": f"Define a function named {p['fn']}", "steps": []})
+    looks = __looks(tree)
+    loops = {n.lineno: (n.body[0].lineno, n.body[-1].end_lineno) for n in ast.walk(tree) if isinstance(n, (ast.For, ast.While))}
+    frames_of = {int(k): compile(v, "frame", "eval") for k, v in (p.get("frames") or {}).items()}
+    ends_of = {int(k): compile(v, "frame", "eval") for k, v in (p.get("ends") or {}).items()}
+    steps, open_, depth = [], {}, {}
+
+    def close(fr, to=None):
+        k = open_.pop(id(fr), None)
+        if k is None:
+            return
+        st = steps[k]
+        l = dict(fr.f_locals)
+        st["vars"] = [[n, __shown(v)] for n, v in l.items() if not n.startswith(("__", ".")) and not isinstance(v, (types.FunctionType, types.ModuleType, type))]
+        if st["line"] in loops and not (to is not None and loops[st["line"]][0] <= to <= loops[st["line"]][1]):
+            st["end"] = True
+        box = (ends_of if st.get("end") else frames_of).get(st["line"]) or frames_of.get(st["line"])
+        if box:
+            try:
+                st["box"] = list(eval(box, ns, l))
+            except Exception:
+                pass
+
+    def watch(fr, ev, arg):
+        if fr.f_code.co_filename != "solution.py" or fr.f_code.co_name.startswith("<"):
+            return None
+        if ev == "call":
+            depth[id(fr)] = len(depth)
+            return watch
+        if ev == "line":
+            close(fr, fr.f_lineno)
+            if len(steps) >= most:
+                raise __Enough()
+            st = {"line": fr.f_lineno, "vars": []}
+            hit = __touch(looks, fr.f_lineno, ns, dict(fr.f_locals))
+            if hit:
+                st["hit"] = hit
+            if depth[id(fr)]:
+                st["deep"] = depth[id(fr)]
+            open_[id(fr)] = len(steps)
+            steps.append(st)
+        elif ev == "exception" and id(fr) in open_ and not issubclass(arg[0], (StopIteration, GeneratorExit, __Enough)):
+            steps[open_[id(fr)]]["error"] = f"{arg[0].__name__}: {arg[1]}"
+        elif ev == "return":
+            k = open_.get(id(fr))
+            close(fr)
+            if k is not None and not steps[k].get("error"):
+                steps[k]["gives"] = __small(arg)
+            depth.pop(id(fr), None)
+        return watch
+
+    more, err = False, None
+    with contextlib.redirect_stdout(io.StringIO()):
+        args = copy.deepcopy(p["args"])
+        sys.settrace(watch)
+        try:
+            f(*args)
+        except __Enough:
+            more = True
+        except Exception as e:
+            err = f"{type(e).__name__}: {e}{__where(e.__traceback__)}"
+        finally:
+            sys.settrace(None)
+    return json.dumps({"steps": steps, "more": more, "error": err})
 `;
+
+// The harness is defined once per Python: compiling it on every run cost more than most runs.
+const loaded = new WeakSet();
+const ready = (pyodide) => { if (!loaded.has(pyodide)) { pyodide.runPython(HARNESS); loaded.add(pyodide); } };
 
 /** payload: { code, fn, tests: [{ args, expected }], compare } → { results } | { error } */
 export async function runTests(pyodide, payload) {
-  pyodide.runPython(HARNESS);
+  ready(pyodide);
   pyodide.globals.set("__payload", JSON.stringify(payload));
   return JSON.parse(pyodide.runPython("__run(__payload)"));
 }
 
 /** payload: { code, fn, compare, perf: { gen, sha, limitMs } } → { ok, ms, right, fast, digest, error, limit, scale } */
 export async function runPerf(pyodide, payload) {
-  pyodide.runPython(HARNESS);
+  ready(pyodide);
   pyodide.globals.set("__payload", JSON.stringify(payload));
   return JSON.parse(pyodide.runPython("__perf(__payload)"));
+}
+
+/** payload: { before: [code, …], code } → { stdout, error } */
+export async function runCells(pyodide, payload) {
+  ready(pyodide);
+  pyodide.globals.set("__payload", JSON.stringify(payload));
+  return JSON.parse(pyodide.runPython("__cells(__payload)"));
+}
+
+/** payload: { code, fn, args, most?, frames?, ends? } → { steps: [{ line, vars, hit?, box?, end?, gives?, error?, deep? }], more, error } */
+export async function runTrace(pyodide, payload) {
+  ready(pyodide);
+  pyodide.globals.set("__payload", JSON.stringify(payload));
+  return JSON.parse(pyodide.runPython("__trace(__payload)"));
 }

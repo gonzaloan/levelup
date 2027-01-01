@@ -5,16 +5,19 @@
 // A problem with `perf` adds one large, timed input once the tests pass (an online judge's time
 // limit): correct but too slow is not solved. A problem with levels runs the tests of the levels
 // unlocked so far; passing them all unlocks the next (src/lib/practice/levels.ts).
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { Locale } from "@/lib/types";
 import { addActivity, loadState, saveState } from "@/lib/practice/store";
 import { loadCode, saveCode } from "@/lib/practice/code-store";
 import { afterSolve } from "@/lib/practice/resolve";
-import { tokenize } from "@/lib/practice/pyhl";
+import { bootPython, holdPython, killPython, python, type TraceOut } from "@/lib/practice/python";
 import { activeTests, levelOutcome, loadLevel, saveLevel } from "@/lib/practice/levels";
 import { markPractice } from "@/lib/roles";
 import { Icon } from "../Icon";
+import { Editor } from "./Editor";
+import { Trace } from "./Trace";
+import tr from "./trace.module.css";
 
 type Test = { args: unknown[]; expected: unknown; visible?: boolean; level?: number };
 type Result = { ok: boolean; got: unknown; error: string | null; ms: number };
@@ -30,7 +33,7 @@ const T = {
     slow: "Correct on the small tests, but too slow at scale: look for a better complexity (the reference takes a few ms).",
     wrong: "Fast, but a wrong answer on the large input: an edge case that only shows at scale.",
     perfTimeout: (s: number) => `Over ${s} s on the large input: far too slow (or stuck).`, tooSlow: "All tests pass, but too slow on the large input",
-    level: (k: number, n: number) => `Level ${k} of ${n}`, unlocked: (k: number) => `Level ${k} unlocked: read what it adds, then extend your code. Earlier tests keep running.`, lv: "L", levelPassed: "Level passed" },
+    level: (k: number, n: number) => `Level ${k} of ${n}`, unlocked: (k: number) => `Level ${k} unlocked: read what it adds, then extend your code. Earlier tests keep running.`, lv: "L", levelPassed: "Level passed", replay: "Watch my code, line by line", replayed: "Your code, with", noReplay: "One of its lines takes too long to replay." },
   es: { run: "Ejecutar tests", running: "Ejecutando…", loading: "Cargando Python (~13 MB, solo la primera vez)…", reset: "Reiniciar", passed: "Pasan todos los tests", partly: (n: number, t: number) => `Pasan ${n}/${t} tests`,
     hidden: "Test oculto", input: "Entrada", expected: "Esperado", got: "Obtenido", timeout: "Límite de tiempo excedido (5 s): un loop infinito, o una solución demasiado lenta para alguno de los tests.", stdout: "Salida impresa",
     xp: "+20 XP · marcado como resuelto", next: "Siguiente problema", tip: "Ctrl/⌘ + Enter ejecuta · Tab indenta", failed: "Python no pudo iniciar en este navegador.", solvedBefore: "Ya lo resolviste", noPaste: "Modo manual: escríbelo tú, pegar está desactivado aquí.",
@@ -38,40 +41,12 @@ const T = {
     slow: "Correcto en los tests chicos, pero demasiado lento a escala: busca una mejor complejidad (la referencia tarda pocos ms).",
     wrong: "Rápido, pero da una respuesta incorrecta con la entrada grande: un caso borde que solo aparece a escala.",
     perfTimeout: (s: number) => `Más de ${s} s con la entrada grande: demasiado lento (o se quedó pegado).`, tooSlow: "Pasan todos los tests, pero es lento con la entrada grande",
-    level: (k: number, n: number) => `Nivel ${k} de ${n}`, unlocked: (k: number) => `Nivel ${k} desbloqueado: lee lo que agrega y extiende tu código. Los tests anteriores siguen corriendo.`, lv: "N", levelPassed: "Nivel superado" },
+    level: (k: number, n: number) => `Nivel ${k} de ${n}`, unlocked: (k: number) => `Nivel ${k} desbloqueado: lee lo que agrega y extiende tu código. Los tests anteriores siguen corriendo.`, lv: "N", levelPassed: "Nivel superado", replay: "Ver mi código, línea por línea", replayed: "Tu código, con", noReplay: "Una de sus líneas tarda demasiado para repetirla." },
 };
 
 const show = (v: unknown) => JSON.stringify(v);
 
-// One Python worker for the whole page: every runner on it (the mock interview mounts two) shares
-// the ~13 MB runtime. It is terminated on a timeout and when the last runner unmounts.
-let shared: { w: Worker; ready: Promise<void> } | null = null;
-let seq = 0;
-let users = 0;
-function rpc(w: Worker, type: string, payload?: unknown, timeoutMs?: number) {
-  return new Promise<Outcome>((resolve, reject) => {
-    const n = ++seq;
-    const timer = timeoutMs ? setTimeout(() => reject(new Error("timeout")), timeoutMs) : undefined;
-    const onMsg = (e: MessageEvent) => {
-      if (e.data?.id !== n) return;
-      clearTimeout(timer);
-      w.removeEventListener("message", onMsg);
-      if (e.data.ok) resolve(e.data.result ?? {}); else reject(new Error(e.data.error));
-    };
-    w.addEventListener("message", onMsg);
-    w.postMessage({ id: n, type, payload });
-  });
-}
-function killWorker() { shared?.w.terminate(); shared = null; }
-function bootWorker() {
-  if (!shared) {
-    const w = new Worker("/py/worker.mjs", { type: "module" });
-    shared = { w, ready: rpc(w, "warm").then(() => undefined) };
-  }
-  return shared;
-}
-
-export function CodeRunner({ id, fn, starter, tests: allTests, compare, concept, nextId, locale, draftId = id, onResult, noPaste, perf, levels, practice = "code", review = true }: {
+export function CodeRunner({ id, fn, starter, tests: allTests, compare, concept, nextId, locale, draftId = id, onResult, noPaste, perf, levels, practice = "code", review = true, replay }: {
   id: string; fn: string; starter: string; tests: Test[]; compare: string; concept: string; nextId?: string; locale: Locale;
   /** One large, timed input, run after the tests pass. */
   perf?: Perf;
@@ -86,6 +61,8 @@ export function CodeRunner({ id, fn, starter, tests: allTests, compare, concept,
   practice?: string;
   /** Schedule re-solving from memory once solved (off for debug and review formats: their starter is the point). */
   review?: boolean;
+  /** Offer to watch the learner's own code run line by line (off in the mock, the Gym and re-solving: there it is a test). */
+  replay?: boolean;
 }) {
   const t = T[locale];
   const [code, setCode] = useState(starter);
@@ -98,32 +75,27 @@ export function CodeRunner({ id, fn, starter, tests: allTests, compare, concept,
   const tests = useMemo(() => (levels ? activeTests(allTests, unlocked) : allTests), [allTests, levels, unlocked]);
   // The tests of the last run: unlocking a level adds tests, and the results must keep matching theirs.
   const [ran, setRan] = useState<Test[]>(tests);
-  const area = useRef<HTMLTextAreaElement>(null);
-  const hl = useRef<HTMLPreElement>(null);
-  const tokens = useMemo(() => tokenize(code), [code]);
-  // The colored copy under the textarea follows its scroll, so they stay aligned.
-  const syncScroll = () => { if (hl.current && area.current) { hl.current.scrollTop = area.current.scrollTop; hl.current.scrollLeft = area.current.scrollLeft; } };
-
+  const [trace, setTrace] = useState<{ code: string; call: string; out: TraceOut } | null>(null);
+  const [stuck, setStuck] = useState(false); // the last run never finished
   useEffect(() => {
     const s = loadCode();
     if (s.drafts[draftId]) setCode(s.drafts[draftId]);
     setSolvedAt(s.solved[id] ?? null);
     if (levels) setUnlocked(Math.min(levels, loadLevel(id)));
   }, [id, draftId, levels]);
-  useEffect(() => { users++; return () => { if (--users === 0) killWorker(); }; }, []);
-
-  const boot = useCallback(() => bootWorker().ready, []);
+  useEffect(holdPython, []);
 
   const run = async () => {
     if (status !== "idle") return;
     setNotice(null);
     setStatus("loading");
-    try { await boot(); } catch { setStatus("idle"); setNotice(t.failed); killWorker(); return; }
+    setTrace(null); setStuck(false);
+    try { await bootPython(); } catch { setStatus("idle"); setNotice(t.failed); killPython(); return; }
     setStatus("running");
     setPerfOut(null);
     try {
       const batch = tests;
-      const res = await rpc(bootWorker().w, "run", { code, fn, tests: batch, compare }, 5000);
+      const res = await python<Outcome>("run", { code, fn, tests: batch, compare }, 5000);
       setOut(res); setRan(batch);
       const testsOk = !!res.results?.length && res.results.every((r) => r.ok);
       let perfOk = !perf;
@@ -131,13 +103,13 @@ export function CodeRunner({ id, fn, starter, tests: allTests, compare, concept,
         setStatus("perf");
         const cap = Math.max(3000, perf.limitMs * 15);
         try {
-          const pr = await rpc(bootWorker().w, "perf", { code, fn, compare, perf: { gen: perf.gen, sha: perf.sha, limitMs: perf.limitMs } }, cap) as unknown as PerfOut;
+          const pr = await python<PerfOut>("perf", { code, fn, compare, perf: { gen: perf.gen, sha: perf.sha, limitMs: perf.limitMs } }, cap);
           setPerfOut(pr);
           perfOk = pr.ok;
         } catch (e) {
           // Far over the limit: stop it like any runaway run, and say so.
           if ((e as Error).message !== "timeout") throw e;
-          killWorker();
+          killPython();
           setPerfOut({ ok: false, ms: null, right: false, fast: false, error: t.perfTimeout(Math.round(cap / 1000)) });
         }
       }
@@ -154,7 +126,7 @@ export function CodeRunner({ id, fn, starter, tests: allTests, compare, concept,
       }
     } catch (e) {
       // A run that never answers is an infinite loop (or a huge input): kill the worker, start fresh next time.
-      if ((e as Error).message === "timeout") { killWorker(); setNotice(t.timeout); setOut(null); }
+      if ((e as Error).message === "timeout") { killPython(); setNotice(t.timeout); setOut(null); setStuck(true); }
       else setOut({ error: (e as Error).message });
     }
     setStatus("idle");
@@ -165,48 +137,28 @@ export function CodeRunner({ id, fn, starter, tests: allTests, compare, concept,
     const s = loadCode(); s.drafts[draftId] = v; saveCode(s);
   };
 
-  // A small editor: Tab/Shift+Tab indent by 4, Enter keeps the indent (and adds 4 after ":").
-  const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    const ta = e.currentTarget;
-    const { selectionStart: a, selectionEnd: b, value } = ta;
-    const put = (text: string, from: number, to: number, caret: number) => {
-      const next = value.slice(0, from) + text + value.slice(to);
-      edit(next);
-      requestAnimationFrame(() => { ta.selectionStart = ta.selectionEnd = caret; });
-    };
-    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); void run(); return; }
-    if (e.key === "Tab") {
-      e.preventDefault();
-      const lineStart = value.lastIndexOf("\n", a - 1) + 1;
-      if (e.shiftKey) {
-        const n = value.slice(lineStart, lineStart + 4).match(/^ */)![0].length;
-        if (n) put("", lineStart, lineStart + n, Math.max(lineStart, a - n));
-      } else put("    ", a, b, a + 4);
-    } else if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      const lineStart = value.lastIndexOf("\n", a - 1) + 1;
-      const line = value.slice(lineStart, a);
-      const indent = line.match(/^ */)![0] + (line.trimEnd().endsWith(":") ? "    " : "");
-      put("\n" + indent, a, b, a + 1 + indent.length);
-    }
-  };
-
   const results = out?.results ?? [];
   const passed = results.filter((r) => r.ok).length;
   const firstHiddenFail = results.findIndex((r, i) => !r.ok && !ran[i]?.visible);
+  // The call worth watching: the first one that fails and is shown, or simply the first.
+  const watch = results.findIndex((r, i) => !r.ok && (ran[i]?.visible || i === firstHiddenFail)), call = ran[Math.max(0, watch)];
+  const replayIt = async () => {
+    if (status !== "idle" || !call) return;
+    setStatus("loading");
+    try {
+      await bootPython();
+      const o = await python<TraceOut>("trace", { code, fn, args: call.args, most: 300 }, 5000);
+      if (o.steps.length) setTrace({ code, call: `${fn}(${call.args.map(show).join(", ")})`, out: o }); else setNotice(o.error ?? t.failed);
+    } catch (e) { if ((e as Error).message === "timeout") { killPython(); setNotice(t.noReplay); } else setNotice(t.failed); }
+    setStatus("idle");
+  };
   // A level passed but more to come: say so, rather than "all tests pass".
   const midLevels = !!levels && ran.length < allTests.length;
 
   return (
     <div className="code-runner">
-      <div className="cr-editor">
-        {/* Line numbers: the textarea grows with the code (rows), so the gutter never needs to scroll. */}
-        <pre className="cr-gutter" aria-hidden="true">{code.split("\n").map((_, i) => `${i + 1}\n`).join("")}</pre>
-        <pre ref={hl} className="cr-hl" aria-hidden="true">{tokens.map((tk, i) => (tk.k ? <span key={i} className={`t-${tk.k}`}>{tk.s}</span> : tk.s))}{"\n"}</pre>
-        <textarea ref={area} value={code} onChange={(e) => edit(e.target.value)} onKeyDown={onKey} onScroll={syncScroll} wrap="off" onFocus={() => void boot().catch(() => undefined)}
-          onPaste={noPaste ? (e) => { e.preventDefault(); setNotice(t.noPaste); } : undefined}
-          spellCheck={false} autoCapitalize="off" autoComplete="off" autoCorrect="off" aria-label="Python" rows={Math.max(12, code.split("\n").length + 2)} />
-      </div>
+      <Editor value={code} onChange={edit} onRun={() => void run()} onFocus={() => void bootPython().catch(() => undefined)} rows={Math.max(12, code.split("\n").length + 2)}
+        onPaste={noPaste ? (e) => { e.preventDefault(); setNotice(t.noPaste); } : undefined} />
       <div className="cr-actions">
         <button type="button" className="btn btn-primary" onClick={() => void run()} disabled={status !== "idle"}>
           {status === "loading" ? t.loading : status === "running" ? t.running : status === "perf" ? t.perfRunning : t.run}
@@ -225,6 +177,13 @@ export function CodeRunner({ id, fn, starter, tests: allTests, compare, concept,
           : status === "perf" ? null
           : <div className="cr-summary ok">✓ {midLevels ? t.levelPassed : t.passed}</div>)}
       </div>
+      {replay && (stuck || results.length > 0) && !trace && <button type="button" className="btn cr-replay" onClick={() => void replayIt()} disabled={status !== "idle"}><Icon name="play" size={17} /> {t.replay}</button>}
+      {trace && (
+        <div className={tr.mine} role="group" aria-label={t.replay}>
+          <p>{t.replayed} <code>{trace.call}</code></p>
+          <Trace key={trace.call + trace.code} code={trace.code} out={trace.out} endless={stuck} locale={locale} />
+        </div>
+      )}
       {results.length > 0 && (
         <ol className={`cr-results${levels ? " lv" : ""}`}>
           {results.map((r, i) => {

@@ -4,7 +4,7 @@
 // Usage: node tools/build-content.mjs [--allow-missing]   (runs automatically before dev/build)
 import fs from "node:fs";
 import path from "node:path";
-import { loadDomains, listConceptFiles, validateConcept, conceptPath, diagramHash, readDiagramHash, narrowCode, DIAGRAMS, ROOT, listExerciseFiles, validateExercises, listProblemFiles, validateProblem, listProjectFiles, validateProject, listRoleFiles, validateRole, loadPractices, validatePractices, listDrillFiles, validateDrill, validateSeries } from "./content-lib.mjs";
+import { loadDomains, listConceptFiles, validateConcept, conceptPath, diagramHash, readDiagramHash, narrowCode, DIAGRAMS, ROOT, listExerciseFiles, validateExercises, listProblemFiles, validateProblem, listProjectFiles, validateProject, listRoleFiles, validateRole, loadPractices, validatePractices, listDrillFiles, validateDrill, validateSeries, CELLS, listCellFiles, validateCells } from "./content-lib.mjs";
 import { allArt } from "./art-lib.mjs";
 
 const allowMissing = process.argv.includes("--allow-missing");
@@ -81,6 +81,19 @@ if (fs.existsSync(labsFile)) {
     let p;
     try { p = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { errors.push(`${path.relative(ROOT, f)}: invalid JSON (${e.message})`); continue; }
     validateProblem(p, ids).forEach((e) => errors.push(`problem ${p.id}: ${e}`));
+  }
+}
+
+// Code step by step: schema here; tools/check-cells.mjs also runs every cell and compares its recording.
+{
+  const ids = new Set(domains.flatMap((d) => d.concepts));
+  const problems = new Map(listProblemFiles().flatMap((f) => { try { const p = JSON.parse(fs.readFileSync(f, "utf8")); return [[p.id, p]]; } catch { return []; } }));
+  for (const f of listCellFiles()) {
+    const rel = path.relative(ROOT, f);
+    let c;
+    try { c = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { errors.push(`${rel}: invalid JSON (${e.message})`); continue; }
+    validateCells(c, ids, problems).forEach((e) => errors.push(`${rel}: ${e}`));
+    if (!fs.existsSync(path.join(CELLS, "recorded", path.basename(f)))) errors.push(`${rel}: not recorded: run node tools/check-cells.mjs --write`);
   }
 }
 

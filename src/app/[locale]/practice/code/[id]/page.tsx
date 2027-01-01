@@ -73,7 +73,7 @@ export default async function ProblemPage({ params }: P) {
           </>}
         </article>
         <section className="problem-code" aria-label={es ? "Tu solución" : "Your solution"}>
-          <CodeRunner id={p.id} fn={p.fn} starter={p.starter} tests={p.tests} compare={p.compare ?? "exact"} concept={p.concept} nextId={next?.id} locale={locale}
+          <CodeRunner replay id={p.id} fn={p.fn} starter={p.starter} tests={p.tests} compare={p.compare ?? "exact"} concept={p.concept} nextId={next?.id} locale={locale}
             levels={p.levels?.length} practice={p.kind ?? "code"} review={!p.kind}
             perf={p.perf && { gen: p.perf.gen, sha: p.perf.sha, limitMs: p.perf.limitMs, size: t(p.perf.size, locale) }} />
         </section>

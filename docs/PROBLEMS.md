@@ -89,6 +89,27 @@ or the mock. Everything above still applies unless said otherwise.
   wrong tie-break, a silently swallowed error). The learner writes no new design: finds and fixes.
   `explain` lists each bug and the test that would have caught it.
 
+## Code step by step (`content/cells/<concept>.json`)
+
+Nobody should meet a whole function cold. Where a concept has cells, "Code it" goes from a few lines to
+the blank page: run → change one thing → fill the gap → watch the whole function run → write it. Gold:
+`content/cells/sliding-window.json`. Few concepts have it yet; the others open on the problem.
+
+- 3–7 `cells`, each `title` (≤ 7 words), `body` (≤ 35) and `code` (≤ 8 lines of ≤ 36 characters: what a
+  phone shows). One new idea per cell, with the lesson's small case, its numbers and its words.
+- A cell runs after the ones above it, always from a clean start: use what they left, never repeat it.
+- Plain cell: `say` (what the output means) and up to two `swaps` (`from` → `to`, a change worth trying).
+- `gap`: one `____` and 2–4 `options`. Every option runs, so each wrong one must print something different
+  from the answer and its `say` explains what it did, with the number it should have been.
+- Last cell, `watch`: the function on a case of ≤ 40 steps, with words per line (`{name}` is that value) and
+  `box` / `endBox`, Python for the stretch to frame on the list named in `of`.
+- `problem` is the one it leads to; names in the code must not read as another word in Spanish (`sales`).
+- `node tools/check-cells.mjs --write` runs everything and records what each tap shows in
+  `content/cells/recorded/` (never by hand; the gate fails if it is stale).
+
+The replay itself (`Trace`, recorded by `runTrace` in `public/py/runner.mjs`) needs no authoring: every
+problem offers it on the learner's own code after a run, except in the mock, the Gym and re-solving.
+
 ## Plain statements (2026-12-13)
 
 A `prompt` reads in this order, each part its own paragraph: one or two sentences of setup → the

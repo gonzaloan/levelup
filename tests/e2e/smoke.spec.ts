@@ -1824,6 +1824,45 @@ test("coding that grows: passing a level unlocks the next, earlier tests keep ru
   expect(await page.evaluate((id) => JSON.parse(localStorage.getItem("fg.code.v1") ?? "{}").solved?.[id], p.id)).toBeTruthy();
 });
 
+test("code step by step: run a few lines, fill the gap, watch it run, then watch your own mistake", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto("/en/c/sliding-window/");
+  const step = (k: number) => page.locator("#code-it > ol > li").nth(k);
+  const tap = (k: number, name: string | RegExp) => step(k).getByRole("button", { name }).click();
+  // The recorded answers come at once, with no Python loaded.
+  await tap(0, "Run");
+  await expect(step(0)).toContainText("[3, 6, 2]");
+  await tap(0, "k = 2");
+  await expect(step(0)).toContainText("3 + 6.");
+  // A wrong option runs too, and says what it did; the right one matches the lesson.
+  await tap(2, "days[0]");
+  await expect(step(2)).toContainText("Not that one.");
+  await tap(2, "days[i - k]");
+  await expect(step(2)).toContainText("That's it.");
+  // The whole function, one line at a time.
+  for (let k = 0; k < 4; k++) await tap(4, "Next");
+  await expect(step(4)).toContainText("The oldest one leaves. There are 3 again, and they add up to 17.");
+  await expect(step(4)).toContainText("was 20");
+  // Anything typed runs live, after the cells above it.
+  await tap(1, "Edit it yourself");
+  await step(1).locator("textarea").fill("print(days[1] * 100 + k)");
+  await tap(1, "Run");
+  await expect(step(1)).toContainText("603", { timeout: 90_000 });
+  // Your own code, with a bug: watch the line that is wrong.
+  await step(5).locator("textarea").fill("def best_window_sum(amounts, k):\n    total = sum(amounts[:k])\n    best = total\n    for i in range(k, len(amounts)):\n        total += amounts[i] - amounts[0]\n        best = max(best, total)\n    return best\n");
+  await tap(5, "Run tests");
+  await tap(5, "Watch my code, line by line");
+  for (let k = 0; k < 3; k++) await tap(5, "Next");
+  await expect(step(5)).toContainText("Line 5");
+  // An endless loop can be watched as well: that is where it helps most.
+  await step(5).locator("textarea").fill("def best_window_sum(amounts, k):\n    i = 0\n    while i < k:\n        k = k\n    return i\n");
+  await tap(5, "Run tests");
+  await expect(step(5)).toContainText("infinite loop", { timeout: 60_000 });
+  await tap(5, "Watch my code, line by line");
+  await step(5).getByRole("slider").press("End");
+  await expect(step(5)).toContainText("It never gets to the end");
+});
+
 test("a concept with problems lets you code it on its own page, tests included", async ({ page }) => {
   const concept = PROBLEMS.find((p) => !p.kind)!.concept;
   await page.goto(`/en/c/${concept}/`);

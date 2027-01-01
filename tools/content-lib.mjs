@@ -1151,6 +1151,52 @@ export function listProblemFiles() {
   return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => path.join(dir, f)) : [];
 }
 
+/* Code step by step (content/cells/<concept>.json): small cells that run, before the blank page. */
+export const CELLS = path.join(CONTENT, "cells");
+export const listCellFiles = () => (fs.existsSync(CELLS) ? fs.readdirSync(CELLS).filter((f) => f.endsWith(".json")).map((f) => path.join(CELLS, f)) : []);
+
+export function validateCells(c, conceptIds, problems) {
+  const errors = [];
+  const E = (m) => errors.push(m);
+  const words = (x) => x.trim().split(/\s+/).length;
+  const both = (x, what, most) => { for (const l of ["en", "es"]) { if (!x?.[l]?.trim()) E(`${what}.${l} is missing`); else if (words(x[l]) > most) E(`${what}.${l}: ${words(x[l])} words, ${most} at most`); } };
+  const only = (x, keys, what) => { for (const k of Object.keys(x)) if (!keys.includes(k)) E(`${what}: unknown field "${k}"`); };
+  only(c, ["concept", "problem", "cells", "yours"], "file");
+  if (!conceptIds.has(c.concept)) E(`unknown concept ${c.concept}`);
+  const p = problems.get(c.problem);
+  if (!p) E(`unknown problem ${c.problem}`); else if (p.concept !== c.concept || p.kind) E("problem must be a plain problem of this concept");
+  both(c.yours?.title, "yours.title", 6); both(c.yours?.body, "yours.body", 35);
+  if (!Array.isArray(c.cells) || c.cells.length < 3 || c.cells.length > 7) { E("3 to 7 cells"); return errors; }
+  c.cells.forEach((x, i) => {
+    const at = `cells[${i}]`, lines = (x.code ?? "").split("\n");
+    only(x, ["title", "body", "code", "say", "swaps", "gap", "watch"], at);
+    both(x.title, `${at}.title`, 7); both(x.body, `${at}.body`, 35);
+    if (!x.code?.trim()) { E(`${at}.code is missing`); return; }
+    // A cell is a mouthful: what the learner reads before pressing Run. The whole function comes last, replayed.
+    if (lines.length > (x.watch ? 14 : 8)) E(`${at}.code: ${lines.length} lines, ${x.watch ? 14 : 8} at most`);
+    for (const l of lines) if (l.length > 36) E(`${at}.code: "${l.trim().slice(0, 20)}…" has ${l.length} characters; a phone shows 36`);
+    if ([x.gap, x.watch].filter(Boolean).length > 1) E(`${at}: a gap or a watch, not both`);
+    if (x.gap) {
+      if (x.code.split("____").length !== 2) E(`${at}.code needs one ____`);
+      if (!(x.gap.options?.length >= 2 && x.gap.options.length <= 4)) E(`${at}.gap needs 2 to 4 options`);
+      if (!x.gap.options?.[x.gap.answer]) E(`${at}.gap.answer is not an option`);
+      x.gap.options?.forEach((o, k) => { if (!o.code) E(`${at}.gap.options[${k}].code is missing`); both(o.say, `${at}.gap.options[${k}].say`, 35); });
+      if (x.swaps || x.say) E(`${at}: each option of a gap has its own words`);
+    } else if (x.watch) {
+      if (!x.watch.fn || !Array.isArray(x.watch.args)) E(`${at}.watch needs fn and args`);
+      for (const [n, l] of Object.entries(x.watch.lines ?? {})) { if (!lines[n - 1]) E(`${at}.watch.lines: there is no line ${n}`); both(l.say, `${at}.watch.lines.${n}.say`, 20); if (l.end) both(l.end, `${at}.watch.lines.${n}.end`, 20); }
+      if (x.swaps || x.say) E(`${at}: a watch says it line by line`);
+    } else {
+      if (x.code.includes("____")) E(`${at}: ____ needs a gap`);
+      both(x.say, `${at}.say`, 35);
+      for (const [k, w] of (x.swaps ?? []).entries()) { if (x.code.split(w.from).length !== 2) E(`${at}.swaps[${k}].from must appear once in the code`); both(w.say, `${at}.swaps[${k}].say`, 35); }
+    }
+  });
+  if (!c.cells.some((x) => x.gap)) E("at least one cell with a gap");
+  if (!c.cells.at(-1).watch) E("the last cell is the whole function, replayed (watch)");
+  return errors;
+}
+
 /* Projects (content/projects/<id>.json): one real build per path phase, plus role projects
    (`role`: a role id) for roles no phase project fits, with milestones that say when they are done. Facts stay in the concepts each milestone names; a project adds none. */
 export function listProjectFiles() {

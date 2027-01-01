@@ -5,7 +5,7 @@ import type { Locale } from "@/lib/types";
 import { pageMeta } from "@/lib/meta";
 import { DIFF, LOCALES, m, t } from "@/lib/i18n";
 import { designCases } from "@/components/practice/designCase";
-import { allConcepts, checkItemsFor, conceptsOf, episodeCards, getConcept, getDomain, labsFor, neighbors, pathPosition, problemsFor, stationOf } from "@/lib/content";
+import { allConcepts, checkItemsFor, conceptsOf, episodeCards, getConcept, getDomain, labsFor, neighbors, pathPosition, problemsFor, cellsFor, stationOf } from "@/lib/content";
 import type { Concept } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 import { Lesson } from "@/components/lesson/Lesson";
@@ -23,6 +23,7 @@ import { KeyNav } from "@/components/KeyNav";
 import { QuickCheck } from "@/components/practice/QuickCheck";
 import { SolvedMark } from "@/components/practice/SolvedMark";
 import { CodeRunner } from "@/components/practice/CodeRunner";
+import { CodeSteps } from "@/components/practice/CodeSteps";
 import { StackRow } from "@/components/Visual";
 
 // Each lab gets a drawn icon that says what it shows (not one generic glyph for all).
@@ -58,7 +59,34 @@ export default async function ConceptPage({ params }: P) {
   // "Code it" right on the page: the easiest pattern problem of this concept, editor and tests
   // included, so learning and doing happen in one place. The rest stay one tap away.
   const RANK = { easy: 0, medium: 1, hard: 2 } as const;
-  const codeIt = problems.filter((p) => !p.kind).sort((a, b) => RANK[a.difficulty] - RANK[b.difficulty])[0];
+  // Where a concept has cells (content/cells), they lead to it a few lines at a time.
+  const cells = cellsFor(id);
+  const codeIt = (cells && problems.find((p) => p.id === cells.problem)) ?? problems.filter((p) => !p.kind).sort((a, b) => RANK[a.difficulty] - RANK[b.difficulty])[0];
+  const T2 = cells ? "h4" : "h3";
+  const problem = codeIt && (
+    <>
+      <div className="code-it-head">
+        <T2>{t(codeIt.title, locale)}</T2>
+        <span className={`diff diff-${codeIt.difficulty}`}>{DIFF[codeIt.difficulty][locale]}</span>
+      </div>
+      <Markdown src={t(codeIt.prompt, locale)} locale={locale} />
+      <ul className="examples">
+        {codeIt.tests.filter((x) => x.visible).map((x, i) => <li key={i}><code>{codeIt.fn}({x.args.map((a) => JSON.stringify(a)).join(", ")})</code> → <code>{JSON.stringify(x.expected)}</code></li>)}
+      </ul>
+      <CodeRunner replay id={codeIt.id} fn={codeIt.fn} starter={codeIt.starter} tests={codeIt.tests} compare={codeIt.compare ?? "exact"} concept={codeIt.concept} locale={locale}
+        perf={codeIt.perf && { gen: codeIt.perf.gen, sha: codeIt.perf.sha, limitMs: codeIt.perf.limitMs, size: t(codeIt.perf.size, locale) }} />
+      <div className="problem-folds">
+        {codeIt.hints.map((h, i) => (
+          <details key={i} className="fold-mini"><summary>{locale === "es" ? "Pista" : "Hint"} {i + 1}</summary><Markdown src={t(h, locale)} locale={locale} /></details>
+        ))}
+        <details className="fold-mini">
+          <summary>{locale === "es" ? "Solución y por qué funciona" : "Solution and why it works"}</summary>
+          <CodeBlock code={codeIt.solution} lang="python" title={`${codeIt.complexity.time} · ${codeIt.complexity.space}`} copyLabel={L("copy")} copiedLabel={L("copied")} />
+          <Markdown src={t(codeIt.explain, locale)} locale={locale} />
+        </details>
+      </div>
+    </>
+  );
   // Design cases lead with the building blocks they use (their related concepts), like a course.
   const isCase = designCases().some((x) => x.id === id); // the domain also holds the method itself, which has no round
 
@@ -155,26 +183,7 @@ export default async function ConceptPage({ params }: P) {
         {codeIt && (
           <section id="code-it" className="code-it">
             <h2>{L("codeIt")}</h2>
-            <div className="code-it-head">
-              <h3>{t(codeIt.title, locale)}</h3>
-              <span className={`diff diff-${codeIt.difficulty}`}>{DIFF[codeIt.difficulty][locale]}</span>
-            </div>
-            <Markdown src={t(codeIt.prompt, locale)} locale={locale} />
-            <ul className="examples">
-              {codeIt.tests.filter((x) => x.visible).map((x, i) => <li key={i}><code>{codeIt.fn}({x.args.map((a) => JSON.stringify(a)).join(", ")})</code> → <code>{JSON.stringify(x.expected)}</code></li>)}
-            </ul>
-            <CodeRunner id={codeIt.id} fn={codeIt.fn} starter={codeIt.starter} tests={codeIt.tests} compare={codeIt.compare ?? "exact"} concept={codeIt.concept} locale={locale}
-              perf={codeIt.perf && { gen: codeIt.perf.gen, sha: codeIt.perf.sha, limitMs: codeIt.perf.limitMs, size: t(codeIt.perf.size, locale) }} />
-            <div className="problem-folds">
-              {codeIt.hints.map((h, i) => (
-                <details key={i} className="fold-mini"><summary>{locale === "es" ? "Pista" : "Hint"} {i + 1}</summary><Markdown src={t(h, locale)} locale={locale} /></details>
-              ))}
-              <details className="fold-mini">
-                <summary>{locale === "es" ? "Solución y por qué funciona" : "Solution and why it works"}</summary>
-                <CodeBlock code={codeIt.solution} lang="python" title={`${codeIt.complexity.time} · ${codeIt.complexity.space}`} copyLabel={L("copy")} copiedLabel={L("copied")} />
-                <Markdown src={t(codeIt.explain, locale)} locale={locale} />
-              </details>
-            </div>
+            {cells ? <CodeSteps file={cells} locale={locale}>{problem}</CodeSteps> : problem}
           </section>
         )}
 
