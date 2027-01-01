@@ -22,6 +22,9 @@ detail one tap away. The study path answers one question first: "what do I do ne
 - `npm run links` — source-URL liveness (curl; 403s from bot-blocking sites are reported apart).
 - `npm run stale` — facts that age (vendor prices, spec versions, product status) with no date or a
   date older than 12 months: the list to re-verify. Advisory; `--strict` fails on undated prices.
+- `npm run market` — what senior postings ask for today: reads ~120 companies' public job boards and prints,
+  per skill, the share of postings that name it and the concepts that teach it (`NONE: a gap` = what to write
+  next). Boards, skills and words: `tools/market.json`. Word counts: a compass, never a figure to quote in content.
 - `npm run review` — regenerates `docs/review/checklist.md`: every concept (core first) with its
   facts and sources and four boxes, for a human expert's pass. Tick boxes there and commit.
 - `npm run e2e` — Playwright smoke tests against `out/` (build first; always `--workers=1`; served by
