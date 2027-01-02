@@ -4,10 +4,16 @@
 // keeps the indent (and adds 4 after ":"), Ctrl/⌘ + Enter runs.
 import { useMemo, useRef } from "react";
 import { tokenize } from "@/lib/practice/pyhl";
+import { eq } from "../lesson/text";
 
 export function Colored({ code }: { code: string }) {
   const tokens = useMemo(() => tokenize(code), [code]);
   return <>{tokens.map((tk, i) => (tk.k ? <span key={i} className={`t-${tk.k}`}>{tk.s}</span> : tk.s))}</>;
+}
+
+/** A sentence about code: what is between `backticks` is set as code. */
+export function Words({ text }: { text: string }) {
+  return <>{text.split("`").map((x, i) => (i % 2 ? <code key={i}>{x}</code> : eq(x)))}</>;
 }
 
 export function Editor({ value, onChange, onRun, onFocus, onPaste, rows, label = "Python" }: {

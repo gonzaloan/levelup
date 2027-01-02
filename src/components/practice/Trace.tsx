@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "@/lib/types";
 import type { Shown, TraceOut, TraceStep } from "@/lib/practice/python";
 import { Moves } from "../lesson/Frames";
-import { Colored } from "./Editor";
+import { Colored, Words } from "./Editor";
 import s from "./trace.module.css";
 
 const T = {
@@ -39,7 +39,7 @@ export function Trace({ code, out, notes, of, endless, locale }: { code: string;
         {code.replace(/\n+$/, "").split("\n").map((l, k) => <li key={k} data-on={k + 1 === st.line ? "" : undefined} data-bad={k + 1 === st.line && st.error ? "" : undefined}><Colored code={l || " "} /></li>)}
       </ol>
       <div className={s.now} aria-live="polite">
-        <p className={s.say}>{said ? said : <><b>{t.line} {st.line}</b> <code>{code.split("\n")[st.line - 1]?.trim()}</code></>}</p>
+        <p className={s.say}>{said ? <Words text={said} /> : <><b>{t.line} {st.line}</b> <code>{code.split("\n")[st.line - 1]?.trim()}</code></>}</p>
         {st.deep ? <p className={s.deep}>{t.deep(st.deep + 1)}</p> : null}
         {st.gives !== undefined && <p className={s.gives}>{t.gives} <code>{st.gives}</code></p>}
         {st.error && <p className={s.bad}>{t.stops}: {st.error}</p>}

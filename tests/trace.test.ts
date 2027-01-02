@@ -56,6 +56,24 @@ describe("cells", () => {
   it("runs the ones before in silence and shows only the last", async () => {
     expect(await run(["a = 2\nprint('no')"], "print(a + 1)")).toEqual({ stdout: "3\n", error: null });
   });
+  it("talks to a model with chat(), and brings back what traveled", async () => {
+    const got: unknown[] = [];
+    const send = (m: unknown, max: number) => { got.push([m, max]); return { text: "Ada", in: 9, out: 2, stop: "stop" }; };
+    const o = await runCells(py, { before: [], code: "log = [user('hi')]\nr = chat(log, max_tokens=5000)\nlog.append(assistant(r.text))\nprint(r.text, r.tokens_in, r.stop)" }, send) as CellOut;
+    expect(o.stdout).toBe("Ada 9 stop\n");
+    expect(got).toEqual([[[{ role: "user", content: "hi" }], 1000]]); // never more than 1,000 tokens an answer
+    expect(o.calls).toHaveLength(1);
+  });
+  it("stops a loop at 12 calls, and says why a provider refused", async () => {
+    let n = 0;
+    const loop = await runCells(py, { before: [], code: "while True:\n    chat('hi')" }, () => { n++; return { text: "x", in: 1, out: 1, stop: "stop" }; }) as CellOut;
+    expect([n, loop.model]).toEqual([12, "many"]);
+    const no = await runCells(py, { before: [], code: "print(1)\nchat('hi')" }, () => ({ error: "credit", detail: "no" })) as CellOut;
+    expect(no).toMatchObject({ stdout: "1\n", model: "credit" });
+  });
+  it("has no chat() in the cells that don't talk to a model", async () => {
+    expect((await run([], "chat('hi')")).error).toContain("name 'chat' is not defined");
+  });
   it("starts clean every time and names the line that fails", async () => {
     expect((await run([], "print(1)\nprint(a)")).error).toBe("NameError: name 'a' is not defined (line 2)");
   });

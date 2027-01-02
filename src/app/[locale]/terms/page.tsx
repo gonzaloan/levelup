@@ -37,6 +37,7 @@ export default async function Terms({ params }: P) {
       <p>levelup se ofrece tal como está, sin garantías, y puede cambiar o interrumpirse.</p>
       <h2>Precio</h2>
       <p>Hoy es gratis. No hay nada que pagar ni una suscripción que se active sola.</p>
+      <p>Si conectas tu propia API key de un proveedor de modelos, lo que uses lo cobra ese proveedor, no levelup.</p>
       <h2>Tu trabajo es tuyo</h2>
       <p>El código, las respuestas y las historias que escribes son tuyos. No incluyas información confidencial de tu empleador.</p>
       <h2>El contenido</h2>
@@ -56,6 +57,7 @@ export default async function Terms({ params }: P) {
       <p>levelup is provided as is, without warranties, and may change or stop.</p>
       <h2>Price</h2>
       <p>Today it is free. There is nothing to pay and no subscription that starts by itself.</p>
+      <p>If you connect your own API key from a model provider, that provider charges for what you use, not levelup.</p>
       <h2>Your work is yours</h2>
       <p>The code, answers and stories you write are yours. Leave out your employer&apos;s confidential information.</p>
       <h2>The content</h2>

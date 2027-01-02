@@ -1,36 +1,36 @@
 // "Code it", from a few lines to the blank page (content/cells): the numbered stops of a lesson, each
 // one code to run, a gap to fill or a run to watch; the last one is the problem itself (`children`).
 import type { ReactNode } from "react";
-import type { CellRecord, CellFile } from "@/lib/content";
+import type { cellsFor } from "@/lib/content";
 import type { Locale } from "@/lib/types";
-import { t } from "@/lib/i18n";
 import { Markdown } from "../Markdown";
 import l from "../lesson/lesson.module.css";
 import { GapCell, RunCell } from "./Cells";
-import { Trace, type Notes } from "./Trace";
+import { Connect } from "./Connect";
+import { Trace } from "./Trace";
 
-export function CodeSteps({ file, locale, children }: { file: CellFile & { recorded: CellRecord[] }; locale: Locale; children: ReactNode }) {
-  const whole = file.cells.map((x) => (x.gap ? x.code.replace("____", x.gap.options[x.gap.answer].code) : x.code));
+export function CodeSteps({ file, locale, children }: { file: NonNullable<ReturnType<typeof cellsFor>>; locale: Locale; children: ReactNode }) {
+  // A cell uses what the ones above left. With a model, each stands alone: running them again would be paid again.
+  const whole = file.llm ? [] : file.cells.map((x) => (x.gap ? x.gap.options[x.gap.answer].code : x.code));
   return (
-    <ol className={l.steps}>
-      {file.cells.map((x, i) => {
-        const r = file.recorded[i];
-        const notes: Notes = Object.fromEntries(Object.entries(x.watch?.lines ?? {}).map(([n, v]) => [n, { say: t(v.say, locale), end: v.end && t(v.end, locale) }]));
-        return (
+    <>
+      {file.llm && <Connect locale={locale} />}
+      <ol className={l.steps}>
+        {file.cells.map((x, i) => (
           <li key={i}>
-            <h3>{t(x.title, locale)}</h3>
-            <Markdown src={t(x.body, locale)} locale={locale} className={l.body} />
-            {x.watch ? <Trace code={x.code} out={{ steps: r.steps! }} notes={notes} of={x.watch.of} locale={locale} />
-              : x.gap ? <GapCell code={x.code} options={x.gap.options.map((o, k) => ({ code: o.code, say: t(o.say, locale), recorded: r.options![k] }))} answer={x.gap.answer} locale={locale} />
-              : <RunCell code={x.code} say={t(x.say!, locale)} recorded={r.out!} swaps={(x.swaps ?? []).map((w, k) => ({ from: w.from, to: w.to, say: t(w.say, locale), recorded: r.swaps![k] }))} before={whole.slice(0, i)} locale={locale} />}
+            <h3>{x.title}</h3>
+            <Markdown src={x.body} locale={locale} className={l.body} />
+            {x.watch ? <Trace code={x.code} out={{ steps: x.watch.steps }} notes={x.watch.notes} of={x.watch.of} locale={locale} />
+              : x.gap ? <GapCell code={x.code} options={x.gap.options} answer={x.gap.answer} llm={file.llm} locale={locale} />
+              : <RunCell first={x.run!} swaps={x.run!.swaps} before={whole.slice(0, i)} llm={file.llm} locale={locale} />}
           </li>
-        );
-      })}
-      <li>
-        <h3>{t(file.yours.title, locale)}</h3>
-        <Markdown src={t(file.yours.body, locale)} locale={locale} className={l.body} />
-        <div>{children}</div>
-      </li>
-    </ol>
+        ))}
+        <li>
+          <h3>{file.yours.title}</h3>
+          <Markdown src={file.yours.body} locale={locale} className={l.body} />
+          <div>{children}</div>
+        </li>
+      </ol>
+    </>
   );
 }

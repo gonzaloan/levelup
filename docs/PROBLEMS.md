@@ -104,6 +104,12 @@ the blank page: run → change one thing → fill the gap → watch the whole fu
 - Last cell, `watch`: the function on a case of ≤ 40 steps, with words per line (`{name}` is that value) and
   `box` / `endBox`, Python for the stretch to frame on the list named in `of`.
 - `problem` is the one it leads to; names in the code must not read as another word in Spanish (`sales`).
+- `"llm": true`: the cells talk to a model with `chat(text or messages, max_tokens=300)`, which gives back
+  `.text`, `.tokens_in`, `.tokens_out` and `.stop`; `user()`, `assistant()` and `system()` make messages. Gold:
+  `context-window`. What the reader writes to a model is in their language, so `code`, `from` and `to` may be
+  `{ en, es }`. Each cell stands alone (running the ones above again would be paid again) and brings its
+  `replies`, one per call: example answers, shown as such until the reader connects their own model. `say`
+  must hold for any model's answer, so it never quotes one.
 - `node tools/check-cells.mjs --write` runs everything and records what each tap shows in
   `content/cells/recorded/` (never by hand; the gate fails if it is stale).
 

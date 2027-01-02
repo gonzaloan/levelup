@@ -3,8 +3,8 @@ import type { Locale } from "@/lib/types";
 import { Back } from "./Bits";
 
 // Privacy and terms in plain words. Every claim here is about what the code does today (src/lib/sync.ts,
-// src/lib/backup.ts, public/sw.js): change one, change the other, and move the date.
-export const LEGAL_DATE = { en: "December 28, 2026", es: "28 de diciembre de 2026" };
+// src/lib/practice/llm.ts, src/lib/backup.ts, public/sw.js): change one, change the other, and move the date.
+export const LEGAL_DATE = { en: "January 2, 2027", es: "2 de enero de 2027" };
 const EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? "";
 const ISSUES = "https://github.com/gonzaloan/levelup/issues";
 

@@ -32,6 +32,9 @@ export default async function Privacy({ params }: P) {
       <p>Tu código, tus borradores, tus historias, tu plan y lo que viste de Recado no se sincronizan: nunca salen de tu dispositivo.</p>
       <h2>Voz y código</h2>
       <p>Si grabas una respuesta, el audio queda en la memoria de tu navegador y desaparece al salir. El código Python corre en tu dispositivo.</p>
+      <h2>Tu API key (opcional)</h2>
+      <p>En algunos ejercicios puedes conectar un modelo con tu propia API key de Gemini, OpenRouter, OpenAI o Anthropic. La key se guarda solo en este navegador: hasta que cierres la pestaña o, si marcas «Recordarla», hasta que te desconectes. No se sincroniza ni entra en el respaldo.</p>
+      <p>Lo que envías en esos ejercicios va directo de tu navegador al proveedor que elegiste. Nosotros no lo recibimos. El proveedor lo trata según sus propias condiciones, así que no escribas datos privados.</p>
       <h2>Quién más recibe algo</h2>
       <p>El sitio se entrega con Amazon Web Services, que procesa tu dirección IP para mostrarte la página, como cualquier alojamiento web. No guardamos registros de visitas. La lista de espera de Pro, cuando esté abierta, es un formulario externo: recibe solo lo que escribas ahí.</p>
       <h2>Descargar o borrar tus datos</h2>
@@ -62,6 +65,9 @@ export default async function Privacy({ params }: P) {
       <p>Your code, drafts, stories, plan and what you have seen of Recado are not synced: they never leave your device.</p>
       <h2>Voice and code</h2>
       <p>If you record an answer, the audio stays in your browser&apos;s memory and is gone when you leave. Python code runs on your device.</p>
+      <h2>Your API key (optional)</h2>
+      <p>In some exercises you can connect a model with your own API key from Gemini, OpenRouter, OpenAI or Anthropic. The key is stored only in this browser: until you close the tab or, if you tick &ldquo;Remember it&rdquo;, until you disconnect. It is not synced and not part of the backup.</p>
+      <p>What you send in those exercises goes straight from your browser to the provider you chose. We don&apos;t receive it. The provider handles it under its own terms, so don&apos;t write private data.</p>
       <h2>Who else receives anything</h2>
       <p>The site is delivered by Amazon Web Services, which processes your IP address to show you the page, like any web host. We keep no visit logs. The Pro waitlist, when it opens, is an external form: it receives only what you type there.</p>
       <h2>Download or delete your data</h2>

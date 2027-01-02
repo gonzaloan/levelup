@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Concept, Domain, I18n, Locale } from "./types";
 import type { PItem } from "./practice/types";
-import type { TraceStep } from "./practice/python";
+import type { Call, TraceStep } from "./practice/python";
 import { flowWalk, sequenceWalk, type WalkGraph, type WalkStep } from "./diagram-walk";
 import { DRILL_KINDS, type DrillKind } from "./drills";
 import type { EpisodeCard, Line, Mood, Who } from "./series";
@@ -189,19 +189,40 @@ export const getProblem = (id: string) => getProblems().find((p) => p.id === id)
 export const problemsFor = (conceptId: string) => getProblems().filter((p) => p.concept === conceptId);
 
 /* Code step by step (content/cells/<concept>.json) with what each tap shows, recorded by Python
-   itself (tools/check-cells.mjs). Few concepts have it yet: the others open on the problem. */
-export interface CellStep {
-  title: I18n; body: I18n; code: string; say?: I18n; swaps?: { from: string; to: string; say: I18n }[];
+   itself (tools/check-cells.mjs). Few concepts have it yet: the others open on the problem. With
+   `llm`, the cells talk to a model: what is recorded are example answers, one set per language. */
+type Code = string | I18n;
+interface CellStep {
+  title: I18n; body: I18n; code: Code; say?: I18n; swaps?: { from: Code; to: Code; say: I18n }[];
   gap?: { options: { code: string; say: I18n }[]; answer: number };
   watch?: { fn: string; args: unknown[]; of?: string; lines: Record<string, { say: I18n; end?: I18n }> };
 }
-export interface CellRecord { out?: string; swaps?: string[]; options?: string[]; steps?: TraceStep[] }
-export interface CellFile { concept: string; problem: string; cells: CellStep[]; yours: { title: I18n; body: I18n } }
-export function cellsFor(conceptId: string): (CellFile & { recorded: CellRecord[] }) | null {
+type Said = string | { out: string; calls: Call[] };
+type CellRecord = { out?: Said; swaps?: Said[]; options?: Said[]; steps?: TraceStep[] };
+interface CellFile { concept: string; problem: string; llm?: boolean; cells: CellStep[]; yours: { title: I18n; body: I18n } }
+
+/** One tap in one language: the code it runs and what it shows. */
+export interface Tap { code: string; say: string; out: string; calls?: Call[] }
+export interface CellView { title: string; body: string; code: string; run?: Tap & { swaps: (Tap & { from: string; to: string })[] }; gap?: { options: (Tap & { label: string })[]; answer: number }; watch?: { of?: string; steps: TraceStep[]; notes: Record<number, { say: string; end?: string }> } }
+
+/** A concept's cells as one page shows them: one language, each with its recorded answers. */
+export function cellsFor(conceptId: string, l: Locale): { problem: string; llm: boolean; cells: CellView[]; yours: { title: string; body: string } } | null {
   const at = path.join(CONTENT, "cells", `${conceptId}.json`);
   if (!fs.existsSync(at)) return null;
   const read = (f: string) => JSON.parse(fs.readFileSync(f, "utf8"));
-  return { ...(read(at) as CellFile), recorded: read(path.join(CONTENT, "cells", "recorded", `${conceptId}.json`)) as CellRecord[] };
+  const file = read(at) as CellFile, recorded = read(path.join(CONTENT, "cells", "recorded", `${conceptId}.json`)) as (CellRecord | Record<Locale, CellRecord>)[];
+  const lang = (x: Code) => (typeof x === "string" ? x : x[l]);
+  const cells = file.cells.map((x, i): CellView => {
+    const r = (l in recorded[i] ? (recorded[i] as Record<Locale, CellRecord>)[l] : recorded[i]) as CellRecord, code = lang(x.code);
+    const tap = (run: string, say: I18n, said: Said): Tap => ({ code: run, say: say[l], ...(typeof said === "string" ? { out: said } : said) });
+    return {
+      title: x.title[l], body: x.body[l], code,
+      watch: x.watch && { of: x.watch.of, steps: r.steps!, notes: Object.fromEntries(Object.entries(x.watch.lines).map(([n, v]) => [n, { say: v.say[l], end: v.end?.[l] }])) },
+      gap: x.gap && { answer: x.gap.answer, options: x.gap.options.map((o, k) => ({ label: o.code, ...tap(code.replace("____", o.code), o.say, r.options![k]) })) },
+      run: x.watch || x.gap ? undefined : { ...tap(code, x.say!, r.out!), swaps: (x.swaps ?? []).map((w, k) => ({ from: lang(w.from), to: lang(w.to), ...tap(code.replace(lang(w.from), lang(w.to)), w.say, r.swaps![k]) })) },
+    };
+  });
+  return { problem: file.problem, llm: !!file.llm, cells, yours: { title: file.yours.title[l], body: file.yours.body[l] } };
 }
 
 /* Roles (content/roles/*.json) and the practices their loops name (content/practices.json). */

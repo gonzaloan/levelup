@@ -121,10 +121,45 @@ def __perf(payload_json):
 # The cells of "code step by step" (content/cells): the ones before run first, in silence, so a
 # cell can use what they left; only the last one's output is shown. Every run starts clean: there
 # is no hidden state to get lost in.
+class Reply:
+    """What chat() gives back. The names are the same whoever the provider is."""
+    def __init__(self, r):
+        self.text, self.tokens_in, self.tokens_out, self.stop = r["text"], r["in"], r["out"], r["stop"]
+    def __repr__(self):
+        return self.text
+
+class ModelError(Exception):
+    pass
+
+def __message(role):
+    return lambda text: {"role": role, "content": str(text)}
+
+# chat() for the cells that talk to a model. At most 12 calls a run: a loop gone wrong must not
+# spend the reader's money.
+def __chat(calls):
+    def chat(messages, max_tokens=300):
+        if isinstance(messages, str):
+            messages = [{"role": "user", "content": messages}]
+        if not (isinstance(messages, list) and messages and all(isinstance(m, dict) and {"role", "content"} <= set(m) for m in messages)):
+            raise TypeError("chat() takes a text or a list of messages")
+        if len(calls) >= 12:
+            raise ModelError("many")
+        sent = json.dumps([{"role": m["role"], "content": str(m["content"])} for m in messages])
+        got = json.loads(__send(sent, max(1, min(int(max_tokens), 1000))))
+        calls.append({"sent": json.loads(sent), "got": got})
+        if got.get("error"):
+            raise ModelError(got["error"])
+        return Reply(got)
+    return chat
+
 def __cells(payload_json):
     p = json.loads(payload_json)
     ns = {"__name__": "cell"}
     out = io.StringIO()
+    calls = []
+    if p.get("llm"):
+        ns.update(chat=__chat(calls), user=__message("user"), assistant=__message("assistant"), system=__message("system"))
+    done = lambda **r: json.dumps({"stdout": out.getvalue()[-4000:], "error": None, **r, **({"calls": calls} if p.get("llm") else {})})
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             for c in p["before"]:
@@ -132,10 +167,12 @@ def __cells(payload_json):
         with contextlib.redirect_stdout(out):
             exec(compile(p["code"], "solution.py", "exec"), ns)
     except SyntaxError as e:
-        return json.dumps({"stdout": "", "error": f"SyntaxError: {e.msg} (line {e.lineno})"})
+        return done(error=f"SyntaxError: {e.msg} (line {e.lineno})")
+    except ModelError as e:
+        return done(model=str(e))
     except Exception as e:
-        return json.dumps({"stdout": out.getvalue()[-2000:], "error": f"{type(e).__name__}: {e}{__where(e.__traceback__)}"})
-    return json.dumps({"stdout": out.getvalue()[-2000:], "error": None})
+        return done(error=f"{type(e).__name__}: {e}{__where(e.__traceback__)}")
+    return done()
 
 # Runs one call and writes down what each line did: the values after it, and which items of a list
 # or keys of a dict it looked at. A step is one line executed; the page replays them.
@@ -291,9 +328,12 @@ export async function runPerf(pyodide, payload) {
   return JSON.parse(pyodide.runPython("__perf(__payload)"));
 }
 
-/** payload: { before: [code, …], code } → { stdout, error } */
-export async function runCells(pyodide, payload) {
+/** payload: { before: [code, …], code } → { stdout, error }. With `send(messages, max)`, which answers as
+ *  public/py/llm.mjs does, the code also has chat(), and the result brings its `calls` and, when the
+ *  provider refused, why (`model`). */
+export async function runCells(pyodide, payload, send) {
   ready(pyodide);
+  if (send) { payload = { ...payload, llm: true }; pyodide.globals.set("__send", (sent, max) => JSON.stringify(send(JSON.parse(sent), max))); }
   pyodide.globals.set("__payload", JSON.stringify(payload));
   return JSON.parse(pyodide.runPython("__cells(__payload)"));
 }

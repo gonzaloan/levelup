@@ -1863,6 +1863,45 @@ test("code step by step: run a few lines, fill the gap, watch it run, then watch
   await expect(step(5)).toContainText("It never gets to the end");
 });
 
+test("code that talks to a model: example answers first, the real one once you connect your key", async ({ page, context }) => {
+  test.setTimeout(150_000);
+  // A stand-in for the provider: the test sends nothing outside and needs no key.
+  const asked: { url: string; auth: string; body: { messages: { content: string }[] } }[] = [];
+  await context.route(/generativelanguage\.googleapis\.com/, (r) => {
+    const q = r.request(), body = q.postDataJSON();
+    if (!body) return r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
+    asked.push({ url: q.url(), auth: q.headers().authorization, body });
+    const good = q.headers().authorization === "Bearer good-key";
+    return r.fulfill({ status: good ? 200 : 400, headers: { "access-control-allow-origin": "*" }, json: good ? { choices: [{ message: { content: `I read ${body.messages.length} messages` }, finish_reason: "stop" }], usage: { prompt_tokens: 7, completion_tokens: 3 } } : [{ error: { message: "Please pass a valid API key" } }] });
+  });
+  await page.goto("/en/c/context-window/");
+  const step = (k: number) => page.locator("#code-it > ol > li").nth(k), card = page.locator("#model");
+  await step(0).getByRole("button", { name: "Run" }).click();
+  await expect(step(0)).toContainText("Example answer");
+  // A change of your own needs a model: it says so instead of making an answer up.
+  await step(1).getByRole("button", { name: "Edit it yourself" }).click();
+  await step(1).locator("textarea").fill('print(chat([user("a"), assistant("b"), user("c")]).text)');
+  await step(1).getByRole("button", { name: "Run" }).click();
+  await expect(step(1)).toContainText("connect a model");
+  await card.getByRole("button", { name: "Connect a model" }).click();
+  await card.getByLabel("Paste your API key").fill("bad-key");
+  await card.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(card.getByRole("alert")).toContainText("doesn't accept that key");
+  await card.getByLabel("Paste your API key").fill("good-key");
+  await card.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(card).toContainText("Connected to gemini-flash-latest");
+  await step(1).getByRole("button", { name: "Run" }).click();
+  await expect(step(1)).toContainText("I read 3 messages", { timeout: 90_000 });
+  await expect(step(1)).toContainText("Real answer from gemini-flash-latest");
+  expect(new Set(asked.map((x) => new URL(x.url).host))).toEqual(new Set(["generativelanguage.googleapis.com"]));
+  // The key lives in this tab only, unless asked; disconnecting forgets it.
+  expect(await page.evaluate(() => [sessionStorage.getItem("fg.llm.v1")?.includes("good-key"), localStorage.getItem("fg.llm.v1")])).toEqual([true, null]);
+  await card.getByRole("button", { name: "Disconnect" }).click();
+  expect(await page.evaluate(() => sessionStorage.getItem("fg.llm.v1"))).toBeNull();
+  await step(0).getByRole("button", { name: "Run" }).click();
+  await expect(step(0)).toContainText("Example answer");
+});
+
 test("a concept with problems lets you code it on its own page, tests included", async ({ page }) => {
   const concept = PROBLEMS.find((p) => !p.kind)!.concept;
   await page.goto(`/en/c/${concept}/`);

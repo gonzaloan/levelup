@@ -117,6 +117,10 @@ detail one tap away. The study path answers one question first: "what do I do ne
   (run, change, fill the gap, watch it run; rules: `docs/PROBLEMS.md`, gold: `sliding-window`). What each tap
   shows is recorded by `tools/check-cells.mjs --write` and re-run by the gate. `src/components/practice/`
   `CodeSteps`, `Cells` and `Trace`, which replays any run line by line, the learner's own code included.
+  With `"llm": true` the cells call a real model with the reader's own API key (`Connect`,
+  `src/lib/practice/llm.ts`, `fg.llm.v1` in the tab, or the device if they ask; never synced nor backed up).
+  The call leaves from the Python worker (`public/py/llm.mjs`), so the page's CSP stays closed, at most 12 per
+  run; without a key they show labelled example answers. No server, no cost for us. Tests mock the provider.
 - `/practice/code/review` — re-solve from memory: a solved problem comes back after 3, 7, 16, 35 and
   75 days (`src/lib/practice/resolve.ts`, a Leitner ladder; forgetting restarts it tomorrow), blank
   starter, no paste. Schedule in `fg.code.v1` (`reviews`), synced with the solved marks in the login

@@ -60,7 +60,7 @@ export default async function ConceptPage({ params }: P) {
   // included, so learning and doing happen in one place. The rest stay one tap away.
   const RANK = { easy: 0, medium: 1, hard: 2 } as const;
   // Where a concept has cells (content/cells), they lead to it a few lines at a time.
-  const cells = cellsFor(id);
+  const cells = cellsFor(id, locale);
   const codeIt = (cells && problems.find((p) => p.id === cells.problem)) ?? problems.filter((p) => !p.kind).sort((a, b) => RANK[a.difficulty] - RANK[b.difficulty])[0];
   const T2 = cells ? "h4" : "h3";
   const problem = codeIt && (

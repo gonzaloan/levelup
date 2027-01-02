@@ -5,7 +5,7 @@
 // that no longer matches its code fails).
 import fs from "node:fs";
 import path from "node:path";
-import { CELLS, ROOT, listCellFiles, loadDomains, validateCells, listProblemFiles } from "./content-lib.mjs";
+import { CELLS, ROOT, inLang, listCellFiles, loadDomains, validateCells, listProblemFiles } from "./content-lib.mjs";
 import { runCells, runTrace } from "../public/py/runner.mjs";
 
 const write = process.argv.includes("--write");
@@ -16,35 +16,49 @@ const problems = new Map(listProblemFiles().map((f) => { const p = JSON.parse(fs
 const { loadPyodide } = await import(path.join(ROOT, "node_modules", "pyodide", "pyodide.mjs"));
 const py = await loadPyodide({ indexURL: path.join(ROOT, "node_modules", "pyodide") + "/" });
 
-/** Everything a tap can show, in the order of the file. */
+/** Everything a tap can show, in the order of the file. A cell with one code per language, or that
+ *  talks to a model, is recorded in each: { en, es }. */
 async function record(c, E) {
   const before = [], out = [];
   for (const [i, x] of c.cells.entries()) {
-    const at = `cells[${i}]`, run = async (code) => runCells(py, { before, code });
-    const clean = (r, what) => { if (r.error) E(`${at} ${what}: ${r.error}`); else if (!r.stdout.trim()) E(`${at} ${what}: prints nothing`); return r.stdout; };
+    if (x.watch) { out.push(await replay(x, `cells[${i}]`, E)); continue; }
     const rec = {};
-    if (x.watch) {
-      const pick = (k) => Object.fromEntries(Object.entries(x.watch.lines).filter(([, v]) => v[k]).map(([n, v]) => [n, v[k]]));
-      const r = await runTrace(py, { code: x.code, fn: x.watch.fn, args: x.watch.args, frames: pick("box"), ends: pick("endBox") });
-      if (r.error || r.more) E(`${at} watch: ${r.error ?? "too many steps: use a smaller case"}`);
-      if (r.steps.length > 40) E(`${at} watch: ${r.steps.length} steps; 40 at most, use a smaller case`);
-      const missing = [...new Set(r.steps.map((s) => s.line))].filter((n) => !x.watch.lines[n]);
-      if (missing.length) E(`${at} watch: lines ${missing.join(", ")} run and have no words`);
-      rec.steps = r.steps;
-    } else if (x.gap) {
-      rec.options = [];
-      for (const o of x.gap.options) rec.options.push(clean(await run(x.code.replace("____", o.code)), `option ${o.code}`));
-      const right = rec.options[x.gap.answer];
-      rec.options.forEach((o, k) => { if (k !== x.gap.answer && o === right) E(`${at}: option ${x.gap.options[k].code} prints the same as the answer: change the case so the mistake shows`); });
-    } else {
-      rec.out = clean(await run(x.code), "code");
-      rec.swaps = [];
-      for (const s of x.swaps ?? []) rec.swaps.push(clean(await run(x.code.replace(s.from, s.to)), `swap ${s.to || s.from}`));
+    for (const l of c.llm ? ["en", "es"] : ["en"]) {
+      const at = `cells[${i}]${c.llm ? `.${l}` : ""}`, code = inLang(x.code, l);
+      // Cells that talk to a model stand alone: running the ones above again would be paid again.
+      const run = async (source, what, replies) => {
+        const left = [...(replies ?? [])];
+        const r = await runCells(py, { before: c.llm ? [] : before, code: source }, c.llm && (() => { const a = left.shift(); return a ? { text: inLang(a.text, l), in: a.in, out: a.out, stop: a.stop ?? "stop" } : { error: "other" }; }));
+        if (r.error || r.model) E(`${at} ${what}: ${r.error ?? "calls the model more times than it has replies"}`); else if (!r.stdout.trim()) E(`${at} ${what}: prints nothing`);
+        if (left.length) E(`${at} ${what}: ${left.length} replies never used`);
+        return c.llm ? { out: r.stdout, calls: r.calls } : r.stdout;
+      };
+      const r = (rec[l] = {});
+      if (x.gap) {
+        r.options = [];
+        for (const o of x.gap.options) r.options.push(await run(code.replace("____", o.code), `option ${o.code}`, o.replies));
+        const text = (o) => (c.llm ? o.out : o);
+        r.options.forEach((o, k) => { if (k !== x.gap.answer && text(o) === text(r.options[x.gap.answer])) E(`${at}: option ${x.gap.options[k].code} prints the same as the answer: change the case so the mistake shows`); });
+      } else {
+        r.out = await run(code, "code", x.replies);
+        r.swaps = [];
+        for (const s of x.swaps ?? []) r.swaps.push(await run(code.replace(inLang(s.from, l), inLang(s.to, l)), `swap ${inLang(s.to, l) || inLang(s.from, l)}`, s.replies));
+      }
     }
-    out.push(rec);
-    before.push(x.gap ? x.code.replace("____", x.gap.options[x.gap.answer].code) : x.code);
+    out.push(c.llm ? rec : rec.en);
+    if (!c.llm) before.push(x.gap ? x.code.replace("____", x.gap.options[x.gap.answer].code) : x.code);
   }
   return out;
+}
+
+async function replay(x, at, E) {
+  const pick = (k) => Object.fromEntries(Object.entries(x.watch.lines).filter(([, v]) => v[k]).map(([n, v]) => [n, v[k]]));
+  const r = await runTrace(py, { code: x.code, fn: x.watch.fn, args: x.watch.args, frames: pick("box"), ends: pick("endBox") });
+  if (r.error || r.more) E(`${at} watch: ${r.error ?? "too many steps: use a smaller case"}`);
+  if (r.steps.length > 40) E(`${at} watch: ${r.steps.length} steps; 40 at most, use a smaller case`);
+  const missing = [...new Set(r.steps.map((s) => s.line))].filter((n) => !x.watch.lines[n]);
+  if (missing.length) E(`${at} watch: lines ${missing.join(", ")} run and have no words`);
+  return { steps: r.steps };
 }
 
 let bad = 0;

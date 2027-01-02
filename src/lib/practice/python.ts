@@ -2,11 +2,15 @@
 // trace shares the ~13 MB runtime. The page owns the time limit: it terminates the worker, so an
 // infinite loop never freezes the tab, and the next run starts a fresh one.
 
+import type { Model, Refusal } from "./llm";
+
 /** One executed line: the values after it, and the items it looked at (public/py/runner.mjs). */
 export type Shown = string | { t: "row" | "text" | "set"; v: string[] } | { t: "map"; v: [string, string][] };
 export type TraceStep = { line: number; vars: [string, Shown][]; hit?: Record<string, number[]>; box?: [number, number]; end?: boolean; gives?: string; error?: string; deep?: number };
 export type TraceOut = { steps: TraceStep[]; more?: boolean; error?: string | null };
-export type CellOut = { stdout: string; error: string | null };
+/** One question to a model and its answer. */
+export type Call = { sent: { role: string; content: string }[]; got: { text?: string; in?: number; out?: number; stop?: string; error?: Refusal; detail?: string } };
+export type CellOut = { stdout: string; error: string | null; calls?: Call[]; model?: Refusal };
 
 let shared: { w: Worker; ready: Promise<void> } | null = null;
 let seq = 0;
@@ -28,6 +32,12 @@ function rpc<R>(w: Worker, type: string, payload?: unknown, timeoutMs?: number) 
 }
 
 export function killPython() { shared?.w.terminate(); shared = null; }
+
+/** One short question, to know if a key works. */
+export async function tryModel(model: Model): Promise<Call["got"]> {
+  void bootPython().catch(() => undefined); // it will be needed next
+  try { return await rpc<Call["got"]>(shared!.w, "talk", { model }, 50_000); } catch { killPython(); return { error: "net" }; }
+}
 
 /** Starts Python if it isn't running; resolves when it can take work. */
 export function bootPython() {
