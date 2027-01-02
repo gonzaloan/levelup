@@ -14,7 +14,9 @@ const REGION = SYNC_CONFIG.userPoolId.split("_")[0];
 const CSP = [
   "default-src 'self'", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:",
   "font-src 'self' data:", "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'",
-  `connect-src 'self'${syncEnabled() ? ` ${new URL(SYNC_CONFIG.domain).origin} https://cognito-identity.${REGION}.amazonaws.com https://dynamodb.${REGION}.amazonaws.com` : ""}`,
+  // The model providers are for the reader's own API key (src/lib/practice/llm.ts). The Python worker lives
+  // under this same policy, so code pasted in an editor can't send anything anywhere else.
+  `connect-src 'self' https://generativelanguage.googleapis.com https://openrouter.ai https://api.openai.com https://api.anthropic.com${syncEnabled() ? ` ${new URL(SYNC_CONFIG.domain).origin} https://cognito-identity.${REGION}.amazonaws.com https://dynamodb.${REGION}.amazonaws.com` : ""}`,
 ].join("; ");
 
 export const metadata: Metadata = {

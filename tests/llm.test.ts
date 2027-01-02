@@ -1,8 +1,8 @@
 // The one call that carries the reader's API key (public/py/llm.mjs) and how the key is kept.
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain module shared with the worker
-import { answer, request, talk } from "../public/py/llm.mjs";
-import { parseModel, PROVIDERS, type Provider } from "../src/lib/practice/llm";
+import { answer, connect, request, talk } from "../public/py/llm.mjs";
+import { PROVIDERS, type Provider } from "../src/lib/practice/llm";
 
 const conf = (provider: Provider) => ({ provider, model: PROVIDERS[provider].model, key: "k-123" });
 const said = [{ role: "system", content: "Be brief" }, { role: "user", content: "hi" }];
@@ -59,9 +59,20 @@ describe("talk", () => {
   });
 });
 
-describe("the saved key", () => {
-  it("drops anything that isn't a whole model", () => {
-    expect(parseModel(JSON.stringify(conf("openai")))).toEqual(conf("openai"));
-    for (const bad of [null, "", "{", "[]", "1", JSON.stringify({ ...conf("openai"), provider: "evil.example" }), JSON.stringify({ ...conf("openai"), provider: "toString" }), JSON.stringify({ ...conf("openai"), key: "" }), JSON.stringify({ ...conf("openai"), key: 1 })]) expect(parseModel(bad)).toBeNull();
+describe("connect", () => {
+  const ok = { status: 200, json: { choices: [{ message: { content: "ok" }, finish_reason: "stop" }] } };
+  it("stops at 12 calls a run and 1,000 tokens an answer, whatever the code asks for", () => {
+    const sent: { max_tokens: number }[] = [];
+    const run = connect(conf("openrouter"), ({ body }: { body: { max_tokens: number } }) => { sent.push(body); return ok; });
+    const ask = run();
+    for (let k = 0; k < 12; k++) expect(ask(said, k ? 20 : 1e9).text).toBe("ok");
+    expect(ask(said, 20)).toEqual({ error: "many" });
+    expect([sent.length, sent[0].max_tokens, sent[1].max_tokens]).toEqual([12, 1000, 20]);
+    expect(run()(said, 20).text).toBe("ok"); // the next run starts over
+  });
+  it("gives back nothing that holds the key", () => {
+    const run = connect(conf("openai"), () => ({ status: 401, json: { error: { message: "Incorrect API key provided: k-123" } } }));
+    expect(run()(said, 20)).toEqual({ error: "key", detail: "" });
+    expect(JSON.stringify(run) + String(run) + Object.keys(run)).not.toContain("k-123");
   });
 });

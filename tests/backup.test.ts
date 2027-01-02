@@ -27,7 +27,7 @@ describe("backup", () => {
     saveState({ ...emptyState(), read: { rag: 10 }, cards: { "rag.q1": card } });
     saveCode({ solved: { "two-sum": 7 }, drafts: { "two-sum": "print(1)" }, reviews: {} });
     put("fg.stories.v1", [story]); put("fg.plan.v1", { role: "ai-engineer", level: "staff", date: "2027-02-01" });
-    put("fg.design.notes.case-rag", { req: "notes" }); put("fg.auth.v1", { id_token: "secret" }); put("fg.llm.v1", { key: "secret" }); put("fg.gym.explain", "voice");
+    put("fg.design.notes.case-rag", { req: "notes" }); put("fg.auth.v1", { id_token: "secret" }); put("fg.gym.explain", "voice");
     const file = JSON.stringify(makeBackup());
     expect(file).not.toContain("secret");
     vi.stubGlobal("localStorage", fakeStorage());
@@ -60,7 +60,7 @@ describe("backup", () => {
     expect(localStorage.getItem("fg.auth.v1")).toBeNull();
   });
   it("erases the reader's data and keeps theme, language and session", () => {
-    for (const k of ["fg.study.v1", "fg.stories.v1", "fg.plan.v1", "fg.ask.v1", "fg.theme", "fg.lang", "fg.auth.v1", "fg.llm.v1", "other"]) put(k, "x");
+    for (const k of ["fg.study.v1", "fg.stories.v1", "fg.plan.v1", "fg.ask.v1", "fg.theme", "fg.lang", "fg.auth.v1", "other"]) put(k, "x");
     eraseLocal();
     expect(Object.keys(localStorage).sort()).toEqual(["fg.auth.v1", "fg.lang", "fg.theme", "other"]);
   });

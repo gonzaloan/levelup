@@ -25,9 +25,9 @@ export const REFUSED: Record<Locale, Record<Refusal, (name: string) => string>> 
 
 const T = {
   en: { title: "Talk to a real model", off: "For now you'll see example answers. Connect your own API key and a real model answers each time you run.", open: "Connect a model", who: "Which one?", free: "free", get: (n: string) => `Get a key from ${n}`, paste: "Paste your API key", other: "Use another model", model: "Model name",
-    keep: "Remember it on this device", go: "Connect", trying: "Trying it…", safe: (n: string) => `Your key goes straight from this browser to ${n}. levelup never receives it.`, care: "Don't write private data, or your customers'.", more: "Privacy", cancel: "Not now", on: (m: string, n: string) => `Connected to ${m}, from ${n}`, spent: (n: string) => `${n} tokens since you opened this page.`, out: "Disconnect" },
+    forget: "We don't save it: reloading or closing this page forgets it. Your password manager can keep it for you.", tip: "Make a key just for this, with a spending limit, and delete it when you finish.", go: "Connect", trying: "Trying it…", safe: (n: string) => `Your key goes straight from this browser to ${n}. levelup never receives it.`, care: "Don't write private data, or your customers'.", more: "Privacy", cancel: "Not now", on: (m: string, n: string) => `Connected to ${m}, from ${n}`, spent: (n: string) => `${n} tokens since you opened this page.`, out: "Disconnect" },
   es: { title: "Habla con un modelo de verdad", off: "Por ahora verás respuestas de ejemplo. Conecta tu propia API key y te responde un modelo real cada vez que corras.", open: "Conectar un modelo", who: "¿Con cuál?", free: "gratis", get: (n: string) => `Conseguir una key de ${n}`, paste: "Pega tu API key", other: "Usar otro modelo", model: "Nombre del modelo",
-    keep: "Recordarla en este dispositivo", go: "Conectar", trying: "Probándola…", safe: (n: string) => `Tu key va directo de este navegador a ${n}. levelup nunca la recibe.`, care: "No escribas datos privados ni de tus clientes.", more: "Privacidad", cancel: "Ahora no", on: (m: string, n: string) => `Conectado a ${m}, de ${n}`, spent: (n: string) => `${n} tokens desde que abriste esta página.`, out: "Desconectar" },
+    forget: "No la guardamos: se olvida al recargar o cerrar esta página. Tu gestor de contraseñas puede guardarla por ti.", tip: "Crea una key solo para esto, con un límite de gasto, y bórrala cuando termines.", go: "Conectar", trying: "Probándola…", safe: (n: string) => `Tu key va directo de este navegador a ${n}. levelup nunca la recibe.`, care: "No escribas datos privados ni de tus clientes.", more: "Privacidad", cancel: "Ahora no", on: (m: string, n: string) => `Conectado a ${m}, de ${n}`, spent: (n: string) => `${n} tokens desde que abriste esta página.`, out: "Desconectar" },
 };
 
 export function Connect({ locale }: { locale: Locale }) {
@@ -36,7 +36,6 @@ export function Connect({ locale }: { locale: Locale }) {
   const [who, setWho] = useState<Provider>("gemini");
   const [key, setKey] = useState("");
   const [name, setName] = useState("");
-  const [keep, setKeep] = useState(false);
   const [busy, setBusy] = useState(false);
   const [no, setNo] = useState("");
   const p = PROVIDERS[who];
@@ -44,11 +43,12 @@ export function Connect({ locale }: { locale: Locale }) {
     e.preventDefault();
     const m = { provider: who, model: name.trim() || p.model, key: key.trim() };
     if (!m.key || busy) return;
+    if (!/^[!-~]+$/.test(m.key)) { setNo(REFUSED[locale].key(p.name)); return; } // a header takes nothing else
     setBusy(true); setNo("");
     const r = await tryModel(m);
     setBusy(false);
     if (r.error) { setNo(r.error === "other" && r.detail ? `${p.name}: ${r.detail}` : REFUSED[locale][r.error](p.name)); return; }
-    connectModel(m, keep); setKey(""); setOpen(false);
+    connectModel(m); setKey(""); setOpen(false);
   };
   return (
     <section id="model" className={`${s.box} ${s.model}`} aria-label={t.title}>
@@ -70,12 +70,13 @@ export function Connect({ locale }: { locale: Locale }) {
               </div>
               <p className={s.small}>{p.note[locale]}</p>
               <p><a href={p.keys} target="_blank" rel="noopener noreferrer">{t.get(p.name)}</a></p>
-              <label>{t.paste}<input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} required /></label>
+              <p className={s.small}>{t.tip}</p>
+              <input type="text" name="username" autoComplete="username" value={`levelup · ${p.name}`} readOnly hidden />
+              <label>{t.paste}<input type="password" name="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="current-password" autoCapitalize="off" spellCheck={false} required /></label>
               <details><summary>{t.other}</summary><label>{t.model}<input type="text" value={name} placeholder={p.model} onChange={(e) => setName(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} /></label></details>
-              <label className={s.check}><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />{t.keep}</label>
               {no && <p role="alert" className={s.bad}>{no}</p>}
               <div className={s.acts}><button type="submit" className="btn btn-primary" disabled={busy || !key.trim()}>{busy ? t.trying : t.go}</button><button type="button" className="btn" onClick={() => { setOpen(false); setKey(""); setNo(""); }}>{t.cancel}</button></div>
-              <p className={s.small}>{t.safe(p.name)} {t.care} <Link href={`/${locale}/privacy/`}>{t.more}</Link></p>
+              <p className={s.small}>{t.safe(p.name)} {t.forget} {t.care} <Link href={`/${locale}/privacy/`}>{t.more}</Link></p>
             </form>
           )}
         </>

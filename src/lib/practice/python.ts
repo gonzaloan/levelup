@@ -12,7 +12,7 @@ export type TraceOut = { steps: TraceStep[]; more?: boolean; error?: string | nu
 export type Call = { sent: { role: string; content: string }[]; got: { text?: string; in?: number; out?: number; stop?: string; error?: Refusal; detail?: string } };
 export type CellOut = { stdout: string; error: string | null; calls?: Call[]; model?: Refusal };
 
-let shared: { w: Worker; ready: Promise<void> } | null = null;
+let shared: { w: Worker; ready: Promise<void>; model?: Model } | null = null;
 let seq = 0;
 let users = 0;
 
@@ -35,22 +35,29 @@ export function killPython() { shared?.w.terminate(); shared = null; }
 
 /** One short question, to know if a key works. */
 export async function tryModel(model: Model): Promise<Call["got"]> {
-  void bootPython().catch(() => undefined); // it will be needed next
-  try { return await rpc<Call["got"]>(shared!.w, "talk", { model }, 50_000); } catch { killPython(); return { error: "net" }; }
+  void bootPython(model).catch(() => undefined); // it will be needed next
+  const got = await rpc<Call["got"]>(shared!.w, "talk", undefined, 50_000).catch((): Call["got"] => ({ error: "net" }));
+  if (got.error) killPython(); // nothing keeps a key that doesn't work
+  return got;
 }
 
-/** Starts Python if it isn't running; resolves when it can take work. */
-export function bootPython() {
+/** Starts Python if it isn't running; resolves when it can take work. A worker gets its key at birth,
+    before any code of the reader runs in it: another model means another worker. */
+export function bootPython(model?: Model) {
+  if (model && shared?.model !== model) killPython();
   if (!shared) {
-    const w = new Worker("/py/worker.mjs", { type: "module" });
-    shared = { w, ready: rpc(w, "warm").then(() => undefined) };
+    // From a blob: URL the worker lives under the page's CSP; from its own URL it would have none.
+    const url = URL.createObjectURL(new Blob([`import ${JSON.stringify(new URL("/py/worker.mjs", location.href).href)};`], { type: "text/javascript" }));
+    const w = new Worker(url, { type: "module" });
+    if (model) w.postMessage({ type: "model", payload: model });
+    shared = { w, model, ready: rpc(w, "warm").then(() => URL.revokeObjectURL(url)) };
   }
   return shared.ready;
 }
 
 /** Runs one job; past the limit it rejects with "timeout" (the caller kills the worker and says so). */
-export async function python<R>(type: "run" | "perf" | "cells" | "trace", payload: unknown, timeoutMs: number): Promise<R> {
-  await bootPython();
+export async function python<R>(type: "run" | "perf" | "cells" | "trace", payload: unknown, timeoutMs: number, model?: Model): Promise<R> {
+  await bootPython(model);
   return rpc<R>(shared!.w, type, payload, timeoutMs);
 }
 

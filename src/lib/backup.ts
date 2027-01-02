@@ -7,16 +7,14 @@ import { CODE_KEY, loadCode, parseCode, saveCode } from "./practice/code-store";
 import { mergeCode } from "./practice/resolve";
 import { GYM_KEY, loadGym, mergeGym, parseGym, saveGym } from "./gym/store";
 import { LOOP_KEY, loadRehearsals, mergeRehearsals, saveRehearsals } from "./roles";
-import { LLM_KEY, forgetModel } from "./practice/llm";
 import { STORIES_KEY, mergeStories, parseStories } from "./story-store";
 
 export interface Backup { app: "levelup"; v: 2; at: string; data: Record<string, unknown> }
 
 /** Never exported: sign-in secrets, and what describes this device rather than the reader. */
-const PRIVATE = new Set(["fg.auth.v1", "fg.pkce", "fg.oauth-state", "fg.return-to", "fg.offline.v1", "fg.sw", LLM_KEY]);
+const PRIVATE = new Set(["fg.auth.v1", "fg.pkce", "fg.oauth-state", "fg.return-to", "fg.offline.v1", "fg.sw"]);
 /** Kept when erasing: the device's settings and session (signing out is its own button). */
 const KEEP = new Set([...PRIVATE, "fg.theme", "fg.lang"]);
-KEEP.delete(LLM_KEY); // an API key is the reader's, not the device's
 
 const keys = () => Object.keys(localStorage).filter((k) => k.startsWith("fg."));
 const parse = (raw: string | null): unknown => { try { return JSON.parse(raw ?? "null"); } catch { return raw; } };
@@ -72,6 +70,5 @@ export function restoreBackup(text: string): boolean {
 
 /** Erases the reader's progress, drafts and plan from this browser. */
 export function eraseLocal() {
-  forgetModel();
   try { for (const k of keys()) if (!KEEP.has(k)) localStorage.removeItem(k); } catch { /* storage blocked: nothing kept */ }
 }

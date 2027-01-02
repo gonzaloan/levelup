@@ -35,9 +35,9 @@ function useLive(locale: Locale, before: string[], llm: boolean) {
     const use: Model | undefined = (llm && model) || undefined, limit = use ? 60 : 5;
     setBusy("loading");
     try {
-      try { await bootPython(); } catch { killPython(); return { text: "", error: t.failed }; }
+      try { await bootPython(use); } catch { killPython(); return { text: "", error: t.failed }; }
       setBusy("running");
-      const r = await python<CellOut>("cells", { before, code, model: use }, limit * 1000);
+      const r = await python<CellOut>("cells", { before, code, llm: !!use }, limit * 1000, use);
       addSpent((r.calls ?? []).reduce((n, c) => n + (c.got.in ?? 0) + (c.got.out ?? 0), 0));
       return { text: r.stdout, error: r.model ? REFUSED[locale][r.model](PROVIDERS[use!.provider].name) : r.error, say: r.error || r.model ? undefined : say, calls: r.calls, from: use?.model };
     } catch (e) {
@@ -99,7 +99,7 @@ export function RunCell({ first, swaps, before, llm, locale }: { first: Tap; swa
   const tap = (k: number) => { const c = k < 0 ? first.code : swaps[k].code; setPick(k); setNow(c); void run(c); };
   return (
     <div className={s.box}>
-      {open ? <Editor value={now} onChange={(v) => { setNow(v); setPick(-1); }} onRun={() => void run()} onFocus={() => void bootPython().catch(() => undefined)} rows={Math.max(3, now.split("\n").length)} label={t.code} />
+      {open ? <Editor value={now} onChange={(v) => { setNow(v); setPick(-1); }} onRun={() => void run()} onFocus={() => void bootPython(model ?? undefined).catch(() => undefined)} rows={Math.max(3, now.split("\n").length)} label={t.code} />
         : <Code code={now} at={pick >= 0 ? first.code.indexOf(swaps[pick].from) : -1} mark={pick >= 0 ? swaps[pick].to : undefined} label={t.code} />}
       <div className={s.acts}>
         <button type="button" className="btn btn-primary" onClick={() => void run()} disabled={!!busy}>{busy === "loading" ? t.loading : busy ? (model ? t.asking : t.running) : t.run}</button>

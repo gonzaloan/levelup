@@ -1894,10 +1894,10 @@ test("code that talks to a model: example answers first, the real one once you c
   await expect(step(1)).toContainText("I read 3 messages", { timeout: 90_000 });
   await expect(step(1)).toContainText("Real answer from gemini-flash-latest");
   expect(new Set(asked.map((x) => new URL(x.url).host))).toEqual(new Set(["generativelanguage.googleapis.com"]));
-  // The key lives in this tab only, unless asked; disconnecting forgets it.
-  expect(await page.evaluate(() => [sessionStorage.getItem("fg.llm.v1")?.includes("good-key"), localStorage.getItem("fg.llm.v1")])).toEqual([true, null]);
+  // The key is nowhere but in memory: not in storage, and gone after a reload.
+  expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie]))).not.toContain("good-key");
   await card.getByRole("button", { name: "Disconnect" }).click();
-  expect(await page.evaluate(() => sessionStorage.getItem("fg.llm.v1"))).toBeNull();
+  await expect(card.getByRole("button", { name: "Connect a model" })).toBeVisible();
   await step(0).getByRole("button", { name: "Run" }).click();
   await expect(step(0)).toContainText("Example answer");
 });

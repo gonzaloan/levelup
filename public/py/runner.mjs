@@ -134,19 +134,17 @@ class ModelError(Exception):
 def __message(role):
     return lambda text: {"role": role, "content": str(text)}
 
-# chat() for the cells that talk to a model. At most 12 calls a run: a loop gone wrong must not
-# spend the reader's money.
+# chat() for the cells that talk to a model. What limits it is outside, in llm.mjs: this code can be changed.
 def __chat(calls):
     def chat(messages, max_tokens=300):
         if isinstance(messages, str):
             messages = [{"role": "user", "content": messages}]
         if not (isinstance(messages, list) and messages and all(isinstance(m, dict) and {"role", "content"} <= set(m) for m in messages)):
             raise TypeError("chat() takes a text or a list of messages")
-        if len(calls) >= 12:
-            raise ModelError("many")
         sent = json.dumps([{"role": m["role"], "content": str(m["content"])} for m in messages])
         got = json.loads(__send(sent, max(1, min(int(max_tokens), 1000))))
-        calls.append({"sent": json.loads(sent), "got": got})
+        if got.get("error") != "many":
+            calls.append({"sent": json.loads(sent), "got": got})
         if got.get("error"):
             raise ModelError(got["error"])
         return Reply(got)

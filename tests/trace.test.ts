@@ -64,10 +64,10 @@ describe("cells", () => {
     expect(got).toEqual([[[{ role: "user", content: "hi" }], 1000]]); // never more than 1,000 tokens an answer
     expect(o.calls).toHaveLength(1);
   });
-  it("stops a loop at 12 calls, and says why a provider refused", async () => {
+  it("says why there was no answer: our limit of calls, or the provider", async () => {
     let n = 0;
-    const loop = await runCells(py, { before: [], code: "while True:\n    chat('hi')" }, () => { n++; return { text: "x", in: 1, out: 1, stop: "stop" }; }) as CellOut;
-    expect([n, loop.model]).toEqual([12, "many"]);
+    const loop = await runCells(py, { before: [], code: "while True:\n    chat('hi')" }, () => (++n > 12 ? { error: "many" } : { text: "x", in: 1, out: 1, stop: "stop" })) as CellOut;
+    expect([loop.calls!.length, loop.model]).toEqual([12, "many"]);
     const no = await runCells(py, { before: [], code: "print(1)\nchat('hi')" }, () => ({ error: "credit", detail: "no" })) as CellOut;
     expect(no).toMatchObject({ stdout: "1\n", model: "credit" });
   });
